@@ -3,57 +3,54 @@ import { CategoryGrid } from './components/CategoryGrid'
 import { ListingGrid } from './components/ListingGrid'
 import { TrustBand } from './components/TrustBand'
 import { OwnerCTABand } from './components/OwnerCTABand'
+import { catalogClient } from '@/lib/server-catalog'
 
-// Type for the API response
-interface ListingDTO {
+// ISR: Serve from Vercel Edge CDN for 60s without hitting Supabase
+export const revalidate = 60
+
+interface Listing {
   id: string
   title: string
-  images?: string[]
-  pricePerDay: number
-  location?: string
-  category?: string
-  condition?: string
-  owner?: {
-    fullName: string
-    isVerified?: boolean
-  }
+  images: string[] | null
+  price_per_day: number
+  location: string | null
+  category: string | null
+  condition: string | null
+  owner: {
+    full_name: string | null
+    is_verified: boolean | null
+  } | null
 }
 
-async function getListings(): Promise<ListingDTO[]> {
-  const base = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080'
-  try {
-    const res = await fetch(`${base}/api/listings?limit=12`, {
-      cache: 'no-store',
-    })
-    if (!res.ok) return []
-    const data = await res.json()
-    
-    // Support both direct array and paginated content structure
-    const rawListings = Array.isArray(data) ? data : data.content ?? []
-    
-    // Filter out smoke/test entries at the frontend as a secondary safety net
-    return rawListings.filter((item: ListingDTO) => {
-      const title = item.title?.toLowerCase() || ''
-      const ownerName = item.owner?.fullName?.toLowerCase() || ''
-      
-      const isSmoke = title.includes('smoke') || ownerName.includes('smoke')
-      const isTest = title.includes('test') || ownerName.includes('test')
-      
-      return !isSmoke && !isTest
-    })
-  } catch (error) {
-    console.error('Failed to fetch listings:', error)
+async function getPublishedListings(): Promise<Listing[]> {
+  const { data, error } = await catalogClient
+    .from('listings')
+    .select(`
+      id, title, images, price_per_day, location, category, condition,
+      owner:users(full_name, is_verified)
+    `)
+    .eq('is_published', true)
+    .eq('is_available', true)
+    .order('created_at', { ascending: false })
+    .limit(12)
+
+  if (error) {
+    console.error('[HomePage] Catalog fetch failed:', error)
     return []
   }
+
+  return (data as any[])?.map((item) => ({
+    ...item,
+    owner: Array.isArray(item.owner) ? item.owner[0] : item.owner,
+  })) || []
 }
 
 export default async function HomePage() {
-  const listings = await getListings()
+  const listings = await getPublishedListings()
 
   return (
     <main className="min-h-screen bg-surface-base">
       <HeroSection />
-      
       <div className="space-y-4">
         <CategoryGrid />
         <ListingGrid listings={listings} />
