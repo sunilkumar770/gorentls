@@ -4,7 +4,8 @@ import type { NextConfig } from "next";
 // Fail fast during `npm run dev` or `npm run build` if required env vars are
 // missing. This prevents silent misconfiguration in staging/production.
 const REQUIRED_ENV_VARS = [
-  'NEXT_PUBLIC_API_URL',
+  'NEXT_PUBLIC_SUPABASE_URL',
+  'NEXT_PUBLIC_SUPABASE_ANON_KEY',
 ] as const;
 
 const missingVars = REQUIRED_ENV_VARS.filter(v => !process.env[v]);
@@ -31,18 +32,6 @@ const nextConfig: NextConfig = {
     ],
   },
   output: 'standalone',
-  async rewrites() {
-    const backendUrl = process.env.NEXT_PUBLIC_API_URL
-      ? process.env.NEXT_PUBLIC_API_URL.replace('/api', '')
-      : 'http://localhost:8080';
-
-    return [
-      {
-        source: '/ws/:path*',
-        destination: `${backendUrl}/ws/:path*`,
-      },
-    ];
-  },
 };
 
 export default nextConfig;

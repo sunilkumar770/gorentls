@@ -6,54 +6,60 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Loader2, Check, X, Clock, Calendar, AlertCircle } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 
+import { useOwnerBookings } from '@/hooks/useBookings'
+import { supabase } from '@/lib/supabase'
+
 export default function OwnerBookingsPage() {
   const { user } = useAuth()
-  const [bookings, setBookings] = useState<any[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const { bookings, loading: isLoading, refetch: fetchBookings } = useOwnerBookings()
   const [processingId, setProcessingId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'pending' | 'upcoming' | 'past'>('pending')
-
-  const fetchBookings = async () => {
-    try {
-      const token = document.cookie.split('; ').find(row => row.startsWith('gorentals_token='))?.split('=')[1]
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080'}/api/bookings/owner/bookings`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      if (res.ok) {
-        const data = await res.json()
-        setBookings(data.content || data || [])
-      }
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    if (user) fetchBookings()
-  }, [user])
 
   const handleAction = async (bookingId: string, action: 'CONFIRMED' | 'CANCELLED') => {
     setProcessingId(bookingId)
     try {
-      const token = document.cookie.split('; ').find(row => row.startsWith('gorentals_token='))?.split('=')[1]
-      const url = action === 'CONFIRMED'
-        ? `${process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080'}/api/bookings/${bookingId}/confirm`
-        : `${process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080'}/api/bookings/${bookingId}/reject`
+      const { data: booking, error: fetchErr } = await supabase
+        .from('bookings')
+        .select('*, listings(title)')
+        .eq('id', bookingId)
+        .single()
 
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-
-      if (res.ok) {
-        toast.success(action === 'CONFIRMED' ? 'Booking accepted!' : 'Booking declined')
-        fetchBookings()
-      } else {
-        const error = await res.json()
-        toast.error(error.message || 'Failed to update booking')
+      if (fetchErr || !booking) {
+        toast.error('Booking not found')
+        return
       }
+
+      const nextStatus = action === 'CONFIRMED' ? 'CONFIRMED' : 'CANCELLED'
+      const { error: updateErr } = await supabase
+        .from('bookings')
+        .update({
+          status: nextStatus,
+          booking_status: nextStatus,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', bookingId)
+
+      if (updateErr) {
+        toast.error(updateErr.message || 'Failed to update booking')
+        return
+      }
+
+      // Create notification for renter
+      await supabase
+        .from('notifications')
+        .insert({
+          user_id: booking.renter_id,
+          title: action === 'CONFIRMED' ? 'Booking Request Approved' : 'Booking Request Declined',
+          message: action === 'CONFIRMED' 
+            ? `Your booking request for "${booking.listings?.title}" has been approved.` 
+            : `Your booking request for "${booking.listings?.title}" was declined.`,
+          type: 'SYSTEM',
+          is_read: false,
+          created_at: new Date().toISOString()
+        })
+
+      toast.success(action === 'CONFIRMED' ? 'Booking accepted!' : 'Booking declined')
+      fetchBookings()
     } catch (err) {
       toast.error('Connection error')
     } finally {

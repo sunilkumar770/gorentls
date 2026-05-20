@@ -13,10 +13,10 @@ export function parseToken(token: string): UserJWT | null {
     const decoded = jwtDecode<UserJWT>(token);
     // Standardize role/userType
     if (!decoded.role && decoded.userType) {
-      decoded.role = decoded.userType as any;
+      decoded.role = decoded.userType as UserJWT['role'];
     }
     return decoded;
-  } catch (err) {
+  } catch {
     return null;
   }
 }

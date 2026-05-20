@@ -1,12 +1,11 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import api from '@/lib/axios';
+import { supabase } from '@/lib/supabase';
 import type { Listing } from '@/types';
-import { safeStorage } from '@/lib/safeStorage';
 
 export interface FavoriteDto {
-  id: number;
+  id: string;
   listing: Listing;
   createdAt: string;
 }
@@ -17,21 +16,34 @@ export function useFavorites() {
   const [error, setError] = useState<string | null>(null);
 
   const refetch = useCallback(async () => {
-    const token = typeof window !== 'undefined' ? safeStorage.getItem('gorentals_token') : null;
-    if (!token) {
-      setFavorites([]);
-      setLoading(false);
-      return;
-    }
-
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        setFavorites([]);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError(null);
-      const res = await api.get<FavoriteDto[]>('/favorites/my-favorites');
-      setFavorites(res.data);
+      const { data, error: err } = await supabase
+        .from('favorites')
+        .select(`
+          id, created_at,
+          listings (
+            *, users (id, full_name, email)
+          )
+        `)
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+      if (err) throw err;
+      setFavorites((data || []).map((f: any) => ({
+        id: String(f.id),
+        listing: f.listings as Listing,
+        createdAt: f.created_at,
+      })));
     } catch (err: unknown) {
-      const _err = err as { response?: { data?: { message?: string } }; message?: string };
-      setError(_err?.response?.data?.message ?? 'Failed to load favorites.');
+      const _err = err as { message?: string };
+      setError(_err?.message ?? 'Failed to load favorites.');
     } finally {
       setLoading(false);
     }
@@ -41,22 +53,36 @@ export function useFavorites() {
 
   const addFavorite = async (listingId: string) => {
     try {
-      const res = await api.post<FavoriteDto>(`/favorites/${listingId}`);
-      setFavorites(prev => [...prev, res.data]);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return false;
+      const { data, error: err } = await supabase
+        .from('favorites')
+        .insert({ user_id: user.id, listing_id: listingId })
+        .select('id, created_at, listings(*)')
+        .single();
+      if (err) throw err;
+      setFavorites(prev => [...prev, { id: String(data.id), listing: (data as any).listings as Listing, createdAt: data.created_at }]);
       return true;
     } catch (err) {
-      console.error(err);
+      console.error('[useFavorites] addFavorite failed:', err);
       return false;
     }
   };
 
   const removeFavorite = async (listingId: string) => {
     try {
-      await api.delete(`/favorites/${listingId}`);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return false;
+      const { error: err } = await supabase
+        .from('favorites')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('listing_id', listingId);
+      if (err) throw err;
       setFavorites(prev => prev.filter(f => f.listing?.id !== listingId));
       return true;
     } catch (err) {
-      console.error(err);
+      console.error('[useFavorites] removeFavorite failed:', err);
       return false;
     }
   };

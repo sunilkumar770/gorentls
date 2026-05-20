@@ -3,18 +3,19 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useFavorites } from '@/hooks/useFavorites';
-import { useStomp } from '@/lib/websocket/stomp-client';
+import { supabase } from '@/lib/supabase';
 import { getMyBookings, triggerReceiptDownload, cancelBooking } from '@/services/bookings';
 import type { Booking, BookingStatus } from '@/types';
 import { 
-  Calendar, MapPin, IndianRupee, Clock, XCircle, CheckCircle2, 
+  Calendar, MapPin, Clock, XCircle, CheckCircle2, 
   Package, Check, AlertCircle, Heart, History, LayoutDashboard,
-  Download, ArrowRight, Star, Trash2
+  Download, ArrowRight, Trash2
 } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { Skeleton } from '@/components/ui/Skeleton';
 import Link from 'next/link';
+
 
 type TabType = 'bookings' | 'favorites';
 
@@ -27,27 +28,42 @@ export default function MyRentalsPage() {
   const [loadingBookings, setLoadingBookings] = useState(true);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
-  
-  const { subscribe } = useStomp();
 
   useEffect(() => {
     if (!authLoading && user) {
       loadBookings();
       
-      // H-06: Subscribe to real-time booking updates for this user
-      const unsubscribe = subscribe(`/topic/bookings/user/${user.id}`, (message) => {
-        const data = JSON.parse(message.body);
-        console.log('[Realtime] Booking update received:', data);
-        loadBookings(); // Refresh list on any change
-        toast.success(`Booking status updated to ${data.status.replace('_', ' ')}`, {
-          icon: '🔄',
-          id: 'booking-update-toast' // Use same ID to prevent spamming
-        });
-      });
+      // Subscribe to real-time booking updates via Supabase Realtime
+      const channel = supabase
+        .channel(`my-rentals:${user.id}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'bookings',
+            filter: `renter_id=eq.${user.id}`,
+          },
+          (payload) => {
+            console.log('[Realtime] Booking update received:', payload);
+            loadBookings(); // Refresh list on any change
+            const newStatus = (payload.new as { status?: string })?.status;
+            if (newStatus) {
+              toast.success(`Booking status updated to ${newStatus.replace(/_/g, ' ')}`, {
+                icon: '🔄',
+                id: 'booking-update-toast', // Deduplicates rapid updates
+              });
+            }
+          }
+        )
+        .subscribe();
       
-      return () => unsubscribe();
+      return () => {
+        supabase.removeChannel(channel);
+      };
     }
-  }, [user, authLoading, subscribe]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, authLoading]);
 
   const loadBookings = async () => {
     try {

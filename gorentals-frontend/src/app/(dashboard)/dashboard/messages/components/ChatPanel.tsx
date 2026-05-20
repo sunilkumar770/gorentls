@@ -8,7 +8,7 @@ import type { ChatMessage, Conversation } from '@/lib/messages'
 import type { AuthUser } from '@/context/AuthContext'
 import Link from 'next/link'
 import { useChat } from '@/context/ChatContext'
-import websocketService from '@/services/websocketService'
+import { markConversationRead } from '@/services/messages'
 
 interface Props {
   conversation: Conversation
@@ -37,7 +37,7 @@ export function ChatPanel({ conversation, initialMessages, currentUser, token }:
 
   // Mark conversation as read whenever conversationId or messages change
   useEffect(() => {
-    websocketService.markAsRead(conversation.id)
+    markConversationRead(conversation.id)
     refreshUnread()
   }, [conversation.id, messages, refreshUnread])
 
@@ -117,14 +117,14 @@ export function ChatPanel({ conversation, initialMessages, currentUser, token }:
           </svg>
         </Link>
 
-        <div className="w-9 h-9 rounded-full bg-brand-100 flex items-center justify-center text-brand-600 font-bold text-sm shrink-0">
+        <div className="w-9 h-9 rounded-full bg-brand-selected flex items-center justify-center text-brand-primary font-bold text-sm shrink-0">
           {(conversation?.participantName || 'User').charAt(0).toUpperCase()}
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-sm text-text-primary">
             {conversation?.participantName || 'User'}
           </p>
-          <p className="text-xs text-brand-600 truncate font-medium">
+          <p className="text-xs text-brand-primary truncate font-medium">
             Re: {conversation?.itemName || 'Item'}
           </p>
         </div>

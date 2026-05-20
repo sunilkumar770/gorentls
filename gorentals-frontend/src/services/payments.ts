@@ -1,4 +1,4 @@
-import api from '@/lib/axios';
+import { createOrderAction, confirmPaymentAction } from '@/app/actions/payments';
 
 export interface CreateOrderRequest {
   bookingId: string;
@@ -13,17 +13,6 @@ export interface CreateOrderResponse {
   notes?: Record<string, string>;
 }
 
-export async function createOrder(
-  bookingId: string,
-  paymentKind: 'ADVANCE' | 'FINAL' | 'SECURITY_DEPOSIT' = 'ADVANCE'
-): Promise<CreateOrderResponse> {
-  const res = await api.post<CreateOrderResponse>('/payments/order', {
-    bookingId,
-    paymentKind,
-  });
-  return res.data;
-}
-
 export interface ConfirmPaymentRequest {
   bookingId: string;
   razorpayOrderId: string;
@@ -32,9 +21,27 @@ export interface ConfirmPaymentRequest {
   paymentKind: 'ADVANCE' | 'FINAL' | 'SECURITY_DEPOSIT';
 }
 
+export async function createOrder(
+  bookingId: string,
+  paymentKind: 'ADVANCE' | 'FINAL' | 'SECURITY_DEPOSIT' = 'ADVANCE'
+): Promise<CreateOrderResponse> {
+  const result = await createOrderAction({ bookingId, paymentKind });
+  return {
+    id: result.id,
+    amount: result.amount,
+    currency: result.currency,
+    receipt: result.receipt,
+    notes: result.notes,
+  };
+}
+
 export async function confirmPayment(
   data: ConfirmPaymentRequest
 ): Promise<{ status: string; bookingId: string; escrowStatus: string }> {
-  const res = await api.post('/payments/confirm', data);
-  return res.data;
+  const result = await confirmPaymentAction(data);
+  return {
+    status: result.status,
+    bookingId: result.bookingId,
+    escrowStatus: result.escrowStatus,
+  };
 }

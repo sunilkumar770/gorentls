@@ -8,7 +8,8 @@ import {
   FileText, Calendar, AlertCircle, ChevronRight,
   MoreVertical, Download, ZoomIn
 } from "lucide-react";
-import api from "@/lib/axios";
+import { adminService } from "@/services/admin";
+import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/Button";
 
 interface KYCUser {
@@ -33,8 +34,19 @@ export default function AdminKYCPage() {
   const fetchPendingKYC = async () => {
     setLoading(true);
     try {
-      const resp = await api.get("/admin/users/pending-kyc");
-      setUsers(resp.data.content);
+      // Fetch users with SUBMITTED kyc status via adminService
+      const result = await adminService.getUsers(0, 50, '');
+      const pending = result.content.filter(u => u.kycStatus === 'SUBMITTED');
+      setUsers(pending.map(u => ({
+        id: u.id,
+        fullName: u.fullName,
+        email: u.email,
+        kycStatus: u.kycStatus || 'SUBMITTED',
+        kycDocumentType: u.kycDocumentType || '',
+        kycDocumentId: u.kycDocumentId || '',
+        kycDocumentUrl: u.kycDocumentUrl || '',
+        createdAt: u.createdAt,
+      })));
     } catch (err) {
       toast.error("Failed to load pending KYC requests");
     } finally {
@@ -49,7 +61,7 @@ export default function AdminKYCPage() {
   const handleApprove = async (userId: string) => {
     setProcessing(userId);
     try {
-      await api.patch(`/admin/users/${userId}/verify`);
+      await adminService.verifyUserKYC(userId);
       toast.success("User verified successfully");
       setUsers(prev => prev.filter(u => u.id !== userId));
       if (selectedUser?.id === userId) setSelectedUser(null);
@@ -68,9 +80,12 @@ export default function AdminKYCPage() {
 
     setProcessing(selectedUser.id);
     try {
-      await api.patch(`/admin/users/${selectedUser.id}/reject-kyc`, {
-        reason: rejectionReason
-      });
+      // Update kyc_status to REJECTED in Supabase
+      const { error } = await supabase
+        .from('user_profiles')
+        .update({ kyc_status: 'REJECTED', kyc_rejection_reason: rejectionReason })
+        .eq('user_id', selectedUser.id);
+      if (error) throw error;
       toast.success("KYC rejected with feedback");
       setUsers(prev => prev.filter(u => u.id !== selectedUser.id));
       setSelectedUser(null);

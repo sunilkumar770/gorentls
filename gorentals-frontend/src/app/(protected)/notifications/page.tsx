@@ -1,8 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { getNotifications, getUnreadCount, markAsRead, markAllAsRead } from '@/services/notifications';
-import api from '@/lib/axios';
+import { getNotifications, getUnreadCount, markAsRead, markAllAsRead, deleteNotification } from '@/services/notifications';
 import type { Notification }                from '@/types';
 import {
   Bell, BellOff, CheckCheck, Trash2, BookCheck,
@@ -236,7 +235,7 @@ export default function NotificationsPage() {
   const handleDelete = async (id: string) => {
     setBusy(id);
     try {
-      await api.delete(`/notifications/${id}`);
+      await deleteNotification(id);
       setNotifications(prev => prev.filter(n => n.id !== id));
       setTotalElements(t => t - 1);
       await refreshCount();

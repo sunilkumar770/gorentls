@@ -10,8 +10,6 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Typography } from '@/components/ui/Typography'
 import { cn } from '@/lib/utils'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
-import { Bell } from 'lucide-react'
-import { useNotifications } from '@/hooks/useNotifications'
 import { useChat } from '@/context/ChatContext'
 
 const RENTER_NAV = [
@@ -32,9 +30,11 @@ const OWNER_NAV = [
 export function DashboardNav({ user }: { user: AuthUser }) {
   const pathname = usePathname()
   const { logout } = useAuth()
-  const { unreadCount } = useNotifications(user?.id)
   const { totalUnread } = useChat()
-  const nav = user.role === 'OWNER' ? OWNER_NAV : RENTER_NAV
+  const baseNav = user.role === 'OWNER' ? OWNER_NAV : RENTER_NAV;
+  const nav = user.subscriptionStatus === 'ACTIVE'
+    ? [...baseNav, { href: '/subscribe', label: 'Premium', icon: '👑' }]
+    : [...baseNav, { href: '/subscribe', label: 'Go Premium', icon: '💎' }];
 
   return (
     <nav className="border-b border-border-subtle bg-surface-base sticky top-0 z-50">
@@ -72,29 +72,29 @@ export function DashboardNav({ user }: { user: AuthUser }) {
 
           {/* User section */}
           <div className="flex items-center gap-3">
-            {/* Notifications */}
-            <Link 
-              href="/dashboard/notifications" 
-              className="relative p-2 text-text-secondary hover:text-brand-600 transition-colors"
-              title="Notifications"
-            >
-              <Bell size={20} />
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-surface-base">
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </span>
-              )}
-            </Link>
-
             <div className="hidden sm:block">
               <ThemeToggle />
             </div>
             <div className="flex items-center gap-2">
-              <Avatar name={user.fullName} size="sm" />
+              <div className="relative">
+                <Avatar name={user.fullName} size="sm" />
+                {user.subscriptionStatus === 'ACTIVE' && (
+                  <span className="absolute -top-1 -right-1 bg-amber-500 text-white rounded-full p-0.5 text-[8px] leading-none select-none ring-2 ring-surface-base" title="Premium Active">
+                    👑
+                  </span>
+                )}
+              </div>
               <div className="hidden sm:block text-left">
-                <Typography variant="body-xs" className="font-bold text-text-primary leading-tight">
-                  {(user?.fullName || 'User').split(' ')[0]}
-                </Typography>
+                <div className="flex items-center gap-1">
+                  <Typography variant="body-xs" className="font-bold text-text-primary leading-tight">
+                    {(user?.fullName || 'User').split(' ')[0]}
+                  </Typography>
+                  {user.subscriptionStatus === 'ACTIVE' && (
+                    <span className="text-[10px] bg-amber-100 text-[#9d4300] font-bold px-1.5 py-0.2 rounded-full leading-none">
+                      PRO
+                    </span>
+                  )}
+                </div>
                 <Typography variant="body-xs" className="capitalize leading-tight">
                   {(user.role || 'RENTER').toLowerCase()}
                 </Typography>

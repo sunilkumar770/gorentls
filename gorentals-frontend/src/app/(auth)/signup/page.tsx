@@ -5,12 +5,13 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Typography, H1, Body } from '@/components/ui/Typography'
+import { H1, Body } from '@/components/ui/Typography'
 import { Alert } from '@/components/ui/Alert'
 import { Card } from '@/components/ui/Card'
 import { Logo } from '@/components/ui/Logo'
 import { cn } from '@/lib/utils'
 import { buildProfile, signUp } from '@/services/auth'
+import GoogleAuthButton from '@/components/auth/GoogleAuthButton'
 
 export default function SignupPage() {
   const [formData, setFormData] = useState({
@@ -50,15 +51,14 @@ export default function SignupPage() {
         router.push(formData.userType === 'OWNER' ? '/owner' : '/dashboard')
         router.refresh()
       }
-    } catch (err: any) {
-      console.error('[SignupPage] Error:', err);
-      const backendError = err.response?.data;
+    } catch (err: unknown) {
+      const anyErr = err as { response?: { data?: { message?: string; errors?: Record<string, string> } }; message?: string }
+      const backendError = anyErr.response?.data;
       if (backendError?.errors) {
-        // Concatenate field errors
         const messages = Object.values(backendError.errors).join('. ');
         setError(messages || backendError.message || 'Validation failed');
       } else {
-        setError(backendError?.message || err.message || 'Connection error. Please try again.');
+        setError(backendError?.message || anyErr.message || 'Connection error. Please try again.');
       }
     } finally {
       setIsLoading(false)
@@ -74,9 +74,23 @@ export default function SignupPage() {
         </div>
 
         <Card padding="lg" className="shadow-xl">
-          <div className="mb-8">
+          <div className="mb-6">
             <H1 className="text-2xl">Create your account</H1>
-            <Body subtle className="mt-1">Join Hyderabad's most trusted rental community</Body>
+            <Body subtle className="mt-1">Join Hyderabad&apos;s most trusted rental community</Body>
+          </div>
+
+          {/* Google Sign Up */}
+          <div className="mb-6">
+            <GoogleAuthButton label="Sign up with Google" />
+          </div>
+
+          {/* Divider */}
+          <div className="relative flex items-center mb-6">
+            <div className="flex-grow border-t border-border-subtle" />
+            <span className="mx-4 text-xs font-semibold text-text-tertiary uppercase tracking-wider whitespace-nowrap">
+              or register with email
+            </span>
+            <div className="flex-grow border-t border-border-subtle" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -90,7 +104,7 @@ export default function SignupPage() {
                   className={cn(
                     'flex-1 py-2 text-xs font-bold rounded-xl transition-all',
                     formData.userType === role 
-                      ? 'bg-surface-base text-brand-600 shadow-sm' 
+                      ? 'bg-surface-base text-brand-primary shadow-sm' 
                       : 'text-text-tertiary hover:text-text-primary'
                   )}
                 >
@@ -149,7 +163,7 @@ export default function SignupPage() {
               loading={isLoading}
               fullWidth
               size="lg"
-              className="h-14 rounded-2xl shadow-lg shadow-brand-500/20 mt-4"
+              className="h-14 rounded-2xl shadow-lg shadow-brand-primary/20 mt-4"
             >
               Get Started
             </Button>
@@ -162,7 +176,7 @@ export default function SignupPage() {
 
         <p className="mt-6 text-center text-sm text-text-secondary">
           Already have an account?{' '}
-          <Link href="/login" className="font-bold text-brand-600 hover:underline">
+          <Link href="/login" className="font-bold text-brand-primary hover:underline">
             Sign in
           </Link>
         </p>

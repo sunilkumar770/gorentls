@@ -1,6 +1,6 @@
-// src/contexts/ChatContext.tsx
-// Global WebSocket manager + unread badge state.
-// Mounted above Navbar in layout.tsx — persists across ALL page navigations.
+// src/context/ChatContext.tsx
+// Global Supabase Real-time manager + unread badge state.
+
 'use client';
 
 import {
@@ -8,9 +8,8 @@ import {
   useState, useCallback, useRef,
 } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import websocketService from '@/services/websocketService';
+import { supabase } from '@/lib/supabase';
 import { getConversations } from '@/services/messages';
-import type { StompSubscription } from '@stomp/stompjs';
 
 interface ChatContextType {
   totalUnread:   number;
@@ -26,16 +25,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [totalUnread, setTotalUnread] = useState(0);
 
-  // Tracks the active inbox STOMP subscription so cleanup can unsubscribe it.
-  // This is the CORRECT React 18 Strict Mode guard:
-  // — refs survive the Strict Mode unmount between the two effect fires
-  // — so we can check + clear the sub in cleanup, preventing duplicates
-  const inboxSubRef    = useRef<StompSubscription | null>(null);
-  const isSubscribed   = useRef(false);
-  const debounceRef    = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const authCleanupRef = useRef<(() => void) | null>(null);
+  const channelRef = useRef<any>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // ── Core: fetch unread count from API (never +1 — always source of truth) ──
+  // Core: fetch unread count from API
   const refreshUnread = useCallback(async (): Promise<void> => {
     if (!user?.id) { setTotalUnread(0); return; }
     try {
@@ -46,88 +39,55 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }, 0);
       setTotalUnread(total);
     } catch {
-      // Non-critical — badge keeps last known value
+      // Keep last known value
     }
   }, [user]);
 
-  // Debounced refresh: if 5 messages arrive at once, only ONE API call fires
+  // Debounced refresh
   const scheduleRefresh = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(refreshUnread, 500);
   }, [refreshUnread]);
 
   useEffect(() => {
-    // ── LOGOUT / NO USER ─────────────────────────────────────────────────
     if (!user?.id) {
-      // Security: disconnect immediately so no previous user's messages
-      // can bleed into the next session on the same browser tab
-      websocketService.disconnectPermanently();
-
-      // Clean up all refs
-      if (inboxSubRef.current) {
-        inboxSubRef.current.unsubscribe();
-        inboxSubRef.current = null;
+      if (channelRef.current) {
+        supabase.removeChannel(channelRef.current);
+        channelRef.current = null;
       }
       if (debounceRef.current) clearTimeout(debounceRef.current);
-      authCleanupRef.current?.();
-      authCleanupRef.current = null;
-      isSubscribed.current   = false;
-
-      // Avoid setState directly in effect body
-      const cleanup = () => setTotalUnread(0);
-      cleanup();
+      setTotalUnread(0);
       return;
     }
 
-    // ── LOGGED IN ─────────────────────────────────────────────────────────
-
-    // 1. Load initial badge count from REST
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // 1. Initial fetch
     refreshUnread();
 
-    // 2. Connect WS + subscribe to personal inbox queue
-    websocketService.connect(() => {
-      // React 18 Strict Mode fires effects twice: mount → cleanup → mount.
-      // The guard is HERE (inside the callback), not at the top of useEffect.
-      // This correctly handles: first call sets flag, cleanup resets it,
-      // second call subscribes fresh. No duplicate subscriptions.
-      if (isSubscribed.current) return;
+    // 2. Setup real-time listener for messages in any of our conversations
+    const channel = supabase
+      .channel(`inbox:${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+        },
+        () => {
+          // Trigger debounced refresh whenever a new message is inserted
+          scheduleRefresh();
+        }
+      )
+      .subscribe();
 
-      const sub = websocketService.subscribeToInbox(() => {
-        // Debounced re-fetch instead of prev + 1 (prevents state drift)
-        scheduleRefresh();
-      });
+    channelRef.current = channel;
 
-      inboxSubRef.current  = sub;
-      isSubscribed.current = true;
-    });
-
-    // 3. Wire JWT expiry → auto logout via DOM event
-    // (avoids circular import between websocketService ↔ AuthContext)
-    authCleanupRef.current = websocketService.onAuthFailure(() => {
-      window.dispatchEvent(new CustomEvent('ws:auth-failure'));
-    });
-
-    // ── CLEANUP ───────────────────────────────────────────────────────────
-    // Runs when user?.id changes (login/logout) and on React 18 Strict Mode unmount.
-    // Does NOT run on normal page navigation — that is intentional.
     return () => {
-      // Unsubscribe inbox sub so React 18's second mount gets a fresh one
-      if (inboxSubRef.current) {
-        inboxSubRef.current.unsubscribe();
-        inboxSubRef.current = null;
+      if (channelRef.current) {
+        supabase.removeChannel(channelRef.current);
+        channelRef.current = null;
       }
-      // Reset guard so the second Strict Mode mount re-subscribes correctly
-      isSubscribed.current = false;
-
-      // Clean up auth failure listener
-      authCleanupRef.current?.();
-      authCleanupRef.current = null;
-
       if (debounceRef.current) clearTimeout(debounceRef.current);
-
-      // DO NOT call disconnectPermanently() here — the connection is intentionally
-      // persistent across page navigations. Only disconnect on logout (user?.id = null).
     };
   }, [user?.id, refreshUnread, scheduleRefresh]);
 

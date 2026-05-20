@@ -11,26 +11,8 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Log the error to our backend observability endpoint
-    const logError = async () => {
-      try {
-        await fetch('/api/errors', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: error.message,
-            stack: error.stack,
-            digest: error.digest,
-            url: window.location.href,
-            timestamp: new Date().toISOString(),
-          }),
-        });
-      } catch (e) {
-        console.error('Failed to log error to backend:', e);
-      }
-    };
-
-    logError();
+    // We removed the legacy /api/errors endpoint.
+    // In a real prod setup, use Sentry or similar here.
     console.error('Frontend Error Boundary caught:', error);
   }, [error]);
 

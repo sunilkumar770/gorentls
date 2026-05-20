@@ -1,10 +1,9 @@
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { MobileTopBar } from "@/components/layout/MobileTopBar";
 
 /**
  * Layout for all protected routes (dashboard, bookings, profile, etc.).
- *
- * Wraps the entire protected tree in an ErrorBoundary so a crash in one
- * child route shows a branded recovery screen instead of a blank page.
+ * Wraps the entire protected tree in an ErrorBoundary.
  */
 export default function ProtectedLayout({
   children,
@@ -12,8 +11,13 @@ export default function ProtectedLayout({
   children: React.ReactNode;
 }) {
   return (
-    <ErrorBoundary>
-      {children}
-    </ErrorBoundary>
+    <div className="flex min-h-screen flex-col bg-background">
+      <MobileTopBar showBack />
+      <main className="flex-1">
+        <ErrorBoundary>
+          {children}
+        </ErrorBoundary>
+      </main>
+    </div>
   );
 }

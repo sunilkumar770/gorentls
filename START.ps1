@@ -2,15 +2,29 @@
 # Run from repo root: .\START.ps1
 # Requires: Java 21, Maven, Node 18+
 
+# Load GORENTALS/.env file first if it exists
+$envPath = Join-Path $PSScriptRoot "GORENTALS\.env"
+if (Test-Path $envPath) {
+    Get-Content $envPath | ForEach-Object {
+        $line = $_.Trim()
+        if ($line -and -not $line.StartsWith('#')) {
+            $parts = $line -split '=', 2
+            if ($parts.Length -eq 2) {
+                $key   = $parts[0].Trim()
+                $value = $parts[1].Trim()
+                # Remove quotes if present
+                $value = $value -replace "^['""]|['""]$" , ""
+                [System.Environment]::SetEnvironmentVariable($key, $value, 'Process')
+            }
+        }
+    }
+}
+
 if (-not $env:JWT_SECRET) {
-    Write-Host ''
-    Write-Host '  JWT_SECRET is not set!' -ForegroundColor Red
-    Write-Host '  Generate one with:' -ForegroundColor Yellow
-    Write-Host '    $bytes = New-Object byte[] 48' -ForegroundColor Yellow
-    Write-Host '    [System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)' -ForegroundColor Yellow
-    Write-Host '    $env:JWT_SECRET = [System.Convert]::ToBase64String($bytes)' -ForegroundColor Yellow
-    Write-Host '  Then re-run: .\START.ps1' -ForegroundColor Yellow
-    exit 1
+    # Generate a fallback long JWT_SECRET for local dev
+    $bytes = New-Object byte[] 48
+    [System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+    $env:JWT_SECRET = [System.Convert]::ToBase64String($bytes)
 }
 
 Write-Host 'Starting GoRentals...' -ForegroundColor Cyan

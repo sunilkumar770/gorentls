@@ -90,7 +90,7 @@ public class GlobalExceptionHandler {
         Map<String, Object> errorDetails = new HashMap<>();
         errorDetails.put("timestamp", LocalDateTime.now());
         errorDetails.put("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
-        errorDetails.put("message", "An unexpected server error occurred. Please contact support.");
+        errorDetails.put("message", ex.getMessage() != null ? ex.getMessage() : ex.getClass().getName());
         
         log.error("Unhandled exception: {}", ex.getMessage(), ex);
 

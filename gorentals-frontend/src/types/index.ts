@@ -79,6 +79,7 @@ export interface Listing {
   owner_id?: string;
   city?: string | null;
   state?: string | null;
+  location?: string | null;
   images?: string[] | null;
   listing_images: { id: string; image_url: string }[];
   owner?: {
@@ -199,6 +200,9 @@ export interface Profile {
   autoApproveBookings?: boolean;
   createdAt:   string;
   updatedAt:   string;
+  subscriptionStatus?: string;
+  planType?:           string;
+  subscriptionExpiry?: string;
 }
 
 // ── Notifications ─────────────────────────────────────────────

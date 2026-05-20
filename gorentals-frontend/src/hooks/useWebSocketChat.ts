@@ -1,7 +1,8 @@
 // src/hooks/useWebSocketChat.ts
 'use client'
+
 import { useEffect, useState, useCallback } from 'react'
-import websocketService, { type IncomingMessage } from '@/services/websocketService'
+import { supabase } from '@/lib/supabase'
 import type { ChatMessage } from '@/lib/messages'
 
 interface WebSocketChatOptions {
@@ -24,48 +25,79 @@ export function useWebSocketChat({
   const [status, setStatus] = useState<ConnectionStatus>('connecting')
 
   useEffect(() => {
-    // Initialize service with token
-    websocketService.setToken(token)
+    setStatus('connected')
 
-    const handleMessage = (msg: IncomingMessage) => {
-      // Map backend IncomingMessage to frontend ChatMessage
-      const chatMsg: ChatMessage = {
-        id: msg.id,
-        conversationId: msg.conversationId,
-        senderId: msg.senderId,
-        senderName: msg.senderName,
-        content: msg.messageText,
-        sentAt: msg.createdAt,
-        tempId: msg.tempId ?? undefined,
-      }
-      onMessage(chatMsg)
-    }
+    const channel = supabase
+      .channel(`chat-ws:${conversationId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        async (payload) => {
+          const newMsg = payload.new
+          if (newMsg.sender_id === userId) return // Ignore own message
 
-    const unsubConn = websocketService.onConnectionChange((connected) => {
-      setStatus(connected ? 'connected' : 'connecting')
-    })
+          const { data: senderData } = await supabase
+            .from('users')
+            .select('full_name')
+            .eq('id', newMsg.sender_id)
+            .single()
 
-    // Subscribe to specific conversation
-    websocketService.subscribeToConversation(conversationId, handleMessage)
+          const chatMsg: ChatMessage = {
+            id: String(newMsg.id),
+            conversationId: String(newMsg.conversation_id),
+            senderId: String(newMsg.sender_id),
+            senderName: senderData?.full_name || 'User',
+            content: newMsg.message_text || '',
+            sentAt: newMsg.created_at,
+            tempId: newMsg.temp_id || undefined,
+          }
+          onMessage(chatMsg)
+        }
+      )
+      .subscribe()
 
     return () => {
-      unsubConn()
-      websocketService.unsubscribeFromConversation(conversationId)
+      supabase.removeChannel(channel)
     }
-  }, [conversationId, token, onMessage])
+  }, [conversationId, userId, token, onMessage])
 
-  const sendMessage = useCallback((content: string, tempId?: string) => {
-    // Use passed tempId or generate a new one
+  const sendMessage = useCallback(async (content: string, tempId?: string) => {
     const actualTempId = tempId || `temp-${Date.now()}`
-    websocketService.sendMessage(conversationId, content, actualTempId)
-  }, [conversationId])
+    try {
+      const { error: msgErr } = await supabase
+        .from('messages')
+        .insert({
+          conversation_id: conversationId,
+          sender_id: userId,
+          message_text: content,
+          temp_id: actualTempId,
+          status: 'SENT'
+        })
+
+      if (msgErr) throw msgErr
+
+      const { error: convErr } = await supabase
+        .from('conversations')
+        .update({
+          last_message: content,
+          last_message_at: new Date().toISOString()
+        })
+        .eq('id', conversationId)
+
+      if (convErr) console.warn('[useWebSocketChat] Failed to update last_message:', convErr)
+    } catch (err) {
+      console.error('[useWebSocketChat] Failed to send message:', err)
+    }
+  }, [conversationId, userId])
 
   const sendTyping = useCallback((isTyping: boolean) => {
-    // Backend doesn't currently have a dedicated typing destination in ChatWebSocketController,
-    // but we can mock it or extend the backend later.
-    // For now, we'll follow the user's plan and provide the function.
     if (process.env.NODE_ENV === 'development') {
-      console.log(`[WS] Typing: ${isTyping} for ${conversationId}`)
+      console.log(`[useWebSocketChat] Typing: ${isTyping} for ${conversationId}`)
     }
   }, [conversationId])
 

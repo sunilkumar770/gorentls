@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/Card'
 import { Typography } from '@/components/ui/Typography'
 import { toast } from 'react-hot-toast'
 import { Sparkles, Shield, Clock, AlertCircle } from 'lucide-react'
+import { supabase } from '@/lib/supabase'
 
 interface AutoApproveToggleProps {
   initialEnabled: boolean
@@ -20,42 +21,31 @@ export function AutoApproveToggle({ initialEnabled }: AutoApproveToggleProps) {
     const nextState = !enabled
 
     try {
-      const token = document.cookie
-        .split('; ')
-        .find(row => row.startsWith('gorentals_token='))
-        ?.split('=')[1]
-
-      if (!token) {
+      const { data: { user }, error: userErr } = await supabase.auth.getUser()
+      if (userErr || !user) {
         toast.error('Session expired. Please log in again.')
         setLoading(false)
         return
       }
 
-      const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080'
-      const url = `${baseUrl}/api/users/settings`
-
-      const res = await fetch(url, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          autoApproveBookings: nextState
+      const { error: updateErr } = await supabase
+        .from('user_settings')
+        .upsert({
+          user_id: user.id,
+          auto_approve_bookings: nextState
         })
-      })
 
-      if (res.ok) {
-        setEnabled(nextState)
-        toast.success(
-          nextState
-            ? '⚡ Instant Booking Enabled! All incoming requests will be approved instantly.'
-            : '🔒 Manual Booking Enabled. You will review all requests manually.'
-        )
-      } else {
-        const errorData = await res.json().catch(() => ({}))
-        toast.error(errorData.message || 'Failed to update auto-approve preference')
+      if (updateErr) {
+        toast.error(updateErr.message || 'Failed to update auto-approve preference')
+        return
       }
+
+      setEnabled(nextState)
+      toast.success(
+        nextState
+          ? '⚡ Instant Booking Enabled! All incoming requests will be approved instantly.'
+          : '🔒 Manual Booking Enabled. You will review all requests manually.'
+      )
     } catch (err) {
       console.error('[AutoApproveToggle] error:', err)
       toast.error('Network connection issue')
