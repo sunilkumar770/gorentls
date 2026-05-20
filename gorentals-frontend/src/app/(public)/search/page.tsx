@@ -20,6 +20,8 @@ import { cn } from '@/lib/utils';
 import { getListings } from '@/services/listings';
 import { Listing } from '@/types';
 import Link from 'next/link';
+import { MobileSheet } from '@/components/layout/MobileSheet';
+import { PageContainer } from '@/components/layout/PageContainer';
 
 const CONDITION_VARIANTS: Record<string, any> = {
   'New':     'brand',
@@ -56,7 +58,7 @@ function ListingCard({ listing, listView }: { listing: Listing; listView: boolea
       >
         <div className={cn(
           'relative overflow-hidden shrink-0 bg-surface-raised',
-          listView ? 'w-full sm:w-52 h-48 sm:h-auto' : 'aspect-[4/3]'
+          listView ? 'w-full sm:w-52 h-48 sm:h-auto' : 'aspect-[4/3] md:aspect-square'
         )}>
           <Image 
             src={image} 
@@ -226,24 +228,24 @@ function SearchPageContent() {
     <div className="min-h-screen bg-surface-subtle pb-24">
 
       {/* ── Page Header ─────────────────────────────────────────── */}
-      <div className="bg-surface-base border-b border-border-subtle py-14 px-4">
+      <div className="bg-surface-base border-b border-border-subtle py-8 md:py-14 px-4 sticky top-14 md:relative md:top-0 z-30">
         <div className="max-w-7xl mx-auto">
-          <Typography variant="label" className="mb-3">browse listings</Typography>
-          <Typography variant="h1" className="mb-3">Find the perfect gear</Typography>
-          <Typography variant="body-lg" className="mb-8">Discover top-rated items for rent in minutes.</Typography>
+          <Typography variant="label" className="mb-2 hidden md:block">browse listings</Typography>
+          <Typography variant="h1" className="mb-2 hidden md:block">Find the perfect gear</Typography>
+          <Typography variant="body-lg" className="mb-6 hidden md:block">Discover top-rated items for rent in minutes.</Typography>
 
           {/* Search bar */}
-          <form onSubmit={handleSearch} className="max-w-3xl flex flex-col sm:flex-row gap-3">
+          <form onSubmit={handleSearch} className="max-w-3xl flex gap-2 md:gap-3">
             <div className="flex-1">
               <Input
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder="Search cameras, laptops, drones..."
                 leftIcon={<SearchIcon className="w-5 h-5" />}
-                className="bg-surface-subtle border-none shadow-sm"
+                className="bg-surface-subtle border-none shadow-sm h-11 md:h-12 text-base"
               />
             </div>
-            <Button type="submit" size="lg" className="sm:h-12 px-8">
+            <Button type="submit" size="lg" className="h-11 md:h-12 px-6 md:px-8 touch-target">
               Search
             </Button>
           </form>
@@ -298,12 +300,48 @@ function SearchPageContent() {
             <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
               <div className="flex items-center gap-2 flex-wrap">
                 {/* Mobile filter trigger */}
-                <button onClick={() => setFilterSheetOpen(true)}
-                  className="lg:hidden flex items-center gap-2 px-4 py-2 bg-surface-base border border-border-subtle rounded-xl text-sm font-semibold text-text-primary hover:bg-surface-raised transition-colors shadow-sm">
-                  <SlidersHorizontal className="w-4 h-4 text-brand-600" />
-                  Filters
-                  {activeFilterCount > 0 && <Badge variant="brand" size="sm" className="ml-1">{activeFilterCount}</Badge>}
-                </button>
+                <div className="lg:hidden">
+                  <MobileSheet
+                    trigger={
+                      <button className="flex items-center gap-2 px-4 py-2 bg-surface-base border border-border-subtle rounded-xl text-sm font-semibold text-text-primary hover:bg-surface-raised transition-colors shadow-sm touch-target">
+                        <SlidersHorizontal className="w-4 h-4 text-brand-600" />
+                        Filters
+                        {activeFilterCount > 0 && <Badge variant="brand" size="sm" className="ml-1">{activeFilterCount}</Badge>}
+                      </button>
+                    }
+                    title="Filters"
+                  >
+                    <div className="space-y-6 mb-8 mt-2">
+                      <div className="space-y-3">
+                        <Typography variant="label">Max price / day</Typography>
+                        <input type="range" min={0} max={10000} step={100} value={priceMax}
+                          onChange={e => setPriceMax(Number(e.target.value))} className="w-full accent-brand-600" />
+                        <div className="flex justify-between">
+                          <Typography variant="body-xs" className="font-semibold text-text-secondary">₹0</Typography>
+                          <Typography variant="body-xs" className="font-semibold text-text-secondary">₹{priceMax.toLocaleString()}</Typography>
+                        </div>
+                      </div>
+                      <div className="space-y-3">
+                        <Typography variant="label">Condition</Typography>
+                        <div className="grid grid-cols-2 gap-2">
+                          {CONDITIONS.map(c => (
+                            <button key={c} onClick={() => setCondition(condition===c ? '' : c)}
+                              className={cn(
+                                'py-2.5 px-4 rounded-xl text-sm font-semibold transition-all touch-target',
+                                condition===c ? 'bg-brand-600 text-white' : 'bg-surface-raised text-text-secondary hover:bg-surface-overlay'
+                              )}>
+                              {c}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex gap-3 sticky bottom-4 bg-background pt-4 pb-2">
+                      <Button onClick={clearFilters} variant="secondary" className="flex-1 h-12">Clear all</Button>
+                      <Button onClick={applyFilters} variant="primary" className="flex-1 h-12">Apply Filters</Button>
+                    </div>
+                  </MobileSheet>
+                </div>
                 
                 {/* Active chips */}
                 {submitted && (
@@ -392,49 +430,7 @@ function SearchPageContent() {
         </div>
       </div>
 
-      {/* Mobile filter sheet */}
-      {filterSheetOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden animate-in fade-in duration-normal">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setFilterSheetOpen(false)} />
-          <div className="absolute bottom-0 left-0 right-0 bg-surface-base rounded-t-3xl p-6 max-h-[85vh] overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between mb-6">
-              <Typography variant="h3">Filters</Typography>
-              <button onClick={() => setFilterSheetOpen(false)} className="p-2 rounded-xl hover:bg-surface-subtle">
-                <X className="w-5 h-5 text-text-tertiary" />
-              </button>
-            </div>
-            <div className="space-y-6 mb-8">
-              <div className="space-y-3">
-                <Typography variant="label">Max price / day</Typography>
-                <input type="range" min={0} max={10000} step={100} value={priceMax}
-                  onChange={e => setPriceMax(Number(e.target.value))} className="w-full accent-brand-600" />
-                <div className="flex justify-between">
-                  <Typography variant="body-xs" className="font-semibold text-text-secondary">₹0</Typography>
-                  <Typography variant="body-xs" className="font-semibold text-text-secondary">₹{priceMax.toLocaleString()}</Typography>
-                </div>
-              </div>
-              <div className="space-y-3">
-                <Typography variant="label">Condition</Typography>
-                <div className="grid grid-cols-2 gap-2">
-                  {CONDITIONS.map(c => (
-                    <button key={c} onClick={() => setCondition(condition===c ? '' : c)}
-                      className={cn(
-                        'py-2.5 px-4 rounded-xl text-sm font-semibold transition-all',
-                        condition===c ? 'bg-brand-600 text-white' : 'bg-surface-raised text-text-secondary hover:bg-surface-overlay'
-                      )}>
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <Button onClick={clearFilters} variant="secondary" className="flex-1">Clear all</Button>
-              <Button onClick={applyFilters} variant="primary" className="flex-1">Apply Filters</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Mobile filter sheet removed, using MobileSheet inline above */}
     </div>
   );
 }

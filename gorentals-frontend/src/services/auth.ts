@@ -1,8 +1,9 @@
-import api from '@/lib/axios';
+import { supabase } from '@/lib/supabase';
+const isSupabaseConfigured = true; // always Supabase
 import type { Profile, UserRole } from '@/types';
 import { safeStorage } from '@/lib/safeStorage';
 
-// Shape the backend actually returns
+// Shape the backend/Supabase actually returns
 export interface BackendAuthResponse {
   accessToken: string;
   refreshToken?: string;
@@ -14,25 +15,31 @@ export interface BackendAuthResponse {
 }
 
 /** 
- * Normalizes the backend auth response into a consistent frontend Profile shape.
- * Backend may return: role | userType, name | fullName, id | userId
+ * Normalizes the backend/Supabase auth response into a consistent frontend Profile shape.
  */
 export function buildProfile(data: Record<string, unknown>): Profile {
-  const rawType: string = (data.userType as string) ?? (data.role as string) ?? '';
+  const rawType: string = (data.user_type as string) ?? (data.userType as string) ?? (data.role as string) ?? '';
   const userType = rawType.replace(/^ROLE_/, '').toUpperCase();
+
+  const profileDetails = (data.user_profiles && Array.isArray(data.user_profiles) ? data.user_profiles[0] : data.user_profiles) || {};
 
   return {
     id:              (data.id as string)       ?? (data.userId as string)    ?? '',
-    fullName:        (data.fullName as string) ?? (data.name as string)      ?? '',
+    fullName:        (data.fullName as string) ?? (data.full_name as string) ?? (data.name as string) ?? '',
     email:           (data.email as string)    ?? '',
     phone:           (data.phone as string)    ?? (data.phoneNumber as string) ?? '',
     role:            userType as UserRole,
     userType:        userType as UserRole,
-    kycStatus:       (data.kycStatus as string) ?? 'PENDING',
-    isActive:        (data.isActive as boolean) ?? true,
-    isVerified:      (data.isVerified as boolean) ?? (data.verified as boolean) ?? false,
-    createdAt:       (data.createdAt as string) ?? new Date().toISOString(),
-    updatedAt:       (data.updatedAt as string) ?? new Date().toISOString(),
+    kycStatus:       (profileDetails.kyc_status as string) ?? (data.kycStatus as string) ?? (data.kyc_status as string) ?? 'PENDING',
+    isActive:        (data.is_active as boolean) ?? (data.isActive as boolean) ?? true,
+    isVerified:      (profileDetails.is_verified as boolean) ?? (data.isVerified as boolean) ?? (data.is_verified as boolean) ?? false,
+    profilePicture:  (profileDetails.profile_picture as string) ?? (data.profilePicture as string) ?? (data.profile_picture as string) ?? '',
+    address:         (profileDetails.address as string) ?? (data.address as string) ?? '',
+    city:            (profileDetails.city as string) ?? (data.city as string) ?? '',
+    state:           (profileDetails.state as string) ?? (data.state as string) ?? '',
+    pincode:         (profileDetails.pincode as string) ?? (data.pincode as string) ?? '',
+    createdAt:       (data.created_at as string) ?? (data.createdAt as string) ?? new Date().toISOString(),
+    updatedAt:       (data.updated_at as string) ?? (data.updatedAt as string) ?? new Date().toISOString(),
   } as Profile;
 }
 
@@ -41,11 +48,8 @@ const TOKEN_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 
 /**
  * Write the JWT to BOTH safeStorage and a cookie so that:
- *  - Client-side Axios interceptor can read from safeStorage
- *  - Next.js middleware (middleware.ts) can read from the cookie
- *
- * The Secure flag is applied in production to prevent cookie
- * transmission over HTTP (required for HTTPS deployments).
+ *  - Client-side can read from safeStorage
+ *  - Next.js middleware / server routes can read from the cookie
  */
 export function setToken(token: string): void {
   safeStorage.setItem('gorentals_token', token);
@@ -56,7 +60,6 @@ export function setToken(token: string): void {
 
 /**
  * Remove the JWT from all storage locations.
- * Call this on logout, 401, or session expiry.
  */
 export function clearToken(): void {
   safeStorage.removeItem('gorentals_token');
@@ -64,95 +67,215 @@ export function clearToken(): void {
   document.cookie = 'gorentals_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC; SameSite=Lax';
 }
 
-
 export async function signIn(
   email: string,
   password: string
 ): Promise<{ data?: BackendAuthResponse; error?: string }> {
+  // ── Supabase flow ──
   try {
-    const response = await api.post<BackendAuthResponse>('/auth/login', { email, password });
-    const token = response.data.accessToken;
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    if (authError) throw authError;
+    if (!authData.user) throw new Error('No user found');
+
+    // Fetch user details from public.users table
+    const { data: userData, error: userError } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', authData.user.id)
+      .single();
+    if (userError) throw userError;
+
+    const token = authData.session?.access_token || '';
     if (token) setToken(token);
-    return { data: response.data };
+
+    const response: BackendAuthResponse = {
+      accessToken: token,
+      refreshToken: authData.session?.refresh_token || undefined,
+      userType: userData.user_type || 'RENTER',
+      email: userData.email,
+      fullName: userData.full_name || '',
+      userId: userData.id,
+    };
+    return { data: response };
   } catch (error: unknown) {
-    const err = error as { response?: { data?: { message?: string; error?: string }; statusText?: string; status?: number }; message?: string };
-    const msg =
-      err.response?.data?.message ??
-      err.response?.data?.error   ??
-      err.response?.statusText    ??
-      err.message                 ??
-      'Login failed. Please try again.';
-    console.error('[signIn] HTTP', err.response?.status, msg);
+    const err = error as { message?: string };
+    const msg = err.message || 'Login failed. Please try again.';
+    console.error('[signIn] Supabase', msg);
     return { error: msg };
   }
 }
 
-/** 
- * Legacy alias for signIn to match user provided snippet 
- */
+/** Legacy alias for signIn */
 export const loginUser = signIn;
 
 /**
- * Admin login specifically for the /auth/admin-login endpoint.
+ * Admin login specifically verifying role is ADMIN or SUPER_ADMIN.
  */
 export async function adminSignIn(
   email: string,
   password: string
 ): Promise<{ data?: BackendAuthResponse; error?: string }> {
+  // ── Supabase admin login ──
   try {
-    const response = await api.post<BackendAuthResponse>('/auth/admin-login', { email, password });
-    const token = response.data.accessToken;
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    if (authError) throw authError;
+    if (!authData.user) throw new Error('No user found');
+
+    const { data: userData, error: userError } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', authData.user.id)
+      .single();
+    if (userError) throw userError;
+
+    if (userData.user_type !== 'ADMIN' && userData.user_type !== 'SUPER_ADMIN') {
+      await supabase.auth.signOut();
+      throw new Error('Access denied. Admin role required.');
+    }
+
+    const token = authData.session?.access_token || '';
     if (token) setToken(token);
-    return { data: response.data };
-  } catch (error: unknown) {
-    const err = error as { response?: { data?: { message?: string; error?: string }; statusText?: string; status?: number }; message?: string };
-    const msg =
-      err.response?.data?.message ??
-      err.response?.data?.error   ??
-      err.response?.statusText    ??
-      err.message                 ??
-      'Admin login failed.';
-    console.error('[adminSignIn] HTTP', err.response?.status, msg);
-    return {
-      error: msg,
+
+    const response: BackendAuthResponse = {
+      accessToken: token,
+      refreshToken: authData.session?.refresh_token || undefined,
+      userType: userData.user_type,
+      email: userData.email,
+      fullName: userData.full_name || '',
+      userId: userData.id,
     };
+    return { data: response };
+  } catch (error: unknown) {
+    const err = error as { message?: string };
+    const msg = err.message || 'Admin login failed.';
+    console.error('[adminSignIn] Supabase', msg);
+    return { error: msg };
   }
 }
 
-/** 
- * Legacy alias for adminSignIn to match user provided snippet 
- */
+/** Legacy alias for adminSignIn */
 export const loginAdmin = adminSignIn;
 
 export const authService = {
   login: async (data: Record<string, unknown>): Promise<BackendAuthResponse> => {
-    const response = await api.post<BackendAuthResponse>('/auth/login', data);
-    const token = response.data.accessToken;
-    if (token) setToken(token);
-    return response.data;
+    const res = await signIn(data.email as string, data.password as string);
+    if (res.error) throw new Error(res.error);
+    return res.data!;
   },
 
   register: async (data: Record<string, unknown>): Promise<BackendAuthResponse> => {
-    const response = await api.post<BackendAuthResponse>('/auth/register', data);
-    const token = response.data.accessToken;
-    if (token) setToken(token);
-    return response.data;
+    const res = await signUp(
+      data.email as string,
+      data.password as string,
+      data.fullName as string,
+      data.phone as string,
+      (data.userType || 'RENTER') as 'RENTER' | 'OWNER'
+    );
+    if (res.error) throw new Error(res.error);
+    return res.data!;
   },
 
   getProfile: async (): Promise<Profile> => {
-    const response = await api.get('/users/me');
-    return buildProfile(response.data);
+    // ── Supabase get profile ──
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error('Not authenticated');
+
+    const { data, error } = await supabase
+      .from('users')
+      .select('*, user_profiles(*)')
+      .eq('id', user.id)
+      .single();
+    if (error) throw error;
+
+    return buildProfile(data);
   },
 
   updateProfile: async (data: Record<string, unknown>): Promise<Profile> => {
-    const response = await api.patch('/users/profile', data);
-    return buildProfile(response.data);
+    // ── Supabase update profile ──
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error('Not authenticated');
+
+    const userFields: Record<string, unknown> = {};
+    const profileFields: Record<string, unknown> = {};
+
+    if ('fullName' in data || 'full_name' in data) {
+      userFields.full_name = data.fullName || data.full_name;
+    }
+    if ('phone' in data) {
+      userFields.phone = data.phone;
+    }
+
+    if ('profilePicture' in data || 'profile_picture' in data) {
+      profileFields.profile_picture = data.profilePicture || data.profile_picture;
+    }
+    if ('address' in data) profileFields.address = data.address;
+    if ('city' in data) profileFields.city = data.city;
+    if ('state' in data) profileFields.state = data.state;
+    if ('pincode' in data) profileFields.pincode = data.pincode;
+
+    if (Object.keys(userFields).length > 0) {
+      const { error: uErr } = await supabase
+        .from('users')
+        .update(userFields)
+        .eq('id', user.id);
+      if (uErr) throw uErr;
+    }
+
+    if (Object.keys(profileFields).length > 0) {
+      const { error: pErr } = await supabase
+        .from('user_profiles')
+        .update(profileFields)
+        .eq('user_id', user.id);
+      if (pErr) throw pErr;
+    }
+
+    return authService.getProfile();
   },
 
-  logout: () => {
+  logout: async () => {
+    if (isSupabaseConfigured) {
+      await supabase.auth.signOut();
+    }
     clearToken();
   }
 };
+
+/**
+ * Initiates Google OAuth sign-in via Supabase.
+ * Supabase will redirect the user to Google, then back to /auth/callback.
+ */
+export async function signInWithGoogle(): Promise<{ error?: string }> {
+  try {
+    const origin =
+      typeof window !== 'undefined'
+        ? window.location.origin
+        : process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${origin}/auth/callback`,
+        queryParams: {
+          access_type: 'offline',
+          prompt: 'consent',
+        },
+      },
+    });
+
+    if (error) throw error;
+    return {};
+  } catch (error: unknown) {
+    const err = error as { message?: string };
+    console.error('[signInWithGoogle] Error:', err.message);
+    return { error: err.message || 'Google sign-in failed' };
+  }
+}
 
 export async function signUp(
   email: string,
@@ -161,20 +284,47 @@ export async function signUp(
   phone: string,
   userType: 'RENTER' | 'OWNER' = 'RENTER'
 ): Promise<{ data?: BackendAuthResponse; error?: string }> {
+  // ── Supabase register ──
   try {
-    const response = await api.post<BackendAuthResponse>('/auth/register', {
+    const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
-      fullName,
-      phone,
-      userType,
+      options: {
+        data: {
+          fullName,
+          phone,
+          user_type: userType,
+        },
+      },
     });
-    // FIX: store token on registration — same as signIn()
-    const token = response.data.accessToken;
+    if (authError) throw authError;
+    if (!authData.user) throw new Error('Sign up failed');
+
+    if (!authData.session) {
+      throw new Error('Account created successfully! Please check your email to verify your account before logging in.');
+    }
+
+    // Since we have a session, the user is authenticated. 
+    // We don't strictly need to wait for the trigger to query users table,
+    // we can construct the profile using the known data to avoid race conditions.
+    const token = authData.session.access_token;
     if (token) setToken(token);
-    return { data: response.data };
+
+    const response: BackendAuthResponse = {
+      accessToken: token,
+      refreshToken: authData.session.refresh_token,
+      userType: userType,
+      email: email,
+      fullName: fullName,
+      userId: authData.user.id,
+    };
+    return { data: response };
+
+
   } catch (error: unknown) {
-    const err = error as { response?: { data?: { message?: string } }; message?: string };
-    return { error: err.response?.data?.message || err.message || 'Failed to create account' };
+    const err = error as { message?: string };
+    const msg = err.message || 'Failed to create account';
+    console.error('[signUp] Supabase', msg);
+    return { error: msg };
   }
 }

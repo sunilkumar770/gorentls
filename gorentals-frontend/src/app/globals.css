@@ -58,6 +58,17 @@
   --color-status-neutral-text:   var(--status-neutral-text);
   --color-status-neutral-border: var(--status-neutral-border);
 
+  /* Phase 3 specific additions */
+  --color-status-muted-bg:     var(--status-muted-bg);
+  --color-status-muted-text:   var(--status-muted-text);
+  --color-status-danger-bg:    var(--status-danger-bg);
+  --color-status-danger-text:  var(--status-danger-text);
+  --color-status-warn-bg:      var(--status-warn-bg);
+  --color-status-warn-text:    var(--status-warn-text);
+  --color-brand-subtle:        var(--brand-subtle);
+  --color-brand-primary:       var(--brand-primary);
+  --color-brand-hover:         var(--brand-hover);
+
   /* Radii */
   --radius-sm:   var(--radius-sm);
   --radius-md:   var(--radius-md);
@@ -75,6 +86,9 @@
   --transition-duration-fast:   var(--duration-fast);
   --transition-duration-normal: var(--duration-normal);
   --transition-duration-slow:   var(--duration-slow);
+
+  /* Breakpoints */
+  --breakpoint-xs: 380px;
 }
 
 @layer base {
@@ -94,6 +108,50 @@
   ::selection {
     background: rgba(79, 70, 229, 0.15);
     color: var(--color-brand-600);
+  }
+
+  /* Prevent horizontal overflow */
+  html, body {
+    overflow-x: clip;
+  }
+
+  /* iOS safe area support */
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Mobile sticky action bar spacing */
+  .sticky-cta {
+    position: sticky;
+    bottom: env(safe-area-inset-bottom);
+    z-index: 30;
+  }
+
+  /* Content max width for readability */
+  .content-narrow {
+    max-width: 42rem;
+  }
+
+  /* Prevent iOS tap highlight color */
+  a, button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Smooth scrolling */
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* Reduce motion for accessibility */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
@@ -155,7 +213,7 @@
     left: 0;
     right: 0;
     height: 2px;
-    background: var(--color-brand-600);
+    background: var(--brand-primary);
     border-radius: 999px;
     transform: scaleX(1);
   }

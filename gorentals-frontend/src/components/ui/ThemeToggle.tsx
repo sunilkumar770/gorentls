@@ -6,25 +6,25 @@ import { Sun, Moon, Monitor } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export function ThemeToggle() {
-  const { theme, setTheme, resolvedTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
 
   // Avoid hydration mismatch
   useEffect(() => setMounted(true), [])
 
   if (!mounted) return (
-    <div className="w-20 h-9 rounded-full bg-slate-100 dark:bg-slate-800 animate-pulse" />
+    <div className="w-[108px] h-9 rounded-full bg-surface-subtle animate-pulse" />
   )
 
   return (
-    <div className="flex items-center p-1 bg-slate-100/50 dark:bg-slate-800/50 backdrop-blur-md rounded-full border border-slate-200 dark:border-slate-700 w-fit">
+    <div className="flex items-center p-1 bg-surface-subtle/60 backdrop-blur-md rounded-full border border-border-subtle w-fit">
       <button
         onClick={() => setTheme('light')}
         className={cn(
           "relative p-1.5 rounded-full transition-all duration-300 group",
           theme === 'light' 
-            ? "bg-white text-amber-500 shadow-sm" 
-            : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-300"
+            ? "bg-surface-base text-amber-500 shadow-sm border border-border-subtle/50" 
+            : "text-text-muted hover:text-text-primary"
         )}
         aria-label="Light mode"
       >
@@ -37,10 +37,10 @@ export function ThemeToggle() {
       <button
         onClick={() => setTheme('system')}
         className={cn(
-          "relative p-1.5 rounded-full transition-all duration-300 group",
+          "relative p-1.5 rounded-full transition-all duration-300 group mx-0.5",
           theme === 'system' 
-            ? "bg-white dark:bg-slate-700 text-indigo-500 shadow-sm" 
-            : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-300"
+            ? "bg-surface-base text-brand-primary shadow-sm border border-border-subtle/50" 
+            : "text-text-muted hover:text-text-primary"
         )}
         aria-label="System mode"
       >
@@ -52,14 +52,14 @@ export function ThemeToggle() {
         className={cn(
           "relative p-1.5 rounded-full transition-all duration-300 group",
           theme === 'dark' 
-            ? "bg-slate-900 text-indigo-400 shadow-sm" 
-            : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-300"
+            ? "bg-surface-base text-brand-primary shadow-sm border border-border-subtle/50" 
+            : "text-text-muted hover:text-text-primary"
         )}
         aria-label="Dark mode"
       >
         <Moon size={16} className={cn("relative z-10", theme === 'dark' ? "scale-110" : "scale-100")} />
         {theme === 'dark' && (
-          <div className="absolute inset-0 bg-indigo-500/20 blur-md rounded-full -z-0" />
+          <div className="absolute inset-0 bg-brand-primary/10 blur-md rounded-full -z-0" />
         )}
       </button>
     </div>

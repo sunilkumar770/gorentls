@@ -131,7 +131,15 @@ public class ListingService {
         listing.setCategory(request.getCategory());
         listing.setType(request.getType());
         listing.setPricePerDay(request.getPricePerDay());
-        listing.setSecurityDeposit(request.getSecurityDeposit());
+        if (request.getSecurityDeposit() != null && request.getPricePerDay() != null) {
+            if (request.getSecurityDeposit().compareTo(request.getPricePerDay()) >= 0) {
+                throw BusinessException.badRequest(
+                    "Security deposit must be less than the daily rental price",
+                    "INVALID_SECURITY_DEPOSIT"
+                );
+            }
+        }
+        listing.setSecurityDeposit(BigDecimal.ZERO); // Frozen for now
         listing.setLocation(request.getLocation());
         listing.setCity(request.getCity());
         listing.setState(request.getState());
@@ -188,12 +196,22 @@ public class ListingService {
         listing.setCategory(request.getCategory());
         listing.setType(request.getType());
         listing.setPricePerDay(request.getPricePerDay());
-        listing.setSecurityDeposit(request.getSecurityDeposit());
+        if (request.getSecurityDeposit() != null && request.getPricePerDay() != null) {
+            if (request.getSecurityDeposit().compareTo(request.getPricePerDay()) >= 0) {
+                throw BusinessException.badRequest(
+                    "Security deposit must be less than the daily rental price",
+                    "INVALID_SECURITY_DEPOSIT"
+                );
+            }
+        }
+        listing.setSecurityDeposit(BigDecimal.ZERO); // Frozen for now
         listing.setLocation(request.getLocation());
         listing.setCity(request.getCity());
         listing.setState(request.getState());
         listing.setSpecifications(request.getSpecifications());
-        listing.setImages(request.getImages());
+        if (request.getImages() != null) {
+            listing.setImages(request.getImages());
+        }
         if (request.getIsAvailable() != null) listing.setIsAvailable(request.getIsAvailable());
         
         if (request.getIsPublished() != null) {

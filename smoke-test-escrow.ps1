@@ -84,7 +84,7 @@ $listing = @{
     category = "ELECTRONICS"
     type = "RENTAL"
     pricePerDay = 500
-    securityDeposit = 5000
+    securityDeposit = 0
     location = "Hyderabad"
     city = "Hyderabad"
 } | ConvertTo-Json

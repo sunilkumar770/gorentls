@@ -2,7 +2,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import api from '@/lib/axios';
+import { supabase } from '@/lib/supabase';
 import { Loader2 } from 'lucide-react';
 
 interface WeeklyStat { week: string; earnings: number; bookings: number; }
@@ -22,22 +22,55 @@ export function EarningsChart({ data: initialData }: EarningsChartProps) {
       return;
     }
 
-    api.get<WeeklyStat[]>('/bookings/owner/stats?period=8weeks')
-      .then(res => setData(res.data))
-      .catch(() => {
-        // Graceful fallback to mock data if endpoint not ready
+    async function fetchStats() {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        // Fetch last 8 weeks of completed bookings as owner
+        const eightWeeksAgo = new Date();
+        eightWeeksAgo.setDate(eightWeeksAgo.getDate() - 56);
+        const { data: bookings } = await supabase
+          .from('bookings')
+          .select(`
+            rental_amount,
+            created_at,
+            listings!inner (owner_id)
+          `)
+          .eq('listings.owner_id', user.id)
+          .gte('created_at', eightWeeksAgo.toISOString())
+          .in('status', ['COMPLETED', 'IN_USE', 'CONFIRMED']);
+
+        if (!bookings || bookings.length === 0) {
+          setData([
+            { week: 'Wk 1', earnings: 0, bookings: 0 },
+            { week: 'Wk 2', earnings: 0, bookings: 0 },
+          ]);
+          return;
+        }
+
+        // Group by week
+        const weekMap: Record<string, { earnings: number; bookings: number }> = {};
+        bookings.forEach((b: any) => {
+          const date = new Date(b.created_at);
+          const weekStart = new Date(date);
+          weekStart.setDate(date.getDate() - date.getDay());
+          const key = `Wk ${weekStart.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}`;
+          if (!weekMap[key]) weekMap[key] = { earnings: 0, bookings: 0 };
+          weekMap[key].earnings += Number(b.rental_amount) || 0;
+          weekMap[key].bookings += 1;
+        });
+        setData(Object.entries(weekMap).map(([week, stats]) => ({ week, ...stats })));
+      } catch (err) {
+        console.warn('[EarningsChart] fetch failed, using fallback data:', err);
         setData([
           { week: 'Wk 1', earnings: 0, bookings: 0 },
           { week: 'Wk 2', earnings: 0, bookings: 0 },
-          { week: 'Wk 3', earnings: 1200, bookings: 1 },
-          { week: 'Wk 4', earnings: 4500, bookings: 3 },
-          { week: 'Wk 5', earnings: 3200, bookings: 2 },
-          { week: 'Wk 6', earnings: 7800, bookings: 5 },
-          { week: 'Wk 7', earnings: 9500, bookings: 6 },
-          { week: 'Wk 8', earnings: 11000, bookings: 7 },
         ]);
-      })
-      .finally(() => setLoading(false));
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchStats();
   }, [initialData]);
 
   if (loading) return <div className="flex justify-center py-12"><Loader2 className="animate-spin text-indigo-500 w-6 h-6"/></div>;

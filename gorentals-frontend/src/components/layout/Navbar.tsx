@@ -2,16 +2,14 @@
 import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
 import { useChat } from '@/context/ChatContext'
-import { useNotifications } from '@/hooks/useNotifications'
 import { useRouter, usePathname } from 'next/navigation'
 import { useState, useRef, useEffect } from 'react'
-import { Menu, X, Bell } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 
 export function Navbar() {
   const { user, logout, isLoading } = useAuth()
   const { totalUnread: chatUnread } = useChat()
-  const { unreadCount: notifUnread } = useNotifications(user?.id)
   const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -78,16 +76,6 @@ export function Navbar() {
               <>
                 {user ? (
                   <div className="flex items-center gap-2 sm:gap-4">
-                    {/* Notifications Link */}
-                    <Link href="/dashboard/notifications" className="relative p-2 text-text-secondary hover:text-brand-500 transition-colors">
-                      <Bell size={20} />
-                      {notifUnread > 0 && (
-                        <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-status-error-text text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-surface-base">
-                          {notifUnread > 9 ? '9+' : notifUnread}
-                        </span>
-                      )}
-                    </Link>
-
                     {/* Inbox Link */}
                     <Link href="/dashboard/messages" className="relative p-2 text-text-secondary hover:text-brand-500 transition-colors">
                       <span className="text-xl">💬</span>
@@ -115,7 +103,14 @@ export function Navbar() {
                       {menuOpen && (
                         <div className="absolute right-0 mt-2 w-56 bg-surface-base rounded-2xl shadow-xl border border-border-subtle py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                           <div className="px-4 py-3 border-b border-border-subtle mb-1">
-                            <p className="text-sm font-bold text-text-primary truncate">{user.fullName}</p>
+                            <p className="text-sm font-bold text-text-primary truncate flex items-center">
+                              {user.fullName}
+                              {user.subscriptionStatus === 'ACTIVE' && (
+                                <span className="ml-2 inline-flex items-center rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-inset ring-amber-600/20">
+                                  {user.planType === 'RENTER_PREMIUM' ? 'PREMIUM' : 'PRO'}
+                                </span>
+                              )}
+                            </p>
                             <p className="text-xs text-text-muted truncate capitalize">{(user.role || 'RENTER').toLowerCase()}</p>
                           </div>
                           

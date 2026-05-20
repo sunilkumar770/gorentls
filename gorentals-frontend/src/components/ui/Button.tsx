@@ -27,10 +27,10 @@ const VARIANT_STYLES: Record<ButtonVariant, string> = {
 }
 
 const SIZE_STYLES: Record<ButtonSize, string> = {
-  sm:   'h-8  px-3   text-xs  gap-1.5 rounded-md',
-  md:   'h-10 px-4   text-sm  gap-2   rounded-lg',
-  lg:   'h-12 px-5   text-sm  gap-2.5 rounded-lg',
-  icon: 'h-10 w-10  p-0      rounded-lg',
+  sm:   'h-9 px-3 md:h-8 text-xs gap-1.5 rounded-md',
+  md:   'h-11 px-4 md:h-10 text-sm gap-2 rounded-lg',
+  lg:   'h-12 px-6 md:h-11 text-sm gap-2.5 rounded-lg',
+  icon: 'h-11 w-11 md:h-10 md:w-10 p-0 rounded-lg',
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(

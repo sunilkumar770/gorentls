@@ -19,7 +19,7 @@ export function MessageBubble({ message, isOwn, isOptimistic, showAvatar, sender
       {/* Other user avatar */}
       {!isOwn && (
         <div className={cn(
-          'w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center text-brand-600 font-bold text-xs shrink-0',
+          'w-7 h-7 rounded-full bg-brand-selected flex items-center justify-center text-brand-primary font-bold text-xs shrink-0',
           !showAvatar && 'invisible'
         )}>
           {senderInitial}
@@ -30,7 +30,7 @@ export function MessageBubble({ message, isOwn, isOptimistic, showAvatar, sender
       <div className={cn(
         'max-w-[72%] px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed',
         isOwn
-          ? 'bg-brand-600 text-text-inverse rounded-br-sm'
+          ? 'bg-brand-primary text-text-inverse rounded-br-sm'
           : 'bg-surface-raised text-text-primary rounded-bl-sm border border-border-subtle'
       )}>
         <p>{message.content}</p>

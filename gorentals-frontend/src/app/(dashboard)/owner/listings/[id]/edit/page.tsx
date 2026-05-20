@@ -108,6 +108,7 @@ export default function EditListingPage() {
         is_available: form.isAvailable,
         city: form.city,
         state: form.state,
+        listing_images: listing?.listing_images || [],
       } as Partial<Listing>);
       setSaveSuccess(true);
       toast.success('Listing updated successfully!');
@@ -242,17 +243,21 @@ export default function EditListingPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground/80">
+              <label className="text-sm font-semibold text-foreground/80 opacity-50">
                 Security deposit (₹)
               </label>
               <Input
                 type="number"
                 name="securityDeposit"
-                value={form.securityDeposit}
-                onChange={handleChange}
+                value={0}
+                disabled
                 min={0}
-                placeholder="2000"
+                placeholder="0"
+                className="bg-muted text-muted-foreground cursor-not-allowed"
               />
+              <p className="text-xs text-amber-600 dark:text-amber-400 font-medium mt-1">
+                ⚠️ Security deposits are temporarily frozen to ₹0.
+              </p>
             </div>
           </div>
 

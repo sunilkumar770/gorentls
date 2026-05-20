@@ -11,25 +11,118 @@ import { Avatar } from '@/components/ui/Avatar'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { MessagePreview } from '../components/MessagePreview'
 
+import { createClient } from '@supabase/supabase-js'
+
 async function getRenterData(userId: string, token: string) {
-  const base = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080'
-  const headers = { Authorization: `Bearer ${token}` }
-  try {
-    const [bookingsRes, messagesRes] = await Promise.all([
-      fetch(`${base}/api/bookings/my-bookings`, { headers, cache: 'no-store' }),
-      fetch(`${base}/api/conversations?userId=${userId}&limit=3`, { headers, cache: 'no-store' }),
-    ])
-    
-    let bookings = []
-    if (bookingsRes.ok) {
-      const data = await bookingsRes.json()
-      // Backend returns a Page object: { content: [...] }
-      bookings = data.content || data || []
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return { bookings: [], messages: [] }
+  }
+
+  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+    global: {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
     }
+  })
+
+  try {
+    const [bookingsRes, conversationsRes] = await Promise.all([
+      supabase
+        .from('bookings')
+        .select(`
+          *,
+          listings (
+            id, title, city, state, price_per_day, security_deposit, images, type,
+            users (id, full_name, email, phone)
+          ),
+          renter:users!bookings_renter_id_fkey (id, full_name, email, phone)
+        `)
+        .eq('renter_id', userId)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('conversations')
+        .select(`
+          *,
+          listings (title, images),
+          renter:users!conversations_renter_id_fkey (id, full_name, email),
+          owner:users!conversations_owner_id_fkey (id, full_name, email)
+        `)
+        .or(`renter_id.eq.${userId},owner_id.eq.${userId}`)
+    ])
+
+    const bookings = (bookingsRes.data || []).map((data: any) => {
+      const listingData = data.listings;
+      const renterData = data.renter;
+      const ownerData = listingData?.users;
+      const listingImages = Array.isArray(listingData?.images) ? listingData.images : [];
+
+      return {
+        id: String(data.id),
+        listing: {
+          id: String(listingData?.id || ''),
+          title: listingData?.title || '',
+          city: listingData?.city || '',
+          state: listingData?.state || '',
+          pricePerDay: Number(listingData?.price_per_day) || 0,
+          securityDeposit: Number(listingData?.security_deposit) || 0,
+          images: listingImages,
+        },
+        renter: {
+          id: String(renterData?.id || ''),
+          fullName: renterData?.full_name || '',
+          email: renterData?.email || '',
+          phone: renterData?.phone || '',
+        },
+        owner: {
+          id: String(ownerData?.id || ''),
+          fullName: ownerData?.full_name || '',
+          email: ownerData?.email || '',
+          phone: ownerData?.phone || '',
+        },
+        startDate: data.start_date,
+        endDate: data.end_date,
+        totalDays: Number(data.total_days),
+        rentalAmount: Number(data.rental_amount),
+        securityDeposit: Number(data.security_deposit),
+        totalAmount: Number(data.total_amount),
+        status: data.status,
+        paymentStatus: data.payment_status,
+      }
+    })
+
+    const messages = (conversationsRes.data || []).map((data: any) => {
+      const listingData = data.listings;
+      const ownerData = data.owner;
+      const renterData = data.renter;
+
+      const isRenter = String(data.renter_id) === userId;
+      const unreadCount = isRenter 
+        ? Number(data.renter_unread || 0)
+        : Number(data.owner_unread || 0);
+
+      return {
+        id: String(data.id),
+        listingId: String(data.listing_id),
+        listingTitle: listingData?.title || 'Unknown Listing',
+        ownerId: String(data.owner_id),
+        ownerName: ownerData?.full_name || 'Owner',
+        renterId: String(data.renter_id),
+        renterName: renterData?.full_name || 'Renter',
+        lastMessage: data.last_message,
+        lastMessageAt: data.last_message_at,
+        unreadCount,
+      }
+    }).sort((a, b) =>
+      new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime()
+    )
 
     return {
       bookings,
-      messages: messagesRes.ok ? await messagesRes.json() : [],
+      messages: messages.slice(0, 3),
     }
   } catch (err) {
     console.error('[getRenterData] Error:', err)
@@ -65,7 +158,7 @@ export default async function RenterDashboardPage() {
               Hey {user.fullName.split(' ')[0]},
             </Typography>
             <Typography variant="body-sm" className="font-medium text-text-secondary">
-              You're logged in as a <span className="text-brand-600 capitalize">{user.role.toLowerCase()}</span>
+              You're logged in as a <span className="text-brand-primary capitalize">{user.role.toLowerCase()}</span>
             </Typography>
           </div>
         </div>
@@ -106,7 +199,7 @@ export default async function RenterDashboardPage() {
             <Typography variant="h4">Rentals</Typography>
             <Link
               href="/dashboard/bookings"
-              className="text-sm text-brand-600 hover:underline font-semibold"
+              className="text-sm text-brand-primary hover:underline font-semibold"
             >
               See all
             </Link>
@@ -133,7 +226,7 @@ export default async function RenterDashboardPage() {
             <Typography variant="h4">Messages</Typography>
             <Link
               href="/dashboard/messages"
-              className="text-sm text-brand-600 hover:underline font-semibold"
+              className="text-sm text-brand-primary hover:underline font-semibold"
             >
               Inbox
             </Link>
@@ -154,16 +247,37 @@ export default async function RenterDashboardPage() {
         </section>
       </div>
 
+      {/* Premium Upgrade CTA */}
+      {user.subscriptionStatus !== 'ACTIVE' && (
+        <Card variant="default" className="bg-[#9d4300] p-8 text-white flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden relative border-none rounded-3xl shadow-[0px_12px_32px_rgba(157,67,0,0.12)]">
+          <div className="relative z-10 text-center md:text-left">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-bold uppercase tracking-wider mb-2">
+              👑 Upgrade Available
+            </div>
+            <Typography variant="h3" className="text-white font-manrope font-extrabold">Upgrade to Premium</Typography>
+            <Typography variant="body-sm" className="text-white/80 mt-1 max-w-sm font-inter">
+              Unlock Zero Security Deposits, 2x Trust Score multiplier, and reduced platform commission rates.
+            </Typography>
+          </div>
+          <Button asChild variant="secondary" size="lg" className="relative z-10 bg-white text-[#9d4300] hover:bg-white/90 border-none rounded-xl font-bold">
+            <Link href="/subscribe">View Plans</Link>
+          </Button>
+          {/* Abstract decoration */}
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl" />
+          <div className="absolute bottom-0 left-0 w-32 h-32 bg-orange-400/20 rounded-full -ml-10 -mb-10 blur-2xl" />
+        </Card>
+      )}
+
       {/* Owner CTA */}
       {user.role === 'RENTER' && (
-        <Card variant="default" className="bg-brand-600 p-8 text-white flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden relative border-none">
+        <Card variant="default" className="bg-brand-primary p-8 text-white flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden relative border-none">
           <div className="relative z-10 text-center md:text-left">
             <Typography variant="h3" className="text-white">List your own gear</Typography>
-            <Typography variant="body-sm" className="text-brand-50 mt-2 max-w-sm">
+            <Typography variant="body-sm" className="text-brand-selected mt-2 max-w-sm">
               Join thousands of owners earning passive income from their cameras, tools, and equipment.
             </Typography>
           </div>
-          <Button asChild variant="secondary" size="lg" className="relative z-10 bg-white text-brand-600 hover:bg-brand-50 border-none">
+          <Button asChild variant="secondary" size="lg" className="relative z-10 bg-white text-brand-primary hover:bg-brand-selected border-none">
             <Link href="/signup?role=OWNER">Become an Owner</Link>
           </Button>
           {/* Abstract decoration */}
@@ -181,9 +295,9 @@ function StatCard({
   label: string; value: number; icon: string; empty: string; variant: 'success' | 'info' | 'brand'
 }) {
   const styles = {
-    success: 'bg-emerald-50 text-emerald-700',
-    info:    'bg-blue-50 text-blue-700',
-    brand:   'bg-brand-50 text-brand-700',
+    success: 'bg-status-success-bg text-status-success-text border border-status-success-border/30',
+    info:    'bg-status-info-bg text-status-info-text border border-status-info-border/30',
+    brand:   'bg-brand-selected text-brand-primary border border-brand-selected-border/30',
   }
 
   return (

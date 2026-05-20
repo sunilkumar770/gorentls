@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { getEscrowSummary } from '@/app/actions/escrow';
-import { useStomp } from '@/lib/websocket/stomp-client';
+import { supabase } from '@/lib/supabase';
 
 export interface EscrowSummary {
   bookingId: string;
@@ -25,7 +25,6 @@ export function useEscrow(bookingId: string) {
   // 1. Initial fetch via Server Action
   useEffect(() => {
     let isMounted = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoading(true);
     getEscrowSummary(bookingId)
       .then((data) => {
@@ -41,27 +40,7 @@ export function useEscrow(bookingId: string) {
     return () => { isMounted = false; };
   }, [bookingId]);
   
-  // 2. Real-time updates via WebSocket
-  const { subscribe } = useStomp();
-  
-  useEffect(() => {
-    const unsubscribe = subscribe(
-      `/topic/bookings/${bookingId}/escrow`,
-      (message) => {
-        try {
-          const update = JSON.parse(message.body);
-          setEscrow(prev => prev ? { ...prev, ...update } : update);
-        } catch (e) {
-          console.error('Failed to parse escrow update message', e);
-        }
-      }
-    );
-    return () => {
-      unsubscribe();
-    };
-  }, [bookingId, subscribe]);
-  
-  // 3. Refresh helper
+  // 2. Refresh helper
   const refresh = useCallback(() => {
     setIsLoading(true);
     getEscrowSummary(bookingId)
@@ -69,6 +48,30 @@ export function useEscrow(bookingId: string) {
       .catch((err) => console.error('Failed to refresh escrow:', err))
       .finally(() => setIsLoading(false));
   }, [bookingId]);
+
+  // 3. Real-time updates via Supabase Realtime channel
+  useEffect(() => {
+    const channel = supabase
+      .channel(`booking-escrow:${bookingId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'bookings',
+          filter: `id=eq.${bookingId}`,
+        },
+        () => {
+          refresh();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [bookingId, refresh]);
   
   return { escrow, isLoading, refresh };
 }
+
