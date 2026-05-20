@@ -1,9 +1,21 @@
-import api from '@/lib/axios';
+import { supabase } from '@/lib/supabase';
 import { AvailabilityResponse } from '@/types';
 
 export async function getAvailability(listingId: string): Promise<AvailabilityResponse> {
-  const res = await api.get<AvailabilityResponse>(`/listings/${listingId}/availability`);
-  return res.data;
+  const { data, error } = await supabase
+    .from('blocked_dates')
+    .select('start_date, end_date, reason')
+    .eq('listing_id', listingId);
+
+  if (error) throw error;
+
+  return {
+    blockedRanges: (data || []).map((r: any) => ({
+      startDate: r.start_date,
+      endDate: r.end_date,
+      reason: r.reason === 'BOOKING' ? 'BOOKING' : 'MANUAL',
+    })),
+  };
 }
 
 export async function blockDates(
@@ -11,9 +23,17 @@ export async function blockDates(
   startDate: string,
   endDate: string,
 ): Promise<void> {
-  await api.post(`/listings/${listingId}/block-dates`, { startDate, endDate });
+  const { error } = await supabase
+    .from('blocked_dates')
+    .insert({ listing_id: listingId, start_date: startDate, end_date: endDate, reason: 'MANUAL' });
+  if (error) throw error;
 }
 
 export async function unblockDates(listingId: string, blockId: string): Promise<void> {
-  await api.delete(`/listings/${listingId}/block-dates/${blockId}`);
+  const { error } = await supabase
+    .from('blocked_dates')
+    .delete()
+    .eq('id', blockId)
+    .eq('listing_id', listingId);
+  if (error) throw error;
 }

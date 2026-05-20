@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/hooks/useAuth'
-import api from '@/lib/axios'
+import { supabase } from '@/lib/supabase'
+import { publishListing, deleteListing } from '@/services/listings'
 import { Card } from '@/components/ui/Card'
 import { Typography } from '@/components/ui/Typography'
 import { Button } from '@/components/ui/Button'
@@ -21,8 +22,16 @@ export default function OwnerDraftsPage() {
   const fetchDrafts = async () => {
     try {
       setIsLoading(true)
-      const res = await api.get('/listings/owner/drafts')
-      setDrafts(res.data.content || [])
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data, error } = await supabase
+        .from('listings')
+        .select('*')
+        .eq('owner_id', user.id)
+        .eq('is_published', false)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      setDrafts(data || [])
     } catch (err) {
       console.error('Failed to fetch drafts:', err)
       toast.error('Failed to load draft listings')
@@ -43,11 +52,11 @@ export default function OwnerDraftsPage() {
 
     try {
       setIsPublishing(id)
-      await api.patch(`/listings/${id}/publish`)
+      await publishListing(id)
       toast.success('Listing published successfully!')
       setDrafts(prev => prev.filter(d => d.id !== id))
     } catch (err: any) {
-      const msg = err.response?.data?.message || 'Failed to publish listing'
+      const msg = err.message || 'Failed to publish listing'
       toast.error(msg)
     } finally {
       setIsPublishing(null)
@@ -58,7 +67,7 @@ export default function OwnerDraftsPage() {
     if (!confirm('Are you sure you want to delete this draft?')) return
 
     try {
-      await api.delete(`/listings/${id}`)
+      await deleteListing(id)
       toast.success('Draft deleted')
       setDrafts(prev => prev.filter(d => d.id !== id))
     } catch (err) {

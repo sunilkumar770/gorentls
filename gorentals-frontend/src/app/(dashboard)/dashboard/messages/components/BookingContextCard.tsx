@@ -30,7 +30,7 @@ export function BookingContextCard({ itemName, itemImageUrl, bookingId, itemId }
       {/* Link */}
       <Link
         href={`/listings/${itemId}`}
-        className="text-xs font-semibold text-brand-600 hover:text-brand-700 shrink-0 transition-colors focus-ring rounded"
+        className="text-xs font-semibold text-brand-primary hover:text-brand-hover shrink-0 transition-colors focus-ring rounded"
       >
         View listing
       </Link>

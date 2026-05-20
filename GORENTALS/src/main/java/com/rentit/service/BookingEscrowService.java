@@ -95,18 +95,25 @@ public class BookingEscrowService {
     }
 
     private void applyAdvance(Booking booking, Payment payment) {
-        guardBookingStatus(booking, BookingStatus.CONFIRMED, BookingStatus.CONFIRMED);
+        BookingStatus current = booking.getBookingStatus();
+        if (current != BookingStatus.PENDING && current != BookingStatus.PENDING_PAYMENT && current != BookingStatus.CONFIRMED) {
+            throw new InvalidStateTransitionException(
+                current, BookingStatus.CONFIRMED, "Booking"
+            );
+        }
 
         booking.setAdvanceAmount(payment.getAmount());
         booking.setEscrowStatus(EscrowStatus.ADVANCE_HELD);
-        // Booking is already CONFIRMED, transition is a no-op but keeps the event logic
-        lifecycleManager.transition(booking, BookingStatus.CONFIRMED, "Advance payment captured");
+        
+        // Retain status if PENDING or CONFIRMED; transition PENDING_PAYMENT -> PENDING
+        BookingStatus targetStatus = (current == BookingStatus.PENDING_PAYMENT) ? BookingStatus.PENDING : current;
+        lifecycleManager.transition(booking, targetStatus, "Advance payment captured");
 
         ledger.post(
             booking.getId(), payment.getId(),
             LedgerAccount.BANK_SETTLEMENT, LedgerAccount.RENTER_ESCROW,
             payment.getAmount(),
-            "Advance payment captured — booking confirmed"
+            "Advance payment captured"
         );
     }
 

@@ -219,6 +219,7 @@ public class BookingPaymentController {
     })
     @PostMapping("/confirm")
     @PreAuthorize("hasAnyRole('RENTER', 'ADMIN')")
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<Map<String, Object>> confirmPayment(
         @Valid @RequestBody ConfirmPaymentRequest req,
         @AuthenticationPrincipal UserDetails principal

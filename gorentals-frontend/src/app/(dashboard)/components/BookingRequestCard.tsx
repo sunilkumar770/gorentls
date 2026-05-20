@@ -7,6 +7,7 @@ import { Typography } from '@/components/ui/Typography'
 import { Button } from '@/components/ui/Button'
 import { toast } from 'react-hot-toast'
 import { Loader2, Check, X } from 'lucide-react'
+import { supabase } from '@/lib/supabase'
 
 interface BookingRequestCardProps {
   booking: any
@@ -19,30 +20,48 @@ export function BookingRequestCard({ booking }: BookingRequestCardProps) {
   const handleAction = async (action: 'CONFIRMED' | 'CANCELLED') => {
     setProcessingAction(action)
     try {
-      // Extract cookie safely
-      const token = document.cookie
-        .split('; ')
-        .find(row => row.startsWith('gorentals_token='))
-        ?.split('=')[1]
+      const { data: bookingDetails, error: fetchErr } = await supabase
+        .from('bookings')
+        .select('*, listings(title)')
+        .eq('id', booking.id)
+        .single()
 
-      const url = action === 'CONFIRMED'
-        ? `${process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080'}/api/bookings/${booking.id}/confirm`
-        : `${process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080'}/api/bookings/${booking.id}/reject`
-
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
-
-      if (res.ok) {
-        toast.success(action === 'CONFIRMED' ? 'Booking accepted!' : 'Booking declined')
-        router.refresh() // Trigger real-time Server Component data re-validation!
-      } else {
-        const error = await res.json()
-        toast.error(error.message || 'Failed to update booking')
+      if (fetchErr || !bookingDetails) {
+        toast.error('Booking request not found')
+        return
       }
+
+      const nextStatus = action === 'CONFIRMED' ? 'CONFIRMED' : 'CANCELLED'
+      const { error: updateErr } = await supabase
+        .from('bookings')
+        .update({
+          status: nextStatus,
+          booking_status: nextStatus,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', booking.id)
+
+      if (updateErr) {
+        toast.error(updateErr.message || 'Failed to update booking status')
+        return
+      }
+
+      // Create notification for renter
+      await supabase
+        .from('notifications')
+        .insert({
+          user_id: bookingDetails.renter_id,
+          title: action === 'CONFIRMED' ? 'Booking Request Approved' : 'Booking Request Declined',
+          message: action === 'CONFIRMED'
+            ? `Your booking request for "${bookingDetails.listings?.title}" has been approved.`
+            : `Your booking request for "${bookingDetails.listings?.title}" was declined.`,
+          type: 'SYSTEM',
+          is_read: false,
+          created_at: new Date().toISOString()
+        })
+
+      toast.success(action === 'CONFIRMED' ? 'Booking accepted!' : 'Booking declined')
+      router.refresh() // Trigger real-time Server Component data re-validation!
     } catch (err) {
       toast.error('Connection error')
     } finally {

@@ -8,6 +8,13 @@ if (!supabaseUrl || !supabaseKey) {
   console.warn('Supabase environment variables are missing. Realtime features will be disabled.')
 }
 
+export const isSupabaseConfigured = 
+  !!supabaseUrl && 
+  !!supabaseKey && 
+  supabaseUrl !== 'https://placeholder.supabase.co' && 
+  supabaseKey !== 'placeholder-anon-key' &&
+  supabaseKey !== 'placeholder';
+
 export const supabase = createClient(supabaseUrl || 'https://placeholder.supabase.co', supabaseKey || 'placeholder', {
   realtime: {
     params: {
@@ -15,6 +22,9 @@ export const supabase = createClient(supabaseUrl || 'https://placeholder.supabas
     },
   },
 })
+
+// Add a module-level Map to prevent duplicate channel creation
+const activeChannels = new Map<string, ReturnType<typeof supabase.channel>>()
 
 /**
  * Subscribes to real-time changes for a specific conversation.
@@ -29,23 +39,39 @@ export function subscribeToConversation(
 ) {
   if (!supabaseUrl || !supabaseKey) return () => {}
 
+  const channelKey = `conversation:${conversationId}`
+
+  // Prevent duplicate subscriptions for the same conversation
+  if (activeChannels.has(channelKey)) {
+    console.warn(`[Realtime] Channel ${channelKey} already active, skipping duplicate.`)
+    return () => {}
+  }
+
   const channel = supabase
-    .channel(`conversation:${conversationId}`)
+    .channel(channelKey)
     .on(
       'postgres_changes',
       {
         event: 'INSERT',
         schema: 'public',
-        table: 'messages', // Note: the entity table name is chat_messages in Spring
+        table: 'messages',
         filter: `conversation_id=eq.${conversationId}`,
       },
       (payload: any) => {
         onMessage(payload.new)
       }
     )
-    .subscribe()
+    .subscribe((status) => {
+      if (status === 'CHANNEL_ERROR') {
+        console.error(`[Realtime] Channel ${channelKey} error, removing.`)
+        activeChannels.delete(channelKey)
+      }
+    })
+
+  activeChannels.set(channelKey, channel)
 
   return () => {
     supabase.removeChannel(channel)
+    activeChannels.delete(channelKey)
   }
 }

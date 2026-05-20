@@ -14,9 +14,9 @@ interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, '
 }
 
 const SIZE_STYLES: Record<InputSize, string> = {
-  sm: 'h-8 px-3 text-xs',
-  md: 'h-10 px-4 text-sm',
-  lg: 'h-12 px-5 text-sm',
+  sm: 'h-9 px-3 md:h-8 text-base md:text-xs',
+  md: 'h-11 px-4 md:h-10 text-base md:text-sm',
+  lg: 'h-12 px-5 md:h-11 text-base md:text-sm',
 }
 
 const ICON_PADDING: Record<InputSize, { left: string; right: string }> = {

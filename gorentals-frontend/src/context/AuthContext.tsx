@@ -2,10 +2,9 @@
 
 import React, { createContext, useState, useEffect } from 'react';
 import type { Profile } from '@/types';
-import { buildProfile, setToken, clearToken } from '@/services/auth';
-import api from '@/lib/axios';
+import { buildProfile, setToken, clearToken, authService } from '@/services/auth';
 import { safeStorage } from '@/lib/safeStorage';
-import websocketService from '@/services/websocketService';
+import { supabase } from '@/lib/supabase';
 
 interface AuthContextType {
   user: Profile | null;
@@ -35,35 +34,26 @@ export function AuthProvider({
   useEffect(() => {
     async function initAuth() {
       try {
-        // 1. Recover token from persistent storage
-        let storedToken = safeStorage.getItem('gorentals_token');
-        console.log('[AuthContext] Initializing. Stored token found:', !!storedToken);
-        
-        // Fallback to cookie if safeStorage is empty
-        if (!storedToken) {
-          const cookieToken = document.cookie
-            .split('; ')
-            .find(row => row.startsWith('gorentals_token='))
-            ?.split('=')[1];
-          console.log('[AuthContext] Checking cookie for token:', !!cookieToken);
-          if (cookieToken) {
-            storedToken = cookieToken;
-            safeStorage.setItem('gorentals_token', cookieToken);
+        // 1. Check Supabase session first (the source of truth)
+        const { data: { session } } = await supabase.auth.getSession();
+
+        if (!session) {
+          // Fallback: check safeStorage for legacy token
+          const storedToken = safeStorage.getItem('gorentals_token');
+          if (!storedToken) {
+            setIsLoading(false);
+            return;
           }
         }
 
-        if (!storedToken) {
-          setIsLoading(false);
-          return;
+        const supabaseToken = session?.access_token;
+        if (supabaseToken) {
+          setTokenState(supabaseToken);
+          setToken(supabaseToken);
         }
-
-        // Set token immediately for axios interceptors
-        setTokenState(storedToken);
-        websocketService.setToken(storedToken);
 
         // 2. Load cached user for instant UI response
         const storedUser = safeStorage.getItem('gorentals_user');
-        console.log('[AuthContext] Stored user found:', !!storedUser);
         if (storedUser) {
           try {
             setUser(JSON.parse(storedUser));
@@ -72,30 +62,14 @@ export function AuthProvider({
           }
         }
 
-        // 3. Verify session with backend
+        // 3. Fetch fresh profile from Supabase
         try {
-          const controller = new AbortController();
-          const timeout = setTimeout(() => controller.abort(), 8000);
-          console.log('[AuthContext] Validating token with backend...');
-          const res = await api.get('/users/me', { signal: controller.signal });
-          console.log('[AuthContext] Token valid. User profile received.');
-          clearTimeout(timeout);
-
-          const profile = buildProfile(res.data);
+          const profile = await authService.getProfile();
           setUser(profile);
           safeStorage.setItem('gorentals_user', JSON.stringify(profile));
         } catch (err: unknown) { 
-          const _err = err as { response?: { status?: number; data?: { message?: string; error?: string } }; message?: string };
-          const status = _err?.response?.status;
-          if (status === 401 || status === 403) {
-            console.warn('[AuthContext] Session expired/invalid. Clearing...');
-            websocketService.disconnectPermanently();
-            clearToken();
-            setTokenState(null);
-            setUser(null);
-          } else {
-            console.warn('[AuthContext] Backend unreachable, using cached session if available');
-          }
+          const _err = err as { message?: string };
+          console.warn('[AuthContext] Could not fetch profile:', _err?.message);
         }
       } catch (err) {
         console.error('[AuthContext] Initialization failed:', err);
@@ -105,42 +79,50 @@ export function AuthProvider({
     }
 
     initAuth();
-  }, []);
 
-  useEffect(() => {
-    const handleWsAuthFailure = () => {
-      websocketService.disconnectPermanently();
-      clearToken();
-      setTokenState(null);
-      setUser(null);
-      window.location.href = '/login?reason=ws_auth_failure';
+    // Listen for Supabase auth state changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if (event === 'SIGNED_OUT' || !session) {
+          setUser(null);
+          setTokenState(null);
+          clearToken();
+          safeStorage.removeItem('gorentals_user');
+        } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          const newToken = session.access_token;
+          setTokenState(newToken);
+          setToken(newToken);
+          try {
+            const profile = await authService.getProfile();
+            setUser(profile);
+            safeStorage.setItem('gorentals_user', JSON.stringify(profile));
+          } catch (e) {
+            console.warn('[AuthContext] onAuthStateChange profile fetch failed:', e);
+          }
+        }
+      }
+    );
+
+    return () => {
+      subscription.unsubscribe();
     };
-    window.addEventListener('ws:auth-failure', handleWsAuthFailure);
-    return () => window.removeEventListener('ws:auth-failure', handleWsAuthFailure);
   }, []);
 
   const login = (newToken: string, newUser: Profile) => {
-    console.log('[AuthContext] Logging in user:', newUser.email);
     setToken(newToken);
-    // Set cookie for middleware edge reads
     document.cookie = `gorentals_token=${newToken}; path=/; SameSite=Lax; max-age=${60 * 60 * 24 * 7}`;
     safeStorage.setItem('gorentals_user', JSON.stringify(newUser));
     setTokenState(newToken);
     setUser(newUser);
-    websocketService.setToken(newToken);
   };
 
-  const logout = () => {
-    // Permanently disconnect WebSocket to stop background reconnect loops
-    websocketService.disconnectPermanently();
-
+  const logout = async () => {
+    await supabase.auth.signOut();
     clearToken();
-    // Also clear the HTTP cookie middleware depends on
     document.cookie = 'gorentals_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax';
     setTokenState(null);
     setUser(null);
     
-    // Add navigation to homepage after logout
     if (typeof window !== 'undefined') {
       window.location.href = '/';
     }
@@ -153,8 +135,7 @@ export function AuthProvider({
 
   const refreshUser = async () => {
     try {
-      const res = await api.get('/users/me');
-      const profile = buildProfile(res.data);
+      const profile = await authService.getProfile();
       setUser(profile);
       safeStorage.setItem('gorentals_user', JSON.stringify(profile));
     } catch (err) {

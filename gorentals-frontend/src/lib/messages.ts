@@ -1,125 +1,198 @@
 // src/lib/messages.ts
-import { cookies } from 'next/headers'
-
-const BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080').replace(/\/api$/, '').replace(/\/$/, '')
-
-async function authHeader() {
-  const cookieStore = await cookies()
-  const token = cookieStore.get('gorentals_token')?.value
-  return token ? { Authorization: `Bearer ${token}` } : {}
-}
+import { supabase } from '@/lib/supabase';
 
 export interface Conversation {
-  id: string
-  listingId: string
-  listingTitle: string
-  ownerId: string
-  ownerName: string
-  renterId: string
-  renterName: string
-  lastMessage?: string
-  lastMessageAt?: string
-  ownerUnread: number
-  renterUnread: number
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  ownerId: string;
+  ownerName: string;
+  renterId: string;
+  renterName: string;
+  lastMessage?: string;
+  lastMessageAt?: string;
+  ownerUnread: number;
+  renterUnread: number;
   
   // Derived fields for UI
-  participantName: string
-  participantAvatarUrl?: string
-  itemName: string
-  itemImageUrl?: string
-  unreadCount: number
-  bookingId?: string
-  itemId?: string
+  participantName: string;
+  participantAvatarUrl?: string;
+  itemName: string;
+  itemImageUrl?: string;
+  unreadCount: number;
+  bookingId?: string;
+  itemId?: string;
 }
 
 export interface ChatMessage {
-  id: string
-  conversationId: string
-  senderId: string
-  senderName: string
-  content: string
-  sentAt: string
-  readAt?: string
-  tempId?: string
-}
-
-function mapConversation(c: any, currentUserId: string): Conversation {
-  const isOwner = c.ownerId === currentUserId
-  return {
-    ...c,
-    participantName: isOwner ? c.renterName : c.ownerName,
-    itemName: c.listingTitle,
-    itemImageUrl: c.listingImage,
-    unreadCount: isOwner ? c.ownerUnread : c.renterUnread,
-  }
+  id: string;
+  conversationId: string;
+  senderId: string;
+  senderName: string;
+  content: string;
+  sentAt: string;
+  readAt?: string;
+  tempId?: string;
+  status?: string;
 }
 
 export async function getConversations(currentUserId: string): Promise<Conversation[]> {
   try {
-    const url = `${BASE}/api/conversations`
-    console.log(`[lib/messages] Fetching conversations from: ${url}`)
-    const res = await fetch(url, {
-      headers: (await authHeader()) as HeadersInit,
-      cache: 'no-store',
-    })
-    if (!res.ok) {
-      console.error(`[lib/messages] Failed to fetch conversations: ${res.status}`)
-      return []
+    const { data, error } = await supabase
+      .from('conversations')
+      .select(`
+        *,
+        renter:users!renter_id(id, full_name, user_profiles(profile_picture)),
+        owner:users!owner_id(id, full_name, user_profiles(profile_picture)),
+        listing:listings!listing_id(id, title, images)
+      `)
+      .or(`renter_id.eq.${currentUserId},owner_id.eq.${currentUserId}`)
+      .order('updated_at', { ascending: false });
+
+    if (error) {
+      console.error('[lib/messages] Supabase error fetching conversations:', error);
+      return [];
     }
-    const data = await res.json()
-    const content = Array.isArray(data) ? data : data.content ?? []
-    return content.map((c: any) => mapConversation(c, currentUserId))
+
+    if (!data) return [];
+
+    return data.map((c: any) => {
+      const isOwner = c.owner_id === currentUserId;
+      const renterProfile = Array.isArray(c.renter?.user_profiles) ? c.renter?.user_profiles[0] : c.renter?.user_profiles;
+      const ownerProfile = Array.isArray(c.owner?.user_profiles) ? c.owner?.user_profiles[0] : c.owner?.user_profiles;
+      
+      const participantName = isOwner ? c.renter?.full_name : c.owner?.full_name;
+      const participantAvatarUrl = isOwner ? renterProfile?.profile_picture : ownerProfile?.profile_picture;
+      
+      let listingImage = '';
+      if (c.listing?.images) {
+         try {
+           const parsed = typeof c.listing.images === 'string' ? JSON.parse(c.listing.images) : c.listing.images;
+           if (Array.isArray(parsed) && parsed.length > 0) listingImage = parsed[0];
+         } catch(e) {}
+      }
+
+      return {
+        id: c.id,
+        listingId: c.listing_id,
+        listingTitle: c.listing?.title || 'Unknown Listing',
+        ownerId: c.owner_id,
+        ownerName: c.owner?.full_name || 'Unknown Owner',
+        renterId: c.renter_id,
+        renterName: c.renter?.full_name || 'Unknown Renter',
+        lastMessage: c.last_message,
+        lastMessageAt: c.last_message_at,
+        ownerUnread: c.owner_unread,
+        renterUnread: c.renter_unread,
+        participantName: participantName || 'Unknown User',
+        participantAvatarUrl,
+        itemName: c.listing?.title || 'Unknown Listing',
+        itemImageUrl: listingImage,
+        unreadCount: isOwner ? c.owner_unread : c.renter_unread,
+        bookingId: c.booking_id,
+        itemId: c.listing_id,
+      };
+    });
   } catch (err) { 
-    console.error(`[lib/messages] Error fetching conversations:`, err)
-    return [] 
+    console.error(`[lib/messages] Error fetching conversations:`, err);
+    return []; 
   }
 }
 
 export async function getMessages(conversationId: string): Promise<ChatMessage[]> {
   try {
-    const url = `${BASE}/api/conversations/${conversationId}/messages?limit=50`
-    console.log(`[lib/messages] Fetching messages from: ${url}`)
-    const res = await fetch(url, {
-      headers: (await authHeader()) as HeadersInit,
-      cache: 'no-store',
-    })
-    if (!res.ok) {
-      console.error(`[lib/messages] Failed to fetch messages for ${conversationId}: ${res.status}`)
-      return []
+    const { data, error } = await supabase
+      .from('messages')
+      .select(`
+        *,
+        sender:users!sender_id(id, full_name)
+      `)
+      .eq('conversation_id', conversationId)
+      .order('created_at', { ascending: true })
+      .limit(50);
+
+    if (error) {
+      console.error('[lib/messages] Supabase error fetching messages:', error);
+      return [];
     }
-    const data = await res.json()
-    const content = Array.isArray(data) ? data : data.content ?? []
-    return content.map((m: any) => ({
+    
+    if (!data) return [];
+
+    return data.map((m: any) => ({
       id: m.id,
-      conversationId: m.conversationId,
-      senderId: m.senderId,
-      senderName: m.senderName,
-      content: m.messageText,
-      sentAt: m.createdAt,
+      conversationId: m.conversation_id,
+      senderId: m.sender_id,
+      senderName: m.sender?.full_name || 'Unknown User',
+      content: m.message_text,
+      sentAt: m.created_at,
       status: m.status,
-    }))
+      tempId: m.temp_id,
+    }));
   } catch (err) { 
-    console.error(`[lib/messages] Error fetching messages for ${conversationId}:`, err)
-    return [] 
+    console.error(`[lib/messages] Error fetching messages for ${conversationId}:`, err);
+    return []; 
   }
 }
 
 export async function getConversation(conversationId: string, currentUserId: string): Promise<Conversation | null> {
   try {
-    const url = `${BASE}/api/conversations/${conversationId}`
-    console.log(`[lib/messages] Fetching conversation from: ${url}`)
-    const res = await fetch(url, {
-      headers: (await authHeader()) as HeadersInit,
-      cache: 'no-store',
-    })
-    if (!res.ok) {
-      console.error(`[lib/messages] Failed to fetch conversation ${conversationId}: ${res.status}`)
-      return null
+    const { data, error } = await supabase
+      .from('conversations')
+      .select(`
+        *,
+        renter:users!renter_id(id, full_name, user_profiles(profile_picture)),
+        owner:users!owner_id(id, full_name, user_profiles(profile_picture)),
+        listing:listings!listing_id(id, title, images)
+      `)
+      .eq('id', conversationId)
+      .single();
+
+    if (error) {
+      console.error('[lib/messages] Supabase error fetching conversation:', error);
+      return null;
     }
-    const data = await res.json()
-    return mapConversation(data, currentUserId)
+
+    if (!data) return null;
+
+    const c = data;
+    const isOwner = c.owner_id === currentUserId;
+    const renterProfile = Array.isArray(c.renter?.user_profiles) ? c.renter?.user_profiles[0] : c.renter?.user_profiles;
+    const ownerProfile = Array.isArray(c.owner?.user_profiles) ? c.owner?.user_profiles[0] : c.owner?.user_profiles;
+    
+    const participantName = isOwner ? c.renter?.full_name : c.owner?.full_name;
+    const participantAvatarUrl = isOwner ? renterProfile?.profile_picture : ownerProfile?.profile_picture;
+    
+    let listingImage = '';
+    if (c.listing?.images) {
+       try {
+         const parsed = typeof c.listing.images === 'string' ? JSON.parse(c.listing.images) : c.listing.images;
+         if (Array.isArray(parsed) && parsed.length > 0) listingImage = parsed[0];
+       } catch(e) {}
+    }
+
+    return {
+      id: c.id,
+      listingId: c.listing_id,
+      listingTitle: c.listing?.title || 'Unknown Listing',
+      ownerId: c.owner_id,
+      ownerName: c.owner?.full_name || 'Unknown Owner',
+      renterId: c.renter_id,
+      renterName: c.renter?.full_name || 'Unknown Renter',
+      lastMessage: c.last_message,
+      lastMessageAt: c.last_message_at,
+      ownerUnread: c.owner_unread,
+      renterUnread: c.renter_unread,
+      participantName: participantName || 'Unknown User',
+      participantAvatarUrl,
+      itemName: c.listing?.title || 'Unknown Listing',
+      itemImageUrl: listingImage,
+      unreadCount: isOwner ? c.owner_unread : c.renter_unread,
+      bookingId: c.booking_id,
+      itemId: c.listing_id,
+    };
   } catch (err) { 
-    console.error(`[lib/messages] Error fetching conversation ${conversationId}:`, err)
-    return null 
+    console.error(`[lib/messages] Error fetching conversation ${conversationId}:`, err);
+    return null; 
   }
 }
+

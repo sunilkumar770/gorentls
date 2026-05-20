@@ -27,7 +27,7 @@ export default function AdminLoginPage() {
       const profile = buildProfile(data);
       login(data.accessToken, profile);
       toast.success(`Access granted — welcome, ${profile.fullName}`);
-      router.replace('/admin/dashboard');
+      router.replace('/admin');
       router.refresh();
     } catch (err: unknown) {
       const error = err as { message?: string };

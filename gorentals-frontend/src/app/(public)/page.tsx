@@ -15,7 +15,6 @@ interface Listing {
   price_per_day: number
   location: string | null
   category: string | null
-  condition: string | null
   owner: {
     full_name: string | null
     is_verified: boolean | null
@@ -26,7 +25,7 @@ async function getPublishedListings(): Promise<Listing[]> {
   const { data, error } = await catalogClient
     .from('listings')
     .select(`
-      id, title, images, price_per_day, location, category, condition,
+      id, title, images, price_per_day, location, category,
       owner:users(full_name, is_verified)
     `)
     .eq('is_published', true)

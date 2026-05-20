@@ -15,68 +15,142 @@ import { AutoApproveToggle } from '@/app/(dashboard)/components/AutoApproveToggl
 
 export const dynamic = 'force-dynamic'
 
+import { createClient } from '@supabase/supabase-js'
+
 async function getOwnerData(ownerId: string, token: string) {
-  const base = process.env.NEXT_PUBLIC_API_URL
-  const headers = { Authorization: `Bearer ${token}` }
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   
-  const [listingsRes, draftsRes, bookingRequestsRes, earningsRes, statsRes] = await Promise.all([
-    fetch(`${base}/api/listings/owner/mine`, { headers, cache: 'no-store', next: { revalidate: 0 } }).catch(() => null),
-    fetch(`${base}/api/listings/owner/drafts`, { headers, cache: 'no-store', next: { revalidate: 0 } }).catch(() => null),
-    fetch(`${base}/api/bookings/owner/bookings?status=PENDING`, { headers, cache: 'no-store', next: { revalidate: 0 } }).catch(() => null),
-    fetch(`${base}/api/earnings/owner/current`, { headers, cache: 'no-store', next: { revalidate: 0 } }).catch(() => null),
-    fetch(`${base}/api/bookings/owner/stats?period=8weeks`, { headers, cache: 'no-store', next: { revalidate: 0 } }).catch(() => null),
-  ])
-
-  let listings = []
-  let drafts = []
-  let pendingBookings = []
-  let earnings = null
-  let stats = []
-
-  try {
-    if (listingsRes && listingsRes.ok) {
-      const data = await listingsRes.json()
-      listings = data.content || data || []
-    }
-  } catch (err) {
-    console.error('Error parsing listings:', err)
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return { listings: [], drafts: [], pendingBookings: [], earnings: { totalEarned: 0, pendingPayout: 0 }, stats: [] }
   }
 
-  try {
-    if (draftsRes && draftsRes.ok) {
-      const data = await draftsRes.json()
-      drafts = data.content || data || []
+  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+    global: {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
     }
-  } catch (err) {
-    console.error('Error parsing drafts:', err)
-  }
+  })
 
   try {
-    if (bookingRequestsRes && bookingRequestsRes.ok) {
-      const data = await bookingRequestsRes.json()
-      pendingBookings = data.content || data || []
-    }
-  } catch (err) {
-    console.error('Error parsing bookings:', err)
-  }
+    const [listingsRes, draftsRes, bookingsRes] = await Promise.all([
+      supabase
+        .from('listings')
+        .select('*')
+        .eq('owner_id', ownerId)
+        .eq('is_published', true)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('listings')
+        .select('*')
+        .eq('owner_id', ownerId)
+        .eq('is_published', false)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('bookings')
+        .select(`
+          *,
+          renter:users!bookings_renter_id_fkey (id, full_name, email, phone),
+          listings!inner (
+            id, title, city, state, price_per_day, security_deposit, images, type,
+            owner_id,
+            users!listings_owner_id_fkey (id, full_name, email, phone)
+          )
+        `)
+        .eq('listings.owner_id', ownerId)
+        .order('created_at', { ascending: false })
+    ])
 
-  try {
-    if (earningsRes && earningsRes.ok) {
-      earnings = await earningsRes.json()
-    }
-  } catch (err) {
-    console.error('Error parsing earnings:', err)
-  }
+    const listingsData = listingsRes.data || []
+    const draftsData = draftsRes.data || []
+    const bookingsData = bookingsRes.data || []
 
-  try {
-    if (statsRes && statsRes.ok) {
-      stats = await statsRes.json()
-    }
-  } catch (err) {
-    console.error('Error parsing stats:', err)
-  }
+    const listings = listingsData.map((item: any) => ({
+      ...item,
+      pricePerDay: Number(item.price_per_day) || 0,
+      isPublished: item.is_published,
+      isAvailable: item.is_available,
+    }))
 
-  return { listings, drafts, pendingBookings, earnings, stats }
+    const drafts = draftsData.map((item: any) => ({
+      ...item,
+      pricePerDay: Number(item.price_per_day) || 0,
+      isPublished: item.is_published,
+      isAvailable: item.is_available,
+    }))
+
+    // Calculate Earnings dynamically
+    let totalEarned = 0
+    let pendingPayout = 0
+    const now = new Date()
+    const currentMonth = now.getMonth()
+    const currentYear = now.getFullYear()
+
+    bookingsData.forEach((b: any) => {
+      const amt = Number(b.rental_amount) || 0
+      const bDate = new Date(b.created_at)
+      if (
+        ['COMPLETED', 'IN_USE', 'CONFIRMED'].includes(b.status) &&
+        bDate.getMonth() === currentMonth &&
+        bDate.getFullYear() === currentYear
+      ) {
+        totalEarned += amt
+      }
+      if (['CONFIRMED', 'IN_USE'].includes(b.status)) {
+        pendingPayout += amt
+      }
+    })
+
+    const earnings = { totalEarned, pendingPayout }
+
+    // Map pending bookings for UI
+    const pendingBookings = bookingsData
+      .filter((b: any) => b.status === 'PENDING')
+      .map((b: any) => ({
+        id: String(b.id),
+        startDate: b.start_date,
+        endDate: b.end_date,
+        totalAmount: Number(b.total_amount) || 0,
+        status: b.status,
+        renter: {
+          fullName: b.renter?.full_name || 'Customer',
+        },
+        listing: {
+          title: b.listings?.title || 'Unknown Item',
+        }
+      }))
+
+    // Map stats for Recharts (8 weeks)
+    const stats: any[] = []
+    const weekMap: Record<string, { earnings: number; bookings: number }> = {}
+    const eightWeeksAgo = new Date()
+    eightWeeksAgo.setDate(eightWeeksAgo.getDate() - 56)
+
+    bookingsData
+      .filter((b: any) => {
+        const date = new Date(b.created_at)
+        return date >= eightWeeksAgo && ['COMPLETED', 'IN_USE', 'CONFIRMED'].includes(b.status)
+      })
+      .forEach((b: any) => {
+        const date = new Date(b.created_at)
+        const weekStart = new Date(date)
+        weekStart.setDate(date.getDate() - date.getDay())
+        const key = `Wk ${weekStart.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}`
+        if (!weekMap[key]) weekMap[key] = { earnings: 0, bookings: 0 }
+        weekMap[key].earnings += Number(b.rental_amount) || 0
+        weekMap[key].bookings += 1
+      })
+
+    Object.entries(weekMap).forEach(([week, values]: any) => {
+      stats.push({ week, ...values })
+    })
+
+    return { listings, drafts, pendingBookings, earnings, stats }
+  } catch (err) {
+    console.error('Error fetching owner data:', err)
+    return { listings: [], drafts: [], pendingBookings: [], earnings: { totalEarned: 0, pendingPayout: 0 }, stats: [] }
+  }
 }
 
 export default async function OwnerDashboardPage() {
