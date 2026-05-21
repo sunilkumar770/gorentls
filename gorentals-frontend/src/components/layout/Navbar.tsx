@@ -2,14 +2,16 @@
 import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
 import { useChat } from '@/context/ChatContext'
+import { useNotifications } from '@/hooks/useNotifications'
 import { usePathname } from 'next/navigation'
 import { useState, useRef, useEffect } from 'react'
-import { Menu, X } from 'lucide-react'
+import { Menu, X, Bell } from 'lucide-react'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 
 export function Navbar() {
   const { user, logout, isLoading } = useAuth()
   const { totalUnread: chatUnread } = useChat()
+  const { unreadCount: notificationUnread } = useNotifications(user?.id)
   const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -77,6 +79,16 @@ export function Navbar() {
               <>
                 {user ? (
                   <div className="flex items-center gap-2 sm:gap-4">
+                    {/* Notifications Bell */}
+                    <Link href="/dashboard/notifications" className="relative p-2 text-text-secondary hover:text-brand-500 transition-colors">
+                      <Bell size={22} />
+                      {notificationUnread > 0 && (
+                        <span className="absolute top-1 right-1 w-4 h-4 bg-status-error-text text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                          {notificationUnread > 9 ? '9+' : notificationUnread}
+                        </span>
+                      )}
+                    </Link>
+
                     {/* Inbox Link */}
                     <Link href="/dashboard/messages" className="relative p-2 text-text-secondary hover:text-brand-500 transition-colors">
                       <span className="text-xl">💬</span>
