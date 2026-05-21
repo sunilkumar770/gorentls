@@ -82,7 +82,10 @@ jobs:
         working-directory: ./gorentals-frontend
         run: npm run build
         env:
-          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api' }}
+          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL || 'https://gorentals-backend.onrender.com/api' }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://snxcehmbwdqrsyxjhene.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNueGNlaG1id2RxcnN5eGpoZW5lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkyNTg5NzMsImV4cCI6MjA5NDgzNDk3M30.VuvyW9EEcADMcZ_IWl4hGOuVPtoISVSW0e28EYCorJU' }}
+          SKIP_ENV_VALIDATION: 'true'
 
   docker:
     runs-on: ubuntu-latest

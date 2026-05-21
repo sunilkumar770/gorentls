@@ -39,6 +39,9 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // output: 'standalone' is used for Docker/self-hosted deployments (Render).
+  // Vercel also supports this mode for optimal cold start performance.
+  // The root directory mismatch error on Vercel is unrelated to this setting.
   output: 'standalone',
 };
 
