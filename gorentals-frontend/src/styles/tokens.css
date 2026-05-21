@@ -101,6 +101,20 @@
   --z-modal:    300;
   --z-toast:    400;
   --z-tooltip:  500;
+
+  /* === LEGACY COMPATIBILITY ALIASES === */
+  --primary: var(--brand-primary);
+  --primary-light: var(--brand-selected);
+  --bg: var(--surface-base);
+  --bg-card: var(--surface-subtle);
+  --bg-subtle: var(--surface-subtle);
+  --text: var(--text-primary);
+  --text-muted: var(--text-muted);
+  --text-faint: var(--text-muted);
+  --border: var(--border-subtle);
+  --r-md: var(--radius-md);
+  --r-lg: var(--radius-lg);
+  --r-xl: var(--radius-xl);
 }
 
 /* === DARK MODE OVERRIDES === */
@@ -158,4 +172,16 @@
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4);
   --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.4);
+
+  /* === LEGACY COMPATIBILITY ALIASES === */
+  --primary: var(--brand-primary);
+  --primary-light: var(--brand-selected);
+  --bg: var(--surface-base);
+  --bg-card: var(--surface-subtle);
+  --bg-subtle: var(--surface-subtle);
+  --text: var(--text-primary);
+  --text-muted: var(--text-muted);
+  --text-faint: var(--text-muted);
+  --border: var(--border-subtle);
 }
+

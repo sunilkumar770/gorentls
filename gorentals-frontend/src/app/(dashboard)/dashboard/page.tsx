@@ -278,7 +278,7 @@ export default async function RenterDashboardPage() {
             </Typography>
           </div>
           <Button asChild variant="secondary" size="lg" className="relative z-10 bg-white text-brand-primary hover:bg-brand-selected border-none">
-            <Link href="/signup?role=OWNER">Become an Owner</Link>
+            <Link href="/create-listing">Become an Owner</Link>
           </Button>
           {/* Abstract decoration */}
           <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl" />

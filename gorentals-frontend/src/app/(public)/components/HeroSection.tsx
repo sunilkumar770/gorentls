@@ -8,8 +8,11 @@ import { Button } from '@/components/ui/Button'
 import { Typography } from '@/components/ui/Typography'
 import { Badge } from '@/components/ui/Badge'
 import { Input } from '@/components/ui/Input'
+import { useAuth } from '@/hooks/useAuth'
 
 export function HeroSection() {
+  const { user, isLoading } = useAuth()
+
   return (
     <section className="relative bg-surface-base border-b border-border-subtle overflow-hidden">
       {/* Decorative background element */}
@@ -64,16 +67,6 @@ export function HeroSection() {
             </Button>
           </form>
 
-          {/* Secondary CTA */}
-          <Typography variant="body-sm" className="text-text-tertiary">
-            Have gear to rent out?{' '}
-            <Link
-              href="/signup?role=OWNER"
-              className="font-semibold text-brand-600 hover:text-brand-700 transition-colors"
-            >
-              Start listing →
-            </Link>
-          </Typography>
         </motion.div>
       </div>
     </section>

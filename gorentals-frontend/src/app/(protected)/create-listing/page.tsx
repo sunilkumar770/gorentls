@@ -191,7 +191,7 @@ export default function CreateListingWizard() {
     !!form.city.trim() && !!form.state.trim() && images.length > 0;
 
   return (
-    <PageContainer className="py-6 md:py-8 max-w-2xl pb-24 md:pb-8">
+    <PageContainer className="py-6 md:py-8 max-w-2xl pb-36 md:pb-12">
       <div>
         {/* KYC Warning Banner */}
         {!isKycApproved && (
@@ -351,8 +351,8 @@ export default function CreateListingWizard() {
         {/* Navigation */}
         <div className="mt-8 flex items-center justify-between">
           <button onClick={() => setStep((s) => Math.max(s - 1, 1))}
-            className={`flex items-center gap-2 px-5 py-3.5 rounded-[var(--r-md)] font-bold text-sm transition-colors ${
-              step === 1 ? "opacity-0 pointer-events-none" : "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg-card)] border border-transparent hover:border-[var(--border)]"
+            className={`flex items-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm transition-all border border-border-subtle bg-surface-lowest text-text-secondary hover:text-text-primary hover:bg-surface-subtle active:scale-[0.98] ${
+              step === 1 ? "opacity-0 pointer-events-none" : ""
             }`}>
             <ArrowLeft className="w-4 h-4" /> Back
           </button>
@@ -364,12 +364,12 @@ export default function CreateListingWizard() {
                 (step === 2 && (!form.location?.trim() || !form.city?.trim() || !form.state?.trim())) ||
                 (step === 3 && images.length === 0)
               }
-              className="flex items-center gap-2 bg-[var(--text)] hover:bg-black text-[var(--bg)] px-8 py-3.5 rounded-[var(--r-md)] font-bold text-sm transition-all shadow-card active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+              className="flex items-center gap-2 bg-brand-primary hover:bg-brand-hover text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-md active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
               Continue <ArrowRight className="w-4 h-4" />
             </button>
           ) : (
             <button onClick={handleSubmit} disabled={loading || !canPublish}
-              className="flex items-center gap-2 gradient-teal hover:shadow-card-hover text-white px-8 py-3.5 rounded-[var(--r-md)] font-bold text-sm transition-all shadow-card active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed">
+              className="flex items-center gap-2 gradient-teal text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-md active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed">
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
               {loading ? "Publishing..." : isKycApproved ? "Publish Listing" : "Save as Draft"}
             </button>

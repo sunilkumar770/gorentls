@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Home, Search, MessageSquare, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useChat } from "@/context/ChatContext";
+import { useAuth } from "@/hooks/useAuth";
 
 const navItems = [
   { href: "/", label: "Home", icon: Home },
@@ -16,19 +17,28 @@ const navItems = [
 export function BottomNav() {
   const pathname = usePathname();
   const { totalUnread } = useChat();
+  const { user } = useAuth();
+
+  const getHref = (href: string) => {
+    if (href === "/dashboard" && user?.role === "OWNER") {
+      return "/owner";
+    }
+    return href;
+  };
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border-subtle bg-surface-base/95 backdrop-blur-md md:hidden shadow-lg">
       <div className="flex h-16 items-center justify-around px-2">
         {navItems.map((item) => {
+          const resolvedHref = getHref(item.href);
           const isActive =
             item.href === "/"
               ? pathname === "/"
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              : pathname === resolvedHref || pathname.startsWith(`${resolvedHref}/`);
           return (
             <Link
               key={item.href}
-              href={item.href}
+              href={resolvedHref}
               className={cn(
                 "relative flex flex-col items-center justify-center gap-0.5 rounded-full px-5 py-1.5 text-[10px] font-semibold transition-all min-h-[44px] min-w-[52px] active:scale-[0.98] duration-100 ease-in-out transform",
                 isActive
