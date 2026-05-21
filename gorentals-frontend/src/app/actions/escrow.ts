@@ -1,17 +1,20 @@
 'use server';
 
 import { getCurrentUser } from '@/lib/auth';
-import { createClient } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
 
-function getSupabaseAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  return createClient(supabaseUrl, supabaseKey);
+function getApiUrl(): string {
+  const url = process.env.API_URL; // Server-only, no NEXT_PUBLIC_ prefix
+  if (!url) throw new Error('FATAL: API_URL not set on server');
+  if (process.env.NODE_ENV === 'production' && url.includes('localhost')) {
+     throw new Error('FATAL: Production cannot route to localhost');
+  }
+  return url;
 }
 
 import { cookies } from 'next/headers';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapDisputeToSnakeCase(dispute: any) {
   if (!dispute) return null;
   return {
@@ -42,7 +45,7 @@ export async function getEscrowSummary(bookingId: string) {
     throw new Error('No authentication token found');
   }
 
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+  const API_URL = getApiUrl();
 
   const res = await fetch(`${API_URL}/payments/escrow/${bookingId}`, {
     method: 'GET',
@@ -91,7 +94,7 @@ export async function openDisputeAction(data: {
     throw new Error('No authentication token found');
   }
 
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+  const API_URL = getApiUrl();
 
   const res = await fetch(`${API_URL}/disputes`, {
     method: 'POST',
@@ -133,7 +136,7 @@ export async function getDisputesAction(bookingId: string) {
     throw new Error('No authentication token found');
   }
 
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+  const API_URL = getApiUrl();
 
   const res = await fetch(`${API_URL}/disputes/booking/${bookingId}`, {
     method: 'GET',

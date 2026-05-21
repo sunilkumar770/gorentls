@@ -52,7 +52,7 @@ export function DashboardNav({ user }: { user: AuthUser }) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    'relative flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-colors min-h-[40px]',
+                    'relative flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-medium transition-all min-h-[40px] active:scale-[0.98] duration-100 ease-in-out transform',
                     pathname === item.href
                       ? 'bg-brand-selected text-brand-600 border border-brand-selected-border/30'
                       : 'text-text-secondary hover:bg-surface-subtle hover:text-text-primary'
@@ -105,7 +105,7 @@ export function DashboardNav({ user }: { user: AuthUser }) {
             </div>
             <button
               onClick={logout}
-              className="text-xs text-text-tertiary hover:text-text-primary font-medium transition-colors px-3 py-2 rounded-lg hover:bg-surface-subtle min-h-[40px]"
+              className="text-xs text-text-tertiary hover:text-text-primary font-medium transition-colors px-4 py-2 rounded-full hover:bg-surface-subtle min-h-[40px] active:scale-95 duration-100 ease-in-out transform"
             >
               Sign out
             </button>
@@ -113,7 +113,7 @@ export function DashboardNav({ user }: { user: AuthUser }) {
         </div>
 
         {/* Mobile bottom nav */}
-        <div className="md:hidden flex items-center gap-1 pb-2 overflow-x-auto no-scrollbar">
+        <div className="md:hidden flex items-center gap-1.5 pb-2 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:-mx-6 sm:px-6 scroll-smooth">
           {nav.map((item) => {
             const isMessages = item.label === 'Messages'
             return (
@@ -121,10 +121,10 @@ export function DashboardNav({ user }: { user: AuthUser }) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'relative shrink-0 flex flex-col items-center gap-0.5 px-4 py-2 rounded-xl text-[10px] font-medium transition-colors min-h-[48px] justify-center',
+                  'relative shrink-0 flex flex-col items-center gap-0.5 px-4 py-2 rounded-full text-[10px] font-bold transition-all min-h-[44px] justify-center active:scale-[0.98] duration-100 ease-in-out transform',
                   pathname === item.href
                     ? 'bg-brand-selected text-brand-600 border border-brand-selected-border/30'
-                    : 'text-text-tertiary'
+                    : 'text-text-tertiary hover:text-text-primary hover:bg-surface-subtle'
                 )}
               >
                 <span className="text-base" aria-hidden="true">{item.icon}</span>

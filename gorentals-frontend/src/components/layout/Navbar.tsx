@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
 import { useChat } from '@/context/ChatContext'
-import { useRouter, usePathname } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { useState, useRef, useEffect } from 'react'
 import { Menu, X } from 'lucide-react'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
@@ -24,6 +24,7 @@ export function Navbar() {
 
   // Close mobile menu on route change
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMobileMenuOpen(false)
   }, [pathname])
 
@@ -55,7 +56,7 @@ export function Navbar() {
         <div className="flex items-center justify-between">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 group">
-            <div className="w-9 h-9 bg-brand-500 rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-brand-500/20 group-hover:scale-110 transition-transform">G</div>
+            <div className="w-9 h-9 bg-brand-600 rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-brand-500/20 group-hover:scale-110 transition-transform">G</div>
             <span className="font-bold text-text-primary text-xl tracking-tight hidden sm:block">GoRentals</span>
           </Link>
 
@@ -155,7 +156,7 @@ export function Navbar() {
                     </Link>
                     <Link 
                       href="/signup" 
-                      className="bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold px-6 py-2.5 rounded-xl transition-all hover:scale-[1.02] shadow-lg shadow-brand-500/20"
+                      className="bg-brand-600 hover:bg-brand-700 active:bg-brand-700 text-text-inverse text-sm font-semibold px-5 py-2.5 rounded-full transition-all duration-100 ease-in-out transform active:scale-[0.98] shadow-lg shadow-brand-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-500 focus-visible:ring-offset-surface-base"
                     >
                       Get Started
                     </Link>
@@ -196,14 +197,14 @@ export function Navbar() {
               <div className="pt-8 border-t border-border-subtle flex flex-col gap-4">
                 <Link 
                   href="/login" 
-                  className="w-full py-4 text-center text-base font-bold text-text-primary border border-border-subtle rounded-2xl hover:bg-surface-subtle transition-colors"
+                  className="w-full py-4 text-center text-base font-bold text-text-primary border border-border-subtle rounded-full hover:bg-surface-subtle transition-colors"
                   onClick={() => setMobileMenuOpen(false)}
                 >
                   Sign in
                 </Link>
                 <Link 
                   href="/signup" 
-                  className="w-full py-4 text-center text-base font-bold text-white bg-brand-500 rounded-2xl shadow-lg shadow-brand-500/20 hover:bg-brand-600 transition-colors"
+                  className="w-full py-4 text-center text-base font-bold text-text-inverse bg-brand-600 rounded-full shadow-lg shadow-brand-500/20 hover:bg-brand-700 active:scale-[0.98] transition-transform"
                   onClick={() => setMobileMenuOpen(false)}
                 >
                   Create Account
@@ -213,7 +214,7 @@ export function Navbar() {
               <div className="pt-8 border-t border-border-subtle">
                 <button 
                   onClick={() => { logout(); setMobileMenuOpen(false); }}
-                  className="w-full py-4 flex items-center justify-center gap-3 text-base font-bold text-status-error-text border border-status-error-bg/30 rounded-2xl hover:bg-status-error-bg/10 transition-colors"
+                  className="w-full py-4 flex items-center justify-center gap-3 text-base font-bold text-status-error-text border border-status-error-bg/30 rounded-full hover:bg-status-error-bg/10 transition-colors"
                 >
                   <span>🚪</span> Sign out
                 </button>
@@ -230,7 +231,7 @@ function NavLink({ href, label, active }: { href: string; label: string; active:
   return (
     <Link 
       href={href} 
-      className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
+      className={`px-4 py-2 rounded-full text-sm font-semibold transition-all active:scale-[0.98] duration-100 ease-in-out transform ${
         active 
           ? 'text-brand-600 dark:text-brand-400 bg-brand-selected border border-brand-selected-border/30' 
           : 'text-text-secondary hover:text-text-primary hover:bg-surface-subtle'
@@ -246,7 +247,7 @@ function MobileNavLink({ href, label, active, onClick }: { href: string; label: 
     <Link 
       href={href} 
       onClick={onClick}
-      className={`px-4 py-4 rounded-2xl text-lg font-bold transition-all ${
+      className={`px-4 py-4 rounded-full text-lg font-bold transition-all active:scale-[0.98] duration-100 ease-in-out transform ${
         active 
           ? 'text-brand-600 dark:text-brand-400 bg-brand-selected' 
           : 'text-text-secondary hover:text-text-primary'

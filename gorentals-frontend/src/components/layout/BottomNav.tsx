@@ -30,10 +30,9 @@ export function BottomNav() {
               key={item.href}
               href={item.href}
               className={cn(
-                "relative flex flex-col items-center justify-center gap-0.5 rounded-2xl px-4 py-1.5 text-[10px] font-semibold transition-all duration-200",
-                "min-h-[44px] min-w-[52px]",
+                "relative flex flex-col items-center justify-center gap-0.5 rounded-full px-5 py-1.5 text-[10px] font-semibold transition-all min-h-[44px] min-w-[52px] active:scale-[0.98] duration-100 ease-in-out transform",
                 isActive
-                  ? "text-brand-600 dark:text-brand-400 bg-brand-selected"
+                  ? "text-brand-600 dark:text-brand-400 bg-brand-selected border border-brand-selected-border/30"
                   : "text-text-tertiary hover:text-text-primary hover:bg-surface-subtle"
               )}
               aria-label={item.label}
