@@ -10,53 +10,68 @@ function getSupabaseAdminClient() {
   return createClient(supabaseUrl, supabaseKey);
 }
 
+import { cookies } from 'next/headers';
+
+function mapDisputeToSnakeCase(dispute: any) {
+  if (!dispute) return null;
+  return {
+    id: dispute.id,
+    booking_id: dispute.bookingId || dispute.booking_id,
+    opened_by: dispute.openedBy || dispute.opened_by,
+    opened_by_role: dispute.openedByRole || dispute.opened_by_role,
+    reason_code: dispute.reasonCode || dispute.reason_code,
+    description: dispute.description,
+    status: dispute.status,
+    evidence_urls: dispute.evidenceUrls || dispute.evidence_urls || [],
+    owner_payout_amt: dispute.ownerPayoutAmt || dispute.owner_payout_amt || null,
+    renter_refund_amt: dispute.renterRefundAmt || dispute.renter_refund_amt || null,
+    resolved_by: dispute.resolvedBy || dispute.resolved_by || null,
+    resolution_notes: dispute.resolutionNotes || dispute.resolution_notes || null,
+    created_at: dispute.createdAt || dispute.created_at,
+    updated_at: dispute.updatedAt || dispute.updated_at,
+  };
+}
+
 export async function getEscrowSummary(bookingId: string) {
   const user = await getCurrentUser();
   if (!user) throw new Error('Unauthorized');
 
-  const supabase = getSupabaseAdminClient();
-
-  // Fetch the booking details
-  const { data: booking, error: bError } = await supabase
-    .from('bookings')
-    .select('*, listings(*)')
-    .eq('id', bookingId)
-    .single();
-
-  if (bError || !booking) {
-    throw new Error(bError?.message || 'Booking not found');
+  const cookieStore = await cookies();
+  const token = cookieStore.get('gorentals_token')?.value;
+  if (!token) {
+    throw new Error('No authentication token found');
   }
 
-  // Security check: renter, owner or admin only
-  if (booking.renter_id !== user.id && booking.listings?.owner_id !== user.id && user.role !== 'ADMIN') {
-    throw new Error('Forbidden: Access denied to this escrow summary');
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+
+  const res = await fetch(`${API_URL}/payments/escrow/${bookingId}`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    console.error('Spring Boot getEscrowSummary failed:', errText);
+    throw new Error(`Failed to retrieve escrow summary: ${errText}`);
   }
 
-  // Fetch the captured payments for totalCollected
-  const { data: payments, error: pError } = await supabase
-    .from('payments')
-    .select('amount')
-    .eq('booking_id', bookingId)
-    .eq('status', 'CAPTURED');
-
-  if (pError) {
-    console.warn('[escrow] Failed to retrieve payments for summary:', pError);
-  }
-
-  const totalCollected = (payments || []).reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  const data = await res.json();
 
   return {
-    bookingId: booking.id,
-    bookingStatus: booking.status,
-    escrowStatus: booking.escrow_status,
-    advanceAmount: Number(booking.advance_amount || 0),
-    remainingAmount: Number(booking.remaining_amount || 0),
-    platformFee: Number(booking.platform_fee || 0),
-    gstAmount: Number(booking.gst_amount || 0),
-    totalCollected,
-    tdsAmount: Number(booking.tds_amount || 0),
-    tcsAmount: Number(booking.tcs_amount || 0),
-    disputeWindowEndsAt: booking.dispute_window_ends_at,
+    bookingId: data.bookingId,
+    bookingStatus: data.bookingStatus || 'CONFIRMED',
+    escrowStatus: data.escrowStatus,
+    advanceAmount: Number(data.advanceAmount || 0),
+    remainingAmount: Number(data.remainingAmount || 0),
+    platformFee: Number(data.platformFee || 0),
+    gstAmount: Number(data.gstAmount || 0),
+    totalCollected: Number(data.totalCollected || 0),
+    tdsAmount: Number(data.tdsAmount || 0),
+    tcsAmount: Number(data.tcsAmount || 0),
+    disputeWindowEndsAt: data.disputeWindowEndsAt,
   };
 }
 
@@ -70,92 +85,72 @@ export async function openDisputeAction(data: {
   const user = await getCurrentUser();
   if (!user) throw new Error('Unauthorized');
 
-  const supabase = getSupabaseAdminClient();
-
-  // Fetch the booking details
-  const { data: booking, error: bError } = await supabase
-    .from('bookings')
-    .select('*, listings(*)')
-    .eq('id', data.bookingId)
-    .single();
-
-  if (bError || !booking) {
-    throw new Error('Booking not found');
+  const cookieStore = await cookies();
+  const token = cookieStore.get('gorentals_token')?.value;
+  if (!token) {
+    throw new Error('No authentication token found');
   }
 
-  // Permission check
-  if (data.openedByRole === 'RENTER' && booking.renter_id !== user.id) {
-    throw new Error('Forbidden: Renter authorization check failed');
-  }
-  if (data.openedByRole === 'OWNER' && booking.listings?.owner_id !== user.id) {
-    throw new Error('Forbidden: Owner authorization check failed');
-  }
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
 
-  // Insert the dispute
-  const { data: dispute, error: dError } = await supabase
-    .from('disputes')
-    .insert({
-      booking_id: data.bookingId,
-      opened_by: user.id,
-      opened_by_role: data.openedByRole,
-      reason_code: data.reasonCode,
+  const res = await fetch(`${API_URL}/disputes`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      bookingId: data.bookingId,
+      openedByRole: data.openedByRole,
+      reasonCode: data.reasonCode,
       description: data.description,
-      evidence_urls: data.evidenceUrls || [],
-      status: 'OPEN',
-    })
-    .select()
-    .single();
+      evidenceUrls: data.evidenceUrls || [],
+    }),
+  });
 
-  if (dError) {
-    console.error('Failed to open dispute in database:', dError);
-    throw dError;
+  if (!res.ok) {
+    const errText = await res.text();
+    console.error('Spring Boot openDispute failed:', errText);
+    throw new Error(`Failed to open dispute: ${errText}`);
   }
 
-  // Update booking status and place escrow on hold
-  await supabase
-    .from('bookings')
-    .update({
-      status: 'DISPUTED',
-      escrow_status: 'ON_HOLD',
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', data.bookingId);
-
-  // Send notification to the opposing party
-  const notifyUserId = data.openedByRole === 'RENTER' ? booking.listings.owner_id : booking.renter_id;
-  await supabase.from('notifications').insert({
-    user_id: notifyUserId,
-    title: 'Dispute Raised',
-    message: `A dispute has been raised on booking #${booking.id.substring(0, 8)}. Escrow funds are on hold.`,
-    type: 'DISPUTE',
-    is_read: false,
-    created_at: new Date().toISOString(),
-  });
+  const dispute = await res.json();
 
   revalidatePath(`/my-bookings`);
   revalidatePath(`/owner/bookings`);
   revalidatePath(`/checkout/${data.bookingId}`);
 
-  return dispute;
+  return mapDisputeToSnakeCase(dispute);
 }
 
 export async function getDisputesAction(bookingId: string) {
   const user = await getCurrentUser();
   if (!user) throw new Error('Unauthorized');
 
-  const supabase = getSupabaseAdminClient();
-
-  const { data: disputes, error } = await supabase
-    .from('disputes')
-    .select('*')
-    .eq('booking_id', bookingId)
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('Failed to fetch disputes for booking:', error);
-    throw error;
+  const cookieStore = await cookies();
+  const token = cookieStore.get('gorentals_token')?.value;
+  if (!token) {
+    throw new Error('No authentication token found');
   }
 
-  return disputes || [];
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+
+  const res = await fetch(`${API_URL}/disputes/booking/${bookingId}`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    console.error('Spring Boot getDisputes failed:', errText);
+    throw new Error(`Failed to fetch disputes: ${errText}`);
+  }
+
+  const disputes = await res.json();
+  return (disputes || []).map(mapDisputeToSnakeCase);
 }
+
 

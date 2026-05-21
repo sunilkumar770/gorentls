@@ -22,7 +22,7 @@ export default function RenterBookingsPage() {
     }
   }, [authLoading, user, router])
 
-  const filteredBookings = bookings.filter((b: any) => {
+  const filteredBookings = (bookings || []).filter((b: any) => {
     if (filter === 'ALL') return true
     if (filter === 'UPCOMING') return ['PENDING', 'CONFIRMED', 'IN_USE'].includes(b.status)
     if (filter === 'COMPLETED') return b.status === 'COMPLETED'

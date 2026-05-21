@@ -139,8 +139,8 @@ export default async function RenterDashboardPage() {
   const { bookings, messages } = await getRenterData(user.id, token)
   
   // Map backend statuses to dashboard categories
-  const activeBookings = bookings.filter((b: any) => b.status === 'IN_USE')
-  const upcomingBookings = bookings.filter((b: any) => ['PENDING', 'CONFIRMED'].includes(b.status))
+  const activeBookings = (bookings || []).filter((b: any) => b.status === 'IN_USE')
+  const upcomingBookings = (bookings || []).filter((b: any) => ['PENDING', 'CONFIRMED'].includes(b.status))
 
   return (
     <div className="space-y-8 animate-in fade-in duration-normal">

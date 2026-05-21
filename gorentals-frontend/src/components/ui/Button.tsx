@@ -27,10 +27,10 @@ const VARIANT_STYLES: Record<ButtonVariant, string> = {
 }
 
 const SIZE_STYLES: Record<ButtonSize, string> = {
-  sm:   'h-9 px-3 md:h-8 text-xs gap-1.5 rounded-md',
-  md:   'h-11 px-4 md:h-10 text-sm gap-2 rounded-lg',
-  lg:   'h-12 px-6 md:h-11 text-sm gap-2.5 rounded-lg',
-  icon: 'h-11 w-11 md:h-10 md:w-10 p-0 rounded-lg',
+  sm:   'h-9 px-4 md:h-8 text-xs gap-1.5 rounded-full',
+  md:   'h-11 px-6 md:h-10 text-sm gap-2 rounded-full',
+  lg:   'h-12 px-8 md:h-11 text-sm gap-2.5 rounded-full',
+  icon: 'h-11 w-11 md:h-10 md:w-10 p-0 rounded-full',
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -57,8 +57,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={loading}
         className={cn(
           // Base
-          'inline-flex items-center justify-center font-semibold shrink-0',
-          'transition-colors duration-normal',
+          'inline-flex items-center justify-center font-semibold shrink-0 select-none',
+          'transition-all duration-100 ease-in-out transform',
+          // Tactile spring micro-animation on press
+          'active:scale-[0.98]',
           // Focus ring
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
           'focus-visible:ring-offset-surface-base',

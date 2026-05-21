@@ -166,7 +166,7 @@ export default async function OwnerDashboardPage() {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
 
-  const pendingBookings = allPendingBookings.filter((booking: any) => {
+  const pendingBookings = (allPendingBookings || []).filter((booking: any) => {
     if (!booking.startDate) return false
     const start = new Date(booking.startDate)
     start.setHours(0, 0, 0, 0)
