@@ -8,20 +8,17 @@ import { catalogClient } from '@/lib/server-catalog'
 // ISR: Serve from Vercel Edge CDN for 60s without hitting Supabase
 export const revalidate = 60
 
-interface Listing {
+interface PageListing {
   id: string
   title: string
-  images: string[] | null
-  price_per_day: number
-  location: string | null
-  category: string | null
-  owner: {
-    full_name: string | null
-    is_verified: boolean | null
-  } | null
+  images?: string[]
+  pricePerDay: number
+  location?: string
+  category?: string
+  owner?: { fullName: string; isVerified?: boolean }
 }
 
-async function getPublishedListings(): Promise<Listing[]> {
+async function getPublishedListings(): Promise<PageListing[]> {
   const { data, error } = await catalogClient
     .from('listings')
     .select(`
@@ -38,10 +35,21 @@ async function getPublishedListings(): Promise<Listing[]> {
     return []
   }
 
-  return (data as any[])?.map((item) => ({
-    ...item,
-    owner: Array.isArray(item.owner) ? item.owner[0] : item.owner,
-  })) || []
+  return (data as any[])?.map((item) => {
+    const owner = Array.isArray(item.owner) ? item.owner[0] : item.owner
+    return {
+      id: item.id,
+      title: item.title,
+      images: item.images || [],
+      pricePerDay: Number(item.price_per_day) || 0,
+      location: item.location,
+      category: item.category,
+      owner: owner ? {
+        fullName: owner.full_name || 'GoRentals User',
+        isVerified: !!owner.is_verified
+      } : undefined
+    }
+  }) || []
 }
 
 export default async function HomePage() {
