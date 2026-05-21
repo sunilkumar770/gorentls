@@ -1,9 +1,10 @@
+'use client';
+
 import { ListingCard } from './ListingCard'
 import Link from 'next/link'
 import { Button } from '@/components/ui/Button'
 import { Typography, H2, Body } from '@/components/ui/Typography'
 import { EmptyState } from '@/components/ui/EmptyState'
-
 interface Listing {
   id: string
   title: string
@@ -42,11 +43,7 @@ export function ListingGrid({ listings }: { listings: Listing[] }) {
         <EmptyState
           icon="✨"
           title="Your community is just getting started"
-          description="GoRentals is growing fast in Hyderabad. Be the first to list your gear and start earning from your professional equipment."
-          cta={{
-            label: "List your first item",
-            href: "/signup?role=OWNER"
-          }}
+          description="GoRentals is growing fast in Hyderabad. We are expanding to bring peer-to-peer equipment rentals to Hyderabad."
           size="lg"
         />
       ) : (

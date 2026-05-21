@@ -92,6 +92,13 @@
 
   /* Breakpoints */
   --breakpoint-xs: 380px;
+
+  /* Legacy Compat theme mappings */
+  --color-card:            var(--surface-lowest);
+  --color-bg:              var(--surface-base);
+  --color-primary:         var(--brand-primary);
+  --color-primary-light:   var(--brand-selected);
+  --color-border:          var(--border-subtle);
 }
 
 @utility text-display-hero {
@@ -229,6 +236,18 @@
 
   .gradient-brand {
     background: linear-gradient(135deg, #6366F1 0%, #4F46E5 100%);
+  }
+
+  .gradient-teal {
+    background: linear-gradient(135deg, #0d9488 0%, #059669 100%);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .gradient-teal:hover {
+    opacity: 0.95;
+    transform: translateY(-1px);
+  }
+  .gradient-teal:active {
+    transform: translateY(0px);
   }
 
   .glass-nav {

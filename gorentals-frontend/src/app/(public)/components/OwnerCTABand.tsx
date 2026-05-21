@@ -1,8 +1,14 @@
+'use client'
 import Link from 'next/link'
 import { Button } from '@/components/ui/Button'
 import { Typography, H2 } from '@/components/ui/Typography'
+import { useAuth } from '@/hooks/useAuth'
 
 export function OwnerCTABand() {
+  const { user, isLoading } = useAuth()
+
+  if (isLoading || user) return null;
+
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
       <div className="relative rounded-[2.5rem] bg-brand-600 dark:bg-brand-700 px-8 sm:px-16 py-16 overflow-hidden">
@@ -22,20 +28,11 @@ export function OwnerCTABand() {
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-4 shrink-0 w-full sm:w-auto">
-            <Link href="/signup?role=OWNER">
+            <Link href="/pricing">
               <Button 
                 variant="secondary" 
                 size="lg" 
                 className="bg-white text-brand-600 hover:bg-brand-50 border-none shadow-xl px-10 h-16 rounded-2xl"
-              >
-                Start listing free
-              </Button>
-            </Link>
-            <Link href="/pricing">
-              <Button 
-                variant="ghost" 
-                size="lg" 
-                className="border-2 border-brand-400/50 text-white hover:bg-white/10 px-10 h-16 rounded-2xl"
               >
                 See how it works
               </Button>

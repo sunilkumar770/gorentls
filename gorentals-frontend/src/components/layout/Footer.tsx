@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogoMark } from '@/components/ui/Logo';
+import { useAuth } from '@/hooks/useAuth';
 
 const FOOTER_LINKS = {
   Discover: [
@@ -10,7 +11,6 @@ const FOOTER_LINKS = {
     { href: '/stores',  label: 'Owner stores'      },
   ],
   Earn: [
-    { href: '/signup?role=OWNER', label: 'List your item' },
     { href: '/pricing',           label: 'Owner pricing'  },
   ],
   Support: [
@@ -49,8 +49,16 @@ function LinkedInIcon() {
 
 export function Footer() {
   const pathname = usePathname();
+  const { user } = useAuth();
   const hiddenRoutes = ['/login', '/signup', '/forgot-password', '/auth/admin-login'];
   if (hiddenRoutes.includes(pathname)) return null;
+
+  const getFooterLink = (href: string) => {
+    if (href === '/signup?role=OWNER' && user) {
+      return '/create-listing';
+    }
+    return href;
+  };
 
   return (
     <footer className="bg-surface-subtle border-t border-border-subtle">
@@ -98,16 +106,19 @@ export function Footer() {
                 {heading}
               </h4>
               <ul className="space-y-3">
-                {links.map(({ href, label }) => (
-                  <li key={href}>
-                    <Link
-                      href={href}
-                      className="text-sm text-text-secondary hover:text-brand-600 transition-colors font-medium"
-                    >
-                      {label}
-                    </Link>
-                  </li>
-                ))}
+                {links.map(({ href, label }) => {
+                  const resolvedHref = getFooterLink(href);
+                  return (
+                    <li key={href}>
+                      <Link
+                        href={resolvedHref}
+                        className="text-sm text-text-secondary hover:text-brand-600 transition-colors font-medium"
+                      >
+                        {label}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}

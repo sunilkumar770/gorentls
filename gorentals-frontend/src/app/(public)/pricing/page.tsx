@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { useAuth } from '@/hooks/useAuth'
 
 const TIERS = [
   {
@@ -174,6 +175,24 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
 }
 
 export default function PricingPage() {
+  const { user, isLoading } = useAuth()
+
+  const getCtaDetails = (defaultHref: string, defaultCta: string) => {
+    if (defaultHref !== '/signup?role=OWNER') {
+      return { href: defaultHref, cta: defaultCta }
+    }
+    if (isLoading) {
+      return { href: defaultHref, cta: defaultCta }
+    }
+    if (!user) {
+      return { href: defaultHref, cta: defaultCta }
+    }
+    if (user.role === 'OWNER') {
+      return { href: '/create-listing', cta: 'Create your listing' }
+    }
+    return { href: '/create-listing', cta: 'Register as Owner' }
+  }
+
   return (
     <main className="min-h-screen bg-slate-50 dark:bg-slate-950 selection:bg-indigo-500/10 selection:text-indigo-500">
       {/* Hero */}
@@ -239,14 +258,14 @@ export default function PricingPage() {
                 ))}
               </ul>
               <Link
-                href={tier.href}
+                href={getCtaDetails(tier.href, tier.cta).href}
                 className={`block text-center font-bold py-4 rounded-2xl transition-all duration-200 text-sm active:scale-[0.98] ${
                   tier.highlight
                     ? 'bg-white text-indigo-600 hover:bg-indigo-50 shadow-xl'
                     : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/20'
                 }`}
               >
-                {tier.cta}
+                {getCtaDetails(tier.href, tier.cta).cta}
               </Link>
             </div>
           ))}
@@ -339,10 +358,10 @@ export default function PricingPage() {
               Join thousands of owners on GoRentals and turn your unused gear into regular income.
             </p>
             <Link
-              href="/signup?role=OWNER"
+              href={getCtaDetails('/signup?role=OWNER', 'Start listing free').href}
               className="inline-flex items-center gap-2 bg-white text-indigo-600 hover:bg-indigo-50 font-bold px-10 py-5 rounded-2xl transition-all duration-200 active:scale-95 shadow-xl shadow-black/10"
             >
-              Start listing free
+              {getCtaDetails('/signup?role=OWNER', 'Start listing free').cta}
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7l5 5m0 0l-5 5m5-5H6" />
               </svg>
