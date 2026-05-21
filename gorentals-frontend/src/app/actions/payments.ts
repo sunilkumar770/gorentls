@@ -138,24 +138,10 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
 
   const supabase = getSupabaseAdminClient();
 
-  // 2. Idempotency check
-  const { data: existingPayment, error: searchError } = await supabase
-    .from('payments')
-    .select('id, status')
-    .eq('razorpay_payment_id', data.razorpayPaymentId)
-    .maybeSingle();
+  // 2. Generate idempotency key from payment details
+  const idempotencyKey = `rzp_${data.razorpayPaymentId}_${data.paymentKind}`;
 
-  if (existingPayment) {
-    // Already processed
-    const { data: b } = await supabase.from('bookings').select('escrow_status').eq('id', data.bookingId).single();
-    return {
-      status: 'ALREADY_APPLIED',
-      bookingId: data.bookingId,
-      escrowStatus: b?.escrow_status || 'PENDING',
-    };
-  }
-
-  // Fetch the booking details
+  // 3. Fetch the booking details (source of truth for amounts)
   const { data: booking, error: fetchError } = await supabase
     .from('bookings')
     .select('*')
@@ -166,7 +152,12 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
     throw new Error(fetchError?.message || 'Booking not found');
   }
 
-  // Resolve amount from booking (source of truth)
+  // Security check: Only the renter can confirm payments for their booking
+  if (booking.renter_id !== user.id && user.role !== 'ADMIN') {
+    throw new Error('Forbidden: You are not the renter for this booking');
+  }
+
+  // Resolve amount from booking (source of truth - NEVER trust client)
   let amount = 0;
   if (data.paymentKind === 'ADVANCE') {
     amount = Number(booking.advance_amount || 0);
@@ -176,44 +167,44 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
     amount = Number(booking.security_deposit || 0);
   }
 
-  // 3. Update booking/escrow status
-  let escrowStatus = booking.escrow_status || 'PENDING';
-  let paymentStatus = booking.payment_status || 'PENDING';
-  let status = booking.status;
-  let bookingStatus = booking.booking_status;
-
-  if (data.paymentKind === 'ADVANCE') {
-    escrowStatus = 'ADVANCE_HELD';
-    paymentStatus = 'PARTIALLY_PAID';
-    status = 'CONFIRMED';
-    bookingStatus = 'CONFIRMED';
-  } else if (data.paymentKind === 'FINAL') {
-    escrowStatus = 'FULL_HELD';
-    paymentStatus = 'PAID';
-    status = 'IN_USE';
-    bookingStatus = 'IN_USE';
+  if (amount <= 0) {
+    throw new Error(`Payment amount for kind '${data.paymentKind}' is zero or unavailable`);
   }
 
-  // 4. Atomic Database Execution via RPC
-  const { data: rpcData, error: rpcError } = await supabase.rpc('confirm_payment_and_booking', {
+  // 4. Atomic Database Execution via RPC with idempotency
+  const { data: rpcData, error: rpcError } = await supabase.rpc('confirm_payment_atomic', {
     p_booking_id: data.bookingId,
     p_payment_id: data.razorpayPaymentId,
-    p_razorpay_order_id: data.razorpayOrderId,
+    p_order_id: data.razorpayOrderId,
     p_amount: amount,
     p_payment_kind: data.paymentKind,
-    p_escrow_status: escrowStatus,
-    p_payment_status: paymentStatus,
-    p_status: status,
-    p_booking_status: bookingStatus
+    p_idempotency_key: idempotencyKey
   });
 
   if (rpcError || !rpcData?.success) {
     console.error('Payment confirmation failed:', rpcError || rpcData?.error);
+    
+    // Check if it's an idempotency case (already processed)
+    if (rpcData?.message === 'Already processed') {
+      const { data: b } = await supabase
+        .from('bookings')
+        .select('escrow_status, status')
+        .eq('id', data.bookingId)
+        .single();
+      
+      return {
+        status: 'ALREADY_APPLIED',
+        bookingId: data.bookingId,
+        escrowStatus: b?.escrow_status || 'PENDING',
+        bookingStatus: b?.status || 'PENDING_PAYMENT',
+      };
+    }
+    
     throw new Error(`Payment confirmation failed: ${rpcError?.message || rpcData?.error || 'Unknown Error'}`);
   }
 
-  // 5. Create user notifications
-  await supabase
+  // 5. Create user notifications (async, non-blocking)
+  const { error: notifError } = await supabase
     .from('notifications')
     .insert([
       {
@@ -233,6 +224,11 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
         created_at: new Date().toISOString(),
       }
     ]);
+  
+  if (notifError) {
+    console.warn('[payments] Failed to create notifications:', notifError);
+    // Non-critical, don't throw
+  }
 
   revalidatePath(`/my-bookings`);
   revalidatePath(`/checkout/${data.bookingId}`);
@@ -241,6 +237,7 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
     status: 'APPLIED',
     bookingId: data.bookingId,
     paymentKind: data.paymentKind,
-    escrowStatus,
+    escrowStatus: rpcData.escrow_status,
+    bookingStatus: rpcData.booking_status,
   };
 }

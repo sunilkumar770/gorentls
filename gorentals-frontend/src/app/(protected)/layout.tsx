@@ -1,15 +1,25 @@
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { MobileTopBar } from "@/components/layout/MobileTopBar";
+import { getCurrentUser } from '@/lib/auth';
+import { redirect } from 'next/navigation';
 
 /**
  * Layout for all protected routes (dashboard, bookings, profile, etc.).
- * Wraps the entire protected tree in an ErrorBoundary.
+ * Enforces server-side authentication and wraps the tree in an ErrorBoundary.
  */
-export default function ProtectedLayout({
+export default async function ProtectedLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Server-side auth check - redirect if not authenticated
+  const user = await getCurrentUser();
+  
+  if (!user) {
+    // Redirect to login, preserving the attempted URL
+    redirect('/login?from=/protected');
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <MobileTopBar showBack />
