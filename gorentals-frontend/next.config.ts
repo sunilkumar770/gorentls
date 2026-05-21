@@ -10,11 +10,15 @@ const REQUIRED_ENV_VARS = [
 
 const missingVars = REQUIRED_ENV_VARS.filter(v => !process.env[v]);
 if (missingVars.length > 0) {
-  throw new Error(
-    `\n\n[GoRentals] Missing required environment variables:\n` +
-    missingVars.map(v => `  ❌  ${v}`).join('\n') +
-    `\n\nPlease set them in .env.local (development) or your hosting provider secrets (production).\n`
-  );
+  const msg = `\n\n[GoRentals] Warning: Missing required environment variables:\n` +
+    missingVars.map(v =>   `  ⚠️  ${v}`).join('\n') +
+    `\n\nBuild will proceed but Supabase features will be broken.\n`;
+
+  if (process.env.NODE_ENV === 'production' && !process.env.CI) {
+    throw new Error(msg);
+  } else {
+    console.warn(msg);
+  }
 }
 
 const nextConfig: NextConfig = {

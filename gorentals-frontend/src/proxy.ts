@@ -22,7 +22,7 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // RC-4: Allow access to admin login page
-  if (pathname === '/admin/login') {
+  if (pathname === '/auth/admin-login') {
     return NextResponse.next();
   }
 
@@ -101,4 +101,3 @@ export const config = {
     '/admin/:path*',
   ],
 };
-
