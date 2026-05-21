@@ -79,17 +79,17 @@ export default function OwnerBookingsPage() {
     return start < today
   }
 
-  const pendingList = bookings.filter((b: any) => {
+  const pendingList = (bookings || []).filter((b: any) => {
     const isPend = b.status === 'PENDING' || b.status === 'PENDING_PAYMENT'
     if (!isPend) return false
     return !isExpired(b)
   })
 
-  const upcomingList = bookings.filter((b: any) => {
+  const upcomingList = (bookings || []).filter((b: any) => {
     return b.status === 'CONFIRMED' || b.status === 'IN_USE' || b.status === 'RETURNED'
   })
 
-  const pastList = bookings.filter((b: any) => {
+  const pastList = (bookings || []).filter((b: any) => {
     const isPastStatus = b.status === 'COMPLETED' || b.status === 'CANCELLED' || b.status === 'NO_SHOW' || b.status === 'DISPUTED'
     return isPastStatus || isExpired(b)
   })

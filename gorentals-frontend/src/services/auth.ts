@@ -64,7 +64,9 @@ export function setToken(token: string): void {
 export function clearToken(): void {
   safeStorage.removeItem('gorentals_token');
   safeStorage.removeItem('gorentals_user');
-  document.cookie = 'gorentals_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC; SameSite=Lax';
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  document.cookie = `gorentals_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC; SameSite=Lax${secure}`;
+  document.cookie = `token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC; SameSite=Lax${secure}`;
 }
 
 export async function signIn(
@@ -240,7 +242,14 @@ export const authService = {
 
   logout: async () => {
     if (isSupabaseConfigured) {
-      await supabase.auth.signOut();
+      try {
+        await Promise.race([
+          supabase.auth.signOut(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('SignOut Timeout')), 1500))
+        ]);
+      } catch (err) {
+        console.warn('[authService] Supabase signOut failed or timed out:', err);
+      }
     }
     clearToken();
   }

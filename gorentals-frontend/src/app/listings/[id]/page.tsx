@@ -97,7 +97,7 @@ export default function ListingDetailPage() {
     ? listing.listing_images.map(img => img.image_url) 
     : ['https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=900&q=85']; // Fallback
 
-  const condition = listing.subcategory || 'Good';
+  const condition = listing.condition || 'Good';
   const price = listing.price_per_day || 0;
   const deposit = listing.security_deposit || 0;
   
@@ -265,7 +265,7 @@ export default function ListingDetailPage() {
                   <MessageSquare className="w-4 h-4" />
                   Chat
                 </button>
-                <Link href={listing.stores?.id ? `/stores/${listing.stores.id}` : '/stores'} className="px-5 py-2.5 bg-subtle hover:bg-indigo-50 text-slate-600 text-sm font-bold rounded-xl transition-colors text-center">
+                <Link href={listing.owner_id ? `/stores/${listing.owner_id}` : (listing.stores?.id ? `/stores/${listing.stores.id}` : '/stores')} className="px-5 py-2.5 bg-subtle hover:bg-indigo-50 text-slate-600 text-sm font-bold rounded-xl transition-colors text-center">
                   View Store
                 </Link>
               </div>

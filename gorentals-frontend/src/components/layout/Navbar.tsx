@@ -192,7 +192,7 @@ export function Navbar() {
               <ThemeToggle />
             </div>
             
-            {!user && (
+            {!user ? (
               <div className="pt-8 border-t border-border-subtle flex flex-col gap-4">
                 <Link 
                   href="/login" 
@@ -208,6 +208,15 @@ export function Navbar() {
                 >
                   Create Account
                 </Link>
+              </div>
+            ) : (
+              <div className="pt-8 border-t border-border-subtle">
+                <button 
+                  onClick={() => { logout(); setMobileMenuOpen(false); }}
+                  className="w-full py-4 flex items-center justify-center gap-3 text-base font-bold text-status-error-text border border-status-error-bg/30 rounded-2xl hover:bg-status-error-bg/10 transition-colors"
+                >
+                  <span>🚪</span> Sign out
+                </button>
               </div>
             )}
           </div>

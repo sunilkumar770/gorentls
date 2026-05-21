@@ -1,0 +1,63 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Home, Search, MessageSquare, User } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useChat } from "@/context/ChatContext";
+
+const navItems = [
+  { href: "/", label: "Home", icon: Home },
+  { href: "/search", label: "Search", icon: Search },
+  { href: "/dashboard/messages", label: "Messages", icon: MessageSquare },
+  { href: "/dashboard", label: "Profile", icon: User },
+];
+
+export function BottomNav() {
+  const pathname = usePathname();
+  const { totalUnread } = useChat();
+
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border-subtle bg-surface-base/95 backdrop-blur-md md:hidden shadow-lg">
+      <div className="flex h-16 items-center justify-around px-2">
+        {navItems.map((item) => {
+          const isActive =
+            item.href === "/"
+              ? pathname === "/"
+              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "relative flex flex-col items-center justify-center gap-0.5 rounded-2xl px-4 py-1.5 text-[10px] font-semibold transition-all duration-200",
+                "min-h-[44px] min-w-[52px]",
+                isActive
+                  ? "text-brand-600 dark:text-brand-400 bg-brand-selected"
+                  : "text-text-tertiary hover:text-text-primary hover:bg-surface-subtle"
+              )}
+              aria-label={item.label}
+            >
+              <item.icon
+                className={cn(
+                  "h-5 w-5 transition-transform duration-200",
+                  isActive ? "scale-110 fill-current text-brand-600 dark:text-brand-400" : ""
+                )}
+              />
+              {item.label === "Messages" && totalUnread > 0 && (
+                <span className="absolute top-1 right-2 h-4 w-4 rounded-full bg-status-error-text text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-surface-base">
+                  {totalUnread > 9 ? "9+" : totalUnread}
+                </span>
+              )}
+              <span className={cn(isActive ? "text-brand-600 dark:text-brand-400" : "")}>
+                {item.label}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+      {/* iOS safe area */}
+      <div className="h-[env(safe-area-inset-bottom)]" />
+    </nav>
+  );
+}

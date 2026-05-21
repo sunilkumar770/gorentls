@@ -11,14 +11,14 @@ export const revalidate = 60
 interface Listing {
   id: string
   title: string
-  images: string[] | null
-  price_per_day: number
-  location: string | null
-  category: string | null
-  owner: {
-    full_name: string | null
-    is_verified: boolean | null
-  } | null
+  images?: string[]
+  pricePerDay: number
+  location?: string
+  category?: string
+  owner?: {
+    fullName: string
+    isVerified?: boolean
+  }
 }
 
 async function getPublishedListings(): Promise<Listing[]> {
@@ -26,7 +26,7 @@ async function getPublishedListings(): Promise<Listing[]> {
     .from('listings')
     .select(`
       id, title, images, price_per_day, location, category,
-      owner:users(full_name, is_verified)
+      owner:users(full_name)
     `)
     .eq('is_published', true)
     .eq('is_available', true)
@@ -38,10 +38,33 @@ async function getPublishedListings(): Promise<Listing[]> {
     return []
   }
 
-  return (data as any[])?.map((item) => ({
-    ...item,
-    owner: Array.isArray(item.owner) ? item.owner[0] : item.owner,
-  })) || []
+  return (data as any[])?.map((item) => {
+    const ownerData = Array.isArray(item.owner) ? item.owner[0] : item.owner
+    
+    let imagesArr: string[] = []
+    if (Array.isArray(item.images)) {
+      imagesArr = item.images
+    } else if (typeof item.images === 'string') {
+      try {
+        imagesArr = JSON.parse(item.images)
+      } catch {
+        imagesArr = []
+      }
+    }
+
+    return {
+      id: item.id,
+      title: item.title,
+      images: imagesArr,
+      pricePerDay: Number(item.price_per_day || 0),
+      location: item.location || undefined,
+      category: item.category || undefined,
+      owner: ownerData ? {
+        fullName: ownerData.full_name || 'GoRentals User',
+        isVerified: false,
+      } : undefined
+    }
+  }) || []
 }
 
 export default async function HomePage() {

@@ -70,6 +70,7 @@ export interface Listing {
   description: string | null;
   category: string;
   subcategory: string | null;
+  condition?: string | null;
   price_per_day: number;
   security_deposit: number;
   is_available: boolean;

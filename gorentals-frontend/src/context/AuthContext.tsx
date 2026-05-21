@@ -117,9 +117,15 @@ export function AuthProvider({
   };
 
   const logout = async () => {
-    await supabase.auth.signOut();
+    try {
+      await Promise.race([
+        supabase.auth.signOut(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('SignOut Timeout')), 1500))
+      ]);
+    } catch (err) {
+      console.warn('[AuthContext] Supabase signOut timed out or failed:', err);
+    }
     clearToken();
-    document.cookie = 'gorentals_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax';
     setTokenState(null);
     setUser(null);
     

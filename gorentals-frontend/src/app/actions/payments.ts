@@ -38,78 +38,33 @@ export async function createOrderAction(data: CreateOrderInput) {
     throw new Error('Unauthorized');
   }
 
-  const supabase = getSupabaseAdminClient();
-
-  // Fetch the booking details
-  const { data: booking, error: fetchError } = await supabase
-    .from('bookings')
-    .select('*, listings(*)')
-    .eq('id', data.bookingId)
-    .single();
-
-  if (fetchError || !booking) {
-    throw new Error(fetchError?.message || 'Booking not found');
+  const cookieStore = await cookies();
+  const token = cookieStore.get('gorentals_token')?.value;
+  if (!token) {
+    throw new Error('No authentication token found');
   }
 
-  // Security check: Only the renter can create orders for their booking
-  if (booking.renter_id !== user.id && user.role !== 'ADMIN') {
-    throw new Error('Forbidden: You are not the renter for this booking');
-  }
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
 
-  // Resolve amount to charge based on kind
-  let amount = 0;
-  if (data.paymentKind === 'ADVANCE') {
-    amount = Number(booking.advance_amount || 0);
-  } else if (data.paymentKind === 'FINAL') {
-    amount = Number(booking.remaining_amount || 0);
-  } else if (data.paymentKind === 'SECURITY_DEPOSIT') {
-    amount = Number(booking.security_deposit || 0);
-  } else {
-    throw new Error(`Invalid paymentKind: ${data.paymentKind}`);
-  }
-
-  if (amount <= 0) {
-    throw new Error(`Payment amount for kind '${data.paymentKind}' is zero or unavailable`);
-  }
-
-  // Create Razorpay Order
-  const authHeader = `Basic ${Buffer.from(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`).toString('base64')}`;
-  
-  const res = await fetch('https://api.razorpay.com/v1/orders', {
+  const res = await fetch(`${API_URL}/payments/order`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: authHeader,
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({
-      amount: Math.round(amount * 100), // convert to paise
-      currency: 'INR',
-      receipt: booking.id,
-      notes: {
-        bookingId: booking.id,
-        paymentKind: data.paymentKind,
-        renterId: user.id,
-      },
+      bookingId: data.bookingId,
+      paymentKind: data.paymentKind,
     }),
   });
 
   if (!res.ok) {
     const errText = await res.text();
-    console.error('Razorpay API failure:', errText);
-    throw new Error('Failed to create Razorpay order');
+    console.error('Spring Boot payments order creation failed:', errText);
+    throw new Error(`Failed to create payment order: ${errText}`);
   }
 
   const orderData = await res.json();
-
-  // Update booking with Razorpay Order ID
-  await supabase
-    .from('bookings')
-    .update({
-      razorpay_order_id: orderData.id,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', booking.id);
-
   return {
     id: orderData.id,
     amount: orderData.amount,
@@ -125,122 +80,40 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
     throw new Error('Unauthorized');
   }
 
-  // 1. Signature verification
-  const text = `${data.razorpayOrderId}|${data.razorpayPaymentId}`;
-  const generatedSignature = crypto
-    .createHmac('sha256', RAZORPAY_KEY_SECRET)
-    .update(text)
-    .digest('hex');
-
-  if (generatedSignature !== data.razorpaySignature) {
-    throw new Error('Payment signature verification failed');
+  const cookieStore = await cookies();
+  const token = cookieStore.get('gorentals_token')?.value;
+  if (!token) {
+    throw new Error('No authentication token found');
   }
 
-  const supabase = getSupabaseAdminClient();
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
 
-  // 2. Idempotency check
-  const { data: existingPayment, error: searchError } = await supabase
-    .from('payments')
-    .select('id, status')
-    .eq('razorpay_payment_id', data.razorpayPaymentId)
-    .maybeSingle();
-
-  if (existingPayment) {
-    // Already processed
-    const { data: b } = await supabase.from('bookings').select('escrow_status').eq('id', data.bookingId).single();
-    return {
-      status: 'ALREADY_APPLIED',
+  const res = await fetch(`${API_URL}/payments/confirm`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
       bookingId: data.bookingId,
-      escrowStatus: b?.escrow_status || 'PENDING',
-    };
-  }
-
-  // Fetch the booking details
-  const { data: booking, error: fetchError } = await supabase
-    .from('bookings')
-    .select('*')
-    .eq('id', data.bookingId)
-    .single();
-
-  if (fetchError || !booking) {
-    throw new Error(fetchError?.message || 'Booking not found');
-  }
-
-  // Resolve amount from booking (source of truth)
-  let amount = 0;
-  if (data.paymentKind === 'ADVANCE') {
-    amount = Number(booking.advance_amount || 0);
-  } else if (data.paymentKind === 'FINAL') {
-    amount = Number(booking.remaining_amount || 0);
-  } else if (data.paymentKind === 'SECURITY_DEPOSIT') {
-    amount = Number(booking.security_deposit || 0);
-  }
-
-  // 3. Update booking/escrow status
-  let escrowStatus = booking.escrow_status || 'PENDING';
-  let paymentStatus = booking.payment_status || 'PENDING';
-  let status = booking.status;
-  let bookingStatus = booking.booking_status;
-
-  if (data.paymentKind === 'ADVANCE') {
-    escrowStatus = 'ADVANCE_HELD';
-    paymentStatus = 'PARTIALLY_PAID';
-    status = 'CONFIRMED';
-    bookingStatus = 'CONFIRMED';
-  } else if (data.paymentKind === 'FINAL') {
-    escrowStatus = 'FULL_HELD';
-    paymentStatus = 'PAID';
-    status = 'IN_USE';
-    bookingStatus = 'IN_USE';
-  }
-
-  // 4. Atomic Database Execution via RPC
-  const { data: rpcData, error: rpcError } = await supabase.rpc('confirm_payment_and_booking', {
-    p_booking_id: data.bookingId,
-    p_payment_id: data.razorpayPaymentId,
-    p_razorpay_order_id: data.razorpayOrderId,
-    p_amount: amount,
-    p_payment_kind: data.paymentKind,
-    p_escrow_status: escrowStatus,
-    p_payment_status: paymentStatus,
-    p_status: status,
-    p_booking_status: bookingStatus
+      razorpayOrderId: data.razorpayOrderId,
+      razorpayPaymentId: data.razorpayPaymentId,
+      razorpaySignature: data.razorpaySignature,
+      paymentKind: data.paymentKind,
+    }),
   });
 
-  if (rpcError || !rpcData?.success) {
-    console.error('Payment confirmation failed:', rpcError || rpcData?.error);
-    throw new Error(`Payment confirmation failed: ${rpcError?.message || rpcData?.error || 'Unknown Error'}`);
+  if (!res.ok) {
+    const errText = await res.text();
+    console.error('Spring Boot payments confirmation failed:', errText);
+    throw new Error(`Payment confirmation failed: ${errText}`);
   }
 
-  // 5. Create user notifications
-  await supabase
-    .from('notifications')
-    .insert([
-      {
-        user_id: booking.renter_id,
-        title: 'Payment Confirmed',
-        message: `Your payment of ₹${amount} for booking #${data.bookingId.substring(0, 8)} has been captured.`,
-        type: 'PAYMENT',
-        is_read: false,
-        created_at: new Date().toISOString(),
-      },
-      {
-        user_id: booking.owner_id,
-        title: 'Booking Payment Received',
-        message: `A payment of ₹${amount} has been secured in escrow for listing booking #${data.bookingId.substring(0, 8)}.`,
-        type: 'PAYMENT',
-        is_read: false,
-        created_at: new Date().toISOString(),
-      }
-    ]);
+  const result = await res.json();
 
   revalidatePath(`/my-bookings`);
   revalidatePath(`/checkout/${data.bookingId}`);
 
-  return {
-    status: 'APPLIED',
-    bookingId: data.bookingId,
-    paymentKind: data.paymentKind,
-    escrowStatus,
-  };
+  return result;
 }
+

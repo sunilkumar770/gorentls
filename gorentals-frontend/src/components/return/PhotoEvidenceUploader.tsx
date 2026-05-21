@@ -1,0 +1,255 @@
+"use client";
+
+import { useState, useRef } from "react";
+import { supabase } from "@/lib/supabase";
+import { Camera, Image as ImageIcon, Trash2, CheckCircle2, Loader2, AlertCircle } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface PhotoEvidenceUploaderProps {
+  bookingId: string;
+  type: "handover" | "return";
+  onUploadComplete: (urls: string[]) => void;
+  maxPhotos?: number;
+}
+
+interface UploadingPhoto {
+  id: string;
+  file: File;
+  previewUrl: string;
+  progress: number;
+  url?: string;
+  error?: string;
+}
+
+export function PhotoEvidenceUploader({
+  bookingId,
+  type,
+  onUploadComplete,
+  maxPhotos = 4,
+}: PhotoEvidenceUploaderProps) {
+  const [photos, setPhotos] = useState<UploadingPhoto[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+
+  const processFiles = (files: FileList) => {
+    const newPhotos: UploadingPhoto[] = [];
+    const remainingSlots = maxPhotos - photos.length;
+
+    for (let i = 0; i < Math.min(files.length, remainingSlots); i++) {
+      const file = files[i];
+      newPhotos.push({
+        id: crypto.randomUUID(),
+        file,
+        previewUrl: URL.createObjectURL(file),
+        progress: 0,
+      });
+    }
+
+    if (newPhotos.length > 0) {
+      setPhotos((prev) => [...prev, ...newPhotos]);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) processFiles(e.target.files);
+  };
+
+  const triggerFileSelect = () => fileInputRef.current?.click();
+  const triggerCamera = () => cameraInputRef.current?.click();
+
+  const removePhoto = (id: string) => {
+    setPhotos((prev) => {
+      const target = prev.find((p) => p.id === id);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((p) => p.id !== id);
+    });
+  };
+
+  const uploadPhotos = async () => {
+    if (photos.length === 0 || isUploading) return;
+    setIsUploading(true);
+
+    const uploadedUrls: string[] = [];
+    const updatedPhotos = [...photos];
+
+    for (let i = 0; i < updatedPhotos.length; i++) {
+      const photo = updatedPhotos[i];
+      if (photo.url) {
+        uploadedUrls.push(photo.url);
+        continue;
+      }
+
+      try {
+        const fileExt = photo.file.name.split(".").pop();
+        const fileName = `${bookingId}/${type}/${photo.id}.${fileExt}`;
+
+        // Upload to Supabase Storage bucket 'rentals-evidence'
+        const { error: uploadError } = await supabase.storage
+          .from("rentals-evidence")
+          .upload(fileName, photo.file, {
+            cacheControl: "3600",
+            upsert: true,
+          });
+
+        if (uploadError) {
+          // If the bucket doesn't exist, try bucket 'listing-images' as a fallback
+          const { error: fallbackError } = await supabase.storage
+            .from("listing-images")
+            .upload(fileName, photo.file, {
+              cacheControl: "3600",
+              upsert: true,
+            });
+
+          if (fallbackError) throw uploadError; // Throw original error if fallback also fails
+        }
+
+        const bucketName = "rentals-evidence";
+        const { data } = supabase.storage.from(bucketName).getPublicUrl(fileName);
+        const publicUrl = data?.publicUrl || "";
+
+        photo.url = publicUrl;
+        photo.progress = 100;
+        uploadedUrls.push(publicUrl);
+      } catch (err: any) {
+        console.error(`[PhotoEvidenceUploader] Upload failed for ${photo.file.name}:`, err);
+        photo.error = err.message || "Upload failed";
+      }
+
+      // Update state for progress rendering
+      setPhotos([...updatedPhotos]);
+    }
+
+    setIsUploading(false);
+    
+    // Check if at least one photo uploaded successfully
+    const successUrls = updatedPhotos.filter((p) => p.url).map((p) => p.url!);
+    if (successUrls.length > 0) {
+      onUploadComplete(successUrls);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* 1. Add Photo buttons */}
+      <div className="flex gap-3">
+        <button
+          type="button"
+          onClick={triggerCamera}
+          disabled={photos.length >= maxPhotos || isUploading}
+          className="flex-1 flex flex-col items-center justify-center py-4 bg-white hover:bg-black/5 active:scale-95 transition-all rounded-2xl shadow-[0px_12px_32px_rgba(37,25,19,0.03)] text-[#251913] disabled:opacity-50 disabled:scale-100"
+        >
+          <Camera className="h-6 w-6 text-[#9d4300] mb-2" />
+          <span className="text-xs font-bold">Take Photo</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={triggerFileSelect}
+          disabled={photos.length >= maxPhotos || isUploading}
+          className="flex-1 flex flex-col items-center justify-center py-4 bg-white hover:bg-black/5 active:scale-95 transition-all rounded-2xl shadow-[0px_12px_32px_rgba(37,25,19,0.03)] text-[#251913] disabled:opacity-50 disabled:scale-100"
+        >
+          <ImageIcon className="h-6 w-6 text-[#9d4300] mb-2" />
+          <span className="text-xs font-bold">Upload Gallery</span>
+        </button>
+      </div>
+
+      {/* Hidden inputs */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept="image/*"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+
+      {/* 2. Photo Grid Previews */}
+      {photos.length > 0 && (
+        <div className="grid grid-cols-2 gap-3">
+          {photos.map((photo) => (
+            <div
+              key={photo.id}
+              className="relative aspect-video rounded-xl overflow-hidden bg-black/5 shadow-sm"
+            >
+              <img
+                src={photo.previewUrl}
+                alt="Evidence preview"
+                className="w-full h-full object-cover"
+              />
+
+              {/* Status overlays */}
+              {photo.url && (
+                <div className="absolute inset-0 bg-black/40 flex items-center justify-center text-white">
+                  <CheckCircle2 className="h-8 w-8 text-emerald-400" />
+                </div>
+              )}
+
+              {photo.error && (
+                <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center text-white p-2 text-center">
+                  <AlertCircle className="h-6 w-6 text-rose-400 mb-1" />
+                  <span className="text-[10px] font-bold">Failed to upload</span>
+                </div>
+              )}
+
+              {/* Progress indicator */}
+              {isUploading && !photo.url && !photo.error && (
+                <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                  <Loader2 className="h-6 w-6 animate-spin text-white" />
+                </div>
+              )}
+
+              {/* Remove button */}
+              {!isUploading && !photo.url && (
+                <button
+                  type="button"
+                  onClick={() => removePhoto(photo.id)}
+                  className="absolute top-2 right-2 p-1.5 bg-black/60 hover:bg-black/80 rounded-full text-white transition-colors"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 3. Action Button */}
+      {photos.length > 0 && (
+        <button
+          type="button"
+          onClick={uploadPhotos}
+          disabled={isUploading || photos.every((p) => p.url)}
+          className={cn(
+            "w-full py-3.5 rounded-2xl font-bold transition-all flex items-center justify-center gap-2",
+            photos.every((p) => p.url)
+              ? "bg-emerald-50 text-emerald-700 cursor-default"
+              : "bg-[#9d4300] text-white hover:scale-[1.02] active:scale-95 shadow-md shadow-[#9d4300]/10"
+          )}
+        >
+          {isUploading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Uploading evidence...</span>
+            </>
+          ) : photos.every((p) => p.url) ? (
+            <>
+              <CheckCircle2 className="h-4 w-4" />
+              <span>All photos uploaded successfully</span>
+            </>
+          ) : (
+            <span>Submit {photos.filter((p) => !p.url).length} Photos</span>
+          )}
+        </button>
+      )}
+    </div>
+  );
+}
