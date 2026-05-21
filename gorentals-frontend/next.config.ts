@@ -10,11 +10,19 @@ const REQUIRED_ENV_VARS = [
 
 const missingVars = REQUIRED_ENV_VARS.filter(v => !process.env[v]);
 if (missingVars.length > 0) {
-  throw new Error(
-    `\n\n[GoRentals] Missing required environment variables:\n` +
-    missingVars.map(v => `  ❌  ${v}`).join('\n') +
-    `\n\nPlease set them in .env.local (development) or your hosting provider secrets (production).\n`
-  );
+  if (process.env.CI === 'true' || process.env.SKIP_ENV_VALIDATION === 'true') {
+    console.warn(
+      `\n[GoRentals] Warning: Missing required environment variables in CI:\n` +
+      missingVars.map(v => `  ⚠️  ${v}`).join('\n') +
+      `\nContinuing build because CI or SKIP_ENV_VALIDATION is active.\n`
+    );
+  } else {
+    throw new Error(
+      `\n\n[GoRentals] Missing required environment variables:\n` +
+      missingVars.map(v => `  ❌  ${v}`).join('\n') +
+      `\n\nPlease set them in .env.local (development) or your hosting provider secrets (production).\n`
+    );
+  }
 }
 
 const nextConfig: NextConfig = {

@@ -45,6 +45,8 @@ public abstract class IntegrationTestBase {
             registry.add("spring.datasource.url",      POSTGRES::getJdbcUrl);
             registry.add("spring.datasource.username",  POSTGRES::getUsername);
             registry.add("spring.datasource.password",  POSTGRES::getPassword);
+            registry.add("spring.jpa.database-platform", () -> "org.hibernate.dialect.PostgreSQLDialect");
+            registry.add("spring.jpa.properties.hibernate.dialect", () -> "org.hibernate.dialect.PostgreSQLDialect");
         }
         registry.add("spring.flyway.enabled",       () -> "true");
     }

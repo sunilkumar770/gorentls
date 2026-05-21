@@ -36,6 +36,7 @@ spring:
   flyway:
     enabled: ${FLYWAY_ENABLED:true}
     repair-on-migrate: true
+    out-of-order: true
 
   jackson:
     default-property-inclusion: NON_NULL

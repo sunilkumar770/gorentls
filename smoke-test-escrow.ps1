@@ -83,7 +83,7 @@ $listing = @{
     description = "Canon EOS R5 for rent"
     category = "ELECTRONICS"
     type = "RENTAL"
-    pricePerDay = 500
+    pricePerDay = 2500
     securityDeposit = 0
     location = "Hyderabad"
     city = "Hyderabad"
@@ -148,6 +148,12 @@ $escrowAfterAdvance = Invoke-RestMethod -Uri "$BaseUrl/payments/escrow/$bookingI
 Write-Host "Escrow status: $($escrowAfterAdvance.escrowStatus)"
 Write-Host "Advance amount: $($escrowAfterAdvance.advanceAmount)"
 Write-Host "Total collected: $($escrowAfterAdvance.totalCollected)"
+
+# ── Step 6.1: Owner Booking Confirmation ────────────────────────────────────
+Write-Host "`n=== STEP 6.1: Owner Booking Confirmation ===" -ForegroundColor Cyan
+$confirmBookingRes = Invoke-RestMethod -Uri "$BaseUrl/bookings/$bookingId/confirm" -Method POST `
+    -Headers @{ Authorization = "Bearer $ownerToken" }
+Write-Host "Booking confirmed/accepted by Owner: Status=$($confirmBookingRes.status)"
 
 # ── Step 6.5: Mark as IN_USE (Handover) ──────────────────────────────────────
 Write-Host "`n=== STEP 6.5: Mark as IN_USE (Handover) ===" -ForegroundColor Cyan
