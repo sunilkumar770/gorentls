@@ -2,10 +2,16 @@
 
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth';
-import { createClient } from '@supabase/supabase-js';
-import crypto from 'crypto';
-
 import { cookies } from 'next/headers';
+
+function getApiUrl(): string {
+  const url = process.env.API_URL; // Server-only, no NEXT_PUBLIC_ prefix
+  if (!url) throw new Error('FATAL: API_URL not set on server');
+  if (process.env.NODE_ENV === 'production' && url.includes('localhost')) {
+    throw new Error('FATAL: Production cannot route to localhost');
+  }
+  return url;
+}
 
 const RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID!;
 if (!RAZORPAY_KEY_ID) throw new Error('NEXT_PUBLIC_RAZORPAY_KEY_ID environment variable is not set');
@@ -26,11 +32,6 @@ export interface ConfirmPaymentInput {
   paymentKind: 'ADVANCE' | 'FINAL' | 'SECURITY_DEPOSIT';
 }
 
-function getSupabaseAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  return createClient(supabaseUrl, supabaseKey);
-}
 
 export async function createOrderAction(data: CreateOrderInput) {
   const user = await getCurrentUser();
@@ -44,7 +45,7 @@ export async function createOrderAction(data: CreateOrderInput) {
     throw new Error('No authentication token found');
   }
 
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+  const API_URL = getApiUrl();
 
   const res = await fetch(`${API_URL}/payments/order`, {
     method: 'POST',
@@ -86,7 +87,7 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
     throw new Error('No authentication token found');
   }
 
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+  const API_URL = getApiUrl();
 
   const res = await fetch(`${API_URL}/payments/confirm`, {
     method: 'POST',

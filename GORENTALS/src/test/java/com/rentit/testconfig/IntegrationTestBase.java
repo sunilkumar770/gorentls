@@ -42,6 +42,7 @@ public abstract class IntegrationTestBase {
     static void overrideDataSource(DynamicPropertyRegistry registry) {
         // Only provide these if running; if skipped by assumption, these won't matter
         if (POSTGRES.isRunning()) {
+            registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
             registry.add("spring.datasource.url",      POSTGRES::getJdbcUrl);
             registry.add("spring.datasource.username",  POSTGRES::getUsername);
             registry.add("spring.datasource.password",  POSTGRES::getPassword);
