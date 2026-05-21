@@ -1,42 +1,44 @@
 /* gorentals-frontend/src/styles/tokens.css */
 
 :root {
-  /* Native browser elements (scrollbars, date pickers, selects) follow light mode */
+  /* Native browser elements follow light mode */
   color-scheme: light;
 
   /* === BRAND COLORS === */
-  --color-brand-50:  #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-200: #c7d2fe;
-  --color-brand-300: #a5b4fc;
-  --color-brand-400: #818cf8;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --color-brand-800: #3730a3;
-  --color-brand-900: #312e81;
+  --color-brand-50:  #e2dfff; /* primary-fixed */
+  --color-brand-100: #dad7ff; /* on-primary-container */
+  --color-brand-200: #c3c0ff; /* primary-fixed-dim */
+  --color-brand-300: #818cf8;
+  --color-brand-400: #6366f1;
+  --color-brand-500: #4f46e5; /* primary-container */
+  --color-brand-600: #3525cd; /* primary */
+  --color-brand-700: #2c1eb3;
+  --color-brand-800: #221798;
+  --color-brand-900: #0f0069; /* on-primary-fixed */
 
   /* === SEMANTIC SURFACE TOKENS === */
-  --surface-base:       #ffffff;
-  --surface-subtle:     #f8fafc;
-  --surface-raised:     #f1f5f9;
-  --surface-overlay:    #e2e8f0;
+  --surface-base:       #f8f9ff; /* surface / background */
+  --surface-subtle:     #eff4ff; /* surface-container-low */
+  --surface-raised:     #e5eeff; /* surface-container */
+  --surface-overlay:    #dce9ff; /* surface-container-high */
+  --surface-lowest:     #ffffff; /* surface-container-lowest */
+  --surface-highest:    #d3e4fe; /* surface-container-highest */
 
   /* === SEMANTIC BORDER TOKENS === */
-  --border-subtle:      #e2e8f0;
+  --border-subtle:      #e2e8f0; /* border-subtle */
   --border-default:     #cbd5e1;
-  --border-strong:      #94a3b8;
+  --border-strong:      #777587; /* outline */
 
   /* === SEMANTIC TEXT TOKENS === */
-  --text-primary:       #0f172a;
-  --text-secondary:     #475569;
-  --text-tertiary:      #64748b;
-  --text-muted:         #94a3b8;
+  --text-primary:       #0b1c30; /* on-surface / on-background */
+  --text-secondary:     #464555; /* on-surface-variant */
+  --text-tertiary:      #565e74; /* secondary */
+  --text-muted:         #777587; /* outline */
   --text-inverse:       #ffffff;
 
   /* === BRAND SELECTION / ACTIVE STATE TOKEN === */
-  --brand-selected:     #eef2ff;   /* indigo-50 — readable highlight in light mode */
-  --brand-selected-border: #c7d2fe; /* indigo-200 */
+  --brand-selected:     #e2dfff; /* primary-fixed */
+  --brand-selected-border: #c3c0ff; /* primary-fixed-dim */
 
   /* === STATUS TOKENS === */
   --status-success-bg:     #ecfdf5;
@@ -55,33 +57,34 @@
   --status-info-text:      #1d4ed8;
   --status-info-border:    #bfdbfe;
 
-  --status-neutral-bg:     #f8fafc;
-  --status-neutral-text:   #475569;
+  --status-neutral-bg:     #eff4ff;
+  --status-neutral-text:   #464555;
   --status-neutral-border: #e2e8f0;
 
-  /* Phase 3 specific additions */
-  --status-muted-bg:     #f1f5f9;
-  --status-muted-text:   #475569;
-  --status-danger-bg:    #fef2f2;
-  --status-danger-text:  #dc2626;
+  /* Additional Statuses & Branding */
+  --status-muted-bg:     #eff4ff;
+  --status-muted-text:   #464555;
+  --status-danger-bg:    #ffdad6; /* error-container */
+  --status-danger-text:  #ba1a1a; /* error */
   --status-warn-bg:      #fffbeb;
-  --status-warn-text:    #b45309;
-  --brand-subtle:        #a5b4fc;
-  --brand-primary:       #4f46e5;
-  --brand-hover:         #4338ca;
+  --status-warn-text:    #F59E0B; /* trust-gold */
+  --brand-subtle:        #dae2fd; /* secondary-container */
+  --brand-primary:       #3525cd; /* primary */
+  --brand-hover:         #4f46e5; /* primary-container */
+  --trust-gold:          #F59E0B; /* trust-gold */
 
   /* === RADII === */
-  --radius-sm:   6px;
-  --radius-md:   10px;
-  --radius-lg:   14px;
-  --radius-xl:   18px;
+  --radius-sm:   4px;    /* rounded-sm */
+  --radius-md:   8px;    /* rounded-md (base DEFAULT) */
+  --radius-lg:   12px;   /* rounded-lg */
+  --radius-xl:   24px;   /* rounded-xl */
   --radius-full: 9999px;
 
   /* === SHADOWS === */
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-sm: 0 1px 2px 0 rgb(11 28 48 / 0.05);
+  --shadow-md: 0 4px 20px 0 rgb(11 28 48 / 0.04); /* Diffused Ambient Shadow */
+  --shadow-lg: 0 10px 30px -3px rgb(11 28 48 / 0.06), 0 4px 12px -4px rgb(11 28 48 / 0.06);
+  --shadow-xl: 0 20px 40px -5px rgb(11 28 48 / 0.08), 0 8px 16px -6px rgb(11 28 48 / 0.08);
 
   /* === MOTION === */
   --duration-fast:   100ms;
@@ -104,24 +107,26 @@
 .dark {
   color-scheme: dark;
 
-  --surface-base:       #0f172a;
-  --surface-subtle:     #1e293b;
+  --surface-base:       #0f172a; /* background */
+  --surface-subtle:     #1e293b; /* surface-dark */
   --surface-raised:     #334155;
   --surface-overlay:    #475569;
+  --surface-lowest:     #0b0f19;
+  --surface-highest:    #3f4f6e;
 
   --border-subtle:      #1e293b;
   --border-default:     #334155;
   --border-strong:      #475569;
 
   --text-primary:       #f8fafc;
-  --text-secondary:     #94a3b8;
-  --text-tertiary:      #64748b;
-  --text-muted:         #475569;
+  --text-secondary:     #bec6e0; /* secondary-fixed-dim */
+  --text-tertiary:      #94a3b8;
+  --text-muted:         #64748b;
   --text-inverse:       #0f172a;
 
-  /* Dark mode selection state — muted brand, never blinding */
-  --brand-selected:        rgba(99, 102, 241, 0.12);
-  --brand-selected-border: rgba(99, 102, 241, 0.3);
+  /* Dark mode selection state */
+  --brand-selected:        rgba(79, 70, 229, 0.15);
+  --brand-selected-border: rgba(79, 70, 229, 0.3);
 
   --status-success-bg:     rgba(6,78,59,0.30);
   --status-success-text:   #34d399;
@@ -139,16 +144,16 @@
   --status-info-text:      #60a5fa;
   --status-info-border:    rgba(147, 197, 253, 0.2);
 
-  /* Phase 3 specific additions */
   --status-muted-bg:     #1e293b;
   --status-muted-text:   #94a3b8;
   --status-danger-bg:    rgba(127,29,29,0.30);
   --status-danger-text:  #f87171;
   --status-warn-bg:      rgba(120,53,15,0.30);
   --status-warn-text:    #fbbf24;
-  --brand-subtle:        #4338ca;
+  --brand-subtle:        #1e293b;
   --brand-primary:       #6366f1;
   --brand-hover:         #818cf8;
+  --trust-gold:          #fbbf24;
 
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4);

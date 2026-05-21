@@ -20,6 +20,9 @@
   --color-surface-subtle:  var(--surface-subtle);
   --color-surface-raised:  var(--surface-raised);
   --color-surface-overlay: var(--surface-overlay);
+  --color-surface-lowest:  var(--surface-lowest);
+  --color-surface-highest: var(--surface-highest);
+  --color-trust-gold:      var(--trust-gold);
 
   /* Border */
   --color-border-subtle:  var(--border-subtle);
@@ -89,6 +92,58 @@
 
   /* Breakpoints */
   --breakpoint-xs: 380px;
+}
+
+@utility text-display-hero {
+  font-size: 36px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  
+  @media (min-width: 768px) {
+    font-size: 48px;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+  }
+}
+
+@utility text-headline-lg {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+@utility text-headline-md {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+@utility text-body-lg {
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+@utility text-body-md {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+@utility text-label-md {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+@utility text-caption {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
 }
 
 @layer base {
