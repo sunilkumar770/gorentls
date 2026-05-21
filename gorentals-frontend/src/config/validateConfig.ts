@@ -44,6 +44,7 @@ export function validateConfiguration(): void {
 }
 
 function isValidUrl(url: string): boolean {
+  if (url.startsWith('/')) return true;
   try {
     new URL(url);
     return true;
