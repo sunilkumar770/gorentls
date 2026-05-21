@@ -4,7 +4,7 @@ import { safeStorage } from './safeStorage';
 const TOKEN_KEY = 'gorentals_token';  // matches your existing localStorage key
 
 const api = axios.create({
-  baseURL:         'http://127.0.0.1:8080/api', // Force IP to avoid localhost IPv6 issues
+  baseURL:         process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api', // Use env var if configured, fallback to local IP
   withCredentials: true,
   timeout:         15_000,
   headers: {
