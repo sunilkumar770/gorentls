@@ -162,7 +162,7 @@ export default function OwnerBookingsPage() {
           <p className="text-sm font-medium uppercase tracking-widest">Syncing with backend...</p>
         </div>
       ) : currentList.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 p-16">
+        <div className="bg-surface-lowest rounded-3xl border border-dashed border-border-subtle p-16">
           <EmptyState
             icon={activeTab === 'pending' ? '📥' : activeTab === 'upcoming' ? '🗓️' : '📋'}
             title={
@@ -184,15 +184,15 @@ export default function OwnerBookingsPage() {
             return (
               <div 
                 key={booking.id}
-                className={`group relative bg-white dark:bg-slate-900 rounded-3xl border transition-all p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-6 ${
+                className={`group relative bg-surface-lowest rounded-3xl border transition-all p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-6 ${
                   booking.status === 'PENDING' && !expired
-                    ? 'border-indigo-200 shadow-lg shadow-indigo-500/5 bg-indigo-50/5' 
-                    : 'border-slate-200 dark:border-slate-800'
+                    ? 'border-brand-primary shadow-lg shadow-brand-500/5 bg-brand-selected/5' 
+                    : 'border-border-subtle'
                 }`}
               >
                 {/* Item Info */}
                 <div className="flex items-center gap-5 flex-1 min-w-0">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0 border border-slate-100 dark:border-slate-800">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-surface-base overflow-hidden shrink-0 border border-border-subtle">
                     {booking.listing?.images?.[0] ? (
                       <img src={booking.listing.images[0]} alt="" className="w-full h-full object-cover" />
                     ) : (
@@ -201,12 +201,12 @@ export default function OwnerBookingsPage() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-tighter ${
-                        expired ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400' :
-                        booking.status === 'PENDING' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400' :
-                        booking.status === 'CONFIRMED' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400' :
-                        booking.status === 'IN_USE' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-400' :
-                        'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-tighter border ${
+                        expired ? 'bg-status-danger-bg text-status-danger-text border-status-error-border/50' :
+                        booking.status === 'PENDING' ? 'bg-status-warning-bg text-status-warning-text border-status-warning-border/50' :
+                        booking.status === 'CONFIRMED' ? 'bg-status-info-bg text-status-info-text border-status-info-border/50' :
+                        booking.status === 'IN_USE' ? 'bg-status-success-bg text-status-success-text border-status-success-border/50' :
+                        'bg-status-neutral-bg text-status-neutral-text border-status-neutral-border/50'
                       }`}>
                         {expired ? 'EXPIRED' : booking.status}
                       </span>

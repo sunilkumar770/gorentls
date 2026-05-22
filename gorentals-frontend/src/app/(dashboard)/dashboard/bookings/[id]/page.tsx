@@ -45,14 +45,14 @@ const STATUS_LABELS: Record<string, string> = {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  PENDING_PAYMENT: 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
-  PENDING: 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-  CONFIRMED: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400',
-  IN_USE: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
-  COMPLETED: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
-  CANCELLED: 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400',
-  REJECTED: 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400',
-  RETURNED: 'bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400',
+  PENDING_PAYMENT: 'bg-status-warning-bg text-status-warning-text border border-status-warning-border/50',
+  PENDING: 'bg-status-info-bg text-status-info-text border border-status-info-border/50',
+  CONFIRMED: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/30 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/30',
+  IN_USE: 'bg-status-success-bg text-status-success-text border border-status-success-border/50',
+  COMPLETED: 'bg-status-neutral-bg text-status-neutral-text border border-status-neutral-border/50',
+  CANCELLED: 'bg-status-danger-bg text-status-danger-text border border-status-error-border/50',
+  REJECTED: 'bg-status-danger-bg text-status-danger-text border border-status-error-border/50',
+  RETURNED: 'bg-status-success-bg text-status-success-text border border-status-success-border/50',
 }
 
 export default function BookingDetailPage() {
@@ -185,7 +185,7 @@ export default function BookingDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left Column: Details */}
         <div className="lg:col-span-2 space-y-6">
-          <Card padding="none" className="overflow-hidden border-none shadow-xl shadow-slate-200/50 dark:shadow-none bg-white dark:bg-slate-900 rounded-3xl">
+          <Card padding="none" className="overflow-hidden border border-border-subtle shadow-md bg-surface-lowest rounded-3xl">
             {/* Hero Image / Header */}
             <div className="relative h-64 bg-slate-100 dark:bg-slate-800">
               {booking.listing?.imageUrl || (booking.listing?.images && booking.listing.images[0]) ? (
@@ -239,7 +239,7 @@ export default function BookingDetailPage() {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 flex items-center justify-center shadow-sm">
+                      <div className="w-10 h-10 rounded-xl bg-surface-lowest dark:bg-slate-800 flex items-center justify-center border border-border-subtle shadow-sm">
                         <Clock className="w-5 h-5 text-indigo-500" />
                       </div>
                       <div>
@@ -258,7 +258,7 @@ export default function BookingDetailPage() {
           </Card>
 
           {/* Role-based Information Card */}
-          <Card className="p-6 bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-800 rounded-3xl">
+          <Card className="p-6 bg-surface-lowest border border-border-subtle rounded-3xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <Avatar 
@@ -387,7 +387,7 @@ export default function BookingDetailPage() {
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl" />
           </Card>
 
-          <Card className="p-6 bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-800 rounded-3xl space-y-4">
+          <Card className="p-6 bg-surface-lowest border border-border-subtle rounded-3xl space-y-4">
             <Typography variant="h4">Need Help?</Typography>
             <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
               If you encounter any issues with this rental, please contact our support team or refer to our safety guidelines.
