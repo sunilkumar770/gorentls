@@ -5,149 +5,99 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Search as SearchIcon, SlidersHorizontal, X, Camera, Gamepad2,
-  Wrench, Tent, Music, Package, LayoutGrid, List,
-  Bike, Laptop, Car, Plane, Smartphone, Star, MapPin, ChevronDown,
+  Wrench, Tent, Music, Package, Laptop, Car, Plane, Smartphone, Star,
+  MapPin, ChevronDown, Heart, Shield, CheckCircle, Map, ArrowLeft,
 } from 'lucide-react';
 import { CATEGORIES } from '@/constants';
 import Image from 'next/image';
-import { Button } from '@/components/ui/Button';
-import { Typography } from '@/components/ui/Typography';
-import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
-import { Input } from '@/components/ui/Input';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { cn } from '@/lib/utils';
 import { getListings } from '@/services/listings';
 import { Listing } from '@/types';
 import Link from 'next/link';
 import { MobileSheet } from '@/components/layout/MobileSheet';
-import { PageContainer } from '@/components/layout/PageContainer';
 
-const CONDITION_VARIANTS: Record<string, any> = {
-  'New':     'brand',
-  'Like New': 'info',
-  'Good':     'warning',
-  'Fair':     'neutral',
-};
-
-// ── Constants ─────────────────────────────────────────────────────
 const SORT_OPTIONS = [
-  { value:'newest',     label:'Newest'              },
-  { value:'price_asc',  label:'Price: Low to High'  },
-  { value:'price_desc', label:'Price: High to Low'  },
-  { value:'rating',     label:'Top Rated'           },
+  { value: 'newest',     label: 'Newest' },
+  { value: 'price_asc',  label: 'Price: Low to High' },
+  { value: 'price_desc', label: 'Price: High to Low' },
+  { value: 'rating',     label: 'Top Rated' },
 ];
 const CONDITIONS = ['New', 'Like New', 'Good', 'Fair'] as const;
 const ICON_MAP: Record<string, React.ElementType> = {
-  cameras:Camera, gaming:Gamepad2, tools:Wrench, camping:Tent,
-  audio:Music, laptops:Laptop, vehicles:Car, drones:Plane, electronics:Smartphone,
+  cameras: Camera, gaming: Gamepad2, tools: Wrench, camping: Tent,
+  audio: Music, laptops: Laptop, vehicles: Car, drones: Plane, electronics: Smartphone,
 };
 
-// ── Listing Card ──────────────────────────────────────────────────
-function ListingCard({ listing, listView }: { listing: Listing; listView: boolean }) {
+const CATEGORY_EMOJIS: Record<string, string> = {
+  cameras: '📷', gaming: '🎮', tools: '🔧', camping: '⛺',
+  audio: '🎸', laptops: '💻', vehicles: '🚗', drones: '🚁', electronics: '📱',
+};
+
+// ── Search Listing Card (Stitch Design) ────────────────────────────
+function SearchListingCard({ listing }: { listing: Listing }) {
   const image = listing.listing_images?.[0]?.image_url || '/placeholder-listing.jpg';
   const ownerName = listing.stores?.store_name || listing.owner?.fullName || 'Owner';
   const city = listing.stores?.store_city || 'India';
+  const [saved, setSaved] = useState(false);
 
   return (
-    <Link href={`/listings/${listing.id}`} className="block">
-      <Card 
-        padding="none" 
-        interactive 
-        className={cn('group flex-col h-full', listView && 'sm:flex-row')}
-      >
-        <div className={cn(
-          'relative overflow-hidden shrink-0 bg-surface-raised',
-          listView ? 'w-full sm:w-52 h-48 sm:h-auto' : 'aspect-[4/3] md:aspect-square'
-        )}>
-          <Image 
-            src={image} 
-            alt={listing.title} 
-            fill 
-            className="object-cover group-hover:scale-105 transition-transform duration-500" 
-            sizes="(max-width:768px) 100vw, 33vw" 
+    <Link href={`/listings/${listing.id}`} className="block group">
+      <article className="flex flex-col gap-2 cursor-pointer">
+        {/* Image */}
+        <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-[#e5eeff] border border-[#E2E8F0]">
+          <Image
+            src={image}
+            alt={listing.title}
+            fill
+            className="object-cover group-hover:scale-105 transition-transform duration-300"
+            sizes="(max-width:768px) 100vw, (max-width:1200px) 50vw, 33vw"
           />
-          <div className="absolute top-3 left-3">
-            <Badge variant="brand" size="sm">
-              {listing.category}
-            </Badge>
+          {/* Favorite button */}
+          <button
+            aria-label="Save"
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); setSaved(!saved); }}
+            className="absolute top-3 right-3 p-2 rounded-full bg-white/80 backdrop-blur text-[#464555] hover:text-red-500 transition-colors shadow-sm"
+          >
+            <Heart className={cn('w-4 h-4', saved && 'fill-red-500 text-red-500')} />
+          </button>
+          {/* Trust Badge */}
+          <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur rounded-full px-2 py-1 flex items-center gap-1 shadow-sm border border-[#E2E8F0]/50">
+            <CheckCircle className="w-3.5 h-3.5 text-[#F59E0B]" fill="currentColor" />
+            <span className="text-xs font-semibold text-[#0b1c30]">Verified</span>
           </div>
         </div>
-        <div className="p-5 flex flex-col flex-1">
-          <Typography variant="label" className="mb-1 uppercase tracking-wider">{listing.category}</Typography>
-          <Typography variant="h4" className="mb-2 line-clamp-2 group-hover:text-brand-600 transition-colors">
-            {listing.title}
-          </Typography>
-          <div className="flex items-center gap-1.5 text-text-tertiary mb-auto">
-            <MapPin className="w-3.5 h-3.5" />
-            <Typography variant="body-xs">{ownerName} · {city}</Typography>
+
+        {/* Content */}
+        <div className="flex flex-col gap-0.5 mt-1">
+          <div className="flex justify-between items-start">
+            <h3 className="text-sm font-semibold text-[#0b1c30] truncate pr-3 group-hover:text-[#4f46e5] transition-colors">
+              {listing.title}
+            </h3>
+            <div className="flex items-center gap-1 shrink-0">
+              <Star className="w-3.5 h-3.5 text-[#0b1c30]" fill="currentColor" />
+              <span className="text-xs font-medium text-[#0b1c30]">4.9</span>
+            </div>
           </div>
-          <div className="flex items-end justify-between mt-4 pt-4 border-t border-border-subtle">
-            <div>
-              <Typography variant="h3" as="span">₹{listing.price_per_day.toLocaleString()}</Typography>
-              <Typography variant="body-xs" as="span" className="ml-1">/day</Typography>
-            </div>
-            <div className="flex items-center gap-1">
-              <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-              <Typography variant="body-sm" className="font-bold">New</Typography>
-            </div>
+          <p className="text-sm text-[#464555] truncate flex items-center gap-1">
+            <MapPin className="w-3 h-3 shrink-0" />
+            {city}
+          </p>
+          <div className="mt-1 flex items-baseline gap-1">
+            <span className="text-base font-semibold text-[#0b1c30]">₹{listing.price_per_day.toLocaleString()}</span>
+            <span className="text-sm text-[#464555]">/day</span>
           </div>
         </div>
-      </Card>
+      </article>
     </Link>
   );
 }
 
-// ── Filter Sidebar ────────────────────────────────────────────────
-function FilterSidebar({ priceMax, condition, onPriceMaxChange, onConditionChange, onApply, onClear }:
-  { priceMax:number; condition:string; onPriceMaxChange:(v:number)=>void; onConditionChange:(v:string)=>void; onApply:()=>void; onClear:()=>void; }) {
-  return (
-    <aside className="w-64 shrink-0 hidden lg:block">
-      <Card padding="lg" className="space-y-7 sticky top-24">
-        <div className="flex items-center justify-between">
-          <Typography variant="h4">Filters</Typography>
-          <button onClick={onClear} className="text-xs font-semibold text-brand-600 hover:underline">Clear all</button>
-        </div>
-        {/* Price */}
-        <div className="space-y-3">
-          <Typography variant="label">Price per day</Typography>
-          <input type="range" min={0} max={10000} step={100} value={priceMax}
-            onChange={e => onPriceMaxChange(Number(e.target.value))}
-            className="w-full accent-brand-600" />
-          <div className="flex justify-between">
-            <Typography variant="body-xs" className="font-semibold text-text-secondary">₹0</Typography>
-            <Typography variant="body-xs" className="font-semibold text-text-secondary">₹{priceMax.toLocaleString()}</Typography>
-          </div>
-        </div>
-        {/* Condition */}
-        <div className="space-y-3">
-          <Typography variant="label">Condition</Typography>
-          <div className="grid grid-cols-2 gap-2">
-            {CONDITIONS.map(c => (
-              <button key={c} onClick={() => onConditionChange(condition === c ? '' : c)}
-                className={cn(
-                  'py-2 px-3 rounded-lg text-xs font-semibold transition-all',
-                  condition===c ? 'bg-brand-600 text-white shadow-sm' : 'bg-surface-raised text-text-secondary hover:bg-surface-overlay'
-                )}>
-                {c}
-              </button>
-            ))}
-          </div>
-        </div>
-        <Button onClick={onApply} fullWidth>
-          Apply Filters
-        </Button>
-      </Card>
-    </aside>
-  );
-}
-
-// ── Main Content ──────────────────────────────────────────────────
+// ── Main Search Content ────────────────────────────────────────────
 function SearchPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  // ── State ─────────────────────────────────────────────────────
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -155,21 +105,10 @@ function SearchPageContent() {
   const [query,     setQuery]     = useState(searchParams.get('q') ?? '');
   const [submitted, setSubmitted] = useState(searchParams.get('q') ?? '');
   const [category,  setCategory]  = useState(searchParams.get('category') ?? '');
-  const [sort,      setSort]      = useState<'newest'|'price_asc'|'price_desc'|'rating'>('newest');
-  const [viewMode,  setViewMode]  = useState<'grid'|'list'>('grid');
+  const [sort,      setSort]      = useState<'newest' | 'price_asc' | 'price_desc' | 'rating'>('newest');
   const [priceMax,  setPriceMax]  = useState(10000);
   const [condition, setCondition] = useState('');
-  const [filtersApplied, setFiltersApplied] = useState({ priceMax:10000, condition:'' });
-  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-  const tabsRef = useRef<HTMLDivElement>(null);
-  const [hasOverflow, setHasOverflow] = useState(false);
-
-  useEffect(() => {
-    const el = tabsRef.current; if (!el) return;
-    const check = () => setHasOverflow(el.scrollWidth > el.clientWidth);
-    check(); window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
-  }, []);
+  const [filtersApplied, setFiltersApplied] = useState({ priceMax: 10000, condition: '' });
 
   useEffect(() => {
     setQuery(searchParams.get('q') ?? '');
@@ -187,18 +126,16 @@ function SearchPageContent() {
         const data = await getListings({
           category,
           max_price: filtersApplied.priceMax,
-          sort
+          sort,
         });
-        
-        // Client-side search for now since backend search is minimal
+
         let filtered = data;
         if (submitted) {
-          filtered = data.filter(l => 
+          filtered = data.filter(l =>
             l.title.toLowerCase().includes(submitted.toLowerCase()) ||
             l.description?.toLowerCase().includes(submitted.toLowerCase())
           );
         }
-        
         setListings(filtered);
       } catch (err) {
         setError('Failed to load listings. Please try again.');
@@ -214,223 +151,232 @@ function SearchPageContent() {
   useEffect(() => {
     const parts: string[] = [];
     if (submitted) parts.push(`"${submitted}"`);
-    if (category) parts.push(category.charAt(0).toUpperCase()+category.slice(1));
+    if (category) parts.push(category.charAt(0).toUpperCase() + category.slice(1));
     document.title = parts.length > 0 ? `${parts.join(' · ')} | Browse | GoRentals` : 'Browse Gear | GoRentals';
   }, [submitted, category]);
 
   const handleSearch = (e: React.FormEvent) => { e.preventDefault(); setSubmitted(query); };
   const clearSearch = () => { setQuery(''); setSubmitted(''); };
-  const applyFilters = () => { setFiltersApplied({ priceMax, condition }); setFilterSheetOpen(false); };
-  const clearFilters = () => { setPriceMax(10000); setCondition(''); setFiltersApplied({ priceMax:10000, condition:'' }); };
+  const applyFilters = () => { setFiltersApplied({ priceMax, condition }); };
+  const clearFilters = () => { setPriceMax(10000); setCondition(''); setFiltersApplied({ priceMax: 10000, condition: '' }); };
   const activeFilterCount = [priceMax < 10000, condition !== ''].filter(Boolean).length;
 
   return (
-    <div className="min-h-screen bg-surface-subtle pb-24">
+    <div className="min-h-screen bg-[#f8f9ff] pb-24">
 
-      {/* ── Page Header ─────────────────────────────────────────── */}
-      <div className="bg-surface-base border-b border-border-subtle py-8 md:py-14 px-4 sticky top-14 md:relative md:top-0 z-30">
-        <div className="max-w-7xl mx-auto">
-          <Typography variant="label" className="mb-2 hidden md:block">browse listings</Typography>
-          <Typography variant="h1" className="mb-2 hidden md:block">Find the perfect gear</Typography>
-          <Typography variant="body-lg" className="mb-6 hidden md:block">Discover top-rated items for rent in minutes.</Typography>
+      {/* ── Sticky Top Bar ──────────────────────────────────────── */}
+      <div className="sticky top-0 z-40 bg-[#f8f9ff]/90 backdrop-blur-md border-b border-[#E2E8F0] shadow-sm">
+        {/* Header Row */}
+        <div className="w-full px-4 md:px-6 max-w-7xl mx-auto h-16 flex items-center gap-3">
+          <button
+            onClick={() => router.back()}
+            aria-label="Back"
+            className="text-[#464555] hover:bg-[#e5eeff] transition-colors p-2 rounded-full flex items-center justify-center -ml-1 shrink-0"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
 
-          {/* Search bar */}
-          <form onSubmit={handleSearch} className="max-w-3xl flex gap-2 md:gap-3">
-            <div className="flex-1">
-              <Input
+          {/* Search bar — Stitch style pill */}
+          <form onSubmit={handleSearch} className="flex-1 flex items-center gap-2">
+            <div className="flex-1 relative">
+              <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#777587]" />
+              <input
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder="Search cameras, laptops, drones..."
-                leftIcon={<SearchIcon className="w-5 h-5" />}
-                className="bg-surface-subtle border-none shadow-sm h-11 md:h-12 text-base"
+                className="w-full bg-white border border-[#E2E8F0] shadow-sm rounded-full py-2.5 pl-10 pr-4 text-sm text-[#0b1c30] placeholder:text-[#777587] focus:outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/10 transition-all"
               />
-            </div>
-            <Button type="submit" size="lg" className="h-11 md:h-12 px-6 md:px-8 touch-target">
-              Search
-            </Button>
-          </form>
-        </div>
-      </div>
-
-      {/* ── Content ─────────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col lg:flex-row gap-8">
-
-          {/* Desktop Sidebar */}
-          <FilterSidebar 
-            priceMax={priceMax} 
-            condition={condition}
-            onPriceMaxChange={setPriceMax} 
-            onConditionChange={setCondition}
-            onApply={applyFilters} 
-            onClear={clearFilters} 
-          />
-
-          {/* Results column */}
-          <div className="flex-1 min-w-0">
-
-            {/* Category tabs */}
-            <div className="relative mb-6">
-              <div ref={tabsRef} className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-                <button onClick={() => setCategory('')}
-                  className={cn(
-                    'shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all',
-                    !category ? 'bg-brand-600 text-white shadow-sm' : 'bg-surface-base text-text-secondary hover:bg-surface-overlay'
-                  )}>
-                  All
+              {query && (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#777587] hover:text-[#464555]"
+                >
+                  <X className="w-4 h-4" />
                 </button>
-                {CATEGORIES.map(c => {
-                  const Icon = ICON_MAP[c.value] ?? Package;
-                  return (
-                    <button key={c.value} onClick={() => setCategory(c.value === category ? '' : c.value)}
+              )}
+            </div>
+          </form>
+
+          {/* Filters button */}
+          <MobileSheet
+            trigger={
+              <button
+                aria-label="Filters"
+                className={cn(
+                  'text-[#464555] hover:bg-[#e5eeff] transition-colors p-2 rounded-full border border-[#E2E8F0] flex items-center justify-center shrink-0',
+                  activeFilterCount > 0 && 'bg-[#4f46e5] text-white border-[#4f46e5]'
+                )}
+              >
+                <SlidersHorizontal className="w-5 h-5" />
+                {activeFilterCount > 0 && (
+                  <span className="ml-1 text-xs font-bold">{activeFilterCount}</span>
+                )}
+              </button>
+            }
+            title="Filters"
+          >
+            <div className="space-y-6 mb-8 mt-2">
+              <div className="space-y-3">
+                <p className="text-sm font-semibold text-[#0b1c30]">Max price / day</p>
+                <input
+                  type="range" min={0} max={10000} step={100} value={priceMax}
+                  onChange={e => setPriceMax(Number(e.target.value))}
+                  className="w-full accent-[#4f46e5]"
+                />
+                <div className="flex justify-between">
+                  <span className="text-xs font-semibold text-[#464555]">₹0</span>
+                  <span className="text-xs font-semibold text-[#464555]">₹{priceMax.toLocaleString()}</span>
+                </div>
+              </div>
+              <div className="space-y-3">
+                <p className="text-sm font-semibold text-[#0b1c30]">Condition</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {CONDITIONS.map(c => (
+                    <button
+                      key={c}
+                      onClick={() => setCondition(condition === c ? '' : c)}
                       className={cn(
-                        'shrink-0 flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all',
-                        category===c.value ? 'bg-brand-600 text-white shadow-sm' : 'bg-surface-base text-text-secondary hover:bg-surface-overlay'
-                      )}>
-                      <Icon className="w-4 h-4" strokeWidth={1.5} />
-                      {c.label}
+                        'py-2.5 px-4 rounded-full text-sm font-semibold transition-all',
+                        condition === c
+                          ? 'bg-[#4f46e5] text-white shadow-sm'
+                          : 'bg-[#e5eeff] text-[#464555] hover:bg-[#dce9ff]'
+                      )}
+                    >
+                      {c}
                     </button>
-                  );
-                })}
-              </div>
-              {hasOverflow && <div className="absolute right-0 top-0 bottom-2 w-12 bg-gradient-to-l from-surface-subtle to-transparent pointer-events-none" />}
-            </div>
-
-            {/* Controls row */}
-            <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
-              <div className="flex items-center gap-2 flex-wrap">
-                {/* Mobile filter trigger */}
-                <div className="lg:hidden">
-                  <MobileSheet
-                    trigger={
-                      <button className="flex items-center gap-2 px-4 py-2 bg-surface-base border border-border-subtle rounded-xl text-sm font-semibold text-text-primary hover:bg-surface-raised transition-colors shadow-sm touch-target">
-                        <SlidersHorizontal className="w-4 h-4 text-brand-600" />
-                        Filters
-                        {activeFilterCount > 0 && <Badge variant="brand" size="sm" className="ml-1">{activeFilterCount}</Badge>}
-                      </button>
-                    }
-                    title="Filters"
-                  >
-                    <div className="space-y-6 mb-8 mt-2">
-                      <div className="space-y-3">
-                        <Typography variant="label">Max price / day</Typography>
-                        <input type="range" min={0} max={10000} step={100} value={priceMax}
-                          onChange={e => setPriceMax(Number(e.target.value))} className="w-full accent-brand-600" />
-                        <div className="flex justify-between">
-                          <Typography variant="body-xs" className="font-semibold text-text-secondary">₹0</Typography>
-                          <Typography variant="body-xs" className="font-semibold text-text-secondary">₹{priceMax.toLocaleString()}</Typography>
-                        </div>
-                      </div>
-                      <div className="space-y-3">
-                        <Typography variant="label">Condition</Typography>
-                        <div className="grid grid-cols-2 gap-2">
-                          {CONDITIONS.map(c => (
-                            <button key={c} onClick={() => setCondition(condition===c ? '' : c)}
-                              className={cn(
-                                'py-2.5 px-4 rounded-xl text-sm font-semibold transition-all touch-target',
-                                condition===c ? 'bg-brand-600 text-white' : 'bg-surface-raised text-text-secondary hover:bg-surface-overlay'
-                              )}>
-                              {c}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex gap-3 sticky bottom-4 bg-background pt-4 pb-2">
-                      <Button onClick={clearFilters} variant="secondary" className="flex-1 h-12">Clear all</Button>
-                      <Button onClick={applyFilters} variant="primary" className="flex-1 h-12">Apply Filters</Button>
-                    </div>
-                  </MobileSheet>
-                </div>
-                
-                {/* Active chips */}
-                {submitted && (
-                  <Badge variant="brand" size="md" className="gap-1.5">
-                    &ldquo;{submitted}&rdquo;
-                    <button onClick={clearSearch} className="hover:opacity-70"><X className="w-3 h-3" /></button>
-                  </Badge>
-                )}
-                {category && (
-                  <Badge variant="brand" size="md" className="gap-1.5">
-                    {category}
-                    <button onClick={() => setCategory('')} className="hover:opacity-70"><X className="w-3 h-3" /></button>
-                  </Badge>
-                )}
-              </div>
-
-              <div className="flex items-center gap-3">
-                {/* Sort */}
-                <div className="relative">
-                  <select value={sort} onChange={e => setSort(e.target.value as typeof sort)}
-                    className="appearance-none h-10 pl-4 pr-10 bg-surface-base border border-border-subtle rounded-xl text-sm font-semibold text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-500/30 cursor-pointer shadow-sm">
-                    {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-tertiary pointer-events-none" />
-                </div>
-                {/* View toggle */}
-                <div className="flex items-center gap-1 p-1 bg-surface-base border border-border-subtle rounded-xl shadow-sm">
-                  <button onClick={() => setViewMode('grid')} aria-label="Grid view"
-                    className={cn(
-                      'p-1.5 rounded-lg transition-colors',
-                      viewMode==='grid' ? 'bg-brand-600 text-white' : 'text-text-tertiary hover:text-text-primary'
-                    )}>
-                    <LayoutGrid className="w-4 h-4" />
-                  </button>
-                  <button onClick={() => setViewMode('list')} aria-label="List view"
-                    className={cn(
-                      'p-1.5 rounded-lg transition-colors',
-                      viewMode==='list' ? 'bg-brand-600 text-white' : 'text-text-tertiary hover:text-text-primary'
-                    )}>
-                    <List className="w-4 h-4" />
-                  </button>
+                  ))}
                 </div>
               </div>
             </div>
+            <div className="flex gap-3">
+              <button
+                onClick={clearFilters}
+                className="flex-1 py-3 rounded-full border border-[#E2E8F0] text-sm font-semibold text-[#464555] hover:bg-[#eff4ff] transition-colors"
+              >
+                Clear all
+              </button>
+              <button
+                onClick={applyFilters}
+                className="flex-1 py-3 rounded-full bg-[#3525cd] text-white text-sm font-semibold hover:bg-[#4f46e5] transition-colors"
+              >
+                Apply Filters
+              </button>
+            </div>
+          </MobileSheet>
+        </div>
 
-            {/* Results count */}
-            <Typography variant="body-sm" className="font-medium text-text-tertiary mb-5">
-              {listings.length} {listings.length === 1 ? 'listing' : 'listings'} found
-            </Typography>
-
-            {/* Results list */}
-            {loading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                {[1, 2, 3, 4, 5, 6].map(i => (
-                  <Card key={i} className="animate-pulse h-[380px] bg-surface-raised border-none" />
-                ))}
-              </div>
-            ) : error ? (
-              <EmptyState
-                icon={<X className="w-10 h-10 text-error-500" />}
-                title="Something went wrong"
-                description={error}
-                action={<Button onClick={() => window.location.reload()}>Try again</Button>}
-              />
-            ) : listings.length > 0 ? (
-              <div className={cn(
-                viewMode==='grid'
-                  ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6'
-                  : 'flex flex-col gap-4'
-              )}>
-                {listings.map(item => <ListingCard key={item.id} listing={item} listView={viewMode==='list'} />)}
-              </div>
-            ) : (
-              <EmptyState
-                icon={<SearchIcon className="w-10 h-10" />}
-                title="No listings found"
-                description="Try adjusting your filters or search terms to find what you are looking for."
-                action={
-                  <Button onClick={() => { clearSearch(); clearFilters(); setCategory(''); }} variant="secondary">
-                    Clear all filters
-                  </Button>
-                }
-              />
-            )}
+        {/* Category Filter Chips Row */}
+        <div className="w-full overflow-x-auto scrollbar-hide px-4 md:px-6 max-w-7xl mx-auto py-3">
+          <div className="flex gap-2 min-w-max">
+            {/* All */}
+            <button
+              onClick={() => setCategory('')}
+              className={cn(
+                'px-4 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-1.5 border',
+                !category
+                  ? 'bg-[#3525cd] text-white border-[#3525cd]'
+                  : 'bg-white text-[#464555] border-[#E2E8F0] hover:border-[#c7c4d8]'
+              )}
+            >
+              All
+            </button>
+            {CATEGORIES.map(c => {
+              const Icon = ICON_MAP[c.value] ?? Package;
+              const emoji = CATEGORY_EMOJIS[c.value];
+              return (
+                <button
+                  key={c.value}
+                  onClick={() => setCategory(c.value === category ? '' : c.value)}
+                  className={cn(
+                    'px-4 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-1.5 border',
+                    category === c.value
+                      ? 'bg-[#3525cd] text-white border-[#3525cd]'
+                      : 'bg-white text-[#464555] border-[#E2E8F0] hover:border-[#c7c4d8]'
+                  )}
+                >
+                  {emoji ? <span>{emoji}</span> : <Icon className="w-4 h-4" strokeWidth={1.5} />}
+                  {c.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
 
-      {/* Mobile filter sheet removed, using MobileSheet inline above */}
+      {/* ── Main Content ─────────────────────────────────────────── */}
+      <main className="w-full px-4 md:px-6 max-w-7xl mx-auto py-4">
+
+        {/* Sort + Count Row */}
+        <div className="flex items-center justify-between py-4">
+          <p className="text-sm text-[#464555] font-medium">
+            {loading ? '...' : `${listings.length} items found`}
+          </p>
+          <div className="relative">
+            <select
+              value={sort}
+              onChange={e => setSort(e.target.value as typeof sort)}
+              className="appearance-none bg-white border border-[#E2E8F0] rounded-full pl-4 pr-8 py-2 text-sm font-medium text-[#0b1c30] focus:outline-none focus:border-[#4f46e5] cursor-pointer"
+            >
+              {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#464555] pointer-events-none" />
+          </div>
+        </div>
+
+        {/* Listings Grid */}
+        {loading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {[1, 2, 3, 4, 5, 6].map(i => (
+              <div key={i} className="animate-pulse">
+                <div className="aspect-[4/3] rounded-xl bg-[#e5eeff] mb-2" />
+                <div className="h-4 rounded bg-[#e5eeff] mb-1 w-3/4" />
+                <div className="h-3 rounded bg-[#eff4ff] w-1/2" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <EmptyState
+            icon={<X className="w-10 h-10 text-red-500" />}
+            title="Something went wrong"
+            description={error}
+            action={
+              <button
+                onClick={() => window.location.reload()}
+                className="px-6 py-3 bg-[#3525cd] text-white rounded-full text-sm font-semibold"
+              >
+                Try again
+              </button>
+            }
+          />
+        ) : listings.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {listings.map(item => <SearchListingCard key={item.id} listing={item} />)}
+          </div>
+        ) : (
+          <EmptyState
+            icon={<SearchIcon className="w-10 h-10 text-[#777587]" />}
+            title="No listings found"
+            description="Try adjusting your filters or search terms to find what you are looking for."
+            action={
+              <button
+                onClick={() => { clearSearch(); clearFilters(); setCategory(''); }}
+                className="px-6 py-3 border border-[#E2E8F0] text-[#3525cd] rounded-full text-sm font-semibold hover:bg-[#eff4ff] transition-colors"
+              >
+                Clear all filters
+              </button>
+            }
+          />
+        )}
+      </main>
+
+      {/* ── Floating Map FAB ─────────────────────────────────────── */}
+      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 md:bottom-8">
+        <button className="bg-[#213145] text-white hover:bg-[#213145]/90 px-5 py-3 rounded-full flex items-center gap-2 shadow-[0_8px_30px_rgba(0,0,0,0.15)] transition-transform active:scale-95 duration-150">
+          <span className="text-sm font-medium tracking-wide">Map</span>
+          <Map className="w-4 h-4" />
+        </button>
+      </div>
     </div>
   );
 }
@@ -438,8 +384,8 @@ function SearchPageContent() {
 export default function SearchPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-surface-subtle flex items-center justify-center">
-        <div className="w-10 h-10 rounded-full border-4 border-brand-100 border-t-brand-600 animate-spin" />
+      <div className="min-h-screen bg-[#f8f9ff] flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-4 border-[#e5eeff] border-t-[#4f46e5] animate-spin" />
       </div>
     }>
       <SearchPageContent />

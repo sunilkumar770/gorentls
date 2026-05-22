@@ -3,10 +3,8 @@
 import { useState, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { LogIn, Mail, Lock, AlertCircle, ArrowRight } from "lucide-react"
+import { Mail, Lock, AlertCircle, ArrowRight, Key, ShieldCheck } from "lucide-react"
 import { useAuth } from "@/hooks/useAuth"
-import { Button } from "@/components/ui/Button"
-import { Input } from "@/components/ui/Input"
 import { Alert } from "@/components/ui/Alert"
 import { signIn, buildProfile } from "@/services/auth"
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton"
@@ -15,16 +13,15 @@ export default function LoginPage() {
   const router = useRouter()
   const params = useSearchParams()
   const { login, user, isLoading: authLoading } = useAuth()
-  
+
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
 
-  // Show error passed from OAuth callback
   const oauthError = params.get('error')
 
-  // If already logged in, redirect away from login page
   useEffect(() => {
     if (!authLoading && user) {
       const redirectPath = params.get('redirect') || params.get('from') || (user.role === 'OWNER' ? '/owner' : '/dashboard')
@@ -39,20 +36,20 @@ export default function LoginPage() {
 
     try {
       const { data, error: apiError } = await signIn(email, password)
-      
+
       if (apiError) {
         setError(apiError)
         return
       }
 
       if (data) {
-        const profile = buildProfile(data);
-        login(data.accessToken, profile);
-        
+        const profile = buildProfile(data)
+        login(data.accessToken, profile)
+
         const redirectPath = params.get('from') || (profile.role === 'OWNER' ? '/owner' : '/dashboard')
         router.push(redirectPath)
       }
-    } catch (err: unknown) {
+    } catch {
       setError("An unexpected error occurred. Please try again.")
     } finally {
       setIsLoading(false)
@@ -60,20 +57,49 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-surface-base">
-      <div className="w-full max-w-md">
-        {/* Card */}
-        <div className="bg-surface-elevated p-8 rounded-3xl shadow-xl border border-border-subtle relative overflow-hidden">
-          {/* Header */}
-          <div className="relative z-10 mb-8 text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-selected text-brand-primary mb-4">
-              <LogIn size={32} />
+    <div className="min-h-screen flex bg-[#f8f9ff]">
+      {/* Left Panel — Cinematic (desktop only) */}
+      <div className="hidden md:flex md:flex-1 relative bg-[#1E293B] overflow-hidden group">
+        <div className="absolute inset-0 bg-gradient-to-r from-[#1E293B]/80 to-transparent z-10 pointer-events-none" />
+        <div
+          className="absolute inset-0 bg-cover bg-center transition-transform duration-[20s] ease-out group-hover:scale-105"
+          style={{
+            backgroundImage:
+              "url('https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1200&q=80')",
+          }}
+        />
+        <div className="relative z-20 flex flex-col justify-end p-16 w-full max-w-2xl text-white">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 mb-4 self-start">
+            <ShieldCheck className="w-4 h-4 text-[#F59E0B]" />
+            <span className="text-xs font-medium text-white">KYC-Verified Platform</span>
+          </div>
+          <h2 className="text-5xl font-bold text-white mb-4 leading-tight tracking-tight">
+            Access the<br />extraordinary.
+          </h2>
+          <p className="text-lg text-white/80 max-w-md leading-relaxed">
+            Join a curated network of verified owners and renters. Escrow-protected payments, peer-to-peer trust.
+          </p>
+        </div>
+      </div>
+
+      {/* Right Panel — Login Form */}
+      <div className="flex-1 md:flex-none md:w-[520px] bg-[#f8f9ff] flex flex-col justify-center px-6 py-12 md:px-16 relative z-20 shadow-[-20px_0_40px_rgba(0,0,0,0.05)]">
+        <div className="w-full max-w-sm mx-auto">
+          {/* Logo + Title */}
+          <div className="mb-10">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-9 h-9 rounded-xl bg-[#4f46e5] flex items-center justify-center">
+                <Key className="w-5 h-5 text-white" />
+              </div>
+              <span className="text-2xl font-bold text-[#0b1c30] tracking-tight">GoRentals</span>
             </div>
-            <h1 className="text-3xl font-bold text-text-primary">Welcome Back</h1>
-            <p className="text-text-secondary mt-2">Enter your credentials to access your account</p>
+            <p className="text-sm text-[#464555] flex items-center gap-1.5 mt-1">
+              <Lock className="w-4 h-4" />
+              Secure sign-in — escrow-protected
+            </p>
           </div>
 
-          {/* Show OAuth error if any */}
+          {/* OAuth Error */}
           {oauthError && (
             <Alert variant="error" className="rounded-2xl mb-5">
               <AlertCircle size={16} className="inline mr-2" />
@@ -82,82 +108,110 @@ export default function LoginPage() {
           )}
 
           {/* Google Sign In */}
-          <div className="mb-6">
+          <div className="mb-4">
             <GoogleAuthButton label="Continue with Google" />
           </div>
 
           {/* Divider */}
-          <div className="relative flex items-center mb-6">
-            <div className="flex-grow border-t border-border-subtle" />
-            <span className="mx-4 text-xs font-semibold text-text-tertiary uppercase tracking-wider whitespace-nowrap">
-              or sign in with email
+          <div className="relative flex items-center py-4 mb-4">
+            <div className="flex-grow border-t border-[#E2E8F0]" />
+            <span className="flex-shrink-0 mx-4 text-xs font-semibold text-[#464555] uppercase tracking-wider">
+              or email
             </span>
-            <div className="flex-grow border-t border-border-subtle" />
+            <div className="flex-grow border-t border-[#E2E8F0]" />
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5 relative z-10">
+          {/* Login Form */}
+          <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <Alert variant="error" className="rounded-2xl">
                 {error}
               </Alert>
             )}
 
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-text-secondary ml-1">Email Address</label>
-              <Input
-                type="email"
-                placeholder="name@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                leftIcon={<Mail size={18} />}
-                className="h-12 rounded-xl border-border-default focus:border-brand-primary"
-              />
+            {/* Email Field */}
+            <div>
+              <label className="block text-sm font-medium text-[#0b1c30] mb-1.5" htmlFor="email">
+                Email Address
+              </label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#777587]" />
+                <input
+                  id="email"
+                  type="email"
+                  placeholder="name@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="w-full bg-white border border-[#E2E8F0] rounded-lg pl-10 pr-4 py-3 text-sm text-[#0b1c30] placeholder:text-[#777587] focus:outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/10 transition-all"
+                />
+              </div>
             </div>
 
-            <div className="space-y-2">
-              <div className="flex justify-between items-center ml-1">
-                <label className="text-sm font-semibold text-text-secondary">Password</label>
-                <Link 
-                  href="/forgot-password" 
-                  className="text-xs font-medium text-brand-primary hover:text-brand-hover transition-colors"
+            {/* Password Field */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-sm font-medium text-[#0b1c30]" htmlFor="password">
+                  Password
+                </label>
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-medium text-[#3525cd] hover:text-[#4f46e5] transition-colors"
                 >
-                  Forgot Password?
+                  Forgot?
                 </Link>
               </div>
-              <Input
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                leftIcon={<Lock size={18} />}
-                className="h-12 rounded-xl border-border-default focus:border-brand-primary"
-              />
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#777587]" />
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  className="w-full bg-white border border-[#E2E8F0] rounded-lg pl-10 pr-12 py-3 text-sm text-[#0b1c30] placeholder:text-[#777587] focus:outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/10 transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#777587] hover:text-[#464555] transition-colors"
+                >
+                  {showPassword ? (
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" /></svg>
+                  ) : (
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                  )}
+                </button>
+              </div>
             </div>
 
-            <Button
-              type="submit"
-              loading={isLoading}
-              fullWidth
-              size="lg"
-              className="h-14 rounded-2xl shadow-lg shadow-brand-primary/20"
-            >
-              Sign In
-            </Button>
+            {/* Submit */}
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full bg-[#3525cd] text-white font-medium text-sm py-4 rounded-full hover:bg-[#4f46e5] transition-all duration-200 active:scale-[0.98] shadow-sm flex justify-center items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+              >
+                {isLoading ? (
+                  <svg className="animate-spin w-5 h-5" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
+                ) : (
+                  <>Sign In <ArrowRight className="w-4 h-4" /></>
+                )}
+              </button>
+            </div>
           </form>
 
-          <div className="mt-8 pt-4 border-t border-border-subtle text-center relative z-10">
-            <p className="text-sm text-text-secondary">
-              Don&apos;t have an account?{" "}
-              <Link 
-                href="/signup" 
-                className="font-semibold text-brand-primary hover:text-brand-hover transition-colors inline-flex items-center gap-1"
-              >
-                Create one now <ArrowRight size={14} />
-              </Link>
-            </p>
-          </div>
+          {/* Sign Up Link */}
+          <p className="mt-8 text-center text-sm text-[#464555]">
+            Don&apos;t have an account?{" "}
+            <Link
+              href="/signup"
+              className="font-semibold text-[#3525cd] hover:text-[#4f46e5] transition-colors inline-flex items-center gap-1"
+            >
+              Create one now <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </p>
         </div>
       </div>
     </div>
