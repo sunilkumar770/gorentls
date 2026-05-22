@@ -31,10 +31,10 @@ export function BookingCard({ booking }: { booking: any }) {
 
       {/* Details */}
       <div className="flex-1 min-w-0">
-        <p className="font-semibold text-text-primary text-sm truncate group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
+        <p className="font-semibold text-black dark:text-text-primary text-sm truncate group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
           {booking.listing?.title ?? 'Rental'}
         </p>
-        <p className="text-xs text-text-secondary mt-0.5">
+        <p className="text-xs text-black dark:text-text-secondary mt-0.5">
           {startDate} – {endDate}
         </p>
       </div>
@@ -44,7 +44,7 @@ export function BookingCard({ booking }: { booking: any }) {
         <span className={`inline-block text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${STATUS_STYLES[booking.status] ?? 'bg-status-muted-bg text-status-muted-text'}`}>
           {booking.status}
         </span>
-        <p className="text-xs font-semibold text-text-primary mt-1">
+        <p className="text-xs font-semibold text-black dark:text-text-primary mt-1">
           ₹{booking.totalAmount?.toLocaleString('en-IN') ?? '—'}
         </p>
       </div>

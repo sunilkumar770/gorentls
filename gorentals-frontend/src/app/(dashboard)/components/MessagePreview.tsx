@@ -24,14 +24,14 @@ export function MessagePreview({ conversation }: { conversation: any }) {
       
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2">
-          <p className="font-semibold text-slate-900 dark:text-white text-sm truncate">
+          <p className="font-semibold text-black dark:text-white text-sm truncate">
             {conversation.otherUser?.fullName ?? 'User'}
           </p>
-          <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
+          <span className="text-[10px] text-black dark:text-slate-400 shrink-0">
             {lastMsg?.timestamp ? new Date(lastMsg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
           </span>
         </div>
-        <p className={`text-xs truncate mt-0.5 ${isUnread ? 'text-indigo-600 dark:text-indigo-400 font-medium' : 'text-slate-500 dark:text-slate-400'}`}>
+        <p className={`text-xs truncate mt-0.5 ${isUnread ? 'text-indigo-600 dark:text-indigo-400 font-medium' : 'text-black dark:text-slate-400'}`}>
           {lastMsg?.content ?? 'No messages yet'}
         </p>
       </div>

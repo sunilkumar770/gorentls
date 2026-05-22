@@ -109,10 +109,10 @@ export default function ProfilePage() {
       {/* Title Header with dynamic verified badges */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-surface-lowest dark:bg-surface-subtle p-6 md:p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 shadow-[0_4px_25px_rgba(11,28,48,0.03)]">
         <div>
-          <Typography variant="h2" className="text-slate-900 dark:text-white font-manrope font-black tracking-tight leading-tight">
+          <Typography variant="h2" className="text-black dark:text-white font-manrope font-black tracking-tight leading-tight">
             Account Settings
           </Typography>
-          <Typography variant="body-sm" className="text-slate-500 dark:text-slate-400 font-semibold mt-1">
+          <Typography variant="body-sm" className="text-black dark:text-slate-400 font-semibold mt-1">
             Manage your credentials, storefront information, and identity trust status
           </Typography>
         </div>
@@ -150,24 +150,24 @@ export default function ProfilePage() {
               </button>
             </div>
             <div>
-              <Typography variant="h3" className="text-slate-900 dark:text-white font-manrope font-black tracking-tight leading-tight">
+              <Typography variant="h3" className="text-black dark:text-white font-manrope font-black tracking-tight leading-tight">
                 {profile?.fullName}
               </Typography>
-              <Typography variant="body-sm" className="text-slate-500 dark:text-slate-400 font-semibold mt-1 flex items-center justify-center gap-1.5">
+              <Typography variant="body-sm" className="text-black dark:text-slate-400 font-semibold mt-1 flex items-center justify-center gap-1.5">
                 <Mail className="w-3.5 h-3.5" /> {profile?.email}
               </Typography>
             </div>
             
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
               <div className="flex justify-between text-sm py-0.5">
-                <span className="font-semibold text-slate-500 dark:text-slate-400">Account Type</span>
+                <span className="font-semibold text-black dark:text-slate-400">Account Type</span>
                 <span className="font-bold text-brand-primary dark:text-brand-400 capitalize">
                   {(profile?.userType || 'RENTER').toLowerCase()}
                 </span>
               </div>
               <div className="flex justify-between text-sm py-0.5">
-                <span className="font-semibold text-slate-500 dark:text-slate-400">Joined Since</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">
+                <span className="font-semibold text-black dark:text-slate-400">Joined Since</span>
+                <span className="font-bold text-black dark:text-slate-200">
                   {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'N/A'}
                 </span>
               </div>
@@ -175,7 +175,7 @@ export default function ProfilePage() {
           </Card>
 
           <Card variant="default" className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 space-y-5 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
-            <Typography variant="h4" className="text-slate-900 dark:text-white font-bold tracking-tight">Identity Status</Typography>
+            <Typography variant="h4" className="text-black dark:text-white font-bold tracking-tight">Identity Status</Typography>
             <div className="space-y-4 pt-1">
               <StatusItem label="Email Account Verified" status={true} />
               <StatusItem label="Phone Verified" status={!!profile?.phone} />
@@ -193,7 +193,7 @@ export default function ProfilePage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <label className="text-sm font-bold text-black dark:text-slate-200 flex items-center gap-1.5">
                     <User className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Full Name
                   </label>
                   <Input 
@@ -207,7 +207,7 @@ export default function ProfilePage() {
                 </div>
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <label className="text-sm font-bold text-black dark:text-slate-200 flex items-center gap-1.5">
                     <Phone className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Phone Number
                   </label>
                   <Input 
@@ -219,9 +219,9 @@ export default function ProfilePage() {
                     className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
-
+ 
                 <div className="space-y-2 md:col-span-2">
-                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <label className="text-sm font-bold text-black dark:text-slate-200 flex items-center gap-1.5">
                     <MapPin className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Address Details
                   </label>
                   <Input 
@@ -232,9 +232,9 @@ export default function ProfilePage() {
                     className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
-
+ 
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200">City</label>
+                  <label className="text-sm font-bold text-black dark:text-slate-200">City</label>
                   <Input 
                     name="city"
                     value={formData.city}
@@ -243,9 +243,9 @@ export default function ProfilePage() {
                     className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
-
+ 
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200">State</label>
+                  <label className="text-sm font-bold text-black dark:text-slate-200">State</label>
                   <Input 
                     name="state"
                     value={formData.state}
@@ -254,9 +254,9 @@ export default function ProfilePage() {
                     className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
-
+ 
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200">Pincode</label>
+                  <label className="text-sm font-bold text-black dark:text-slate-200">Pincode</label>
                   <Input 
                     name="pincode"
                     value={formData.pincode}
@@ -265,9 +265,9 @@ export default function ProfilePage() {
                     className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
-
+ 
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <label className="text-sm font-bold text-black dark:text-slate-200 flex items-center gap-1.5">
                     <Calendar className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Date of Birth
                   </label>
                   <Input 
@@ -329,7 +329,7 @@ function Badge({ status }: { status: string }) {
 function StatusItem({ label, status }: { label: string; status: boolean }) {
   return (
     <div className="flex items-center justify-between py-2 border-b border-slate-50 dark:border-slate-900/40 last:border-b-0">
-      <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">{label}</span>
+      <span className="text-sm font-semibold text-black dark:text-slate-400">{label}</span>
       <span className={status ? "text-emerald-500 font-bold" : "text-slate-300 dark:text-slate-700"}>
         {status ? (
           <CheckCircle2 className="w-5 h-5 text-emerald-500 fill-emerald-500/10" />
