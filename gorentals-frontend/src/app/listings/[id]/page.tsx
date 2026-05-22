@@ -171,7 +171,7 @@ export default function ListingDetailPage() {
     <div className="min-h-screen bg-surface-base pb-32">
       {/* Breadcrumb - Premium Minimal */}
       <div className="bg-surface-lowest py-4 px-4 sm:px-6 lg:px-8 border-b border-border-subtle/10 hidden md:block">
-        <div className="max-w-7xl mx-auto flex items-center gap-3 text-caption font-semibold uppercase tracking-wider text-text-muted">
+        <div className="max-w-7xl mx-auto flex items-center gap-3 text-caption font-semibold uppercase tracking-wider text-black dark:text-slate-400">
           <Link href="/" className="hover:text-brand-primary transition-colors">Home</Link>
           <span className="text-text-muted/40">/</span>
           <Link href="/search" className="hover:text-brand-primary transition-colors">Browse</Link>
@@ -367,10 +367,10 @@ export default function ListingDetailPage() {
                     Elite Provider
                   </span>
                 </div>
-                <p className="text-caption font-semibold text-text-secondary mt-1">
+                <p className="text-caption font-semibold text-black dark:text-slate-400 mt-1">
                   🛡️ Typically responds within an hour • 4.9 <Star className="w-3 h-3 fill-trust-gold text-trust-gold inline align-middle mb-0.5" />
                 </p>
-                <p className="text-xs text-text-muted mt-0.5">Trusted member since 2024 · Verified KYC</p>
+                <p className="text-xs text-black dark:text-slate-400 mt-0.5">Trusted member since 2024 · Verified KYC</p>
               </div>
 
               {/* Mobile Actions Container */}
@@ -400,7 +400,7 @@ export default function ListingDetailPage() {
                     <Package className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-0.5">Category</p>
+                    <p className="text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider mb-0.5">Category</p>
                     <p className="font-bold text-text-primary text-sm">{listing.category}</p>
                   </div>
                 </div>
@@ -410,7 +410,7 @@ export default function ListingDetailPage() {
                     <UserCheck className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-0.5">Condition</p>
+                    <p className="text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider mb-0.5">Condition</p>
                     <p className="font-bold text-text-primary text-sm">{condition}</p>
                   </div>
                 </div>
@@ -420,7 +420,7 @@ export default function ListingDetailPage() {
                     <Wallet className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-0.5">Security Deposit</p>
+                    <p className="text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider mb-0.5">Security Deposit</p>
                     <p className="font-bold text-text-primary text-sm">{formatCurrency(deposit)}</p>
                   </div>
                 </div>
@@ -430,7 +430,7 @@ export default function ListingDetailPage() {
                     <ShieldCheck className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-0.5">Assurance</p>
+                    <p className="text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider mb-0.5">Assurance</p>
                     <p className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">Escrow Safe Protection</p>
                   </div>
                 </div>
@@ -455,7 +455,7 @@ export default function ListingDetailPage() {
             {/* Description */}
             <div className="mx-4 sm:mx-0 bg-surface-lowest p-6 sm:p-8 rounded-[2rem] border border-border-subtle/20 shadow-[0px_4px_25px_rgba(11,28,48,0.02)]">
               <h2 className="text-headline-md font-bold text-text-primary mb-5">Description</h2>
-              <div className="prose prose-slate max-w-none text-text-secondary leading-relaxed whitespace-pre-wrap text-sm sm:text-base font-medium">
+              <div className="prose prose-slate max-w-none text-black dark:text-slate-300 leading-relaxed whitespace-pre-wrap text-sm sm:text-base font-medium">
                 {listing.description || 'No description provided by the owner.'}
               </div>
             </div>
@@ -501,10 +501,10 @@ export default function ListingDetailPage() {
               
               {/* Daily Rate Heading */}
               <div>
-                <p className="text-text-muted font-bold text-[10px] uppercase tracking-widest mb-1.5">Rental Price</p>
+                <p className="text-black dark:text-slate-400 font-bold text-[10px] uppercase tracking-widest mb-1.5">Rental Price</p>
                 <div className="flex items-end gap-1.5">
                   <span className="text-4xl font-extrabold text-text-primary tracking-tight">{formatCurrency(price)}</span>
-                  <span className="text-text-secondary font-bold text-base pb-1">/ day</span>
+                  <span className="text-black dark:text-slate-400 font-bold text-base pb-1">/ day</span>
                 </div>
               </div>
 
@@ -554,7 +554,7 @@ export default function ListingDetailPage() {
                 </button>
 
                 {/* Trust badging footer */}
-                <div className="flex justify-center items-center gap-4 mt-2 pt-4 border-t border-border-subtle/40 text-[10px] font-bold text-text-muted uppercase tracking-wider">
+                <div className="flex justify-center items-center gap-4 mt-2 pt-4 border-t border-border-subtle/40 text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider">
                   <div className="flex items-center gap-1">
                     <ShieldCheck className="w-4 h-4 text-trust-gold" />
                     <span>KYC Verified</span>
@@ -578,7 +578,7 @@ export default function ListingDetailPage() {
         <div className="flex flex-col">
           <div className="flex items-baseline gap-1">
              <span className="text-xl font-extrabold text-text-primary">{formatCurrency(price)}</span>
-             <span className="text-text-secondary font-bold text-xs">/ day</span>
+             <span className="text-black dark:text-slate-400 font-bold text-xs">/ day</span>
           </div>
           <button 
             onClick={() => document.getElementById('booking-calendar')?.scrollIntoView({ behavior: 'smooth' })} 

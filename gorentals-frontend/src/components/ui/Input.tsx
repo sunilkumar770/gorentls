@@ -58,7 +58,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             )}
             className={cn(
               // Base
-              'w-full rounded-lg border bg-surface-subtle text-slate-900 dark:text-slate-50',
+              'w-full rounded-lg border bg-surface-subtle text-black dark:text-slate-50',
               'placeholder:text-text-muted',
               SIZE_STYLES[size],
               // Focus
