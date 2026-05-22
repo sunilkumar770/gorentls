@@ -38,7 +38,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className={cn("block text-xs font-semibold text-slate-600 dark:text-slate-400", labelClassName)}
+            className={cn("block text-xs font-semibold text-text-secondary dark:text-text-secondary", labelClassName)}
           >
             {label}
           </label>
@@ -59,8 +59,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             )}
             className={cn(
               // Base
-              'w-full rounded-lg border bg-surface-subtle text-black dark:text-slate-50',
-              'placeholder:text-slate-400 dark:placeholder:text-slate-600',
+              'w-full rounded-lg border bg-surface-lowest text-text-primary dark:text-text-primary',
+              'placeholder:text-text-muted dark:placeholder:text-text-muted',
               SIZE_STYLES[size],
               // Focus
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
@@ -91,7 +91,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           </p>
         )}
         {hint && !error && (
-          <p id={hintId} className="text-xs text-slate-500 dark:text-slate-400">{hint}</p>
+          <p id={hintId} className="text-xs text-text-tertiary dark:text-text-tertiary">{hint}</p>
         )}
       </div>
     )

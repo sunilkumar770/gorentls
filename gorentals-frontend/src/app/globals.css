@@ -2,6 +2,8 @@
 @import "../styles/tokens.css";
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   /* Brand */
   --color-brand-50:  var(--color-brand-50);
@@ -99,6 +101,10 @@
   --color-primary:         var(--brand-primary);
   --color-primary-light:   var(--brand-selected);
   --color-border:          var(--border-subtle);
+
+  /* Layout tokens — used by bg-background / text-foreground utilities in body/layouts */
+  --color-background:      var(--surface-base);
+  --color-foreground:      var(--text-primary);
 }
 
 @utility text-display-hero {
