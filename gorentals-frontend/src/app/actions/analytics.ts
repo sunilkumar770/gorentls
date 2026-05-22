@@ -134,7 +134,7 @@ export async function getCustomRangeAnalytics(ownerId: string, fromDate: string,
       const amt = Number(b.rental_amount) || 0;
       const status = b.status;
 
-      if (['COMPLETED', 'IN_USE', 'CONFIRMED'].includes(status)) {
+      if (['COMPLETED', 'IN_USE', 'CONFIRMED', 'PENDING_PAYMENT', 'PENDING'].includes(status)) {
         totalEarnings += amt;
         completedBookingsCount += 1;
 
