@@ -1,8 +1,22 @@
 import { type ClassValue, clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { extendTailwindMerge } from 'tailwind-merge';
+
+const customTwMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      'text-color': [
+        'text-text-primary',
+        'text-text-secondary',
+        'text-text-tertiary',
+        'text-text-muted',
+        'text-text-inverse',
+      ],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]): string {
-  return twMerge(clsx(inputs));
+  return customTwMerge(clsx(inputs));
 }
 
 // ── Date utilities ────────────────────────────────────────────

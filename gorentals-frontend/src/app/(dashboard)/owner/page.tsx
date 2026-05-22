@@ -35,37 +35,39 @@ async function getOwnerData(ownerId: string, token: string) {
   })
 
   try {
-    const [listingsRes, draftsRes, bookingsRes] = await Promise.all([
+    // Combined published and draft listings query into 1 request to minimize DB roundtrips.
+    // Also simplified select columns for bookings to minimize heavy nested joins.
+    const [listingsRes, bookingsRes] = await Promise.all([
       supabase
         .from('listings')
         .select('*')
         .eq('owner_id', ownerId)
-        .eq('is_published', true)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('listings')
-        .select('*')
-        .eq('owner_id', ownerId)
-        .eq('is_published', false)
         .order('created_at', { ascending: false }),
       supabase
         .from('bookings')
         .select(`
-          *,
-          renter:users!bookings_renter_id_fkey (id, full_name, email, phone),
+          id,
+          rental_amount,
+          total_amount,
+          status,
+          start_date,
+          end_date,
+          created_at,
+          renter:users!bookings_renter_id_fkey (full_name),
           listings!inner (
-            id, title, city, state, price_per_day, security_deposit, images, type,
-            owner_id,
-            users!listings_owner_id_fkey (id, full_name, email, phone)
+            title,
+            owner_id
           )
         `)
         .eq('listings.owner_id', ownerId)
         .order('created_at', { ascending: false })
     ])
 
-    const listingsData = listingsRes.data || []
-    const draftsData = draftsRes.data || []
+    const allListings = listingsRes.data || []
     const bookingsData = bookingsRes.data || []
+
+    const listingsData = allListings.filter((item: any) => item.is_published === true)
+    const draftsData = allListings.filter((item: any) => item.is_published !== true)
 
     const listings = listingsData.map((item: any) => ({
       ...item,
@@ -311,8 +313,8 @@ export default async function OwnerDashboardPage() {
         {pendingBookings.length === 0 ? (
           <div className="bg-surface-lowest dark:bg-surface-subtle p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 text-center flex flex-col items-center justify-center shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
             <span className="text-4xl mb-3">📋</span>
-            <Typography variant="body-md" className="font-bold text-text-primary">All Caught Up</Typography>
-            <Typography variant="body-sm" className="text-text-secondary mt-1">New rental requests from customers will show up here.</Typography>
+            <Typography variant="body-md" className="font-bold text-black dark:text-white">All Caught Up</Typography>
+            <Typography variant="body-sm" className="text-slate-600 dark:text-slate-400 mt-1">New rental requests from customers will show up here.</Typography>
           </div>
         ) : (
           <div className="space-y-3">
@@ -335,8 +337,8 @@ export default async function OwnerDashboardPage() {
         {listings.length === 0 ? (
           <div className="bg-surface-lowest dark:bg-surface-subtle p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 text-center flex flex-col items-center justify-center shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
             <span className="text-4xl mb-3">🏷️</span>
-            <Typography variant="body-md" className="font-bold text-text-primary">No active listings</Typography>
-            <Typography variant="body-sm" className="text-text-secondary mt-1 mb-4">Add your first item to start earning today.</Typography>
+            <Typography variant="body-md" className="font-bold text-black dark:text-white">No active listings</Typography>
+            <Typography variant="body-sm" className="text-slate-600 dark:text-slate-400 mt-1 mb-4">Add your first item to start earning today.</Typography>
             <Button asChild variant="secondary" size="sm" className="bg-brand-primary text-white border-none rounded-full px-6">
               <Link href="/create-listing">Add Item</Link>
             </Button>
