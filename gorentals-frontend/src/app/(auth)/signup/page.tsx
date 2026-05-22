@@ -17,13 +17,44 @@ export default function SignupPage() {
     userType: 'RENTER' as 'RENTER' | 'OWNER'
   })
   const [error, setError] = useState<string | null>(null)
+  const [emailExists, setEmailExists] = useState(false)
+  const [emailCheckLoading, setEmailCheckLoading] = useState(false)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
   const { login } = useAuth()
 
+  // Check if email already exists when user leaves the email field
+  const handleEmailBlur = async () => {
+    const email = formData.email.trim()
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return
+    setEmailCheckLoading(true)
+    setEmailExists(false)
+    try {
+      // Attempt a password reset — Supabase always returns 200 for existing
+      // emails but we can use the signUp identities trick instead:
+      // We check the public users table for the email (anon-safe if RLS allows SELECT on email)
+      const { supabase } = await import('@/lib/supabase')
+      const { data } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', email)
+        .maybeSingle()
+      if (data) {
+        setEmailExists(true)
+        setError(null)
+      }
+    } catch {
+      // silently ignore — server will catch duplicate on submit
+    } finally {
+      setEmailCheckLoading(false)
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+    setSuccessMessage(null)
     setIsLoading(true)
 
     try {
@@ -36,7 +67,16 @@ export default function SignupPage() {
       )
 
       if (apiError) {
-        setError(apiError)
+        // Distinguish duplicate-account error from email-verification message
+        if (apiError.includes('already exists')) {
+          setEmailExists(true)
+          setError(null)
+        } else if (apiError.includes('Account created') || apiError.includes('check your email')) {
+          setSuccessMessage(apiError)
+          setError(null)
+        } else {
+          setError(apiError)
+        }
         return
       }
 
@@ -167,9 +207,18 @@ export default function SignupPage() {
                   type="email"
                   required
                   value={formData.email}
-                  onChange={e => setFormData({ ...formData, email: e.target.value })}
+                  onChange={e => {
+                    setFormData({ ...formData, email: e.target.value })
+                    setEmailExists(false)
+                    setError(null)
+                  }}
+                  onBlur={handleEmailBlur}
                   placeholder="name@example.com"
-                  className="w-full bg-white border border-[#E2E8F0] rounded-lg pl-9 pr-4 py-3 text-sm text-[#0b1c30] placeholder:text-[#777587] focus:outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/10 transition-all"
+                  className={`w-full bg-white border rounded-lg pl-9 pr-4 py-3 text-sm text-[#0b1c30] placeholder:text-[#777587] focus:outline-none focus:ring-2 transition-all ${
+                    emailExists
+                      ? 'border-red-400 focus:border-red-400 focus:ring-red-400/10'
+                      : 'border-[#E2E8F0] focus:border-[#4f46e5] focus:ring-[#4f46e5]/10'
+                  }`}
                 />
               </div>
             </div>
@@ -207,17 +256,41 @@ export default function SignupPage() {
               </div>
             </div>
 
-            {error && (
+            {/* Duplicate email banner */}
+            {emailExists && (
+              <div className="rounded-xl border-2 border-red-300 bg-red-50 p-4 flex flex-col gap-1">
+                <p className="text-sm font-semibold text-red-700">⚠️ This email is already registered.</p>
+                <p className="text-xs text-red-600">
+                  An account with <strong>{formData.email}</strong> already exists.
+                </p>
+                <Link
+                  href={`/login?email=${encodeURIComponent(formData.email)}`}
+                  className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[#3525cd] hover:text-[#4f46e5] underline underline-offset-2"
+                >
+                  Sign in to your account →
+                </Link>
+              </div>
+            )}
+
+            {/* Generic error */}
+            {error && !emailExists && (
               <Alert variant="error" className="rounded-xl">
                 {error}
+              </Alert>
+            )}
+
+            {/* Success / email-verification message */}
+            {successMessage && (
+              <Alert variant="success" className="rounded-xl">
+                {successMessage}
               </Alert>
             )}
 
             <div className="pt-2">
               <button
                 type="submit"
-                disabled={isLoading}
-                className="w-full bg-[#3525cd] text-white font-medium text-sm py-4 rounded-full hover:bg-[#4f46e5] transition-all duration-200 active:scale-[0.98] shadow-sm flex justify-center items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                disabled={isLoading || emailExists || emailCheckLoading}
+                className="w-full bg-[#3525cd] text-white font-medium text-sm py-4 rounded-full hover:bg-[#4f46e5] transition-all duration-200 active:scale-[0.98] shadow-sm flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isLoading ? (
                   <svg className="animate-spin w-5 h-5" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
