@@ -11,6 +11,7 @@ interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, '
   leftIcon?: React.ReactNode
   rightIcon?: React.ReactNode
   size?: InputSize
+  labelClassName?: string
 }
 
 const SIZE_STYLES: Record<InputSize, string> = {
@@ -26,7 +27,7 @@ const ICON_PADDING: Record<InputSize, { left: string; right: string }> = {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, hint, leftIcon, rightIcon, size = 'md', className, id, ...props }, ref) => {
+  ({ label, error, hint, leftIcon, rightIcon, size = 'md', className, labelClassName, id, ...props }, ref) => {
     const generatedId = useId()
     const inputId = id ?? generatedId
     const errorId = `${inputId}-error`
@@ -37,7 +38,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block text-xs font-semibold text-slate-600 dark:text-slate-400"
+            className={cn("block text-xs font-semibold text-slate-600 dark:text-slate-400", labelClassName)}
           >
             {label}
           </label>

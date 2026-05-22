@@ -118,7 +118,7 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
     initialStats.listingIds,
     timeframe === 'live',
     (event) => {
-      if (!['COMPLETED', 'IN_USE', 'CONFIRMED'].includes(event.booking.status)) {
+      if (!['COMPLETED', 'IN_USE', 'CONFIRMED', 'PENDING_PAYMENT', 'PENDING'].includes(event.booking.status)) {
         return;
       }
 
@@ -296,8 +296,9 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
               label="From Date"
               value={customStartDate}
               onChange={(e) => setCustomStartDate(e.target.value)}
-              leftIcon={<Calendar className="w-4 h-4 text-text-tertiary" />}
-              className="bg-surface-base dark:bg-slate-900 border-border-subtle"
+              leftIcon={<Calendar className="w-4 h-4 text-white" />}
+              className="bg-surface-base dark:bg-slate-900 border-border-subtle text-white [color-scheme:dark]"
+              labelClassName="text-slate-200"
             />
           </div>
           <div className="w-full sm:w-auto flex-1 max-w-sm">
@@ -306,9 +307,10 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
               label="To Date"
               value={customEndDate}
               onChange={(e) => setCustomEndDate(e.target.value)}
-              leftIcon={<Calendar className="w-4 h-4 text-text-tertiary" />}
-              className="bg-surface-base dark:bg-slate-900 border-border-subtle"
+              leftIcon={<Calendar className="w-4 h-4 text-white" />}
+              className="bg-surface-base dark:bg-slate-900 border-border-subtle text-white [color-scheme:dark]"
               min={customStartDate}
+              labelClassName="text-slate-200"
             />
           </div>
           <Button

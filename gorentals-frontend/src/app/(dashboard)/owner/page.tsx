@@ -153,13 +153,13 @@ async function getOwnerData(ownerId: string, token: string) {
       const amt = Number(b.rental_amount) || 0
       const bDate = new Date(b.created_at)
       if (
-        ['COMPLETED', 'IN_USE', 'CONFIRMED'].includes(b.status) &&
+        ['COMPLETED', 'IN_USE', 'CONFIRMED', 'PENDING_PAYMENT', 'PENDING'].includes(b.status) &&
         bDate.getMonth() === currentMonth &&
         bDate.getFullYear() === currentYear
       ) {
         totalEarned += amt
       }
-      if (['CONFIRMED', 'IN_USE'].includes(b.status)) {
+      if (['CONFIRMED', 'IN_USE', 'PENDING_PAYMENT', 'PENDING'].includes(b.status)) {
         pendingPayout += amt
       }
     })
@@ -219,12 +219,12 @@ async function getOwnerData(ownerId: string, token: string) {
       // Increment status counters
       if (status === 'COMPLETED') completedBookingsCount++
       else if (status === 'CONFIRMED' || status === 'IN_USE') confirmedBookingsCount++
-      else if (status === 'PENDING') pendingBookingsCount++
+      else if (status === 'PENDING' || status === 'PENDING_PAYMENT') pendingBookingsCount++
       else if (['CANCELLED', 'REJECTED'].includes(status)) cancelledBookingsCount++
 
-      if (['COMPLETED', 'IN_USE', 'CONFIRMED'].includes(status)) {
+      if (['COMPLETED', 'IN_USE', 'CONFIRMED', 'PENDING_PAYMENT', 'PENDING'].includes(status)) {
         allTimeRevenue += amt
-        if (['CONFIRMED', 'IN_USE'].includes(status)) {
+        if (['CONFIRMED', 'IN_USE', 'PENDING_PAYMENT', 'PENDING'].includes(status)) {
           allTimePendingPayout += amt
         }
 
@@ -260,7 +260,7 @@ async function getOwnerData(ownerId: string, token: string) {
     const nonPending = totalBookingsCount - pendingBookingsCount
     const completionRate = nonPending > 0 ? ((completedBookingsCount + confirmedBookingsCount) / nonPending) * 100 : 100
     const cancellationRate = nonPending > 0 ? (cancelledBookingsCount / nonPending) * 100 : 0
-    const activeBookingsCount = completedBookingsCount + confirmedBookingsCount
+    const activeBookingsCount = completedBookingsCount + confirmedBookingsCount + pendingBookingsCount
     const averageBookingValue = activeBookingsCount > 0 ? allTimeRevenue / activeBookingsCount : 0
 
     const allTime = {
