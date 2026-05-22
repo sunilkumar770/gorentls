@@ -1,6 +1,5 @@
 const CACHE_NAME = 'gorentals-cache-v1';
 const ASSETS_TO_CACHE = [
-  '/',
   '/manifest.json',
   '/favicon.ico',
 ];
