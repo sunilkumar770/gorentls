@@ -103,12 +103,14 @@ export default function OwnerDraftsPage() {
       </div>
 
       {!isKycApproved && drafts.length > 0 && (
-        <Card className="bg-amber-50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800 p-4">
-          <div className="flex gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
-            <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
+        <Card className="bg-status-warn-bg dark:bg-status-warning-bg/15 border-2 border-status-warning-border dark:border-status-warning-border/20 p-5 rounded-2xl animate-in fade-in">
+          <div className="flex gap-3.5 items-start">
+            <AlertCircle className="w-5 h-5 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
               You cannot publish these drafts until your KYC is approved. 
-              <Link href="/dashboard/profile" className="ml-2 underline font-bold">Complete KYC now</Link>
+              <Link href="/dashboard/profile" className="ml-2 text-brand-primary dark:text-brand-400 hover:underline font-bold inline-flex items-center gap-0.5">
+                Complete KYC now &rarr;
+              </Link>
             </p>
           </div>
         </Card>

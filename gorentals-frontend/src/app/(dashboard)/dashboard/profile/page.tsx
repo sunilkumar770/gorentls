@@ -13,7 +13,7 @@ import { toast } from 'react-hot-toast'
 import type { Profile } from '@/types'
 
 import { useRouter } from 'next/navigation'
-import { Loader2 } from 'lucide-react'
+import { Loader2, ShieldCheck, Mail, Phone, Calendar, User, MapPin, CheckCircle2 } from 'lucide-react'
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -93,8 +93,8 @@ export default function ProfilePage() {
   if (authLoading || isLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] p-8">
-        <Loader2 className="h-12 w-12 animate-spin mb-4 text-indigo-600" />
-        <p className="text-xl font-medium text-center text-slate-600">Loading your profile...</p>
+        <Loader2 className="h-12 w-12 animate-spin mb-4 text-brand-primary" />
+        <p className="text-xl font-medium text-center text-slate-600 dark:text-slate-400">Loading your profile...</p>
       </div>
     )
   }
@@ -104,16 +104,29 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 px-4 md:px-0">
+      
+      {/* Title Header with dynamic verified badges */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-surface-lowest dark:bg-surface-subtle p-6 md:p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 shadow-[0_4px_25px_rgba(11,28,48,0.03)]">
         <div>
-          <Typography variant="h2" className="text-slate-900 dark:text-white">Account Settings</Typography>
-          <Typography variant="body-sm" className="text-slate-500">Manage your profile information and account preferences</Typography>
+          <Typography variant="h2" className="text-slate-900 dark:text-white font-manrope font-black tracking-tight leading-tight">
+            Account Settings
+          </Typography>
+          <Typography variant="body-sm" className="text-slate-500 dark:text-slate-400 font-semibold mt-1">
+            Manage your credentials, storefront information, and identity trust status
+          </Typography>
         </div>
-        <div className="flex items-center gap-3">
+        
+        {/* Dynamic Verification Action */}
+        <div className="flex items-center gap-3 shrink-0">
           <Badge status={profile?.kycStatus || 'NOT_SUBMITTED'} />
           {profile?.kycStatus !== 'APPROVED' && (
-            <Button variant="outline" size="sm" onClick={() => setIsKYCOpen(true)}>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setIsKYCOpen(true)}
+              className="rounded-full border-brand-primary/20 text-brand-primary hover:bg-brand-primary/5 dark:text-brand-400 dark:border-brand-400/20 font-bold px-5 active:scale-95"
+            >
               {profile?.kycStatus === 'REJECTED' ? 'Retry KYC' : 'Complete KYC'}
             </Button>
           )}
@@ -121,127 +134,160 @@ export default function ProfilePage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
         {/* Profile Sidebar */}
         <div className="space-y-6">
-          <Card className="p-6 text-center space-y-4">
+          <Card variant="default" className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 text-center space-y-5 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
             <div className="relative inline-block">
               <Avatar 
                 name={profile?.fullName || 'User'} 
                 size="xl" 
                 src={profile?.profilePicture}
-                className="w-24 h-24 text-2xl mx-auto border-4 border-white dark:border-slate-800 shadow-md"
+                className="w-28 h-28 text-3xl mx-auto border-4 border-slate-50 dark:border-slate-800 shadow-md rounded-3xl"
               />
-              <button className="absolute bottom-0 right-0 p-2 bg-indigo-600 text-white rounded-full shadow-lg hover:bg-indigo-700 transition-colors">
+              <button className="absolute bottom-1 right-1 p-2 bg-brand-primary text-white rounded-2xl shadow-lg hover:bg-brand-hover active:scale-95 transition-all">
                 📷
               </button>
             </div>
             <div>
-              <Typography variant="h4" className="text-slate-900 dark:text-white">{profile?.fullName}</Typography>
-              <Typography variant="body-sm" className="text-slate-500">{profile?.email}</Typography>
+              <Typography variant="h3" className="text-slate-900 dark:text-white font-manrope font-black tracking-tight leading-tight">
+                {profile?.fullName}
+              </Typography>
+              <Typography variant="body-sm" className="text-slate-500 dark:text-slate-400 font-semibold mt-1 flex items-center justify-center gap-1.5">
+                <Mail className="w-3.5 h-3.5" /> {profile?.email}
+              </Typography>
             </div>
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
-              <div className="flex justify-between text-sm py-1">
-                <span className="text-slate-500">Role</span>
-                <span className="font-medium text-slate-900 dark:text-white capitalize">{(profile?.userType || 'RENTER').toLowerCase()}</span>
+            
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+              <div className="flex justify-between text-sm py-0.5">
+                <span className="font-semibold text-slate-500 dark:text-slate-400">Account Type</span>
+                <span className="font-bold text-brand-primary dark:text-brand-400 capitalize">
+                  {(profile?.userType || 'RENTER').toLowerCase()}
+                </span>
               </div>
-              <div className="flex justify-between text-sm py-1">
-                <span className="text-slate-500">Member since</span>
-                <span className="font-medium text-slate-900 dark:text-white">
+              <div className="flex justify-between text-sm py-0.5">
+                <span className="font-semibold text-slate-500 dark:text-slate-400">Joined Since</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">
                   {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'N/A'}
                 </span>
               </div>
             </div>
           </Card>
 
-          <Card className="p-6 space-y-4">
-            <Typography variant="h4" className="text-slate-900 dark:text-white">Account Status</Typography>
-            <div className="space-y-3">
-              <StatusItem label="Email Verified" status={true} />
+          <Card variant="default" className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 space-y-5 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
+            <Typography variant="h4" className="text-slate-900 dark:text-white font-bold tracking-tight">Identity Status</Typography>
+            <div className="space-y-4 pt-1">
+              <StatusItem label="Email Account Verified" status={true} />
               <StatusItem label="Phone Verified" status={!!profile?.phone} />
-              <StatusItem label="Identity Verified" status={profile?.kycStatus === 'APPROVED'} />
+              <StatusItem label="Escrow Trust Standard" status={profile?.kycStatus === 'APPROVED'} />
             </div>
           </Card>
         </div>
 
-        {/* Profile Form */}
+        {/* Profile Details Edit Form */}
         <div className="lg:col-span-2">
-          <Card className="p-8">
+          {/* ✅ FIXED: Pure white background (bg-surface-lowest) in light mode for perfect form elements contrast */}
+          <Card variant="default" className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 md:p-8 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
             <form onSubmit={handleSubmit} className="space-y-6">
+              
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Full Name</label>
+                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <User className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Full Name
+                  </label>
                   <Input 
                     name="fullName"
                     value={formData.fullName}
                     onChange={handleInputChange}
                     placeholder="Enter your full name"
                     required
+                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
+                
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Phone Number</label>
+                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <Phone className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Phone Number
+                  </label>
                   <Input 
                     name="phone"
                     value={formData.phone}
                     onChange={handleInputChange}
                     placeholder="+91 98765 43210"
                     required
+                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
+
                 <div className="space-y-2 md:col-span-2">
-                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Address</label>
+                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Address Details
+                  </label>
                   <Input 
                     name="address"
                     value={formData.address}
                     onChange={handleInputChange}
                     placeholder="123 Street Name, Area"
+                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
+
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">City</label>
+                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200">City</label>
                   <Input 
                     name="city"
                     value={formData.city}
                     onChange={handleInputChange}
                     placeholder="e.g. Mumbai"
+                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
+
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">State</label>
+                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200">State</label>
                   <Input 
                     name="state"
                     value={formData.state}
                     onChange={handleInputChange}
                     placeholder="e.g. Maharashtra"
+                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
+
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Pincode</label>
+                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200">Pincode</label>
                   <Input 
                     name="pincode"
                     value={formData.pincode}
                     onChange={handleInputChange}
                     placeholder="400001"
+                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
+
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Date of Birth</label>
+                  <label className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <Calendar className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Date of Birth
+                  </label>
                   <Input 
                     type="date"
                     name="dateOfBirth"
                     value={formData.dateOfBirth}
                     onChange={handleInputChange}
+                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
               </div>
 
-              <div className="pt-6 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+              {/* Form submit */}
+              <div className="pt-6 border-t border-slate-100 dark:border-slate-800/80 flex justify-end">
                 <Button 
                   type="submit" 
                   disabled={isSaving}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white px-8 h-11"
+                  className="bg-brand-primary hover:bg-brand-hover text-white rounded-full px-10 shadow-md font-semibold h-11 active:scale-95 duration-100"
                 >
-                  {isSaving ? 'Saving...' : 'Save Changes'}
+                  {isSaving ? 'Saving changes...' : 'Save Changes'}
                 </Button>
               </div>
             </form>
@@ -260,21 +306,21 @@ export default function ProfilePage() {
 
 function Badge({ status }: { status: string }) {
   const styles: Record<string, string> = {
-    APPROVED: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-    PENDING: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
-    REJECTED: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
-    NOT_SUBMITTED: 'bg-slate-100 text-slate-700 dark:bg-slate-900/30 dark:text-slate-400',
+    APPROVED: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 border border-emerald-200/50',
+    PENDING: 'bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400 border border-amber-200/50',
+    REJECTED: 'bg-rose-100 text-rose-700 dark:bg-rose-950/30 dark:text-rose-400 border border-rose-200/50',
+    NOT_SUBMITTED: 'bg-slate-100 text-slate-700 dark:bg-slate-900/30 dark:text-slate-400 border border-slate-200/50',
   }
 
   const labels: Record<string, string> = {
-    APPROVED: 'Verified',
-    PENDING: 'Verification Pending',
+    APPROVED: 'Verified Account',
+    PENDING: 'KYC Under Review',
     REJECTED: 'Verification Failed',
-    NOT_SUBMITTED: 'Unverified',
+    NOT_SUBMITTED: 'Account Unverified',
   }
 
   return (
-    <span className={`px-3 py-1 rounded-full text-xs font-bold ${styles[status] || styles.NOT_SUBMITTED}`}>
+    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${styles[status] || styles.NOT_SUBMITTED}`}>
       {labels[status] || labels.NOT_SUBMITTED}
     </span>
   )
@@ -282,10 +328,14 @@ function Badge({ status }: { status: string }) {
 
 function StatusItem({ label, status }: { label: string; status: boolean }) {
   return (
-    <div className="flex items-center justify-between">
-      <span className="text-sm text-slate-600 dark:text-slate-400">{label}</span>
-      <span className={status ? "text-green-500" : "text-slate-300"}>
-        {status ? "✓" : "○"}
+    <div className="flex items-center justify-between py-2 border-b border-slate-50 dark:border-slate-900/40 last:border-b-0">
+      <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">{label}</span>
+      <span className={status ? "text-emerald-500 font-bold" : "text-slate-300 dark:text-slate-700"}>
+        {status ? (
+          <CheckCircle2 className="w-5 h-5 text-emerald-500 fill-emerald-500/10" />
+        ) : (
+          <div className="w-5 h-5 rounded-full border-2 border-slate-300 dark:border-slate-700" />
+        )}
       </span>
     </div>
   )
