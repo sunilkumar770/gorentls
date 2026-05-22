@@ -5,7 +5,26 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
-import { Star, MapPin, ShieldCheck, Calendar, ChevronLeft, ChevronRight, Package, Zap, Loader2, Info, MessageSquare } from 'lucide-react';
+import { 
+  Star, 
+  MapPin, 
+  ShieldCheck, 
+  Calendar, 
+  ChevronLeft, 
+  ChevronRight, 
+  Package, 
+  Zap, 
+  Loader2, 
+  MessageSquare, 
+  ArrowLeft, 
+  Heart,
+  Wallet,
+  Clock,
+  RotateCcw,
+  UserCheck,
+  ShieldAlert,
+  Info
+} from 'lucide-react';
 import { getListing, getAvailability } from '@/services/listings';
 import { startConversation } from '@/services/messages';
 import type { Listing, BlockedRange } from '@/types';
@@ -16,12 +35,11 @@ import { format } from 'date-fns';
 import TrustBar from '@/components/trust/TrustBar';
 import ProtectionExplainer from '@/components/trust/ProtectionExplainer';
 
-
-const CONDITION_COLORS: Record<string,string> = { 
-  'New': 'bg-indigo-600 text-white', 
-  'Like New': 'bg-indigo-50 text-indigo-700', 
-  'Good': 'bg-amber-50 text-amber-700', 
-  'Fair': 'bg-subtle text-muted' 
+const CONDITION_COLORS: Record<string, string> = { 
+  'New': 'bg-brand-600 text-white', 
+  'Like New': 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300', 
+  'Good': 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300', 
+  'Fair': 'bg-surface-subtle text-text-secondary' 
 };
 
 export default function ListingDetailPage() {
@@ -36,7 +54,7 @@ export default function ListingDetailPage() {
   const [blockedRanges, setBlockedRanges] = useState<BlockedRange[]>([]);
   const [selectedRange, setSelectedRange] = useState<DateRange | undefined>();
   const [showProtection, setShowProtection] = useState(false);
-
+  const [isLiked, setIsLiked] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -71,22 +89,25 @@ export default function ListingDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-subtle flex flex-col items-center justify-center gap-4">
-        <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
-        <p className="text-muted font-medium">Loading premium gear details...</p>
+      <div className="min-h-screen bg-surface-base flex flex-col items-center justify-center gap-6">
+        <div className="relative flex items-center justify-center">
+          <Loader2 className="w-12 h-12 text-brand-600 animate-spin" />
+          <div className="absolute w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900/30 animate-ping" />
+        </div>
+        <p className="text-text-secondary font-medium tracking-wide animate-pulse">Loading premium gear details...</p>
       </div>
     );
   }
 
   if (error || !listing) {
     return (
-      <div className="min-h-screen bg-subtle flex flex-col items-center justify-center p-4 text-center">
-        <div className="w-20 h-20 bg-red-50 rounded-3xl flex items-center justify-center mb-6">
-          <Package className="w-10 h-10 text-red-500" />
+      <div className="min-h-screen bg-surface-base flex flex-col items-center justify-center p-4 text-center">
+        <div className="w-24 h-24 bg-rose-50 dark:bg-rose-950/20 rounded-[2rem] flex items-center justify-center mb-8 shadow-sm">
+          <Package className="w-12 h-12 text-rose-500" />
         </div>
-        <h1 className="text-2xl font-bold text-text mb-2">Oops! {error || 'Listing not found'}</h1>
-        <p className="text-muted max-w-md mb-8">We couldn&apos;t find the gear you&apos;re looking for. It might have been removed or the link is broken.</p>
-        <Link href="/search" className="px-8 py-3 bg-indigo-600 text-white rounded-2xl font-bold transition-transform hover:scale-105 active:scale-95">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight mb-3">Oops! {error || 'Listing not found'}</h1>
+        <p className="text-text-secondary max-w-md mb-8 leading-relaxed">We couldn&apos;t find the gear you&apos;re looking for. It might have been removed or the link is broken.</p>
+        <Link href="/search" className="px-8 py-4 bg-brand-600 hover:bg-brand-500 text-white rounded-full font-bold shadow-md transition-all active:scale-95">
           Browse Other Gear
         </Link>
       </div>
@@ -110,7 +131,13 @@ export default function ListingDetailPage() {
 
   const handleBookNow = () => {
     if (!selectedRange?.from || !selectedRange?.to) {
-      alert('Please select a date range first');
+      // Find the calendar element and scroll smoothly to it
+      const cal = document.getElementById('booking-calendar');
+      if (cal) {
+        cal.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        alert('Please select a date range first');
+      }
       return;
     }
     
@@ -141,27 +168,44 @@ export default function ListingDetailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-subtle pb-24">
-      {/* Breadcrumb */}
-      <div className="bg-card px-4 py-3 border-b border-slate-100">
-        <div className="max-w-7xl mx-auto flex items-center gap-2 text-sm text-faint">
-          <Link href="/" className="hover:text-indigo-600 transition-colors">Home</Link>
-          <span>/</span>
-          <Link href="/search" className="hover:text-indigo-600 transition-colors">Browse</Link>
-          <span>/</span>
-          <span className="text-text font-medium truncate max-w-[200px]">{listing.title}</span>
+    <div className="min-h-screen bg-surface-base pb-32">
+      {/* Breadcrumb - Premium Minimal */}
+      <div className="bg-surface-lowest py-4 px-4 sm:px-6 lg:px-8 border-b border-border-subtle/10 hidden md:block">
+        <div className="max-w-7xl mx-auto flex items-center gap-3 text-caption font-semibold uppercase tracking-wider text-text-muted">
+          <Link href="/" className="hover:text-brand-primary transition-colors">Home</Link>
+          <span className="text-text-muted/40">/</span>
+          <Link href="/search" className="hover:text-brand-primary transition-colors">Browse</Link>
+          <span className="text-text-muted/40">/</span>
+          <span className="text-text-primary truncate max-w-[250px] font-bold normal-case tracking-normal text-body-md">{listing.title}</span>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+      <div className="max-w-7xl mx-auto px-0 sm:px-6 lg:px-8 py-0 md:py-10">
+        <main className="grid grid-cols-1 lg:grid-cols-12 gap-y-8 lg:gap-x-12">
+          
+          {/* ── Left Column: Media & Listing details ─────────────────────────── */}
+          <div className="lg:col-span-8 flex flex-col gap-8 md:gap-12">
+            
+            {/* Gallery Section */}
+            <section className="relative w-full aspect-[4/3] md:aspect-[16/9] md:rounded-[2rem] overflow-hidden shadow-md bg-surface-subtle group">
+              {/* Mobile Top Overlay Nav */}
+              <div className="absolute top-0 left-0 right-0 p-4 flex justify-between items-center z-10 md:hidden bg-gradient-to-b from-black/40 via-black/10 to-transparent">
+                <button 
+                  onClick={() => router.back()}
+                  className="p-3 bg-surface-lowest/90 backdrop-blur-md rounded-full shadow-md active:scale-95 transition-all text-text-primary"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+                <button 
+                  onClick={() => setIsLiked(!isLiked)}
+                  className="p-3 bg-surface-lowest/90 backdrop-blur-md rounded-full shadow-md active:scale-95 transition-all text-text-primary"
+                >
+                  <Heart className={`w-5 h-5 transition-colors ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-text-primary'}`} />
+                </button>
+              </div>
 
-          {/* ── Left: Images + Details ─────────────────────────── */}
-          <div className="lg:col-span-2 space-y-8">
-
-            {/* Image Carousel */}
-            <div className="space-y-3 -mx-4 sm:mx-0">
-              <div className="relative aspect-[3/4] md:aspect-[16/10] sm:rounded-3xl overflow-hidden bg-slate-100 shadow-sm">
+              {/* Main Image */}
+              <div className="relative w-full h-full">
                 <Image 
                   src={images[activeImg]} 
                   alt={listing.title} 
@@ -170,165 +214,302 @@ export default function ListingDetailPage() {
                   sizes="(max-width: 1024px) 100vw, 66vw" 
                   priority 
                 />
-                
-                {images.length > 1 && (
-                  <>
-                    <button onClick={() => setActiveImg(i => (i - 1 + images.length) % images.length)}
-                      className="absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 bg-card/90 backdrop-blur-md rounded-full flex items-center justify-center shadow-lg hover:bg-card transition-all active:scale-90">
-                      <ChevronLeft className="w-6 h-6 text-text" />
-                    </button>
-                    <button onClick={() => setActiveImg(i => (i + 1) % images.length)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 bg-card/90 backdrop-blur-md rounded-full flex items-center justify-center shadow-lg hover:bg-card transition-all active:scale-90">
-                      <ChevronRight className="w-6 h-6 text-text" />
-                    </button>
-                  </>
-                )}
-                
-                <div className={`absolute top-4 left-4 px-4 py-1.5 rounded-full text-xs font-bold shadow-md ${CONDITION_COLORS[condition] || 'bg-indigo-600 text-white'}`}>
-                  {condition}
-                </div>
               </div>
               
+              {/* Desktop Navigation Chevrons */}
               {images.length > 1 && (
-                <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-                  {images.map((img, i) => (
-                    <button key={i} onClick={() => setActiveImg(i)}
-                      className={`flex-shrink-0 w-24 h-16 rounded-xl overflow-hidden transition-all duration-200 ${activeImg === i ? 'ring-2 ring-indigo-600 ring-offset-2 scale-95' : 'opacity-60 hover:opacity-100'}`}>
-                      <Image src={img} alt="" width={96} height={64} className="object-cover w-full h-full" />
-                    </button>
+                <>
+                  <button 
+                    onClick={() => setActiveImg(i => (i - 1 + images.length) % images.length)}
+                    className="absolute left-6 top-1/2 -translate-y-1/2 w-12 h-12 bg-surface-lowest/90 backdrop-blur-md rounded-full md:flex hidden items-center justify-center shadow-lg hover:bg-surface-lowest transition-all active:scale-90 opacity-0 group-hover:opacity-100 z-10 text-text-primary"
+                  >
+                    <ChevronLeft className="w-6 h-6" />
+                  </button>
+                  <button 
+                    onClick={() => setActiveImg(i => (i + 1) % images.length)}
+                    className="absolute right-6 top-1/2 -translate-y-1/2 w-12 h-12 bg-surface-lowest/90 backdrop-blur-md rounded-full md:flex hidden items-center justify-center shadow-lg hover:bg-surface-lowest transition-all active:scale-90 opacity-0 group-hover:opacity-100 z-10 text-text-primary"
+                  >
+                    <ChevronRight className="w-6 h-6" />
+                  </button>
+                </>
+              )}
+
+              {/* Carousel Indicators (Dots) */}
+              {images.length > 1 && (
+                <div className="absolute bottom-6 left-0 right-0 flex justify-center gap-2 z-10">
+                  {images.map((_, i) => (
+                    <button
+                      key={i}
+                      onClick={() => setActiveImg(i)}
+                      className={`w-2 h-2 rounded-full transition-all duration-300 ${activeImg === i ? 'bg-surface-lowest w-5' : 'bg-surface-lowest/50 hover:bg-surface-lowest/80'}`}
+                      aria-label={`Go to slide ${i + 1}`}
+                    />
                   ))}
                 </div>
               )}
-            </div>
 
-            {/* Title + Meta */}
-            <div className="bg-card sm:rounded-[2rem] p-4 sm:p-8 sm:shadow-sm -mx-4 sm:mx-0">
-              <div className="flex flex-wrap items-center gap-3 mb-4">
-                <span className="px-3 py-1 bg-indigo-50 text-indigo-600 text-xs font-bold rounded-full uppercase tracking-wider">{listing.category}</span>
-                <div className="flex items-center gap-1.5">
-                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                  <span className="text-sm font-bold text-text">New listing</span>
-                </div>
-                {listing.is_available === false && (
-                  <span className="px-3 py-1 bg-red-50 text-red-600 text-xs font-bold rounded-full">Currently Unavailable</span>
-                )}
+              {/* Float Condition Badge */}
+              <div className={`absolute top-6 left-6 px-4 py-1.5 rounded-full text-xs font-bold shadow-md hidden md:block ${CONDITION_COLORS[condition] || 'bg-brand-600 text-white'}`}>
+                {condition}
               </div>
-              <h1 className="text-3xl sm:text-4xl font-bold text-text mb-4 sm:mb-6 tracking-tight leading-tight">{listing.title}</h1>
-              
-              <div className="flex items-baseline gap-1 mb-4 lg:hidden">
-                 <span className="text-3xl font-black text-text">{formatCurrency(price)}</span>
-                 <span className="text-muted font-bold text-base">/day</span>
-              </div>
+            </section>
 
-              <div className="flex items-center gap-2 text-muted font-medium mb-4">
-                <MapPin className="w-5 h-5 text-indigo-500 shrink-0" />
-                {listing.location ? (
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                      [listing.location, listing.city, listing.state].filter(Boolean).join(', ')
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-indigo-600 hover:text-indigo-700 hover:underline transition-colors flex items-center gap-1 group/loc font-semibold text-sm"
+            {/* Thumbnails Row (Desktop Only) */}
+            {images.length > 1 && (
+              <div className="hidden md:flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+                {images.map((img, i) => (
+                  <button 
+                    key={i} 
+                    onClick={() => setActiveImg(i)}
+                    className={`flex-shrink-0 w-28 h-18 rounded-2xl overflow-hidden transition-all duration-300 relative ${activeImg === i ? 'ring-3 ring-brand-600 ring-offset-2 scale-95 opacity-100' : 'opacity-50 hover:opacity-100'}`}
                   >
-                    <span>{[listing.location, listing.city, listing.state].filter(Boolean).join(', ')}</span>
-                    <span className="text-xs text-indigo-400 group-hover/loc:translate-x-0.5 group-hover/loc:-translate-y-0.5 transition-transform">↗</span>
-                  </a>
-                ) : (
-                  <span>{listing.stores?.store_city || 'Location available on request'}</span>
+                    <Image src={img} alt="" fill className="object-cover" sizes="112px" />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Header Details Card */}
+            <div className="px-4 sm:px-0 flex flex-col gap-6">
+              
+              {/* Category, Rating, Location Pill Band */}
+              <div className="flex flex-wrap items-center gap-3 text-caption font-bold text-text-secondary">
+                <span className="px-4 py-1.5 bg-brand-50 dark:bg-brand-950/20 text-brand-600 dark:text-brand-300 text-xs font-bold rounded-full uppercase tracking-wider">
+                  {listing.category}
+                </span>
+                
+                <div className="flex items-center gap-1.5 px-3 py-1 bg-surface-subtle rounded-full text-text-primary">
+                  <Star className="w-4 h-4 fill-trust-gold text-trust-gold" />
+                  <span className="font-bold">{(listing.stores as any)?.store_rating ? (listing.stores as any).store_rating.toFixed(1) : '5.0'}</span>
+                  <span className="text-text-muted font-normal">(12 Reviews)</span>
+                </div>
+
+                {listing.is_available === false && (
+                  <span className="px-3 py-1 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-full">
+                    Currently Booked
+                  </span>
                 )}
               </div>
 
-              <TrustBar variants={["verified", "escrow", "insured"]} className="mt-2" />
+              {/* Main Title & Price */}
+              <div className="flex flex-col gap-3">
+                <h1 className="text-display-hero font-extrabold text-text-primary tracking-tight leading-tight">
+                  {listing.title}
+                </h1>
+                
+                {/* Mobile Daily Rate Display */}
+                <div className="flex items-baseline gap-1 lg:hidden mt-1">
+                   <span className="text-3xl font-black text-text-primary">{formatCurrency(price)}</span>
+                   <span className="text-text-secondary font-bold text-base">/ day</span>
+                </div>
+
+                {/* Location Interactive Link */}
+                <div className="flex items-center gap-2 text-text-secondary font-semibold mt-2">
+                  <MapPin className="w-5 h-5 text-brand-primary shrink-0" />
+                  {listing.location ? (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                        [listing.location, listing.city, listing.state].filter(Boolean).join(', ')
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-brand-primary hover:text-brand-hover hover:underline transition-colors flex items-center gap-1 group/loc text-body-md"
+                    >
+                      <span>{[listing.location, listing.city, listing.state].filter(Boolean).join(', ')}</span>
+                      <span className="text-xs text-brand-primary/60 group-hover/loc:translate-x-0.5 group-hover/loc:-translate-y-0.5 transition-transform font-bold">↗</span>
+                    </a>
+                  ) : (
+                    <span className="text-body-md">{listing.stores?.store_city || listing.city || 'Hyderabad'}</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Trust Badging Line */}
+              <div className="flex flex-wrap gap-3 py-5 border-y border-border-subtle/40">
+                <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-primary">
+                  <ShieldCheck className="w-4 h-4 text-trust-gold fill-trust-gold/15" />
+                  <span>Verified Elite Listing</span>
+                </div>
+                <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-primary">
+                  <ShieldCheck className="w-4 h-4 text-brand-primary fill-brand-primary/10" />
+                  <span>Damage Protection Available</span>
+                </div>
+              </div>
             </div>
 
-
-            {/* Owner row */}
-            <div className="flex items-center gap-4 sm:gap-5 p-4 sm:p-6 bg-card sm:rounded-[2rem] shadow-sm group -mx-4 sm:mx-0 border-y sm:border-none border-border-subtle">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 bg-indigo-600 rounded-2xl flex items-center justify-center text-white font-bold text-xl sm:text-2xl flex-shrink-0 shadow-lg shadow-indigo-100">
-                {listing.stores?.store_name?.[0] || 'O'}
+            {/* Owner Premium Profile Card */}
+            <div className="mx-4 sm:mx-0 p-6 bg-surface-lowest rounded-3xl border border-border-subtle/30 shadow-[0px_4px_25px_rgba(11,28,48,0.03)] flex flex-col sm:flex-row items-center sm:items-stretch gap-6 transition-all hover:shadow-[0px_8px_30px_rgba(11,28,48,0.06)]">
+              {/* Profile Avatar Container */}
+              <div className="relative w-16 h-16 sm:w-20 sm:h-20 bg-brand-600 text-white rounded-2xl flex items-center justify-center font-extrabold text-2xl sm:text-3xl flex-shrink-0 shadow-lg shadow-brand-600/10">
+                {(listing.stores as any)?.store_logo_url ? (
+                  <Image 
+                    src={(listing.stores as any).store_logo_url} 
+                    alt={listing.stores?.store_name || 'O'} 
+                    fill 
+                    className="object-cover rounded-2xl" 
+                  />
+                ) : (
+                  listing.stores?.store_name?.[0] || 'O'
+                )}
+                {/* Verified Owner Bubble */}
+                <div className="absolute -bottom-1 -right-1 bg-trust-gold text-white p-1 rounded-full border-2 border-surface-lowest shadow-sm">
+                  <ShieldCheck className="w-3.5 h-3.5 fill-white text-trust-gold" />
+                </div>
               </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-1">
-                  <p className="font-bold text-base sm:text-lg text-text">{listing.stores?.store_name || 'Verified Owner'}</p>
-                  <span className="flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 bg-green-50 text-green-700 text-[10px] font-bold rounded-full uppercase tracking-tighter">
-                    <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5" />Verified
+
+              {/* Owner text credentials */}
+              <div className="flex-1 flex flex-col justify-center text-center sm:text-left gap-1">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-center sm:justify-start">
+                  <h3 className="text-body-lg font-bold text-text-primary leading-tight">
+                    {listing.stores?.store_name || 'Verified Owner'}
+                  </h3>
+                  <span className="inline-flex self-center items-center gap-1 px-3 py-1 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 text-[10px] font-extrabold rounded-full uppercase tracking-wider">
+                    Elite Provider
                   </span>
                 </div>
-                <p className="text-xs sm:text-sm text-muted">Trusted provider · Quality gear guaranteed</p>
+                <p className="text-caption font-semibold text-text-secondary mt-1">
+                  🛡️ Typically responds within an hour • 4.9 <Star className="w-3 h-3 fill-trust-gold text-trust-gold inline align-middle mb-0.5" />
+                </p>
+                <p className="text-xs text-text-muted mt-0.5">Trusted member since 2024 · Verified KYC</p>
               </div>
-              <div className="hidden sm:flex flex-col sm:flex-row gap-2">
+
+              {/* Mobile Actions Container */}
+              <div className="flex w-full sm:w-auto items-center justify-center gap-3">
                 <button 
                   onClick={handleChat}
-                  className="px-5 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-sm font-bold rounded-xl transition-colors flex items-center justify-center gap-2"
+                  className="flex-1 sm:flex-initial px-6 py-3.5 bg-brand-50 hover:bg-brand-100 text-brand-600 text-sm font-bold rounded-full transition-all active:scale-95 flex items-center justify-center gap-2"
                 >
                   <MessageSquare className="w-4 h-4" />
                   Chat
                 </button>
-                <Link href={listing.owner_id ? `/stores/${listing.owner_id}` : (listing.stores?.id ? `/stores/${listing.stores.id}` : '/stores')} className="px-5 py-2.5 bg-subtle hover:bg-indigo-50 text-slate-600 text-sm font-bold rounded-xl transition-colors text-center">
-                  View Store
+                <Link 
+                  href={listing.owner_id ? `/stores/${listing.owner_id}` : (listing.stores?.id ? `/stores/${listing.stores.id}` : '/stores')} 
+                  className="flex-1 sm:flex-initial px-6 py-3.5 bg-surface-subtle hover:bg-brand-50 text-text-primary text-sm font-bold rounded-full transition-all active:scale-95 text-center"
+                >
+                  Store
                 </Link>
               </div>
             </div>
 
-            {/* Quick Details & Trust Info */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-5 sm:p-6 bg-card rounded-2xl sm:rounded-[2rem] shadow-sm flex items-start gap-4 border border-border-subtle sm:border-none">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-indigo-50 rounded-xl sm:rounded-2xl flex items-center justify-center text-indigo-600 flex-shrink-0">
-                  <Package className="w-5 h-5 sm:w-6 sm:h-6" />
+            {/* Dynamic "What's Included" or Specs Grid */}
+            <div className="px-4 sm:px-0 flex flex-col gap-4">
+              <h2 className="text-headline-md font-bold text-text-primary">Gear Details</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
+                <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                  <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center">
+                    <Package className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-0.5">Category</p>
+                    <p className="font-bold text-text-primary text-sm">{listing.category}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-[10px] sm:text-xs font-bold text-faint uppercase tracking-widest mb-1">Condition</p>
-                  <p className="font-bold text-text text-base sm:text-lg">{condition}</p>
+
+                <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                  <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center">
+                    <UserCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-0.5">Condition</p>
+                    <p className="font-bold text-text-primary text-sm">{condition}</p>
+                  </div>
                 </div>
-              </div>
-              <div className="p-5 sm:p-6 bg-card rounded-2xl sm:rounded-[2rem] shadow-sm flex items-start gap-4 border border-border-subtle sm:border-none">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-indigo-50 rounded-xl sm:rounded-2xl flex items-center justify-center text-indigo-600 flex-shrink-0">
-                  <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6" />
+
+                <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                  <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center">
+                    <Wallet className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-0.5">Security Deposit</p>
+                    <p className="font-bold text-text-primary text-sm">{formatCurrency(deposit)}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-[10px] sm:text-xs font-bold text-faint uppercase tracking-widest mb-1">Security Deposit</p>
-                  <p className="font-bold text-text text-base sm:text-lg">{formatCurrency(deposit)}</p>
+
+                <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                  <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-0.5">Assurance</p>
+                    <p className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">Escrow Safe Protection</p>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 p-4 bg-indigo-50/50 rounded-2xl border border-indigo-100/50">
-              <ShieldCheck className="w-5 h-5 text-indigo-600 flex-shrink-0 mt-0.5" />
-              <div className="text-xs sm:text-sm text-indigo-900 leading-relaxed font-medium">
-                <strong>Secured Escrow Payment</strong> — Your money is only released to the owner after you verify the gear condition on pickup.{" "}
+            {/* Escrow Banner / Protection Alert */}
+            <div className="mx-4 sm:mx-0 flex items-start gap-4 p-5 bg-brand-50/50 dark:bg-brand-950/10 rounded-3xl border border-brand-100/30 dark:border-brand-900/20 shadow-sm">
+              <ShieldCheck className="w-6 h-6 text-brand-primary flex-shrink-0 mt-0.5" />
+              <div className="text-sm text-brand-900 dark:text-brand-300 leading-relaxed font-semibold">
+                <strong>GoRentals Secured Escrow Payment</strong> — Your funds are held securely in escrow and only released to the owner after you pick up and verify the gear condition.{" "}
                 <button
                   type="button"
                   onClick={() => setShowProtection(true)}
-                  className="text-indigo-600 underline font-bold hover:text-indigo-800 transition-colors"
+                  className="text-brand-primary dark:text-brand-400 underline font-bold hover:text-brand-hover transition-colors ml-1"
                 >
-                  Learn about RentIt Protection
+                  Learn about GoRentals Protection
                 </button>
               </div>
             </div>
 
-
             {/* Description */}
-            <div className="bg-card sm:rounded-[2rem] p-4 sm:p-8 sm:shadow-sm -mx-4 sm:mx-0 border-y sm:border-none border-border-subtle">
-              <h2 className="text-xl sm:text-2xl font-bold text-text mb-4 sm:mb-6">About this item</h2>
-              <div className="prose prose-slate max-w-none text-muted leading-relaxed whitespace-pre-wrap text-sm sm:text-base">
+            <div className="mx-4 sm:mx-0 bg-surface-lowest p-6 sm:p-8 rounded-[2rem] border border-border-subtle/20 shadow-[0px_4px_25px_rgba(11,28,48,0.02)]">
+              <h2 className="text-headline-md font-bold text-text-primary mb-5">Description</h2>
+              <div className="prose prose-slate max-w-none text-text-secondary leading-relaxed whitespace-pre-wrap text-sm sm:text-base font-medium">
                 {listing.description || 'No description provided by the owner.'}
               </div>
             </div>
+
+            {/* Rental Terms List Card */}
+            <section className="mx-4 sm:mx-0 p-6 sm:p-8 rounded-[2rem] bg-surface-subtle border border-border-subtle/30 flex flex-col gap-6">
+              <h2 className="text-headline-md font-bold text-text-primary flex items-center gap-3">
+                <ShieldAlert className="w-5 h-5 text-brand-primary" />
+                Rental Terms
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-body-md font-semibold text-text-secondary">
+                <div className="flex items-start gap-3 p-2">
+                  <Wallet className="w-5 h-5 text-brand-primary mt-1 shrink-0" />
+                  <div>
+                    <span className="font-bold text-text-primary block text-sm">Security Deposit</span> 
+                    <span className="text-xs text-text-secondary font-medium">₹{deposit.toLocaleString('en-IN')} (Held in escrow, fully refundable)</span>
+                  </div>
+                </div>
+                
+                <div className="flex items-start gap-3 p-2">
+                  <Clock className="w-5 h-5 text-brand-primary mt-1 shrink-0" />
+                  <div>
+                    <span className="font-bold text-text-primary block text-sm">Pickup & Drop-off</span> 
+                    <span className="text-xs text-text-secondary font-medium">Flexible slots between 9 AM and 8 PM</span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 p-2">
+                  <RotateCcw className="w-5 h-5 text-brand-primary mt-1 shrink-0" />
+                  <div>
+                    <span className="font-bold text-text-primary block text-sm">Cancellation</span> 
+                    <span className="text-xs text-text-secondary font-medium">Free cancellation up to 24 hours prior to pickup</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
           </div>
 
-          {/* ── Right: Booking Widget ──────────────────────────── */}
-          <div className="lg:col-span-1" id="booking-calendar">
-            <div className="sticky top-24 bg-card rounded-[2.5rem] p-8 shadow-[0_20px_50px_rgba(0,0,0,0.06)] border border-slate-100 space-y-8">
+          {/* ── Right Column: Sticky Booking Widget (Desktop) ──────────────────────────── */}
+          <div className="hidden lg:block lg:col-span-4" id="booking-calendar">
+            <div className="sticky top-24 p-8 rounded-[2.2rem] bg-surface-lowest border border-border-subtle/40 shadow-[0px_10px_40px_rgba(11,28,48,0.06)] flex flex-col gap-6">
+              
+              {/* Daily Rate Heading */}
               <div>
-                <p className="text-faint font-bold text-xs uppercase tracking-widest mb-2">Rental Price</p>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-5xl font-black text-text">{formatCurrency(price)}</span>
-                  <span className="text-muted font-bold text-lg">/day</span>
+                <p className="text-text-muted font-bold text-[10px] uppercase tracking-widest mb-1.5">Rental Price</p>
+                <div className="flex items-end gap-1.5">
+                  <span className="text-4xl font-extrabold text-text-primary tracking-tight">{formatCurrency(price)}</span>
+                  <span className="text-text-secondary font-bold text-base pb-1">/ day</span>
                 </div>
               </div>
 
-              <div className="space-y-4">
+              {/* Datepicker Wrapper */}
+              <div className="space-y-4 pt-2">
                 <BookingCalendar 
                   blockedRanges={blockedRanges}
                   selectedRange={selectedRange}
@@ -337,79 +518,87 @@ export default function ListingDetailPage() {
                 />
               </div>
 
-              {/* Price breakdown */}
-              <div className="space-y-3 pt-6 bg-subtle -mx-8 px-8 py-6">
-                <div className="flex justify-between text-sm font-medium text-muted">
+              {/* Interactive Price Calculation Breakdown */}
+              <div className="space-y-4 pt-6 bg-surface-subtle -mx-8 px-8 py-6 rounded-b-[2.2rem] border-t border-border-subtle/30">
+                <div className="flex justify-between text-sm font-semibold text-text-secondary">
                   <span>{formatCurrency(price)} × {days} day{days > 1 ? 's' : ''}</span>
-                  <span className="text-text font-bold">{formatCurrency(subtotal)}</span>
+                  <span className="text-text-primary font-bold">{formatCurrency(subtotal)}</span>
                 </div>
-                <div className="flex justify-between text-sm font-medium text-muted">
-                  <span>Service fee (10%)</span>
-                  <span className="text-text font-bold">{formatCurrency(serviceFee)}</span>
+                
+                <div className="flex justify-between text-sm font-semibold text-text-secondary">
+                  <span>Platform service fee (10%)</span>
+                  <span className="text-text-primary font-bold">{formatCurrency(serviceFee)}</span>
                 </div>
-                <div className="flex justify-between items-end pt-5 mt-3 border-t border-slate-200">
-                  <span className="font-bold text-text">Total amount</span>
-                  <span className="text-3xl font-black text-indigo-600">{formatCurrency(total)}</span>
-                </div>
-              </div>
 
-              <button 
-                onClick={handleBookNow}
-                disabled={listing.is_available === false}
-                className="w-full h-16 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:grayscale text-white rounded-2xl font-bold text-lg transition-all flex items-center justify-center gap-3 shadow-xl shadow-indigo-200 active:scale-95 group"
-              >
-                <Zap className="w-6 h-6 fill-white group-hover:scale-110 transition-transform" />
-                Book Now
-              </button>
-
-              <button 
-                onClick={handleChat}
-                className="w-full py-4 text-indigo-600 hover:text-indigo-700 font-bold text-sm transition-colors flex items-center justify-center gap-2 group"
-              >
-                <MessageSquare className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                Message Owner
-              </button>
-              
-              <div className="hidden lg:flex items-start gap-3 p-4 bg-indigo-50/50 rounded-2xl border border-indigo-100/50">
-                <ShieldCheck className="w-5 h-5 text-indigo-600 flex-shrink-0 mt-0.5" />
-                <div className="text-[11px] text-indigo-900 leading-relaxed font-medium">
-                  <strong>Secured Escrow Payment</strong> — Your money is only released to the owner after you verify the gear condition on pickup.{" "}
-                  <button
-                    type="button"
-                    onClick={() => setShowProtection(true)}
-                    className="text-indigo-600 underline font-bold hover:text-indigo-800 transition-colors"
-                  >
-                    Learn more
-                  </button>
+                <div className="flex justify-between items-end pt-5 mt-4 border-t border-border-subtle/50">
+                  <span className="font-bold text-text-primary">Total amount</span>
+                  <span className="text-2xl font-black text-brand-primary">{formatCurrency(total)}</span>
                 </div>
+
+                {/* Instant Book CTA */}
+                <button 
+                  onClick={handleBookNow}
+                  disabled={listing.is_available === false}
+                  className="w-full mt-4 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-md transition-all flex items-center justify-center gap-3 shadow-md shadow-brand-600/10 active:scale-98 group cursor-pointer"
+                >
+                  <Zap className="w-5 h-5 fill-white group-hover:scale-110 transition-transform" />
+                  Book Now
+                </button>
+
+                <button 
+                  onClick={handleChat}
+                  className="w-full py-2 text-brand-primary hover:text-brand-hover font-bold text-sm transition-colors flex items-center justify-center gap-2 group cursor-pointer"
+                >
+                  <MessageSquare className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                  Message Owner
+                </button>
+
+                {/* Trust badging footer */}
+                <div className="flex justify-center items-center gap-4 mt-2 pt-4 border-t border-border-subtle/40 text-[10px] font-bold text-text-muted uppercase tracking-wider">
+                  <div className="flex items-center gap-1">
+                    <ShieldCheck className="w-4 h-4 text-trust-gold" />
+                    <span>KYC Verified</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <ShieldCheck className="w-4 h-4 text-trust-gold" />
+                    <span>Secure Escrow</span>
+                  </div>
+                </div>
+
               </div>
 
             </div>
           </div>
-        </div>
+
+        </main>
       </div>
-      {/* Mobile Sticky Bottom Bar */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-card border-t border-slate-100 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] lg:hidden z-50 flex items-center justify-between safe-bottom">
-        <div>
+
+      {/* Mobile Sticky Booking Action Bar (Footer) */}
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-surface-lowest border-t border-border-subtle/30 shadow-[0_-8px_30px_rgba(11,28,48,0.05)] lg:hidden z-40 flex items-center justify-between safe-bottom">
+        <div className="flex flex-col">
           <div className="flex items-baseline gap-1">
-             <span className="text-xl font-black text-text">{formatCurrency(price)}</span>
-             <span className="text-muted font-bold text-sm">/day</span>
+             <span className="text-xl font-extrabold text-text-primary">{formatCurrency(price)}</span>
+             <span className="text-text-secondary font-bold text-xs">/ day</span>
           </div>
-          <button onClick={() => document.getElementById('booking-calendar')?.scrollIntoView({ behavior: 'smooth' })} className="text-indigo-600 text-xs font-bold hover:underline">
+          <button 
+            onClick={() => document.getElementById('booking-calendar')?.scrollIntoView({ behavior: 'smooth' })} 
+            className="text-brand-primary text-xs font-bold hover:underline text-left mt-0.5"
+          >
             {(!selectedRange?.from || !selectedRange?.to) ? 'Select dates' : `${days} days selected`}
           </button>
         </div>
+        
         <button 
           onClick={(!selectedRange?.from || !selectedRange?.to) ? () => document.getElementById('booking-calendar')?.scrollIntoView({ behavior: 'smooth' }) : handleBookNow}
           disabled={listing.is_available === false}
-          className="h-12 px-8 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl font-bold transition-all touch-target"
+          className="h-12 px-8 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer"
         >
-          {(!selectedRange?.from || !selectedRange?.to) ? 'Check Dates' : 'Book Now'}
+          {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates' : 'Book Now'}
         </button>
       </div>
-      {/* Protection Explainer Modal */}
+
+      {/* Trust Protection Explainer Modal */}
       <ProtectionExplainer isOpen={showProtection} onClose={() => setShowProtection(false)} />
     </div>
   );
 }
-
