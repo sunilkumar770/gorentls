@@ -7,7 +7,6 @@ import { getCurrentUser } from '@/lib/auth';
 import './globals.css';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { PwaRegister } from '@/components/providers/PwaRegister';
-import { BottomNav } from '@/components/ui/BottomNav';
 
 const inter   = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope' });
@@ -38,7 +37,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <AuthProvider initialUser={user}>
             <ChatProvider>
               {children}
-              <BottomNav />
               <Toaster
                 position="top-center"
                 toastOptions={{
