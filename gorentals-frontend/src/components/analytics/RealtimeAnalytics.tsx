@@ -296,9 +296,8 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
               label="From Date"
               value={customStartDate}
               onChange={(e) => setCustomStartDate(e.target.value)}
-              leftIcon={<Calendar className="w-4 h-4 text-white" />}
-              className="bg-surface-base dark:bg-slate-900 border-border-subtle text-white [color-scheme:dark]"
-              labelClassName="text-slate-200"
+              leftIcon={<Calendar className="w-4 h-4 text-text-tertiary dark:text-text-secondary" />}
+              className="bg-surface-base dark:bg-slate-900 border-border-subtle text-text-primary dark:text-white [color-scheme:light] dark:[color-scheme:dark]"
             />
           </div>
           <div className="w-full sm:w-auto flex-1 max-w-sm">
@@ -307,10 +306,9 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
               label="To Date"
               value={customEndDate}
               onChange={(e) => setCustomEndDate(e.target.value)}
-              leftIcon={<Calendar className="w-4 h-4 text-white" />}
-              className="bg-surface-base dark:bg-slate-900 border-border-subtle text-white [color-scheme:dark]"
+              leftIcon={<Calendar className="w-4 h-4 text-text-tertiary dark:text-text-secondary" />}
+              className="bg-surface-base dark:bg-slate-900 border-border-subtle text-text-primary dark:text-white [color-scheme:light] dark:[color-scheme:dark]"
               min={customStartDate}
-              labelClassName="text-slate-200"
             />
           </div>
           <Button
