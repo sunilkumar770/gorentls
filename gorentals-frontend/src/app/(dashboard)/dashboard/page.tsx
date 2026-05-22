@@ -34,12 +34,10 @@ async function getRenterData(userId: string, token: string) {
       supabase
         .from('bookings')
         .select(`
-          *,
+          id, start_date, end_date, total_days, rental_amount, security_deposit, total_amount, status, payment_status, created_at,
           listings (
-            id, title, city, state, price_per_day, security_deposit, images, type,
-            users (id, full_name, email, phone)
-          ),
-          renter:users!bookings_renter_id_fkey (id, full_name, email, phone)
+            id, title, city, state, price_per_day, security_deposit, images, type
+          )
         `)
         .eq('renter_id', userId)
         .order('created_at', { ascending: false }),
@@ -56,8 +54,6 @@ async function getRenterData(userId: string, token: string) {
 
     const bookings = (bookingsRes.data || []).map((data: any) => {
       const listingData = data.listings;
-      const renterData = data.renter;
-      const ownerData = listingData?.users;
       const listingImages = Array.isArray(listingData?.images) ? listingData.images : [];
 
       return {
@@ -72,16 +68,16 @@ async function getRenterData(userId: string, token: string) {
           images: listingImages,
         },
         renter: {
-          id: String(renterData?.id || ''),
-          fullName: renterData?.full_name || '',
-          email: renterData?.email || '',
-          phone: renterData?.phone || '',
+          id: '',
+          fullName: 'Customer',
+          email: '',
+          phone: '',
         },
         owner: {
-          id: String(ownerData?.id || ''),
-          fullName: ownerData?.full_name || '',
-          email: ownerData?.email || '',
-          phone: ownerData?.phone || '',
+          id: '',
+          fullName: 'Owner',
+          email: '',
+          phone: '',
         },
         startDate: data.start_date,
         endDate: data.end_date,

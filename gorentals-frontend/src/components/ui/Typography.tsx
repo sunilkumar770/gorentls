@@ -34,6 +34,26 @@ const DEFAULT_ELEMENT: Record<TypographyVariant, React.ElementType> = {
   label: 'span', code: 'code',
 }
 
+function getTypographyClassName(variant: TypographyVariant, className?: string): string {
+  const baseStyle = VARIANT_STYLES[variant];
+  if (!className) return baseStyle;
+
+  // Check if className has a custom text color class like text-black, text-white, text-slate-*, etc.
+  const hasCustomTextColor = className.split(/\s+/).some(cls => {
+    return cls.startsWith('text-') && !/^(text-(xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl|7xl|8xl|9xl|left|center|right|justify|wrap|nowrap|balance|pretty))$/.test(cls);
+  });
+
+  if (hasCustomTextColor) {
+    // Strip default text colors from the base style
+    return baseStyle
+      .split(/\s+/)
+      .filter(cls => !/^(text-(text-primary|text-secondary|text-tertiary|brand-600))$/.test(cls))
+      .join(' ');
+  }
+
+  return baseStyle;
+}
+
 export function Typography({
   variant = 'body-md',
   as,
@@ -43,7 +63,7 @@ export function Typography({
   const Component = as ?? DEFAULT_ELEMENT[variant]
 
   return (
-    <Component className={cn(VARIANT_STYLES[variant], className)}>
+    <Component className={cn(getTypographyClassName(variant, className), className)}>
       {children}
     </Component>
   )

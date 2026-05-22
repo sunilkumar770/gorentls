@@ -72,13 +72,13 @@ export function BookingRequestCard({ booking }: BookingRequestCardProps) {
   return (
     <Card variant="bordered" className="flex flex-col sm:flex-row sm:items-center gap-4 p-5 hover:bg-surface-subtle transition-all group">
       <div className="flex-1 min-w-0">
-        <Typography variant="body-md" className="font-bold text-text-primary">
+        <Typography variant="body-md" className="font-bold text-black dark:text-white">
           {booking.renter?.fullName ?? 'Customer'} wants {booking.listing?.title}
         </Typography>
-        <Typography variant="body-xs" className="mt-1">
+        <Typography variant="body-xs" className="mt-1 text-slate-600 dark:text-slate-400">
           {new Date(booking.startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} –{' '}
           {new Date(booking.endDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-          {' · '} <span className="font-bold text-text-primary">₹{booking.totalAmount?.toLocaleString('en-IN')}</span>
+          {' · '} <span className="font-bold text-black dark:text-white">₹{booking.totalAmount?.toLocaleString('en-IN')}</span>
         </Typography>
       </div>
       <div className="flex gap-2 shrink-0">
