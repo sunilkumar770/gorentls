@@ -6,24 +6,83 @@ import Link from 'next/link'
 import { Button } from '@/components/ui/Button'
 import { Typography } from '@/components/ui/Typography'
 import { Card } from '@/components/ui/Card'
-import { Badge } from '@/components/ui/Badge'
-import { EmptyState } from '@/components/ui/EmptyState'
-import { EarningsChart } from '@/components/analytics/EarningsChart'
-import { AlertCircle, TrendingUp, Info, ShieldCheck, CheckCircle2, ChevronRight } from 'lucide-react'
+import { RealtimeAnalytics } from '@/components/analytics/RealtimeAnalytics'
+import { AlertCircle, TrendingUp, Info, ShieldCheck, ChevronRight } from 'lucide-react'
 import { BookingRequestCard } from '@/app/(dashboard)/components/BookingRequestCard'
 import { AutoApproveToggle } from '@/app/(dashboard)/components/AutoApproveToggle'
 import { cn } from '@/lib/utils'
+import { createClient } from '@supabase/supabase-js'
 
 export const dynamic = 'force-dynamic'
 
-import { createClient } from '@supabase/supabase-js'
+function getDailyBuckets(daysCount: number) {
+  const buckets: Record<string, { label: string; timestamp: string; earnings: number; bookings: number }> = {}
+  const now = new Date()
+  
+  for (let i = daysCount - 1; i >= 0; i--) {
+    const d = new Date(now)
+    d.setDate(now.getDate() - i)
+    d.setHours(0, 0, 0, 0)
+    const key = d.toDateString()
+    const label = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+    buckets[key] = {
+      label,
+      timestamp: d.toISOString(),
+      earnings: 0,
+      bookings: 0
+    }
+  }
+  return buckets
+}
+
+function getHourlyBuckets() {
+  const buckets: Record<string, { label: string; timestamp: string; earnings: number; bookings: number }> = {}
+  const now = new Date()
+  now.setMinutes(0, 0, 0)
+  
+  for (let i = 23; i >= 0; i--) {
+    const d = new Date(now)
+    d.setHours(now.getHours() - i)
+    const key = d.getHours().toString().padStart(2, '0') + ':00'
+    buckets[key] = {
+      label: key,
+      timestamp: d.toISOString(),
+      earnings: 0,
+      bookings: 0
+    }
+  }
+  return buckets
+}
 
 async function getOwnerData(ownerId: string, token: string) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   
   if (!supabaseUrl || !supabaseAnonKey) {
-    return { listings: [], drafts: [], pendingBookings: [], earnings: { totalEarned: 0, pendingPayout: 0 }, stats: [] }
+    return { 
+      listings: [], 
+      drafts: [], 
+      pendingBookings: [], 
+      earnings: { totalEarned: 0, pendingPayout: 0 }, 
+      analyticsStats: {
+        today: [],
+        last7d: [],
+        last30d: [],
+        allTime: {
+          totalRevenue: 0,
+          pendingPayout: 0,
+          totalBookings: 0,
+          completedBookings: 0,
+          confirmedBookings: 0,
+          pendingBookings: 0,
+          cancelledBookings: 0,
+          completionRate: 100,
+          cancellationRate: 0,
+          averageBookingValue: 0
+        },
+        listingIds: []
+      }
+    }
   }
 
   const supabase = createClient(supabaseUrl, supabaseAnonKey, {
@@ -35,8 +94,6 @@ async function getOwnerData(ownerId: string, token: string) {
   })
 
   try {
-    // Combined published and draft listings query into 1 request to minimize DB roundtrips.
-    // Also simplified select columns for bookings to minimize heavy nested joins.
     const [listingsRes, bookingsRes] = await Promise.all([
       supabase
         .from('listings')
@@ -53,8 +110,10 @@ async function getOwnerData(ownerId: string, token: string) {
           start_date,
           end_date,
           created_at,
+          listing_id,
           renter:users!bookings_renter_id_fkey (full_name),
           listings!inner (
+            id,
             title,
             owner_id
           )
@@ -83,7 +142,7 @@ async function getOwnerData(ownerId: string, token: string) {
       isAvailable: item.is_available,
     }))
 
-    // Calculate Earnings dynamically
+    // Calculate Earnings dynamically (current month)
     let totalEarned = 0
     let pendingPayout = 0
     const now = new Date()
@@ -124,35 +183,134 @@ async function getOwnerData(ownerId: string, token: string) {
         }
       }))
 
-    // Map stats for Recharts (8 weeks)
-    const stats: any[] = []
-    const weekMap: Record<string, { earnings: number; bookings: number }> = {}
-    const eightWeeksAgo = new Date()
-    eightWeeksAgo.setDate(eightWeeksAgo.getDate() - 56)
+    // Get owner's listing IDs for realtime filtering
+    const listingIds = allListings.map((l: any) => String(l.id))
 
-    bookingsData
-      .filter((b: any) => {
-        const date = new Date(b.created_at)
-        return date >= eightWeeksAgo && ['COMPLETED', 'IN_USE', 'CONFIRMED'].includes(b.status)
-      })
-      .forEach((b: any) => {
-        const date = new Date(b.created_at)
-        const weekStart = new Date(date)
-        weekStart.setDate(date.getDate() - date.getDay())
-        const key = `Wk ${weekStart.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}`
-        if (!weekMap[key]) weekMap[key] = { earnings: 0, bookings: 0 }
-        weekMap[key].earnings += Number(b.rental_amount) || 0
-        weekMap[key].bookings += 1
-      })
+    // Helper functions for time buckets
+    const hourlyBuckets = getHourlyBuckets()
+    const sevenDayBuckets = getDailyBuckets(7)
+    const thirtyDayBuckets = getDailyBuckets(30)
 
-    Object.entries(weekMap).forEach(([week, values]: any) => {
-      stats.push({ week, ...values })
+    // Summary counters
+    let allTimeRevenue = 0
+    let allTimePendingPayout = 0
+    let totalBookingsCount = bookingsData.length
+    let completedBookingsCount = 0
+    let confirmedBookingsCount = 0
+    let pendingBookingsCount = 0
+    let cancelledBookingsCount = 0
+
+    const todayStart = new Date()
+    todayStart.setHours(0, 0, 0, 0)
+
+    const sevenDaysAgo = new Date()
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+    sevenDaysAgo.setHours(0, 0, 0, 0)
+
+    const thirtyDaysAgo = new Date()
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+    thirtyDaysAgo.setHours(0, 0, 0, 0)
+
+    bookingsData.forEach((b: any) => {
+      const bDate = new Date(b.created_at)
+      const amt = Number(b.rental_amount) || 0
+      const status = b.status
+
+      // Increment status counters
+      if (status === 'COMPLETED') completedBookingsCount++
+      else if (status === 'CONFIRMED' || status === 'IN_USE') confirmedBookingsCount++
+      else if (status === 'PENDING') pendingBookingsCount++
+      else if (['CANCELLED', 'REJECTED'].includes(status)) cancelledBookingsCount++
+
+      if (['COMPLETED', 'IN_USE', 'CONFIRMED'].includes(status)) {
+        allTimeRevenue += amt
+        if (['CONFIRMED', 'IN_USE'].includes(status)) {
+          allTimePendingPayout += amt
+        }
+
+        // Today bucket
+        if (bDate >= todayStart) {
+          const hrKey = bDate.getHours().toString().padStart(2, '0') + ':00'
+          if (hourlyBuckets[hrKey]) {
+            hourlyBuckets[hrKey].earnings += amt
+            hourlyBuckets[hrKey].bookings += 1
+          }
+        }
+
+        // 7 days bucket
+        if (bDate >= sevenDaysAgo) {
+          const dayKey = new Date(bDate.getFullYear(), bDate.getMonth(), bDate.getDate()).toDateString()
+          if (sevenDayBuckets[dayKey]) {
+            sevenDayBuckets[dayKey].earnings += amt
+            sevenDayBuckets[dayKey].bookings += 1
+          }
+        }
+
+        // 30 days bucket
+        if (bDate >= thirtyDaysAgo) {
+          const dayKey = new Date(bDate.getFullYear(), bDate.getMonth(), bDate.getDate()).toDateString()
+          if (thirtyDayBuckets[dayKey]) {
+            thirtyDayBuckets[dayKey].earnings += amt
+            thirtyDayBuckets[dayKey].bookings += 1
+          }
+        }
+      }
     })
 
-    return { listings, drafts, pendingBookings, earnings, stats }
+    const nonPending = totalBookingsCount - pendingBookingsCount
+    const completionRate = nonPending > 0 ? ((completedBookingsCount + confirmedBookingsCount) / nonPending) * 100 : 100
+    const cancellationRate = nonPending > 0 ? (cancelledBookingsCount / nonPending) * 100 : 0
+    const activeBookingsCount = completedBookingsCount + confirmedBookingsCount
+    const averageBookingValue = activeBookingsCount > 0 ? allTimeRevenue / activeBookingsCount : 0
+
+    const allTime = {
+      totalRevenue: allTimeRevenue,
+      pendingPayout: allTimePendingPayout,
+      totalBookings: totalBookingsCount,
+      completedBookings: completedBookingsCount,
+      confirmedBookings: confirmedBookingsCount,
+      pendingBookings: pendingBookingsCount,
+      cancelledBookings: cancelledBookingsCount,
+      completionRate,
+      cancellationRate,
+      averageBookingValue
+    }
+
+    const analyticsStats = {
+      today: Object.values(hourlyBuckets),
+      last7d: Object.values(sevenDayBuckets),
+      last30d: Object.values(thirtyDayBuckets),
+      allTime,
+      listingIds
+    }
+
+    return { listings, drafts, pendingBookings, earnings, analyticsStats }
   } catch (err) {
     console.error('Error fetching owner data:', err)
-    return { listings: [], drafts: [], pendingBookings: [], earnings: { totalEarned: 0, pendingPayout: 0 }, stats: [] }
+    return { 
+      listings: [], 
+      drafts: [], 
+      pendingBookings: [], 
+      earnings: { totalEarned: 0, pendingPayout: 0 }, 
+      analyticsStats: {
+        today: [],
+        last7d: [],
+        last30d: [],
+        allTime: {
+          totalRevenue: 0,
+          pendingPayout: 0,
+          totalBookings: 0,
+          completedBookings: 0,
+          confirmedBookings: 0,
+          pendingBookings: 0,
+          cancelledBookings: 0,
+          completionRate: 100,
+          cancellationRate: 0,
+          averageBookingValue: 0
+        },
+        listingIds: []
+      }
+    }
   }
 }
 
@@ -164,7 +322,7 @@ export default async function OwnerDashboardPage() {
   if (!user) redirect('/login?from=/owner')
   if (user.role !== 'OWNER' && user.role !== 'ADMIN') redirect('/dashboard')
 
-  const { listings, drafts, pendingBookings: allPendingBookings, earnings, stats } = await getOwnerData(user.id, token)
+  const { listings, drafts, pendingBookings: allPendingBookings, earnings, analyticsStats } = await getOwnerData(user.id, token)
 
   const today = new Date()
   today.setHours(0, 0, 0, 0)
@@ -179,7 +337,7 @@ export default async function OwnerDashboardPage() {
   return (
     <div className="space-y-8 animate-in fade-in duration-normal max-w-7xl mx-auto px-4 md:px-0">
       
-      {/* ✅ FIXED: High-contrast, premium, fully visible KYC Banner */}
+      {/* identity verification banner */}
       {!user.isVerified && (
         <div className="bg-status-warn-bg dark:bg-status-warning-bg/15 border-2 border-status-warning-border dark:border-status-warning-border/20 rounded-3xl p-6 shadow-[var(--shadow-md)] transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-6 animate-in fade-in duration-normal">
           <div className="flex gap-4 items-start">
@@ -195,7 +353,6 @@ export default async function OwnerDashboardPage() {
               </p>
             </div>
           </div>
-          {/* High-visibility primary brand action button */}
           <Button asChild variant="primary" size="md" className="rounded-full shadow-md hover:shadow-lg transition-all font-semibold shrink-0 active:scale-95 duration-100">
             <Link href="/dashboard/profile">Complete Verification</Link>
           </Button>
@@ -234,7 +391,7 @@ export default async function OwnerDashboardPage() {
         <AutoApproveToggle initialEnabled={user.autoApproveBookings ?? false} />
       </div>
 
-      {/* ✅ REDESIGNED: Premium grid with custom cards that stand out on any background */}
+      {/* Grid of basic stats */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
         <StatItem label="Active Listings" value={listings.length} />
         <StatItem label="New Requests" value={pendingBookings.length} highlight={pendingBookings.length > 0} />
@@ -256,21 +413,16 @@ export default async function OwnerDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
-            <Typography variant="h4" className="text-text-primary font-bold tracking-tight">
+            <Typography variant="h4" className="text-text-primary font-bold tracking-tight flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-brand-primary" />
-              Earnings Trend
+              Store Analytics
             </Typography>
-            <span className="text-xs font-bold text-text-tertiary uppercase tracking-wider">
-              Last 8 Weeks
-            </span>
           </div>
-          <Card className="p-6 bg-surface-lowest dark:bg-surface-subtle border-border-subtle/50 shadow-[0_4px_20px_rgba(11,28,48,0.03)] rounded-3xl">
-            <EarningsChart data={stats} />
-          </Card>
+          <RealtimeAnalytics ownerId={user.id} initialStats={analyticsStats} />
         </div>
 
         <div className="space-y-4">
-          <Typography variant="h4" className="text-text-primary font-bold tracking-tight">
+          <Typography variant="h4" className="text-text-primary font-bold tracking-tight flex items-center gap-2">
             <Info className="w-5 h-5 text-brand-primary" />
             Performance Tips
           </Typography>

@@ -37,7 +37,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block text-xs font-semibold text-text-secondary"
+            className="block text-xs font-semibold text-slate-600 dark:text-slate-400"
           >
             {label}
           </label>
@@ -59,7 +59,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             className={cn(
               // Base
               'w-full rounded-lg border bg-surface-subtle text-black dark:text-slate-50',
-              'placeholder:text-text-muted',
+              'placeholder:text-slate-400 dark:placeholder:text-slate-600',
               SIZE_STYLES[size],
               // Focus
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
@@ -90,7 +90,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           </p>
         )}
         {hint && !error && (
-          <p id={hintId} className="text-xs text-text-tertiary">{hint}</p>
+          <p id={hintId} className="text-xs text-slate-500 dark:text-slate-400">{hint}</p>
         )}
       </div>
     )

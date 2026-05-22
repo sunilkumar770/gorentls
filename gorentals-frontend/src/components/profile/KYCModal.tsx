@@ -79,17 +79,17 @@ export default function KYCModal({ isOpen, onClose, onSuccess }: KYCModalProps) 
               onClick={onClose}
               className="absolute top-6 right-6 p-2 rounded-full hover:bg-surface-subtle dark:hover:bg-slate-800 transition-colors"
             >
-              <X className="w-5 h-5 text-text-secondary dark:text-slate-400" />
+              <X className="w-5 h-5 text-slate-600 dark:text-slate-400" />
             </button>
 
             <div className="flex items-center gap-3 mb-6">
               <div className="w-10 h-10 bg-status-success-bg dark:bg-emerald-950/30 rounded-xl flex items-center justify-center">
                 <Shield className="w-5 h-5 text-status-success-text dark:text-emerald-400" />
               </div>
-              <h2 className="text-2xl font-display font-black text-text-primary dark:text-slate-50">Trust & Verification</h2>
+              <h2 className="text-2xl font-display font-black text-slate-900 dark:text-slate-50">Trust & Verification</h2>
             </div>
 
-            <p className="text-text-secondary dark:text-slate-300 font-medium mb-8">
+            <p className="text-slate-600 dark:text-slate-300 font-medium mb-8">
               Verify your identity to unlock higher rental limits and premium listings. Your data is encrypted and secure.
             </p>
 
@@ -107,12 +107,12 @@ export default function KYCModal({ isOpen, onClose, onSuccess }: KYCModalProps) 
                     className={`flex flex-col items-center gap-2 p-4 rounded-2xl border-2 transition-all ${
                       docType === doc.id 
                         ? 'border-brand-primary bg-brand-50/50 dark:bg-brand-950/20 text-brand-primary dark:text-brand-400 dark:border-brand-400' 
-                        : 'border-border-subtle bg-surface-base dark:bg-slate-900 text-text-muted hover:border-border-strong dark:border-slate-800 dark:hover:border-slate-700'
+                        : 'border-border-subtle bg-surface-base dark:bg-slate-900 text-slate-500 hover:border-border-strong dark:border-slate-800 dark:hover:border-slate-700'
                     }`}
                   >
-                    <doc.icon className={`w-6 h-6 ${docType === doc.id ? 'text-brand-primary dark:text-brand-400' : 'text-text-muted dark:text-slate-500'}`} />
+                    <doc.icon className={`w-6 h-6 ${docType === doc.id ? 'text-brand-primary dark:text-brand-400' : 'text-slate-500 dark:text-slate-500'}`} />
                     <span className={`text-[10px] font-bold uppercase tracking-wider ${
-                      docType === doc.id ? 'text-brand-primary dark:text-brand-400' : 'text-text-muted dark:text-slate-500'
+                      docType === doc.id ? 'text-brand-primary dark:text-brand-400' : 'text-slate-500 dark:text-slate-500'
                     }`}>
                       {doc.label}
                     </span>
@@ -121,7 +121,7 @@ export default function KYCModal({ isOpen, onClose, onSuccess }: KYCModalProps) 
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-black text-text-primary dark:text-slate-100 uppercase tracking-wider ml-1">
+                <label className="text-sm font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider ml-1">
                   {docType.charAt(0).toUpperCase() + docType.slice(1)} Number
                 </label>
                 <Input
@@ -140,11 +140,11 @@ export default function KYCModal({ isOpen, onClose, onSuccess }: KYCModalProps) 
                   onChange={handleFileChange}
                   accept=".pdf,image/*"
                 />
-                <Upload className="w-6 h-6 text-text-muted dark:text-slate-500" />
-                <span className="text-sm font-bold text-text-secondary dark:text-slate-300">
+                <Upload className="w-6 h-6 text-slate-500 dark:text-slate-500" />
+                <span className="text-sm font-bold text-slate-600 dark:text-slate-300">
                   {file ? file.name : 'Upload ID Document'}
                 </span>
-                <span className="text-[10px] text-text-muted dark:text-slate-500 font-medium">(PDF, Jpg or Png up to 5MB)</span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-500 font-medium">(PDF, Jpg or Png up to 5MB)</span>
               </div>
 
               <Button 
@@ -166,8 +166,8 @@ export default function KYCModal({ isOpen, onClose, onSuccess }: KYCModalProps) 
             <div className="w-20 h-20 bg-status-success-bg dark:bg-emerald-950/30 rounded-[2rem] flex items-center justify-center mx-auto mb-6 shadow-sm shadow-emerald-500/20">
               <CheckCircle className="w-10 h-10 text-status-success-text dark:text-emerald-400" />
             </div>
-            <h2 className="text-3xl font-display font-black text-text-primary dark:text-slate-50 mb-4">Submission Success!</h2>
-            <p className="text-text-secondary dark:text-slate-300 font-medium mb-8 leading-relaxed">
+            <h2 className="text-3xl font-display font-black text-slate-900 dark:text-slate-50 mb-4">Submission Success!</h2>
+            <p className="text-slate-600 dark:text-slate-300 font-medium mb-8 leading-relaxed">
               Your identity documents have been submitted. Our safety team will review them within 24 hours. You&apos;ll be notified via email once approved.
             </p>
             <Button 

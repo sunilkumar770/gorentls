@@ -14,17 +14,17 @@ interface TypographyProps {
 }
 
 const VARIANT_STYLES: Record<TypographyVariant, string> = {
-  h1: 'text-3xl sm:text-4xl font-bold tracking-tight text-text-primary font-display',
-  h2: 'text-2xl sm:text-3xl font-bold tracking-tight text-text-primary font-display',
-  h3: 'text-xl sm:text-2xl font-bold tracking-tight text-text-primary font-display',
-  h4: 'text-lg sm:text-xl font-bold tracking-tight text-text-primary font-display',
+  h1: 'text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-display',
+  h2: 'text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-display',
+  h3: 'text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-display',
+  h4: 'text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-display',
   
-  'body-lg': 'text-lg leading-relaxed text-text-secondary font-sans',
-  'body-md': 'text-base leading-relaxed text-text-secondary font-sans',
-  'body-sm': 'text-sm leading-normal text-text-secondary font-sans',
-  'body-xs': 'text-xs leading-normal text-text-tertiary font-sans',
+  'body-lg': 'text-lg leading-relaxed text-slate-600 dark:text-slate-300 font-sans',
+  'body-md': 'text-base leading-relaxed text-slate-600 dark:text-slate-300 font-sans',
+  'body-sm': 'text-sm leading-normal text-slate-600 dark:text-slate-300 font-sans',
+  'body-xs': 'text-xs leading-normal text-slate-500 dark:text-slate-400 font-sans',
 
-  label: 'text-xs font-semibold tracking-wide uppercase text-text-tertiary font-sans',
+  label: 'text-xs font-semibold tracking-wide uppercase text-slate-500 dark:text-slate-400 font-sans',
   code:  'font-mono text-sm bg-surface-raised px-1.5 py-0.5 rounded text-brand-600',
 }
 
@@ -47,7 +47,7 @@ function getTypographyClassName(variant: TypographyVariant, className?: string):
     // Strip default text colors from the base style
     return baseStyle
       .split(/\s+/)
-      .filter(cls => !/^(text-(text-primary|text-secondary|text-tertiary|brand-600))$/.test(cls))
+      .filter(cls => !/^(text-(slate-900|slate-600|slate-500|text-primary|text-secondary|text-tertiary|brand-600))$/.test(cls) && cls !== 'dark:text-slate-100' && cls !== 'dark:text-slate-300' && cls !== 'dark:text-slate-400')
       .join(' ');
   }
 
