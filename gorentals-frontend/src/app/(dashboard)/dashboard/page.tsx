@@ -249,41 +249,41 @@ export default async function RenterDashboardPage() {
 
       {/* Premium Upgrade CTA */}
       {user.subscriptionStatus !== 'ACTIVE' && (
-        <Card variant="default" className="bg-[#9d4300] p-8 text-white flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden relative border-none rounded-3xl shadow-[0px_12px_32px_rgba(157,67,0,0.12)]">
+        <div className="bg-gradient-to-r from-orange-600 via-amber-600 to-amber-700 p-8 text-white flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden relative rounded-3xl shadow-[0px_12px_32px_rgba(217,119,6,0.18)] border border-amber-500/10">
           <div className="relative z-10 text-center md:text-left">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-bold uppercase tracking-wider mb-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-extrabold uppercase tracking-wider mb-2">
               👑 Upgrade Available
             </div>
-            <Typography variant="h3" className="text-white font-manrope font-extrabold">Upgrade to Premium</Typography>
-            <Typography variant="body-sm" className="text-white/80 mt-1 max-w-sm font-inter">
+            <Typography variant="h3" className="text-white font-manrope font-black tracking-tight">Upgrade to Premium</Typography>
+            <p className="text-white/90 mt-1 max-w-sm font-sans text-sm leading-relaxed">
               Unlock Zero Security Deposits, 2x Trust Score multiplier, and reduced platform commission rates.
-            </Typography>
+            </p>
           </div>
-          <Button asChild variant="secondary" size="lg" className="relative z-10 bg-white text-[#9d4300] hover:bg-white/90 border-none rounded-xl font-bold">
+          <Button asChild variant="secondary" size="lg" className="relative z-10 bg-white text-amber-900 hover:bg-white/90 border-none rounded-full font-bold px-8 shadow-md hover:shadow-lg transition-all duration-200">
             <Link href="/subscribe">View Plans</Link>
           </Button>
           {/* Abstract decoration */}
-          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl" />
-          <div className="absolute bottom-0 left-0 w-32 h-32 bg-orange-400/20 rounded-full -ml-10 -mb-10 blur-2xl" />
-        </Card>
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/15 rounded-full -mr-20 -mt-20 blur-3xl" />
+          <div className="absolute bottom-0 left-0 w-32 h-32 bg-orange-400/25 rounded-full -ml-10 -mb-10 blur-2xl" />
+        </div>
       )}
 
       {/* Owner CTA */}
       {user.role === 'RENTER' && (
-        <Card variant="default" className="bg-brand-primary p-8 text-white flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden relative border-none">
+        <div className="bg-gradient-to-r from-brand-600 via-indigo-600 to-violet-700 p-8 text-white flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden relative rounded-3xl shadow-[0px_12px_32px_rgba(79,70,229,0.15)] border border-brand-500/10">
           <div className="relative z-10 text-center md:text-left">
-            <Typography variant="h3" className="text-white">List your own gear</Typography>
-            <Typography variant="body-sm" className="text-brand-selected mt-2 max-w-sm">
+            <Typography variant="h3" className="text-white font-manrope font-black tracking-tight">List your own gear</Typography>
+            <p className="text-indigo-100/90 mt-2 max-w-sm font-sans text-sm leading-relaxed">
               Join thousands of owners earning passive income from their cameras, tools, and equipment.
-            </Typography>
+            </p>
           </div>
-          <Button asChild variant="secondary" size="lg" className="relative z-10 bg-white text-brand-primary hover:bg-brand-selected border-none">
+          <Button asChild variant="secondary" size="lg" className="relative z-10 bg-white text-brand-primary hover:bg-brand-50 border-none rounded-full font-bold px-8 shadow-md hover:shadow-lg transition-all duration-200">
             <Link href="/create-listing">Become an Owner</Link>
           </Button>
           {/* Abstract decoration */}
-          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl" />
-          <div className="absolute bottom-0 left-0 w-32 h-32 bg-brand-400/20 rounded-full -ml-10 -mb-10 blur-2xl" />
-        </Card>
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/15 rounded-full -mr-20 -mt-20 blur-3xl" />
+          <div className="absolute bottom-0 left-0 w-32 h-32 bg-brand-400/25 rounded-full -ml-10 -mb-10 blur-2xl" />
+        </div>
       )}
     </div>
   )
@@ -295,20 +295,20 @@ function StatCard({
   label: string; value: number; icon: string; empty: string; variant: 'success' | 'info' | 'brand'
 }) {
   const styles = {
-    success: 'bg-status-success-bg text-status-success-text border border-status-success-border/30',
-    info:    'bg-status-info-bg text-status-info-text border border-status-info-border/30',
-    brand:   'bg-brand-selected text-brand-primary border border-brand-selected-border/30',
+    success: 'bg-status-success-bg text-status-success-text border border-status-success-border/30 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800/30',
+    info:    'bg-status-info-bg text-status-info-text border border-status-info-border/30 dark:bg-blue-950/30 dark:text-blue-400 dark:border-blue-800/30',
+    brand:   'bg-surface-subtle text-brand-primary border border-brand-selected-border/30 dark:bg-brand-950/20 dark:text-brand-400 dark:border-brand-800/30',
   }
 
   return (
-    <Card interactive padding="lg" className="flex flex-col">
-      <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl mb-4 ${styles[variant]}`}>
+    <div className="bg-surface-lowest dark:bg-surface-subtle p-6 rounded-3xl border border-border-subtle/50 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(11,28,48,0.02)] hover:shadow-[0_12px_32px_rgba(11,28,48,0.06)] hover:-translate-y-0.5 transition-all duration-300 flex flex-col group cursor-pointer">
+      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl mb-4 shrink-0 transition-transform group-hover:scale-105 duration-300 ${styles[variant]}`}>
         {icon}
       </div>
-      <Typography variant="h2" className="mb-1">{value}</Typography>
-      <Typography variant="body-sm" className="font-semibold text-text-tertiary">
+      <Typography variant="h2" className="text-3xl font-black font-display text-slate-900 dark:text-white mb-1 tracking-tight">{value}</Typography>
+      <Typography variant="body-sm" className="font-bold text-slate-500 dark:text-slate-400">
         {value === 0 ? empty : label}
       </Typography>
-    </Card>
+    </div>
   )
 }

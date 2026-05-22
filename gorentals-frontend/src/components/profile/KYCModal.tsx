@@ -72,24 +72,24 @@ export default function KYCModal({ isOpen, onClose, onSuccess }: KYCModalProps) 
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
-      <div className="bg-[var(--bg-card)] w-full max-w-lg rounded-[var(--r-xl)] shadow-2xl relative overflow-hidden border border-[var(--border)]">
+      <div className="bg-surface-lowest dark:bg-slate-900 w-full max-w-lg rounded-3xl shadow-2xl relative overflow-hidden border border-border-subtle dark:border-slate-800">
         {step === 1 ? (
           <div className="p-8">
             <button 
               onClick={onClose}
-              className="absolute top-6 right-6 p-2 rounded-full hover:bg-gray-100 transition-colors"
+              className="absolute top-6 right-6 p-2 rounded-full hover:bg-surface-subtle dark:hover:bg-slate-800 transition-colors"
             >
-              <X className="w-5 h-5 text-[#8c7164]" />
+              <X className="w-5 h-5 text-text-secondary dark:text-slate-400" />
             </button>
 
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 bg-[#ecfdf5] rounded-xl flex items-center justify-center">
-                <Shield className="w-5 h-5 text-[#10b981]" />
+              <div className="w-10 h-10 bg-status-success-bg dark:bg-emerald-950/30 rounded-xl flex items-center justify-center">
+                <Shield className="w-5 h-5 text-status-success-text dark:text-emerald-400" />
               </div>
-              <h2 className="text-2xl font-display font-black text-[#251913]">Trust & Verification</h2>
+              <h2 className="text-2xl font-display font-black text-text-primary dark:text-slate-50">Trust & Verification</h2>
             </div>
 
-            <p className="text-[var(--text-muted)] font-medium mb-8">
+            <p className="text-text-secondary dark:text-slate-300 font-medium mb-8">
               Verify your identity to unlock higher rental limits and premium listings. Your data is encrypted and secure.
             </p>
 
@@ -104,15 +104,15 @@ export default function KYCModal({ isOpen, onClose, onSuccess }: KYCModalProps) 
                     key={doc.id}
                     type="button"
                     onClick={() => setDocType(doc.id as 'aadhaar' | 'pan' | 'passport')}
-                    className={`flex flex-col items-center gap-2 p-4 rounded-[var(--r-md)] border-2 transition-all ${
+                    className={`flex flex-col items-center gap-2 p-4 rounded-2xl border-2 transition-all ${
                       docType === doc.id 
-                        ? 'border-[var(--primary)] bg-[var(--primary-light)] text-[var(--primary)]' 
-                        : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:border-[var(--border-strong)]'
+                        ? 'border-brand-primary bg-brand-50/50 dark:bg-brand-950/20 text-brand-primary dark:text-brand-400 dark:border-brand-400' 
+                        : 'border-border-subtle bg-surface-base dark:bg-slate-900 text-text-muted hover:border-border-strong dark:border-slate-800 dark:hover:border-slate-700'
                     }`}
                   >
-                    <doc.icon className={`w-6 h-6 ${docType === doc.id ? 'text-[var(--primary)]' : 'text-[var(--text-faint)]'}`} />
+                    <doc.icon className={`w-6 h-6 ${docType === doc.id ? 'text-brand-primary dark:text-brand-400' : 'text-text-muted dark:text-slate-500'}`} />
                     <span className={`text-[10px] font-bold uppercase tracking-wider ${
-                      docType === doc.id ? 'text-[var(--primary)]' : 'text-[var(--text-faint)]'
+                      docType === doc.id ? 'text-brand-primary dark:text-brand-400' : 'text-text-muted dark:text-slate-500'
                     }`}>
                       {doc.label}
                     </span>
@@ -121,7 +121,7 @@ export default function KYCModal({ isOpen, onClose, onSuccess }: KYCModalProps) 
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-black text-[#251913] uppercase tracking-wider ml-1">
+                <label className="text-sm font-black text-text-primary dark:text-slate-100 uppercase tracking-wider ml-1">
                   {docType.charAt(0).toUpperCase() + docType.slice(1)} Number
                 </label>
                 <Input
@@ -129,29 +129,29 @@ export default function KYCModal({ isOpen, onClose, onSuccess }: KYCModalProps) 
                   placeholder={`Enter 12-digit number`}
                   value={idNumber}
                   onChange={(e) => setIdNumber(e.target.value)}
-                  className="rounded-2xl"
+                  className="rounded-2xl bg-white dark:bg-slate-950 border-border-subtle dark:border-slate-800"
                 />
               </div>
 
-              <div className="relative p-6 border-2 border-dashed border-[var(--border)] rounded-[var(--r-md)] flex flex-col items-center gap-2 bg-[var(--bg-subtle)] hover:bg-[var(--border)] transition-colors cursor-pointer">
+              <div className="relative p-6 border-2 border-dashed border-border-default dark:border-slate-800 rounded-2xl flex flex-col items-center gap-2 bg-surface-subtle dark:bg-slate-950 hover:bg-surface-raised dark:hover:bg-slate-900 transition-colors cursor-pointer">
                 <input
                   type="file"
                   className="absolute inset-0 opacity-0 cursor-pointer"
                   onChange={handleFileChange}
                   accept=".pdf,image/*"
                 />
-                <Upload className="w-6 h-6 text-[var(--text-faint)]" />
-                <span className="text-sm font-bold text-[var(--text-muted)]">
+                <Upload className="w-6 h-6 text-text-muted dark:text-slate-500" />
+                <span className="text-sm font-bold text-text-secondary dark:text-slate-300">
                   {file ? file.name : 'Upload ID Document'}
                 </span>
-                <span className="text-[10px] text-[var(--text-faint)] font-medium">(PDF, Jpg or Png up to 5MB)</span>
+                <span className="text-[10px] text-text-muted dark:text-slate-500 font-medium">(PDF, Jpg or Png up to 5MB)</span>
               </div>
 
               <Button 
                 type="submit" 
                 variant="gradient"
                 disabled={isSubmitting}
-                className="w-full py-4"
+                className="w-full py-4 rounded-full font-bold shadow-md hover:shadow-lg transition-all"
               >
                 {isSubmitting ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
@@ -163,16 +163,17 @@ export default function KYCModal({ isOpen, onClose, onSuccess }: KYCModalProps) 
           </div>
         ) : (
           <div className="p-12 text-center">
-            <div className="w-20 h-20 bg-[#ecfdf5] rounded-[2rem] flex items-center justify-center mx-auto mb-6 shadow-sm shadow-[#10b981]/20">
-              <CheckCircle className="w-10 h-10 text-[#10b981]" />
+            <div className="w-20 h-20 bg-status-success-bg dark:bg-emerald-950/30 rounded-[2rem] flex items-center justify-center mx-auto mb-6 shadow-sm shadow-emerald-500/20">
+              <CheckCircle className="w-10 h-10 text-status-success-text dark:text-emerald-400" />
             </div>
-            <h2 className="text-3xl font-display font-black text-[#251913] mb-4">Submission Success!</h2>
-            <p className="text-[#8c7164] font-medium mb-8 leading-relaxed">
+            <h2 className="text-3xl font-display font-black text-text-primary dark:text-slate-50 mb-4">Submission Success!</h2>
+            <p className="text-text-secondary dark:text-slate-300 font-medium mb-8 leading-relaxed">
               Your identity documents have been submitted. Our safety team will review them within 24 hours. You&apos;ll be notified via email once approved.
             </p>
             <Button 
               onClick={onClose}
-              className="w-full border-2 border-[#251913] text-[#251913] hover:bg-[#251913] hover:text-white py-4 rounded-2xl font-black uppercase tracking-widest transition-all"
+              variant="outline"
+              className="w-full border-2 border-slate-900 dark:border-slate-100 text-slate-900 dark:text-slate-100 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 py-4 rounded-2xl font-black uppercase tracking-widest transition-all"
             >
               Back to Profile
             </Button>
