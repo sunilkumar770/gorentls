@@ -67,6 +67,25 @@ export function clearToken(): void {
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
   document.cookie = `gorentals_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC; SameSite=Lax${secure}`;
   document.cookie = `token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC; SameSite=Lax${secure}`;
+
+  if (typeof window !== 'undefined') {
+    try {
+      const storageTypes = [window.localStorage, window.sessionStorage];
+      storageTypes.forEach((storage) => {
+        if (!storage) return;
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < storage.length; i++) {
+          const key = storage.key(i);
+          if (key && (key.startsWith('sb-') || key.includes('supabase') || key.includes('auth-token'))) {
+            keysToRemove.push(key);
+          }
+        }
+        keysToRemove.forEach((key) => storage.removeItem(key));
+      });
+    } catch (e) {
+      console.warn('[clearToken] Failed to clear Supabase keys from storage:', e);
+    }
+  }
 }
 
 export async function signIn(
@@ -241,17 +260,17 @@ export const authService = {
   },
 
   logout: async () => {
+    clearToken();
     if (isSupabaseConfigured) {
       try {
         await Promise.race([
           supabase.auth.signOut(),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('SignOut Timeout')), 1500))
+          new Promise((_, reject) => setTimeout(() => reject(new Error('SignOut Timeout')), 1000))
         ]);
       } catch (err) {
         console.warn('[authService] Supabase signOut failed or timed out:', err);
       }
     }
-    clearToken();
   }
 };
 

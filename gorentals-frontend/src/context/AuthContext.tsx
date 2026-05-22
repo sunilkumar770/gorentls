@@ -41,6 +41,8 @@ export function AuthProvider({
           // Fallback: check safeStorage for legacy token
           const storedToken = safeStorage.getItem('gorentals_token');
           if (!storedToken) {
+            setUser(null);
+            setTokenState(null);
             setIsLoading(false);
             return;
           }
@@ -103,8 +105,19 @@ export function AuthProvider({
       }
     );
 
+    // Listen for pageshow event to handle bfcache (back-forward cache) restores
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        // Page was restored from the back-forward cache.
+        // Force a full reload to ensure we have the correct, fresh auth state.
+        window.location.reload();
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+
     return () => {
       subscription.unsubscribe();
+      window.removeEventListener('pageshow', handlePageShow);
     };
   }, []);
 
@@ -117,18 +130,22 @@ export function AuthProvider({
   };
 
   const logout = async () => {
+    // 1. Clear local state synchronously first to prevent any race conditions
+    clearToken();
+    setTokenState(null);
+    setUser(null);
+
+    // 2. Trigger Supabase signOut in the background
     try {
       await Promise.race([
         supabase.auth.signOut(),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('SignOut Timeout')), 1500))
+        new Promise((_, reject) => setTimeout(() => reject(new Error('SignOut Timeout')), 1000))
       ]);
     } catch (err) {
       console.warn('[AuthContext] Supabase signOut timed out or failed:', err);
     }
-    clearToken();
-    setTokenState(null);
-    setUser(null);
     
+    // 3. Force complete page refresh to clear all cached layouts/states
     if (typeof window !== 'undefined') {
       window.location.href = '/';
     }
