@@ -3,15 +3,10 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { H1, Body } from '@/components/ui/Typography'
 import { Alert } from '@/components/ui/Alert'
-import { Card } from '@/components/ui/Card'
-import { Logo } from '@/components/ui/Logo'
-import { cn } from '@/lib/utils'
 import { buildProfile, signUp } from '@/services/auth'
 import GoogleAuthButton from '@/components/auth/GoogleAuthButton'
+import { User, Mail, Phone, Lock, ArrowRight, Star } from 'lucide-react'
 
 export default function SignupPage() {
   const [formData, setFormData] = useState({
@@ -46,19 +41,19 @@ export default function SignupPage() {
       }
 
       if (data) {
-        const profile = buildProfile(data);
-        login(data.accessToken, profile);
+        const profile = buildProfile(data)
+        login(data.accessToken, profile)
         router.push(formData.userType === 'OWNER' ? '/owner' : '/dashboard')
         router.refresh()
       }
     } catch (err: unknown) {
       const anyErr = err as { response?: { data?: { message?: string; errors?: Record<string, string> } }; message?: string }
-      const backendError = anyErr.response?.data;
+      const backendError = anyErr.response?.data
       if (backendError?.errors) {
-        const messages = Object.values(backendError.errors).join('. ');
-        setError(messages || backendError.message || 'Validation failed');
+        const messages = Object.values(backendError.errors).join('. ')
+        setError(messages || backendError.message || 'Validation failed')
       } else {
-        setError(backendError?.message || anyErr.message || 'Connection error. Please try again.');
+        setError(backendError?.message || anyErr.message || 'Connection error. Please try again.')
       }
     } finally {
       setIsLoading(false)
@@ -66,120 +61,187 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-surface-subtle px-4 py-12">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="flex justify-center mb-8">
-          <Logo size="lg" />
-        </div>
+    <div className="min-h-screen flex bg-[#f8f9ff]">
+      {/* Left Panel — Cinematic (desktop only) */}
+      <div className="hidden md:flex md:flex-1 relative bg-[#213145] overflow-hidden group">
+        <div className="absolute inset-0 bg-gradient-to-br from-[#4f46e5]/30 via-[#213145] to-[#213145] z-10 pointer-events-none" />
+        {/* Decorative circles */}
+        <div className="absolute top-1/4 right-1/4 w-96 h-96 bg-[#4f46e5]/20 rounded-full blur-3xl" />
+        <div className="absolute bottom-1/4 left-1/4 w-64 h-64 bg-[#F59E0B]/10 rounded-full blur-2xl" />
 
-        <Card padding="lg" className="shadow-xl">
-          <div className="mb-6">
-            <H1 className="text-2xl">Create your account</H1>
-            <Body subtle className="mt-1">Join Hyderabad&apos;s most trusted rental community</Body>
+        <div className="relative z-20 flex flex-col justify-end p-16 w-full">
+          {/* Stats cards */}
+          <div className="grid grid-cols-2 gap-3 mb-8 max-w-sm">
+            <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 text-white">
+              <div className="text-2xl font-bold mb-1">₹15K+</div>
+              <div className="text-xs text-white/70">avg monthly earnings</div>
+            </div>
+            <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 text-white">
+              <div className="text-2xl font-bold mb-1">2,400+</div>
+              <div className="text-xs text-white/70">verified owners</div>
+            </div>
+          </div>
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F59E0B]/20 border border-[#F59E0B]/30 mb-4 self-start">
+            <Star className="w-4 h-4 text-[#F59E0B]" fill="currentColor" />
+            <span className="text-xs font-medium text-white">Hyderabad&apos;s #1 Rental Marketplace</span>
+          </div>
+          <h2 className="text-4xl font-bold text-white mb-3 leading-tight tracking-tight">
+            Join the elite<br />community.
+          </h2>
+          <p className="text-base text-white/70 max-w-sm leading-relaxed">
+            Verified owners. Escrow-protected payments. KYC-secured platform. India&apos;s most trusted peer-to-peer rental network.
+          </p>
+        </div>
+      </div>
+
+      {/* Right Panel — Signup Form */}
+      <div className="flex-1 md:flex-none md:w-[520px] bg-[#f8f9ff] flex flex-col justify-center px-6 py-10 md:px-16 relative shadow-[-20px_0_40px_rgba(0,0,0,0.05)]">
+        <div className="w-full max-w-sm mx-auto">
+          {/* Logo */}
+          <div className="mb-8">
+            <div className="flex items-center gap-2 mb-1">
+              <div className="w-9 h-9 rounded-xl bg-[#4f46e5] flex items-center justify-center">
+                <Star className="w-5 h-5 text-white" fill="currentColor" />
+              </div>
+              <span className="text-2xl font-bold text-[#0b1c30] tracking-tight">GoRentals</span>
+            </div>
+            <p className="text-sm text-[#464555] mt-1">Join Hyderabad&apos;s trusted rental community</p>
+          </div>
+
+          {/* Role Toggle */}
+          <div className="flex p-1 bg-[#e5eeff] rounded-full mb-6 border border-[#E2E8F0]">
+            {(['RENTER', 'OWNER'] as const).map((role) => (
+              <button
+                key={role}
+                type="button"
+                onClick={() => setFormData({ ...formData, userType: role })}
+                className={`flex-1 py-2.5 text-sm font-semibold rounded-full transition-all duration-200 ${
+                  formData.userType === role
+                    ? 'bg-[#3525cd] text-white shadow-sm'
+                    : 'text-[#464555] hover:text-[#0b1c30]'
+                }`}
+              >
+                {role === 'RENTER' ? '🔑 I want to Rent' : '📦 I want to List'}
+              </button>
+            ))}
           </div>
 
           {/* Google Sign Up */}
-          <div className="mb-6">
+          <div className="mb-4">
             <GoogleAuthButton label="Sign up with Google" />
           </div>
 
           {/* Divider */}
-          <div className="relative flex items-center mb-6">
-            <div className="flex-grow border-t border-border-subtle" />
-            <span className="mx-4 text-xs font-semibold text-text-tertiary uppercase tracking-wider whitespace-nowrap">
-              or register with email
+          <div className="relative flex items-center py-3 mb-4">
+            <div className="flex-grow border-t border-[#E2E8F0]" />
+            <span className="flex-shrink-0 mx-4 text-xs font-semibold text-[#464555] uppercase tracking-wider">
+              or with email
             </span>
-            <div className="flex-grow border-t border-border-subtle" />
+            <div className="flex-grow border-t border-[#E2E8F0]" />
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Role Toggle */}
-            <div className="flex p-1 bg-surface-subtle rounded-2xl mb-6 border border-border-subtle">
-              {(['RENTER', 'OWNER'] as const).map((role) => (
-                <button
-                  key={role}
-                  type="button"
-                  onClick={() => setFormData({ ...formData, userType: role })}
-                  className={cn(
-                    'flex-1 py-2 text-xs font-bold rounded-xl transition-all',
-                    formData.userType === role 
-                      ? 'bg-surface-base text-brand-primary shadow-sm' 
-                      : 'text-text-tertiary hover:text-text-primary'
-                  )}
-                >
-                  {role === 'RENTER' ? 'I want to Rent' : 'I want to List'}
-                </button>
-              ))}
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="space-y-3">
+            {/* Full Name */}
+            <div>
+              <label className="block text-sm font-medium text-[#0b1c30] mb-1.5">Full Name</label>
+              <div className="relative">
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#777587]" />
+                <input
+                  type="text"
+                  required
+                  value={formData.fullName}
+                  onChange={e => setFormData({ ...formData, fullName: e.target.value })}
+                  placeholder="Sunil Kumar"
+                  className="w-full bg-white border border-[#E2E8F0] rounded-lg pl-9 pr-4 py-3 text-sm text-[#0b1c30] placeholder:text-[#777587] focus:outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/10 transition-all"
+                />
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4">
-              <Input
-                label="Full Name"
-                required
-                value={formData.fullName}
-                onChange={e => setFormData({ ...formData, fullName: e.target.value })}
-                placeholder="John Doe"
-              />
+            {/* Email */}
+            <div>
+              <label className="block text-sm font-medium text-[#0b1c30] mb-1.5">Email</label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#777587]" />
+                <input
+                  type="email"
+                  required
+                  value={formData.email}
+                  onChange={e => setFormData({ ...formData, email: e.target.value })}
+                  placeholder="name@example.com"
+                  className="w-full bg-white border border-[#E2E8F0] rounded-lg pl-9 pr-4 py-3 text-sm text-[#0b1c30] placeholder:text-[#777587] focus:outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/10 transition-all"
+                />
+              </div>
+            </div>
 
-              <Input
-                label="Email"
-                type="email"
-                required
-                value={formData.email}
-                onChange={e => setFormData({ ...formData, email: e.target.value })}
-                placeholder="john@example.com"
-              />
+            {/* Phone */}
+            <div>
+              <label className="block text-sm font-medium text-[#0b1c30] mb-1.5">Phone</label>
+              <div className="relative">
+                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#777587]" />
+                <input
+                  type="tel"
+                  required
+                  value={formData.phone}
+                  onChange={e => setFormData({ ...formData, phone: e.target.value })}
+                  placeholder="+91 98765 43210"
+                  className="w-full bg-white border border-[#E2E8F0] rounded-lg pl-9 pr-4 py-3 text-sm text-[#0b1c30] placeholder:text-[#777587] focus:outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/10 transition-all"
+                />
+              </div>
+            </div>
 
-              <Input
-                label="Phone"
-                type="tel"
-                required
-                value={formData.phone}
-                onChange={e => setFormData({ ...formData, phone: e.target.value })}
-                placeholder="+91 98765 43210"
-              />
-
-              <Input
-                label="Password"
-                type="password"
-                required
-                value={formData.password}
-                onChange={e => setFormData({ ...formData, password: e.target.value })}
-                placeholder="••••••••"
-                minLength={8}
-                hint="Min 8 chars, 1 uppercase, 1 number, 1 special char (!@#$%^&*)"
-              />
+            {/* Password */}
+            <div>
+              <label className="block text-sm font-medium text-[#0b1c30] mb-1.5">Password</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#777587]" />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={formData.password}
+                  onChange={e => setFormData({ ...formData, password: e.target.value })}
+                  placeholder="Min 8 chars, uppercase, number"
+                  className="w-full bg-white border border-[#E2E8F0] rounded-lg pl-9 pr-4 py-3 text-sm text-[#0b1c30] placeholder:text-[#777587] focus:outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/10 transition-all"
+                />
+              </div>
             </div>
 
             {error && (
-              <Alert variant="error" className="py-2.5">
+              <Alert variant="error" className="rounded-xl">
                 {error}
               </Alert>
             )}
 
-            <Button
-              type="submit"
-              loading={isLoading}
-              fullWidth
-              size="lg"
-              className="h-14 rounded-2xl shadow-lg shadow-brand-primary/20 mt-4"
-            >
-              Get Started
-            </Button>
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full bg-[#3525cd] text-white font-medium text-sm py-4 rounded-full hover:bg-[#4f46e5] transition-all duration-200 active:scale-[0.98] shadow-sm flex justify-center items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+              >
+                {isLoading ? (
+                  <svg className="animate-spin w-5 h-5" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
+                ) : (
+                  <>Get Started <ArrowRight className="w-4 h-4" /></>
+                )}
+              </button>
+            </div>
           </form>
 
-          <p className="mt-8 text-center text-[10px] text-text-tertiary font-medium leading-relaxed">
-            By joining, you agree to our <Link href="/terms" className="underline">Terms</Link> and <Link href="/privacy" className="underline">Privacy Policy</Link>.
+          <p className="mt-4 text-center text-xs text-[#464555]">
+            By joining, you agree to our{' '}
+            <Link href="/terms" className="underline text-[#3525cd]">Terms</Link>
+            {' '}and{' '}
+            <Link href="/privacy" className="underline text-[#3525cd]">Privacy Policy</Link>.
           </p>
-        </Card>
 
-        <p className="mt-6 text-center text-sm text-text-secondary">
-          Already have an account?{' '}
-          <Link href="/login" className="font-bold text-brand-primary hover:underline">
-            Sign in
-          </Link>
-        </p>
+          <p className="mt-5 text-center text-sm text-[#464555]">
+            Already have an account?{' '}
+            <Link href="/login" className="font-semibold text-[#3525cd] hover:text-[#4f46e5] inline-flex items-center gap-1">
+              Sign in <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   )
