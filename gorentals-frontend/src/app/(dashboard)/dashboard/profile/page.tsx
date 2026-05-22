@@ -94,7 +94,7 @@ export default function ProfilePage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] p-8">
         <Loader2 className="h-12 w-12 animate-spin mb-4 text-brand-primary" />
-        <p className="text-xl font-medium text-center text-slate-600 dark:text-slate-300">Loading your profile...</p>
+        <p className="text-xl font-medium text-center text-text-secondary">Loading your profile...</p>
       </div>
     )
   }
@@ -109,10 +109,10 @@ export default function ProfilePage() {
       {/* Title Header with dynamic verified badges */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-surface-lowest dark:bg-surface-subtle p-6 md:p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 shadow-[0_4px_25px_rgba(11,28,48,0.03)]">
         <div>
-          <Typography variant="h2" className="text-slate-900 dark:text-slate-100 font-manrope font-black tracking-tight leading-tight">
+          <Typography variant="h2" className="text-text-primary font-manrope font-black tracking-tight leading-tight">
             Account Settings
           </Typography>
-          <Typography variant="body-sm" className="text-slate-600 dark:text-slate-300 font-semibold mt-1">
+          <Typography variant="body-sm" className="text-text-secondary font-semibold mt-1">
             Manage your credentials, storefront information, and identity trust status
           </Typography>
         </div>
@@ -150,24 +150,24 @@ export default function ProfilePage() {
               </button>
             </div>
             <div>
-              <Typography variant="h3" className="text-slate-900 dark:text-slate-100 font-manrope font-black tracking-tight leading-tight">
+              <Typography variant="h3" className="text-text-primary font-manrope font-black tracking-tight leading-tight">
                 {profile?.fullName}
               </Typography>
-              <Typography variant="body-sm" className="text-slate-600 dark:text-slate-300 font-semibold mt-1 flex items-center justify-center gap-1.5">
+              <Typography variant="body-sm" className="text-text-secondary font-semibold mt-1 flex items-center justify-center gap-1.5">
                 <Mail className="w-3.5 h-3.5" /> {profile?.email}
               </Typography>
             </div>
             
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            <div className="pt-4 border-t border-border-subtle dark:border-border-subtle/30 space-y-3">
               <div className="flex justify-between text-sm py-0.5">
-                <span className="font-semibold text-slate-600 dark:text-slate-300">Account Type</span>
+                <span className="font-semibold text-text-secondary">Account Type</span>
                 <span className="font-bold text-brand-primary dark:text-brand-400 capitalize">
                   {(profile?.userType || 'RENTER').toLowerCase()}
                 </span>
               </div>
               <div className="flex justify-between text-sm py-0.5">
-                <span className="font-semibold text-slate-600 dark:text-slate-300">Joined Since</span>
-                <span className="font-bold text-slate-900 dark:text-slate-100">
+                <span className="font-semibold text-text-secondary">Joined Since</span>
+                <span className="font-bold text-text-primary">
                   {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'N/A'}
                 </span>
               </div>
@@ -175,7 +175,7 @@ export default function ProfilePage() {
           </Card>
 
           <Card variant="default" className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 space-y-5 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
-            <Typography variant="h4" className="text-slate-900 dark:text-slate-100 font-bold tracking-tight">Identity Status</Typography>
+            <Typography variant="h4" className="text-text-primary font-bold tracking-tight">Identity Status</Typography>
             <div className="space-y-4 pt-1">
               <StatusItem label="Email Account Verified" status={true} />
               <StatusItem label="Phone Verified" status={!!profile?.phone} />
@@ -193,7 +193,7 @@ export default function ProfilePage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <label className="text-sm font-bold text-text-primary flex items-center gap-1.5">
                     <User className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Full Name
                   </label>
                   <Input 
@@ -202,12 +202,12 @@ export default function ProfilePage() {
                     onChange={handleInputChange}
                     placeholder="Enter your full name"
                     required
-                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
+                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <label className="text-sm font-bold text-text-primary flex items-center gap-1.5">
                     <Phone className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Phone Number
                   </label>
                   <Input 
@@ -216,12 +216,12 @@ export default function ProfilePage() {
                     onChange={handleInputChange}
                     placeholder="+91 98765 43210"
                     required
-                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
+                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
  
                 <div className="space-y-2 md:col-span-2">
-                  <label className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <label className="text-sm font-bold text-text-primary flex items-center gap-1.5">
                     <MapPin className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Address Details
                   </label>
                   <Input 
@@ -229,45 +229,45 @@ export default function ProfilePage() {
                     value={formData.address}
                     onChange={handleInputChange}
                     placeholder="123 Street Name, Area"
-                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
+                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
  
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-900 dark:text-slate-100">City</label>
+                  <label className="text-sm font-bold text-text-primary">City</label>
                   <Input 
                     name="city"
                     value={formData.city}
                     onChange={handleInputChange}
                     placeholder="e.g. Mumbai"
-                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
+                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
  
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-900 dark:text-slate-100">State</label>
+                  <label className="text-sm font-bold text-text-primary">State</label>
                   <Input 
                     name="state"
                     value={formData.state}
                     onChange={handleInputChange}
                     placeholder="e.g. Maharashtra"
-                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
+                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
  
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-900 dark:text-slate-100">Pincode</label>
+                  <label className="text-sm font-bold text-text-primary">Pincode</label>
                   <Input 
                     name="pincode"
                     value={formData.pincode}
                     onChange={handleInputChange}
                     placeholder="400001"
-                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
+                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
  
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <label className="text-sm font-bold text-text-primary flex items-center gap-1.5">
                     <Calendar className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Date of Birth
                   </label>
                   <Input 
@@ -275,13 +275,13 @@ export default function ProfilePage() {
                     name="dateOfBirth"
                     value={formData.dateOfBirth}
                     onChange={handleInputChange}
-                    className="bg-white dark:bg-slate-900 border-border-subtle focus-visible:ring-brand-primary"
+                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
                   />
                 </div>
               </div>
 
               {/* Form submit */}
-              <div className="pt-6 border-t border-slate-100 dark:border-slate-800/80 flex justify-end">
+              <div className="pt-6 border-t border-border-subtle dark:border-border-subtle/30 flex justify-end">
                 <Button 
                   type="submit" 
                   disabled={isSaving}
@@ -328,8 +328,8 @@ function Badge({ status }: { status: string }) {
 
 function StatusItem({ label, status }: { label: string; status: boolean }) {
   return (
-    <div className="flex items-center justify-between py-2 border-b border-slate-50 dark:border-slate-900/40 last:border-b-0">
-      <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">{label}</span>
+    <div className="flex items-center justify-between py-2 border-b border-border-subtle/50 dark:border-border-subtle/20 last:border-b-0">
+      <span className="text-sm font-semibold text-text-secondary">{label}</span>
       <span className={status ? "text-emerald-500 font-bold" : "text-slate-400 dark:text-slate-500"}>
         {status ? (
           <CheckCircle2 className="w-5 h-5 text-emerald-500 fill-emerald-500/10" />
