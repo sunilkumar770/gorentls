@@ -56,22 +56,22 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-950 p-4">
-          <div className="max-w-md w-full bg-slate-900/80 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-8 shadow-2xl">
+        <div className="min-h-screen flex items-center justify-center bg-surface-base p-4">
+          <div className="max-w-md w-full bg-surface-lowest dark:bg-surface-subtle border border-border-subtle dark:border-slate-700/50 rounded-2xl p-8 shadow-lg dark:shadow-2xl">
             <div className="flex flex-col items-center text-center">
               {/* Error icon */}
-              <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-5 ring-1 ring-red-500/20">
-                <AlertTriangle className="w-8 h-8 text-red-400" />
+              <div className="w-16 h-16 bg-status-error-bg dark:bg-red-950/30 rounded-full flex items-center justify-center mb-5 ring-1 ring-status-error-border/30">
+                <AlertTriangle className="w-8 h-8 text-status-error-text dark:text-red-400" />
               </div>
 
-              <h2 className="text-xl font-bold text-white mb-2">
+              <h2 className="text-xl font-bold text-text-primary dark:text-white mb-2">
                 Something went wrong
               </h2>
-              <p className="text-faint text-sm mb-1">
+              <p className="text-text-secondary dark:text-slate-400 text-sm mb-1">
                 This component crashed unexpectedly.
               </p>
               {process.env.NODE_ENV === 'development' && this.state.error && (
-                <p className="text-red-400/70 text-xs font-mono bg-slate-800/50 rounded-lg p-3 mt-2 mb-4 text-left w-full break-all">
+                <p className="text-status-error-text dark:text-red-400 text-xs font-mono bg-status-error-bg dark:bg-red-950/30 border border-status-error-border/50 rounded-lg p-3 mt-2 mb-4 text-left w-full break-all">
                   {this.state.error.message}
                 </p>
               )}
@@ -79,14 +79,14 @@ export class ErrorBoundary extends Component<Props, State> {
               <div className="flex gap-3 w-full mt-4">
                 <button
                   onClick={() => window.location.reload()}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-red-500/20 text-red-400 rounded-xl hover:bg-red-500/30 transition-all duration-200 text-sm font-medium border border-red-500/20"
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-status-error-bg dark:bg-red-950/30 text-status-error-text dark:text-red-400 rounded-xl hover:opacity-80 transition-all duration-200 text-sm font-medium border border-status-error-border/50"
                 >
                   <RefreshCw className="w-4 h-4" />
                   Refresh
                 </button>
                 <Link
                   href="/dashboard"
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-700/50 text-slate-300 rounded-xl hover:bg-slate-700 transition-all duration-200 text-sm font-medium border border-slate-600/30"
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-surface-raised dark:bg-slate-700/50 text-text-secondary dark:text-slate-300 rounded-xl hover:bg-surface-overlay dark:hover:bg-slate-700 transition-all duration-200 text-sm font-medium border border-border-subtle dark:border-slate-600/30"
                 >
                   <Home className="w-4 h-4" />
                   Dashboard

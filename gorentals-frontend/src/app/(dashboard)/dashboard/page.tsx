@@ -153,7 +153,7 @@ export default async function RenterDashboardPage() {
             <Typography variant="h2">
               Hey {user.fullName.split(' ')[0]},
             </Typography>
-            <Typography variant="body-sm" className="font-medium text-black dark:text-text-secondary">
+            <Typography variant="body-sm" className="font-medium text-text-secondary">
               You're logged in as a <span className="text-brand-primary capitalize">{user.role.toLowerCase()}</span>
             </Typography>
           </div>
@@ -301,8 +301,8 @@ function StatCard({
       <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl mb-4 shrink-0 transition-transform group-hover:scale-105 duration-300 ${styles[variant]}`}>
         {icon}
       </div>
-      <Typography variant="h2" className="text-3xl font-black font-display text-black dark:text-white mb-1 tracking-tight">{value}</Typography>
-      <Typography variant="body-sm" className="font-bold text-black dark:text-slate-400">
+      <Typography variant="h2" className="text-3xl font-black font-display text-text-primary dark:text-white mb-1 tracking-tight">{value}</Typography>
+      <Typography variant="body-sm" className="font-bold text-text-secondary">
         {value === 0 ? empty : label}
       </Typography>
     </div>

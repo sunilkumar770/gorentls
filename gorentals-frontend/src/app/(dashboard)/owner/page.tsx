@@ -187,10 +187,10 @@ export default async function OwnerDashboardPage() {
               <AlertCircle className="w-6 h-6 text-amber-800 dark:text-amber-400" />
             </div>
             <div>
-              <Typography variant="h4" className="text-black dark:text-slate-50 font-bold tracking-tight">
+              <Typography variant="h4" className="text-text-primary font-bold tracking-tight">
                 Identity Verification Required
               </Typography>
-              <p className="mt-1 text-sm text-black dark:text-slate-300 font-sans leading-relaxed">
+              <p className="mt-1 text-sm text-text-secondary font-sans leading-relaxed">
                 Your listings are currently held in draft mode. Complete your KYC verification to start accepting bookings and earning active payouts.
               </p>
             </div>
@@ -209,11 +209,11 @@ export default async function OwnerDashboardPage() {
             🏬
           </div>
           <div>
-            <Typography variant="h2" className="text-black dark:text-white font-manrope font-black tracking-tight leading-tight">
+            <Typography variant="h2" className="text-text-primary font-manrope font-black tracking-tight leading-tight">
               {user.storeName ?? `${user.fullName.split(' ')[0]}'s Store`}
             </Typography>
             <div className="flex items-center gap-2 mt-1">
-              <Typography variant="body-sm" className="font-semibold text-slate-700 dark:text-slate-400">
+              <Typography variant="body-sm" className="font-semibold text-text-secondary">
                 Owner Command Center
               </Typography>
               {user.isVerified && (
@@ -256,11 +256,11 @@ export default async function OwnerDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
-            <Typography variant="h4" className="text-black dark:text-white font-bold tracking-tight">
+            <Typography variant="h4" className="text-text-primary font-bold tracking-tight">
               <TrendingUp className="w-5 h-5 text-brand-primary" />
               Earnings Trend
             </Typography>
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+            <span className="text-xs font-bold text-text-tertiary uppercase tracking-wider">
               Last 8 Weeks
             </span>
           </div>
@@ -270,7 +270,7 @@ export default async function OwnerDashboardPage() {
         </div>
 
         <div className="space-y-4">
-          <Typography variant="h4" className="text-black dark:text-white font-bold tracking-tight">
+          <Typography variant="h4" className="text-text-primary font-bold tracking-tight">
             <Info className="w-5 h-5 text-brand-primary" />
             Performance Tips
           </Typography>
@@ -297,7 +297,7 @@ export default async function OwnerDashboardPage() {
       {/* Pending Booking Requests */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <Typography variant="h4" className="flex items-center gap-2 text-black dark:text-white font-bold tracking-tight">
+          <Typography variant="h4" className="flex items-center gap-2 text-text-primary font-bold tracking-tight">
             New Requests
             {pendingBookings.length > 0 && (
               <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-brand-primary text-white text-xs font-bold">
@@ -313,8 +313,8 @@ export default async function OwnerDashboardPage() {
         {pendingBookings.length === 0 ? (
           <div className="bg-surface-lowest dark:bg-surface-subtle p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 text-center flex flex-col items-center justify-center shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
             <span className="text-4xl mb-3">📋</span>
-            <Typography variant="body-md" className="font-bold text-black dark:text-white">All Caught Up</Typography>
-            <Typography variant="body-sm" className="text-slate-600 dark:text-slate-400 mt-1">New rental requests from customers will show up here.</Typography>
+            <Typography variant="body-md" className="font-bold text-text-primary">All Caught Up</Typography>
+            <Typography variant="body-sm" className="text-text-secondary mt-1">New rental requests from customers will show up here.</Typography>
           </div>
         ) : (
           <div className="space-y-3">
@@ -328,7 +328,7 @@ export default async function OwnerDashboardPage() {
       {/* Owner Inventory */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <Typography variant="h4" className="text-black dark:text-white font-bold tracking-tight">Your Inventory</Typography>
+          <Typography variant="h4" className="text-text-primary font-bold tracking-tight">Your Inventory</Typography>
           <Link href="/owner/listings" className="text-sm text-brand-primary font-bold hover:underline inline-flex items-center gap-0.5">
             Manage items <ChevronRight className="w-4 h-4" />
           </Link>
@@ -337,8 +337,8 @@ export default async function OwnerDashboardPage() {
         {listings.length === 0 ? (
           <div className="bg-surface-lowest dark:bg-surface-subtle p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 text-center flex flex-col items-center justify-center shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
             <span className="text-4xl mb-3">🏷️</span>
-            <Typography variant="body-md" className="font-bold text-black dark:text-white">No active listings</Typography>
-            <Typography variant="body-sm" className="text-slate-600 dark:text-slate-400 mt-1 mb-4">Add your first item to start earning today.</Typography>
+            <Typography variant="body-md" className="font-bold text-text-primary">No active listings</Typography>
+            <Typography variant="body-sm" className="text-text-secondary mt-1 mb-4">Add your first item to start earning today.</Typography>
             <Button asChild variant="secondary" size="sm" className="bg-brand-primary text-white border-none rounded-full px-6">
               <Link href="/create-listing">Add Item</Link>
             </Button>
@@ -362,11 +362,11 @@ function StatItem({ label, value, highlight, variant }: { label: string; value: 
       "hover:shadow-[0_10px_30px_rgba(11,28,48,0.05)] hover:-translate-y-0.5 transition-all duration-300",
       highlight && "border-brand-300 dark:border-brand-800 bg-brand-50/10 dark:bg-brand-950/10"
     )}>
-      <Typography variant="label" className="text-slate-600 dark:text-slate-400 font-bold block mb-1 text-[10px] uppercase tracking-wider">{label}</Typography>
+      <Typography variant="label" className="text-text-tertiary font-bold block mb-1 text-[10px] uppercase tracking-wider">{label}</Typography>
       <Typography variant="h3" className={cn(
         "text-2xl font-black font-display tracking-tight mt-0.5",
-        variant === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 
-        highlight ? 'text-brand-600 dark:text-brand-400' : 'text-black dark:text-slate-50'
+        variant === 'success' ? 'text-status-success-text' : 
+        highlight ? 'text-brand-primary' : 'text-text-primary'
       )}>
         {value}
       </Typography>
@@ -396,14 +396,14 @@ function OwnerListingCard({ item }: { item: any }) {
         </div>
       </div>
       <div className="p-5">
-        <Typography variant="body-sm" className="font-bold text-black dark:text-slate-50 truncate leading-snug">{item.title}</Typography>
+        <Typography variant="body-sm" className="font-bold text-text-primary truncate leading-snug">{item.title}</Typography>
         <div className="flex items-center justify-between mt-3">
           <Typography variant="body-md" className="font-black text-brand-primary dark:text-brand-400">
             ₹{item.pricePerDay?.toLocaleString('en-IN')}/day
           </Typography>
           <Link
             href={`/owner/listings/${item.id}/edit`}
-            className="text-xs font-bold text-slate-600 hover:text-brand-primary dark:text-slate-400 dark:hover:text-brand-400 transition-colors uppercase tracking-wider"
+            className="text-xs font-bold text-text-secondary hover:text-brand-primary transition-colors uppercase tracking-wider"
           >
             EDIT
           </Link>
@@ -418,8 +418,8 @@ function TipCard({ icon, title, desc }: { icon: string; title: string; desc: str
     <div className="bg-surface-lowest dark:bg-surface-subtle p-5 rounded-2xl border border-border-subtle/50 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(11,28,48,0.02)] hover:border-brand-300 dark:hover:border-brand-800 transition-all duration-300 flex gap-4">
       <span className="text-2xl shrink-0 leading-none">{icon}</span>
       <div>
-        <Typography variant="body-sm" className="font-bold text-black dark:text-slate-50 leading-none">{title}</Typography>
-        <Typography variant="body-xs" className="mt-1.5 leading-relaxed text-slate-700 dark:text-slate-400">{desc}</Typography>
+        <Typography variant="body-sm" className="font-bold text-text-primary leading-none">{title}</Typography>
+        <Typography variant="body-xs" className="mt-1.5 leading-relaxed text-text-secondary">{desc}</Typography>
       </div>
     </div>
   )

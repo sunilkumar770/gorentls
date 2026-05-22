@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
+import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 
 export default function Error({
   error,
@@ -11,50 +12,49 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    // We removed the legacy /api/errors endpoint.
-    // In a real prod setup, use Sentry or similar here.
     console.error('Frontend Error Boundary caught:', error);
   }, [error]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-surface-base px-4">
       <div className="max-w-md w-full text-center space-y-6">
         <div className="flex justify-center">
-          <div className="p-4 bg-red-100 rounded-full">
-            <svg className="w-12 h-12 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
+          <div className="p-4 bg-status-error-bg dark:bg-red-950/30 rounded-full ring-1 ring-status-error-border/30">
+            <AlertTriangle className="w-12 h-12 text-status-error-text dark:text-red-400" />
           </div>
         </div>
-        
-        <h1 className="text-3xl font-bold text-gray-900">Something went wrong</h1>
-        <p className="text-gray-600">
+
+        <h1 className="text-3xl font-bold text-text-primary dark:text-white">Something went wrong</h1>
+        <p className="text-text-secondary dark:text-slate-400">
           We've encountered an unexpected error. Our team has been notified and we're working to fix it.
         </p>
-        
+
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           <button
             onClick={() => reset()}
-            className="px-6 py-2 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition-colors"
+            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-brand-primary text-white rounded-xl font-semibold hover:bg-brand-hover active:scale-95 transition-all duration-150"
           >
+            <RefreshCw className="w-4 h-4" />
             Try Again
           </button>
           <Link
             href="/"
-            className="px-6 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg font-medium hover:bg-gray-50 transition-colors"
+            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-surface-raised dark:bg-surface-subtle text-text-secondary dark:text-slate-300 border border-border-subtle dark:border-slate-700 rounded-xl font-semibold hover:bg-surface-overlay dark:hover:bg-surface-overlay transition-all duration-150"
           >
+            <Home className="w-4 h-4" />
             Back to Homepage
           </Link>
         </div>
-        
+
         {process.env.NODE_ENV === 'development' && (
-          <div className="mt-8 text-left p-4 bg-gray-100 rounded-lg overflow-auto max-h-48 text-xs font-mono text-gray-800">
-            <p className="font-bold mb-2">Debug Info:</p>
-            <p>{error.message}</p>
-            <pre className="mt-2">{error.stack}</pre>
+          <div className="mt-8 text-left p-4 bg-status-error-bg dark:bg-red-950/30 border border-status-error-border/40 rounded-xl overflow-auto max-h-48">
+            <p className="text-xs font-bold text-status-error-text dark:text-red-400 mb-2">Debug Info:</p>
+            <p className="text-xs font-mono text-status-error-text dark:text-red-400">{error.message}</p>
+            <pre className="mt-2 text-xs font-mono text-text-secondary dark:text-slate-500 whitespace-pre-wrap break-all">{error.stack}</pre>
           </div>
         )}
       </div>
     </div>
   );
 }
+
