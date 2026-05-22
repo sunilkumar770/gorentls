@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
+import { MapPin } from 'lucide-react'
 
 interface Listing {
   id: string
@@ -12,13 +13,6 @@ interface Listing {
   owner?: { fullName: string; isVerified?: boolean }
 }
 
-const CONDITION_STYLES: Record<string, string> = {
-  'New':       'bg-status-success-bg text-status-success-text border border-status-success-border',
-  'Like New':  'bg-status-info-bg text-status-info-text border border-status-info-border',
-  'Good':      'bg-status-warning-bg text-status-warning-text border border-status-warning-border',
-  'Fair':      'bg-status-error-bg text-status-error-text border border-status-error-border',
-}
-
 export function ListingCard({ item }: { item: Listing }) {
   const hasImage = item.images && item.images.length > 0
   const ownerInitial = item.owner?.fullName?.charAt(0)?.toUpperCase() ?? '?'
@@ -26,10 +20,10 @@ export function ListingCard({ item }: { item: Listing }) {
   return (
     <Link
       href={`/listings/${item.id}`}
-      className="group block rounded-3xl border border-border-subtle bg-surface-base overflow-hidden hover:border-brand-300 hover:shadow-xl transition-all duration-300"
+      className="group block rounded-xl border border-[#E2E8F0] bg-white overflow-hidden hover:shadow-lg hover:border-[#4f46e5]/30 transition-all duration-300"
     >
-      {/* Image Container */}
-      <div className="relative aspect-[4/3] bg-surface-subtle overflow-hidden">
+      {/* Image container */}
+      <div className="relative aspect-[4/3] bg-[#f8f9ff] overflow-hidden">
         {hasImage ? (
           <Image
             src={item.images![0]}
@@ -38,64 +32,63 @@ export function ListingCard({ item }: { item: Listing }) {
             className="object-cover group-hover:scale-105 transition-transform duration-500"
           />
         ) : (
-          <div className="flex flex-col items-center justify-center h-full gap-3 text-text-muted">
-            <svg className="w-12 h-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1}
-                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          <div className="flex flex-col items-center justify-center h-full gap-2 text-[#0B1C30]/30">
+            <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1}
+                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+              />
             </svg>
-            <span className="text-xs font-medium uppercase tracking-wider">No photo available</span>
+            <span className="text-xs font-medium">No photo</span>
           </div>
         )}
-        
-        {/* Condition Badge */}
+
+        {/* Verified badge — top-left with gold checkmark */}
+        <div className="absolute top-3 left-3 flex items-center gap-1 bg-white/90 backdrop-blur-sm border border-[#E2E8F0] px-2 py-1 rounded-full shadow-sm">
+          <span className="text-[#F59E0B] text-xs font-bold">✓</span>
+          <span className="text-[10px] font-semibold text-[#0B1C30]/80 uppercase tracking-wide">
+            Verified
+          </span>
+        </div>
+
+        {/* Condition badge if present */}
         {item.condition && (
-          <span className={`absolute top-4 left-4 text-[10px] uppercase tracking-widest font-bold px-2.5 py-1 rounded-lg backdrop-blur-md ${CONDITION_STYLES[item.condition] ?? 'bg-surface-base/90 text-text-primary'}`}>
+          <span className="absolute top-3 right-3 text-[10px] uppercase tracking-widest font-bold px-2 py-1 rounded-lg bg-black/40 text-white backdrop-blur-sm">
             {item.condition}
           </span>
         )}
       </div>
 
-      {/* Content */}
-      <div className="p-5 space-y-4">
-        <div>
-          <h3 className="font-bold text-text-primary text-base leading-tight line-clamp-1 group-hover:text-brand-600 transition-colors">
+      {/* Card body */}
+      <div className="p-4 space-y-3">
+        {/* Title + price row */}
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="font-semibold text-[#0B1C30] text-sm leading-snug line-clamp-2 flex-1 group-hover:text-[#4f46e5] transition-colors">
             {item.title}
           </h3>
-          <div className="flex items-center gap-1.5 mt-1.5">
-            <span className="text-sm">📍</span>
-            <p className="text-xs font-medium text-text-secondary">
-              {item.location || 'Hyderabad'}
-            </p>
-          </div>
-        </div>
-
-        {/* Pricing */}
-        <div className="flex items-center justify-between pt-1">
-          <div className="flex items-baseline gap-1">
-            <span className="text-xl font-black text-text-primary">
+          <div className="flex flex-col items-end shrink-0">
+            <span className="font-bold text-[#4f46e5] text-base">
               ₹{item.pricePerDay.toLocaleString('en-IN')}
             </span>
-            <span className="text-xs font-bold text-text-secondary uppercase tracking-tighter">/ day</span>
+            <span className="text-[10px] font-medium text-[#0B1C30]/50 uppercase tracking-tight">/day</span>
           </div>
         </div>
 
-        {/* Owner Info */}
-        <div className="flex items-center gap-3 pt-4 border-t border-border-subtle">
-          <div className="w-8 h-8 rounded-full bg-brand-100 dark:bg-brand-900 flex items-center justify-center text-brand-700 dark:text-brand-300 text-xs font-black shrink-0">
-            {ownerInitial}
+        {/* Location + owner row */}
+        <div className="flex items-center justify-between pt-2 border-t border-[#E2E8F0]">
+          <div className="flex items-center gap-1 text-[#0B1C30]/60 min-w-0">
+            <MapPin className="w-3 h-3 shrink-0" />
+            <span className="text-xs font-medium truncate">{item.location || 'Hyderabad'}</span>
           </div>
-          <div className="flex flex-col min-w-0">
-            <span className="text-xs font-bold text-text-primary truncate leading-none">
-              {item.owner?.fullName || 'Local Owner'}
+          <div className="flex items-center gap-1.5 shrink-0 ml-2">
+            <div className="w-6 h-6 rounded-full bg-[#4f46e5]/10 flex items-center justify-center text-[#4f46e5] text-xs font-bold">
+              {ownerInitial}
+            </div>
+            <span className="text-xs font-medium text-[#0B1C30]/70 hidden sm:block">
+              {item.owner?.fullName?.split(' ')[0] || 'Owner'}
             </span>
-            {item.owner?.isVerified && (
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-0.5 mt-0.5 uppercase tracking-tighter">
-                <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                   <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                </svg>
-                Verified
-              </span>
-            )}
           </div>
         </div>
       </div>
