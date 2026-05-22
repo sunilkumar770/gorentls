@@ -14,7 +14,7 @@ export default function LoginPage() {
   const params = useSearchParams()
   const { login, user, isLoading: authLoading } = useAuth()
 
-  const [email, setEmail] = useState("")
+  const [email, setEmail] = useState(params.get('email') ?? "")
   const [password, setPassword] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")

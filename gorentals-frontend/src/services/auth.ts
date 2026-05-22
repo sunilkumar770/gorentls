@@ -309,13 +309,26 @@ export async function signUp(
     if (authError) throw authError;
     if (!authData.user) throw new Error('Sign up failed');
 
-    if (!authData.session) {
-      throw new Error('Account created successfully! Please check your email to verify your account before logging in.');
+    // ── Duplicate email detection ──
+    // When email confirmation is enabled and the email already exists,
+    // Supabase returns a user object with an EMPTY identities array and no session.
+    // This is the only reliable way to detect a duplicate without exposing
+    // whether an email is registered (for normal unconfirmed signups).
+    const identities = authData.user.identities ?? [];
+    if (identities.length === 0) {
+      return {
+        error: 'An account with this email already exists. Please sign in instead.',
+      };
     }
 
-    // Since we have a session, the user is authenticated. 
-    // We don't strictly need to wait for the trigger to query users table,
-    // we can construct the profile using the known data to avoid race conditions.
+    if (!authData.session) {
+      // Genuine new account — email confirmation required
+      return {
+        error: 'Account created! Please check your email and click the verification link to activate your account before logging in.',
+      };
+    }
+
+    // Session exists — user is authenticated immediately (email confirmation disabled)
     const token = authData.session.access_token;
     if (token) setToken(token);
 
@@ -328,7 +341,6 @@ export async function signUp(
       userId: authData.user.id,
     };
     return { data: response };
-
 
   } catch (error: unknown) {
     const err = error as { message?: string };
