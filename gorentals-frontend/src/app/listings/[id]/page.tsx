@@ -131,12 +131,12 @@ export default function ListingDetailPage() {
 
   const handleBookNow = () => {
     if (!selectedRange?.from || !selectedRange?.to) {
-      // Find the calendar element and scroll smoothly to it
-      const cal = document.getElementById('booking-calendar');
+      // Try mobile calendar first (visible on mobile), then desktop
+      const cal =
+        document.getElementById('booking-calendar-mobile') ||
+        document.getElementById('booking-calendar');
       if (cal) {
-        cal.scrollIntoView({ behavior: 'smooth' });
-      } else {
-        alert('Please select a date range first');
+        cal.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
       return;
     }
@@ -493,6 +493,72 @@ export default function ListingDetailPage() {
               </div>
             </section>
 
+            {/* ─── MOBILE-ONLY: Booking Calendar ─────────────────────────────────
+                On mobile the right column is hidden. This inline section gives
+                mobile users a visible, scrollable calendar to pick dates.
+            ──────────────────────────────────────────────────────────────────── */}
+            <div id="booking-calendar-mobile" className="mx-4 sm:mx-0 lg:hidden scroll-mt-6">
+              <div className="p-6 sm:p-8 rounded-[2rem] bg-surface-lowest border border-border-subtle/40 shadow-md flex flex-col gap-6">
+                {/* Rental Price Header */}
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-text-tertiary font-bold text-[10px] uppercase tracking-widest mb-1">Rental Price</p>
+                    <div className="flex items-end gap-1.5">
+                      <span className="text-3xl font-extrabold text-text-primary tracking-tight">{formatCurrency(price)}</span>
+                      <span className="text-text-secondary font-bold text-sm pb-0.5">/ day</span>
+                    </div>
+                  </div>
+                  {listing.is_available === false && (
+                    <span className="px-3 py-1 bg-rose-50 text-rose-600 text-xs font-bold rounded-full border border-rose-100">
+                      Currently Unavailable
+                    </span>
+                  )}
+                </div>
+
+                {/* Availability Calendar */}
+                <BookingCalendar
+                  blockedRanges={blockedRanges}
+                  selectedRange={selectedRange}
+                  onSelect={setSelectedRange}
+                  disabled={listing.is_available === false}
+                />
+
+                {/* Price Breakdown */}
+                <div className="space-y-3 pt-4 border-t border-border-subtle/40">
+                  <div className="flex justify-between text-sm font-semibold text-text-secondary">
+                    <span>{formatCurrency(price)} × {days} day{days > 1 ? 's' : ''}</span>
+                    <span className="text-text-primary font-bold">{formatCurrency(subtotal)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm font-semibold text-text-secondary">
+                    <span>Service fee (10%)</span>
+                    <span className="text-text-primary font-bold">{formatCurrency(serviceFee)}</span>
+                  </div>
+                  <div className="flex justify-between items-end pt-3 border-t border-border-subtle/40">
+                    <span className="font-bold text-text-primary">Total</span>
+                    <span className="text-2xl font-black text-brand-primary">{formatCurrency(total)}</span>
+                  </div>
+                </div>
+
+                {/* Book CTA */}
+                <button
+                  onClick={handleBookNow}
+                  disabled={listing.is_available === false}
+                  className="w-full h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-base transition-all flex items-center justify-center gap-3 shadow-md shadow-brand-600/10 active:scale-95"
+                >
+                  <Zap className="w-5 h-5 fill-white" />
+                  {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates to Book' : 'Book Now'}
+                </button>
+
+                <button
+                  onClick={handleChat}
+                  className="w-full py-2 text-brand-primary hover:text-brand-hover font-bold text-sm transition-colors flex items-center justify-center gap-2"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  Message Owner
+                </button>
+              </div>
+            </div>
+
           </div>
 
           {/* ── Right Column: Sticky Booking Widget (Desktop) ──────────────────────────── */}
@@ -578,18 +644,20 @@ export default function ListingDetailPage() {
         <div className="flex flex-col">
           <div className="flex items-baseline gap-1">
              <span className="text-xl font-extrabold text-text-primary">{formatCurrency(price)}</span>
-             <span className="text-black dark:text-slate-400 font-bold text-xs">/ day</span>
+             <span className="text-text-secondary font-bold text-xs">/ day</span>
           </div>
           <button 
-            onClick={() => document.getElementById('booking-calendar')?.scrollIntoView({ behavior: 'smooth' })} 
+            onClick={() => document.getElementById('booking-calendar-mobile')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} 
             className="text-brand-primary text-xs font-bold hover:underline text-left mt-0.5"
           >
-            {(!selectedRange?.from || !selectedRange?.to) ? 'Select dates' : `${days} days selected`}
+            {(!selectedRange?.from || !selectedRange?.to) ? 'Tap to select dates ↓' : `${days} days selected`}
           </button>
         </div>
         
         <button 
-          onClick={(!selectedRange?.from || !selectedRange?.to) ? () => document.getElementById('booking-calendar')?.scrollIntoView({ behavior: 'smooth' }) : handleBookNow}
+          onClick={(!selectedRange?.from || !selectedRange?.to)
+            ? () => document.getElementById('booking-calendar-mobile')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            : handleBookNow}
           disabled={listing.is_available === false}
           className="h-12 px-8 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer"
         >
