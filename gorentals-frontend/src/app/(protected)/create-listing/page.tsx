@@ -3,7 +3,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { CATEGORIES } from "@/constants";
-import api from "@/lib/axios";
+import { createListing } from "@/services/listings";
+import { compressImage } from "@/lib/image-compressor";
 import {
   Camera, ImagePlus, Loader2, MapPin, CheckCircle2,
   Package, Tag, ArrowRight, ArrowLeft, AlertCircle,
@@ -99,13 +100,18 @@ export default function CreateListingWizard() {
   const uploadImages = async (): Promise<string[]> => {
     const urls: string[] = [];
     for (const file of images) {
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error(`Image ${file.name} exceeds 5MB limit.`);
-        continue;
-      }
       try {
-        const fileName = `listing-${Date.now()}-${file.name}`;
-        const url = await uploadFile(file, "listing-images", fileName);
+        // Compress the image file in the browser first
+        const compressedFile = await compressImage(file);
+        
+        if (compressedFile.size > 5 * 1024 * 1024) {
+          toast.error(`Image ${file.name} exceeds 5MB limit.`);
+          continue;
+        }
+
+        const rawName = file.name.replace(/\.[^/.]+$/, "");
+        const fileName = `listing-${Date.now()}-${rawName}.jpg`;
+        const url = await uploadFile(compressedFile, "listing-images", fileName);
         urls.push(url);
       } catch (err) {
         console.error("Failed to upload image:", file.name, err);
@@ -156,26 +162,28 @@ export default function CreateListingWizard() {
         imageUrls = images.map((_, idx) => `${basePlaceholder}&sig=${idx}`);
       }
 
-      const res = await api.post("/listings", {
+      const res = await createListing({
         title: form.title,
         description: form.description,
         category: form.category,
-        type: form.type || form.category,
-        pricePerDay: Number(form.pricePerDay),
-        securityDeposit: form.securityDeposit ? Number(form.securityDeposit) : 0,
+        subcategory: form.type || form.category,
+        price_per_day: Number(form.pricePerDay),
+        security_deposit: form.securityDeposit ? Number(form.securityDeposit) : 0,
         location: form.location,
         city: form.city,
         state: form.state,
         images: imageUrls,
-        isAvailable: true,
-        isPublished: isKycApproved, // ✅ safe — declared above
+        listing_images: imageUrls.map((url, idx) => ({ id: `temp-${idx}`, image_url: url })),
+        is_available: true,
+        is_published: isKycApproved,
       });
+
       if (!isKycApproved) {
         toast.success("Listing saved as draft. Complete KYC to publish.");
       } else {
         toast.success("Listing published successfully!");
       }
-      router.push(`/listings/${res.data.id}`);
+      router.push(`/listings/${res.id}`);
     } catch (err) {
       toast.error("Failed to create listing. Please try again.");
       console.error(err);
