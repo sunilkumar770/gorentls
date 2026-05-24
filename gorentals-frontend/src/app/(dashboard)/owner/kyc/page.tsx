@@ -6,7 +6,8 @@ import { toast } from 'react-hot-toast';
 import { 
   Building2, Phone, Mail, MapPin, 
   Sparkles, KeyRound, FileUp, Loader2, 
-  CheckCircle2, ArrowLeft, ShieldAlert 
+  CheckCircle2, ArrowLeft, ShieldAlert,
+  Eye, EyeOff
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
@@ -74,6 +75,7 @@ export default function OwnerKYCPage() {
   const [productsDescription, setProductsDescription] = useState('');
   const [productsQuantitySummary, setProductsQuantitySummary] = useState('');
   const [passkey, setPasskey] = useState('');
+  const [showPasskey, setShowPasskey] = useState(false);
 
   // Files State
   const [aadhaarFront, setAadhaarFront] = useState<File | null>(null);
@@ -435,9 +437,26 @@ export default function OwnerKYCPage() {
               <div className="space-y-4">
                 <div className="space-y-1.5 w-full max-w-sm">
                   <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">6-Digit Secure Passkey *</label>
-                  <input type="password" required maxLength={6} pattern="^[0-9]{6}$" value={passkey} onChange={(e) => setPasskey(e.target.value)}
-                    className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary tracking-widest text-center font-mono font-bold"
-                    placeholder="••••••" />
+                  <div className="relative">
+                    <input 
+                      type={showPasskey ? "text" : "password"} 
+                      required 
+                      maxLength={6} 
+                      pattern="^[0-9]{6}$" 
+                      value={passkey} 
+                      onChange={(e) => setPasskey(e.target.value)}
+                      className="w-full h-11 pl-4 pr-12 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary tracking-widest text-center font-mono font-bold"
+                      placeholder="••••••" 
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPasskey(!showPasskey)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-text-faint hover:text-text-secondary transition focus:outline-none"
+                      title={showPasskey ? "Hide passkey" : "Show passkey"}
+                    >
+                      {showPasskey ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
                 </div>
                 <p className="text-xs text-text-secondary font-sans leading-relaxed">
                   ⚠️ <span className="font-semibold text-text-primary">User Hint:</span> We will ask you to read out this exact 6-digit numeric passkey during the live video verification call to certify your identity. Keep this code completely secure and do not share it with anyone else.
