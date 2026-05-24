@@ -25,7 +25,7 @@ export async function generateRecoveryLinkAction(email: string, type: 'reset' | 
     if (type === 'reset') {
       // Get origin from env or fallback
       const origin = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-      const redirectTo = `${origin}/auth/callback?next=${encodeURIComponent('/forgot-password?type=reset')}`;
+      const redirectTo = `${origin}/auth/callback?next=${encodeURIComponent('/reset-password')}`;
       
       const { data, error } = await supabase.auth.admin.generateLink({
         type: 'recovery',

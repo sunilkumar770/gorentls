@@ -7,14 +7,9 @@ import { toast } from 'react-hot-toast';
 import { 
   Mail, 
   ArrowLeft, 
-  CheckCircle2, 
   Lock, 
   ShieldCheck, 
   KeyRound, 
-  Eye, 
-  EyeOff, 
-  Check, 
-  X, 
   Sparkles, 
   ArrowRight,
   RefreshCw
@@ -27,49 +22,34 @@ export default function ForgotPasswordPage() {
   const router = useRouter();
   
   // ── States ──────────────────────────────────────────────────────────
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<1 | 2>(1); // 1: Input email, 2: Check email info
   const [identifier, setIdentifier] = useState(''); // email
   const [loading, setLoading] = useState(false);
   const [linkType, setLinkType] = useState<'reset' | 'login'>('reset');
-  const [generatedLink, setGeneratedLink] = useState<string | null>(null);
   
   // Timer states for cooling down resend
   const [timer, setTimer] = useState(60); 
   const [timerActive, setTimerActive] = useState(false);
-  
-  // Password step states
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  
-  // Redirect countdown state
-  const [redirectCountdown, setRedirectCountdown] = useState(5);
 
-  // Check for recovery redirect on mount
+  // Dev bypass link states
+  const [isDev, setIsDev] = useState(false);
+  const [devBypassLink, setDevBypassLink] = useState<string | null>(null);
+
+  // Check for environment and legacy recovery parameters on mount
   useEffect(() => {
-    const checkSession = async () => {
+    if (process.env.NODE_ENV !== 'production' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      setIsDev(true);
+    }
+
+    const checkRedirect = () => {
       if (typeof window === 'undefined') return;
       const searchParams = new URLSearchParams(window.location.search);
       const typeParam = searchParams.get('type');
       if (typeParam === 'reset') {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session) {
-          setStep(3);
-          setIdentifier(session.user.email || '');
-          toast.success('Account verified. Please create your new password.');
-        } else {
-          const errorMsg = searchParams.get('error_description');
-          if (errorMsg) {
-            toast.error(`Verification failed: ${decodeURIComponent(errorMsg)}`);
-          } else {
-            toast.error('Verification session expired or invalid. Please request a new link.');
-          }
-          router.replace('/forgot-password');
-        }
+        router.replace('/reset-password');
       }
     };
-    checkSession();
+    checkRedirect();
   }, [router]);
 
   // ── Timer Effect ───────────────────────────────────────────────────
@@ -85,26 +65,6 @@ export default function ForgotPasswordPage() {
     return () => clearInterval(interval);
   }, [timerActive, timer]);
 
-  // ── Success State Redirect Effect ──────────────────────────────────
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (step === 4 && redirectCountdown > 0) {
-      interval = setInterval(() => {
-        setRedirectCountdown((prev) => prev - 1);
-      }, 1000);
-    } else if (step === 4 && redirectCountdown === 0) {
-      router.push('/login');
-    }
-    return () => clearInterval(interval);
-  }, [step, redirectCountdown, router]);
-
-  // ── Password Validation Rules ──────────────────────────────────────
-  const hasMinLength = newPassword.length >= 6;
-  const hasNumber = /\d/.test(newPassword);
-  const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(newPassword);
-  const passwordsMatch = newPassword && newPassword === confirmPassword;
-  const isPasswordValid = hasMinLength && hasNumber && hasSpecialChar && passwordsMatch;
-
   // ── Handlers ───────────────────────────────────────────────────────
   
   // Step 1: Initiate Password Reset (Request Email Link)
@@ -117,25 +77,17 @@ export default function ForgotPasswordPage() {
 
     setLinkType('reset');
     setLoading(true);
-    setGeneratedLink(null);
     try {
-      // 1. Try to generate direct link on server using service role bypass
-      const serverRes = await generateRecoveryLinkAction(identifier.trim(), 'reset');
-      if (serverRes.success && serverRes.link) {
-        setGeneratedLink(serverRes.link);
+      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/reset-password')}`;
+      const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
+        redirectTo: redirectTo
+      });
+
+      if (error) {
+        throw error;
       }
 
-      // 2. Try to trigger SMTP email dispatch concurrently
-      try {
-        const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/forgot-password?type=reset')}`;
-        await supabase.auth.resetPasswordForEmail(identifier.trim(), {
-          redirectTo: redirectTo
-        });
-      } catch (emailErr) {
-        console.warn('Silent SMTP send warning:', emailErr);
-      }
-
-      toast.success('Verification link generated successfully!');
+      toast.success('If an account exists with that email, a password reset link has been sent.');
       setTimer(60);
       setTimerActive(true);
       setStep(2);
@@ -156,28 +108,20 @@ export default function ForgotPasswordPage() {
 
     setLinkType('login');
     setLoading(true);
-    setGeneratedLink(null);
     try {
-      // 1. Try to generate direct magic login link on server using service role bypass
-      const serverRes = await generateRecoveryLinkAction(identifier.trim(), 'login');
-      if (serverRes.success && serverRes.link) {
-        setGeneratedLink(serverRes.link);
+      const redirectTo = `${window.location.origin}/auth/callback`;
+      const { error } = await supabase.auth.signInWithOtp({
+        email: identifier.trim(),
+        options: {
+          emailRedirectTo: redirectTo
+        }
+      });
+
+      if (error) {
+        throw error;
       }
 
-      // 2. Try to trigger SMTP email dispatch concurrently
-      try {
-        const redirectTo = `${window.location.origin}/auth/callback`;
-        await supabase.auth.signInWithOtp({
-          email: identifier.trim(),
-          options: {
-            emailRedirectTo: redirectTo
-          }
-        });
-      } catch (emailErr) {
-        console.warn('Silent SMTP magiclink warning:', emailErr);
-      }
-
-      toast.success('Instant login link generated successfully!');
+      toast.success('If an account exists with that email, a login link has been sent.');
       setTimer(60);
       setTimerActive(true);
       setStep(2);
@@ -194,30 +138,21 @@ export default function ForgotPasswordPage() {
     if (timerActive) return;
     setLoading(true);
     try {
-      // 1. Try to regenerate direct link on server
-      const serverRes = await generateRecoveryLinkAction(identifier.trim(), linkType);
-      if (serverRes.success && serverRes.link) {
-        setGeneratedLink(serverRes.link);
-      }
-
-      // 2. Try to trigger SMTP email dispatch concurrently
-      try {
-        if (linkType === 'reset') {
-          const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/forgot-password?type=reset')}`;
-          await supabase.auth.resetPasswordForEmail(identifier.trim(), {
-            redirectTo: redirectTo
-          });
-        } else {
-          const redirectTo = `${window.location.origin}/auth/callback`;
-          await supabase.auth.signInWithOtp({
-            email: identifier.trim(),
-            options: {
-              emailRedirectTo: redirectTo
-            }
-          });
-        }
-      } catch (emailErr) {
-        console.warn('Silent SMTP resend warning:', emailErr);
+      if (linkType === 'reset') {
+        const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/reset-password')}`;
+        const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
+          redirectTo: redirectTo
+        });
+        if (error) throw error;
+      } else {
+        const redirectTo = `${window.location.origin}/auth/callback`;
+        const { error } = await supabase.auth.signInWithOtp({
+          email: identifier.trim(),
+          options: {
+            emailRedirectTo: redirectTo
+          }
+        });
+        if (error) throw error;
       }
 
       toast.success('Verification link resent successfully!');
@@ -231,29 +166,26 @@ export default function ForgotPasswordPage() {
     }
   };
 
-  // Step 3: Reset Password
-  const handleResetPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isPasswordValid) {
-      toast.error('Please make sure all password criteria are satisfied');
+  // Dev-Only Bypass Link Generator Handler
+  const handleDevBypassLink = async (type: 'reset' | 'login') => {
+    if (!identifier.trim()) {
+      toast.error('Please enter an email address first');
       return;
     }
-
+    
     setLoading(true);
+    setDevBypassLink(null);
     try {
-      const { error } = await supabase.auth.updateUser({
-        password: newPassword
-      });
-
-      if (error) {
-        throw new Error(error.message || 'Reset failed');
+      const serverRes = await generateRecoveryLinkAction(identifier.trim(), type);
+      if (serverRes.success && serverRes.link) {
+        setDevBypassLink(serverRes.link);
+        toast.success('Direct bypass link generated!');
+      } else {
+        toast.error('Failed to generate bypass link.');
       }
-
-      toast.success('Password updated successfully!');
-      setStep(4);
     } catch (error: unknown) {
       const err = error as Error;
-      toast.error(err.message || 'Failed to update password');
+      toast.error(err.message || 'Error generating bypass link');
     } finally {
       setLoading(false);
     }
@@ -274,7 +206,7 @@ export default function ForgotPasswordPage() {
   return (
     <div className="flex min-h-screen bg-surface-subtle">
       
-      {/* ── LEFT PANEL — Branding (Matching GoRentals theme) ────────── */}
+      {/* ── LEFT PANEL — Branding ────────────────────────────────────── */}
       <div className="hidden lg:flex lg:w-[52%] bg-brand-primary relative overflow-hidden flex-col justify-between p-14">
         {/* Ambient background glow */}
         <div className="absolute -top-32 -left-32 w-[500px] h-[500px] bg-white/5 rounded-full blur-3xl animate-pulse" />
@@ -332,7 +264,7 @@ export default function ForgotPasswordPage() {
         </div>
       </div>
 
-      {/* ── RIGHT PANEL — Dynamic Multi-Step Interactive Form ───────── */}
+      {/* ── RIGHT PANEL — Form page ─────────────────────────────────── */}
       <div className="w-full lg:w-[48%] flex flex-col justify-center px-8 sm:px-14 xl:px-20 bg-surface-base min-h-screen relative">
         
         {/* Decorative backdrop light */}
@@ -346,7 +278,7 @@ export default function ForgotPasswordPage() {
 
         <div className="max-w-md w-full relative z-10 transition-all duration-500 ease-in-out">
           
-          {/* STEP 1: Find Account / Request OTP */}
+          {/* STEP 1: Find Account / Request Links */}
           {step === 1 && (
             <div className="animate-in fade-in slide-in-from-bottom-5 duration-300">
               <div className="w-16 h-16 bg-brand-selected border border-brand-selected-border rounded-2xl flex items-center justify-center mb-8">
@@ -383,7 +315,7 @@ export default function ForgotPasswordPage() {
                   disabled={loading}
                   className="w-full h-12 bg-brand-primary hover:bg-brand-hover text-white rounded-2xl text-sm font-bold transition-all transform active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60 shadow-lg shadow-brand-500/10 hover:shadow-brand-500/20"
                 >
-                  {loading && linkType === 'reset' ? (
+                  {loading && linkType === 'reset' && !devBypassLink ? (
                     <div className="w-5 h-5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
                   ) : (
                     <>
@@ -405,7 +337,7 @@ export default function ForgotPasswordPage() {
                   disabled={loading}
                   className="w-full h-12 bg-surface-subtle hover:bg-surface-raised border border-border-subtle text-text-primary rounded-2xl text-sm font-bold transition-all transform active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60"
                 >
-                  {loading && linkType === 'login' ? (
+                  {loading && linkType === 'login' && !devBypassLink ? (
                     <div className="w-5 h-5 rounded-full border-2 border-brand-primary/40 border-t-brand-primary animate-spin" />
                   ) : (
                     <>
@@ -415,10 +347,62 @@ export default function ForgotPasswordPage() {
                   )}
                 </button>
               </form>
+
+              {/* Dev-Only Bypass Tool Card */}
+              {isDev && (
+                <div className="mt-6 p-5 bg-amber-500/5 border border-amber-500/20 rounded-2xl space-y-3">
+                  <div className="flex items-center gap-2 text-amber-500 font-bold text-xs uppercase tracking-wider">
+                    <Sparkles className="w-4 h-4 text-amber-500" />
+                    <span>Dev Mode: Direct Link Generator</span>
+                  </div>
+                  <p className="text-[11px] text-text-secondary leading-relaxed">
+                    Since email delivery (SMTP) is unconfigured or slow in dev, you can generate a direct bypass link using the service role client.
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleDevBypassLink('reset')}
+                      disabled={loading}
+                      className="flex-1 h-9 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl transition-all active:scale-95 disabled:opacity-50"
+                    >
+                      Direct Reset Link
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDevBypassLink('login')}
+                      disabled={loading}
+                      className="flex-1 h-9 bg-surface-subtle hover:bg-surface-raised border border-amber-500/20 text-amber-500 text-xs font-bold rounded-xl transition-all active:scale-95 disabled:opacity-50"
+                    >
+                      Direct Magic Link
+                    </button>
+                  </div>
+                  {devBypassLink && (
+                    <div className="p-3 bg-surface-base border border-border-subtle rounded-xl space-y-2 mt-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                      <p className="text-[10px] font-bold text-emerald-500 uppercase tracking-wider">Generated Bypass Link:</p>
+                      <a
+                        href={devBypassLink}
+                        className="block text-xs font-semibold text-brand-primary hover:underline break-all"
+                      >
+                        {devBypassLink}
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(devBypassLink);
+                          toast.success('Bypass link copied to clipboard!');
+                        }}
+                        className="text-[10px] font-bold text-text-secondary hover:text-brand-primary"
+                      >
+                        Copy to clipboard
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
-          {/* STEP 2: Check Email / Link Sent Screen */}
+          {/* STEP 2: Check Email Screen */}
           {step === 2 && (
             <div className="animate-in fade-in slide-in-from-right duration-300">
               <div className="w-16 h-16 bg-brand-selected border border-brand-selected-border rounded-2xl flex items-center justify-center mb-8">
@@ -428,29 +412,13 @@ export default function ForgotPasswordPage() {
               <div className="mb-8">
                 <h1 className="text-3xl font-bold text-text-primary mb-2 tracking-tight">Check your email</h1>
                 <p className="text-text-secondary leading-relaxed">
-                  We sent a secure {linkType === 'reset' ? 'password reset' : 'login'} link to{' '}
+                  If an account exists with that email, a secure {linkType === 'reset' ? 'password reset' : 'login'} link has been sent to{' '}
                   <span className="font-semibold text-text-primary">{maskIdentifier(identifier)}</span>.
                 </p>
 
-                {/* Fallback Bypass Link for Testing/Demo */}
-                {generatedLink && (
-                  <div className="mt-5 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl space-y-3">
-                    <p className="text-xs font-bold text-emerald-600 uppercase tracking-wider">⚡ Direct Bypass Link (Demo Mode)</p>
-                    <p className="text-xs text-text-secondary leading-relaxed">
-                      Since email delivery can be slow or unconfigured, click the button below to proceed instantly without waiting.
-                    </p>
-                    <Link
-                      href={generatedLink}
-                      className="inline-flex w-full h-10 items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all text-center"
-                    >
-                      {linkType === 'reset' ? 'Go to Password Reset' : 'Sign In Instantly'}
-                    </Link>
-                  </div>
-                )}
-
-                <div className="text-xs text-brand-primary mt-4 font-medium bg-brand-selected border border-brand-selected-border rounded-2xl p-4 leading-relaxed">
+                <div className="text-xs text-brand-primary mt-6 font-medium bg-brand-selected border border-brand-selected-border rounded-2xl p-4 leading-relaxed">
                   {linkType === 'reset' 
-                    ? '💡 Clicking the reset link will automatically authenticate you and open the "Create New Password" screen.'
+                    ? '💡 Clicking the reset link will securely redirect you to the new password creation vault.'
                     : '💡 Clicking the login link will sign you in instantly and direct you to your dashboard.'}
                 </div>
               </div>
@@ -476,7 +444,7 @@ export default function ForgotPasswordPage() {
 
                 <button
                   type="button"
-                  onClick={() => { setStep(1); setTimerActive(false); }}
+                  onClick={() => { setStep(1); setTimerActive(false); setDevBypassLink(null); }}
                   className="w-full h-12 bg-surface-subtle hover:bg-surface-raised border border-border-subtle text-text-primary rounded-2xl text-sm font-bold transition-all text-center flex items-center justify-center"
                 >
                   Change email address
@@ -485,169 +453,16 @@ export default function ForgotPasswordPage() {
             </div>
           )}
 
-          {/* STEP 3: Enter New Password */}
-          {step === 3 && (
-            <div className="animate-in fade-in slide-in-from-right duration-300">
-              <div className="w-16 h-16 bg-status-success-bg border border-status-success-border rounded-2xl flex items-center justify-center mb-8 animate-bounce">
-                <Lock className="w-8 h-8 text-status-success-text" strokeWidth={1.5} />
-              </div>
-
-              <div className="mb-8">
-                <h1 className="text-3xl font-bold text-text-primary mb-2 tracking-tight">Create new password</h1>
-                <p className="text-text-secondary leading-relaxed">
-                  Provide a new, strong password to guard your GoRentals operational profile.
-                </p>
-              </div>
-
-              <form onSubmit={handleResetPassword} className="space-y-4">
-                {/* New Password */}
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-text-primary">New password</label>
-                  <div className="relative">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      value={newPassword}
-                      onChange={e => setNewPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full h-12 pl-12 pr-12 bg-surface-subtle border border-border-subtle rounded-2xl text-text-primary placeholder:text-text-muted text-sm font-medium focus:outline-none focus:bg-surface-base focus:ring-2 focus:ring-brand-500/30 transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary transition-colors"
-                    >
-                      {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Confirm Password */}
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-text-primary">Confirm new password</label>
-                  <div className="relative">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
-                    <input
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      required
-                      value={confirmPassword}
-                      onChange={e => setConfirmPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full h-12 pl-12 pr-12 bg-surface-subtle border border-border-subtle rounded-2xl text-text-primary placeholder:text-text-muted text-sm font-medium focus:outline-none focus:bg-surface-base focus:ring-2 focus:ring-brand-500/30 transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary transition-colors"
-                    >
-                      {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Password Strength Validation Feedbacks */}
-                <div className="bg-surface-subtle border border-border-subtle p-4 rounded-2xl space-y-2 mt-4">
-                  <p className="text-xs font-bold text-text-primary uppercase tracking-wider">Password requirements</p>
-                  
-                  <div className="grid grid-cols-2 gap-2 mt-1">
-                    <div className="flex items-center gap-2">
-                      <div className={`w-5 h-5 rounded-full flex items-center justify-center ${hasMinLength ? 'bg-status-success-bg border border-status-success-border/30 text-status-success-text' : 'bg-surface-raised border border-border-subtle text-text-muted'}`}>
-                        {hasMinLength ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
-                      </div>
-                      <span className="text-xs font-semibold text-text-secondary">Min 6 characters</span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <div className={`w-5 h-5 rounded-full flex items-center justify-center ${hasNumber ? 'bg-status-success-bg border border-status-success-border/30 text-status-success-text' : 'bg-surface-raised border border-border-subtle text-text-muted'}`}>
-                        {hasNumber ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
-                      </div>
-                      <span className="text-xs font-semibold text-text-secondary">At least 1 digit</span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <div className={`w-5 h-5 rounded-full flex items-center justify-center ${hasSpecialChar ? 'bg-status-success-bg border border-status-success-border/30 text-status-success-text' : 'bg-surface-raised border border-border-subtle text-text-muted'}`}>
-                        {hasSpecialChar ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
-                      </div>
-                      <span className="text-xs font-semibold text-text-secondary">1 special symbol</span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <div className={`w-5 h-5 rounded-full flex items-center justify-center ${passwordsMatch ? 'bg-status-success-bg border border-status-success-border/30 text-status-success-text' : 'bg-surface-raised border border-border-subtle text-text-muted'}`}>
-                        {passwordsMatch ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
-                      </div>
-                      <span className="text-xs font-semibold text-text-secondary">Passwords match</span>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading || !isPasswordValid}
-                  className="w-full h-12 bg-status-success-text hover:bg-status-success-text/90 text-white rounded-2xl text-sm font-bold transition-all transform active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60 shadow-lg shadow-status-success-border/10"
-                >
-                  {loading ? (
-                    <div className="w-5 h-5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
-                  ) : (
-                    <>
-                      <span>Secure Reset Password</span>
-                      <Sparkles className="w-4 h-4 text-white" />
-                    </>
-                  )}
-                </button>
-              </form>
-            </div>
-          )}
-
-          {/* STEP 4: Success Redirection */}
-          {step === 4 && (
-            <div className="animate-in zoom-in-95 duration-400 text-center">
-              <div className="w-24 h-24 bg-status-success-bg border border-status-success-border rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-inner relative">
-                <CheckCircle2 className="w-12 h-12 text-status-success-text animate-bounce" strokeWidth={1.5} />
-                <div className="absolute top-2 right-2 w-3.5 h-3.5 bg-emerald-400 rounded-full animate-ping" />
-              </div>
-
-              <h2 className="text-3xl font-bold text-text-primary mb-3 tracking-tight">Security Vault Restored</h2>
-              <p className="text-text-secondary leading-relaxed max-w-sm mx-auto mb-8">
-                Your new password has been successfully written to your profile database. Returning to the secure gateway interface shortly.
-              </p>
-
-              {/* Graphical countdown bar */}
-              <div className="w-full bg-surface-subtle border border-border-subtle h-2 rounded-full overflow-hidden mb-6">
-                <div 
-                  className="bg-status-success-text h-full transition-all duration-1000 ease-linear rounded-full"
-                  style={{ width: `${(redirectCountdown / 5) * 100}%` }}
-                />
-              </div>
-
-              <p className="text-xs font-bold text-status-success-text bg-status-success-bg border border-status-success-border/50 py-1.5 px-3 rounded-full inline-block">
-                Auto redirecting in {redirectCountdown}s...
-              </p>
-
-              <div className="mt-8">
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-2 text-sm font-bold text-brand-primary hover:text-brand-hover transition-colors"
-                >
-                  Return to secure gateway immediately
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-            </div>
-          )}
-
-          {/* Back to sign in / Back button link */}
-          {step !== 4 && (
-            <div className="mt-10 pt-8" style={{ borderTop: '1px solid var(--border-subtle)' }}>
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-text-secondary hover:text-brand-primary transition-colors"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                Back to sign in
-              </Link>
-            </div>
-          )}
+          {/* Back button */}
+          <div className="mt-10 pt-8" style={{ borderTop: '1px solid var(--border-subtle)' }}>
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-text-secondary hover:text-brand-primary transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back to sign in
+            </Link>
+          </div>
         </div>
       </div>
     </div>
