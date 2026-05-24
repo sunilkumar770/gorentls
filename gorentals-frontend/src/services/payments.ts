@@ -26,11 +26,12 @@ export async function createOrder(
   paymentKind: 'ADVANCE' | 'FINAL' | 'SECURITY_DEPOSIT' = 'ADVANCE'
 ): Promise<CreateOrderResponse> {
   const result = await createOrderAction({ bookingId, paymentKind });
+  if (result.error) throw new Error(result.error);
   return {
-    id: result.id,
-    amount: result.amount,
-    currency: result.currency,
-    receipt: result.receipt,
+    id: result.id!,
+    amount: result.amount!,
+    currency: result.currency!,
+    receipt: result.receipt!,
     notes: result.notes,
   };
 }
@@ -39,9 +40,10 @@ export async function confirmPayment(
   data: ConfirmPaymentRequest
 ): Promise<{ status: string; bookingId: string; escrowStatus: string }> {
   const result = await confirmPaymentAction(data);
+  if (result.error || !result.data) throw new Error(result.error || 'Unknown error');
   return {
-    status: result.status,
-    bookingId: result.bookingId,
-    escrowStatus: result.escrowStatus,
+    status: result.data.status,
+    bookingId: result.data.bookingId,
+    escrowStatus: result.data.escrowStatus,
   };
 }
