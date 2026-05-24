@@ -1,10 +1,11 @@
 import axios, { AxiosError } from 'axios';
-import { safeStorage } from './safeStorage';
-
-const TOKEN_KEY = 'gorentals_token';  // matches your existing localStorage key
+import { getToken, deleteTokenCookie } from './cookies';
 
 const api = axios.create({
-  baseURL:         process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api', // Use env var if configured, fallback to local IP
+  baseURL:         process.env.NEXT_PUBLIC_API_URL || 
+                   (process.env.NODE_ENV === 'production' 
+                     ? (typeof window !== 'undefined' ? '/api' : 'https://gorentals-backend.onrender.com/api') 
+                     : 'http://localhost:8080/api'),
   withCredentials: true,
   timeout:         15_000,
   headers: {
@@ -15,7 +16,7 @@ const api = axios.create({
 // ── Request: attach JWT ───────────────────────────────────────
 api.interceptors.request.use(config => {
   if (typeof window !== 'undefined') {
-    const token = safeStorage.getItem(TOKEN_KEY);
+    const token = getToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -74,7 +75,7 @@ api.interceptors.response.use(
       typeof window !== 'undefined' &&
       !window.location.pathname.includes('/login')
     ) {
-      safeStorage.removeItem(TOKEN_KEY);
+      deleteTokenCookie();
       const params = new URLSearchParams({
         reason: 'session_expired',
         redirect: window.location.pathname,
@@ -87,4 +88,4 @@ api.interceptors.response.use(
 );
 
 export default api;
-export { TOKEN_KEY };
+

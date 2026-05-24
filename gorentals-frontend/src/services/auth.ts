@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 const isSupabaseConfigured = true; // always Supabase
 import type { Profile, UserRole } from '@/types';
 import { safeStorage } from '@/lib/safeStorage';
+import { setTokenCookie, deleteTokenCookie } from '@/lib/cookies';
 
 // Shape the backend/Supabase actually returns
 export interface BackendAuthResponse {
@@ -43,29 +44,21 @@ export function buildProfile(data: Record<string, unknown>): Profile {
   } as Profile;
 }
 
-/** Cookie max-age = 7 days in seconds */
-const TOKEN_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-
 /**
- * Write the JWT to BOTH safeStorage and a cookie so that:
- *  - Client-side can read from safeStorage
- *  - Next.js middleware / server routes can read from the cookie
+ * Write the JWT using unified cookie helper.
  */
 export function setToken(token: string): void {
-  safeStorage.setItem('gorentals_token', token);
-
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  document.cookie = `gorentals_token=${token}; path=/; SameSite=Lax; max-age=${TOKEN_COOKIE_MAX_AGE}${secure}`;
+  setTokenCookie(token);
 }
 
 /**
- * Remove the JWT from all storage locations.
+ * Remove the JWT from all cookie locations.
  */
 export function clearToken(): void {
-  safeStorage.removeItem('gorentals_token');
+  deleteTokenCookie();
   safeStorage.removeItem('gorentals_user');
+
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  document.cookie = `gorentals_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC; SameSite=Lax${secure}`;
   document.cookie = `token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC; SameSite=Lax${secure}`;
 
   if (typeof window !== 'undefined') {
@@ -87,6 +80,7 @@ export function clearToken(): void {
     }
   }
 }
+
 
 export async function signIn(
   email: string,
