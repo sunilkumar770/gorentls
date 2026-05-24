@@ -177,6 +177,10 @@ function CheckoutContent() {
         paymentKind: 'ADVANCE',
       });
 
+      if (order.error) {
+        throw new Error(order.error);
+      }
+
       // 5. Build Razorpay checkout overlay options
       const options = {
         key: razorpayKey,
@@ -197,13 +201,17 @@ function CheckoutContent() {
             setIsSubmitting(true);
             
             // 6. Confirm and verify payment on the backend
-            await confirmPaymentAction({
+            const confirmRes = await confirmPaymentAction({
               bookingId: booking.id,
               paymentKind: 'ADVANCE',
               razorpayOrderId: response.razorpay_order_id,
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
             });
+
+            if (confirmRes.error) {
+              throw new Error(confirmRes.error);
+            }
             
             toast.success('Payment verified & booking confirmed!');
             router.push(`/payment/success?bookingId=${booking.id}`);
