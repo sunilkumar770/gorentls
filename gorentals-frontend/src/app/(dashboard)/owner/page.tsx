@@ -1,5 +1,5 @@
 // src/app/(dashboard)/owner/page.tsx
-import { getCurrentUser } from '@/lib/auth'
+import { getCurrentUserFull } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import Link from 'next/link'
@@ -317,7 +317,7 @@ async function getOwnerData(ownerId: string, token: string) {
 export default async function OwnerDashboardPage() {
   const cookieStore = await cookies()
   const token = cookieStore.get('gorentals_token')?.value ?? ''
-  const user = await getCurrentUser()
+  const user = await getCurrentUserFull()
 
   if (!user) redirect('/login?from=/owner')
   if (user.role !== 'OWNER' && user.role !== 'ADMIN') redirect('/dashboard')
