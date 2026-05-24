@@ -354,7 +354,7 @@ export default async function OwnerDashboardPage() {
             </div>
           </div>
           <Button asChild variant="primary" size="md" className="rounded-full shadow-md hover:shadow-lg transition-all font-semibold shrink-0 active:scale-95 duration-100">
-            <Link href="/dashboard/profile">Complete Verification</Link>
+            <Link href="/owner/kyc">Verify Store (KYC)</Link>
           </Button>
         </div>
       )}

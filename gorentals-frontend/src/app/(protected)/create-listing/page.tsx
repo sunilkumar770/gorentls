@@ -7,13 +7,16 @@ import { createListing } from "@/services/listings";
 import { compressImage } from "@/lib/image-compressor";
 import {
   Camera, ImagePlus, Loader2, MapPin, CheckCircle2,
-  Package, Tag, ArrowRight, ArrowLeft, AlertCircle,
+  Package, Tag, ArrowRight, ArrowLeft, AlertCircle, Building2
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import UpgradeOwnerCard from "@/components/UpgradeOwnerCard";
 import AddressPicker, { AddressUpdate } from "@/components/maps/AddressPicker";
 import { uploadFile } from "@/services/storage";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { KYCStatusBadge } from "@/components/owner/KYCStatusBadge";
+import { Button } from "@/components/ui/Button";
+import Link from "next/link";
 
 // ─── STEP INDICATOR ────────────────────────────────────────────
 function StepIcon({ stepId, current }: { stepId: number; current: number }) {
@@ -86,6 +89,34 @@ export default function CreateListingWizard() {
   const isKycApproved = user?.kycStatus === "APPROVED";
 
   if (!isOwner) return <UpgradeOwnerCard />;
+
+  if (!isKycApproved) {
+    return (
+      <PageContainer>
+        <div className="max-w-md mx-auto space-y-6 pt-12 pb-24 text-center animate-in fade-in zoom-in-95">
+          <div className="w-16 h-16 bg-amber-50 dark:bg-amber-950/20 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4 border border-amber-200">
+            <Building2 className="w-8 h-8 text-brand-primary" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-display font-black text-text-primary tracking-tight">
+              Store KYC Required
+            </h2>
+            <p className="text-sm text-text-secondary mt-2 leading-relaxed font-sans">
+              You must verify your store details to list items. Verified stores attract 2.4x more bookings and access automated direct payouts.
+            </p>
+          </div>
+          
+          <div className="text-left bg-surface-lowest rounded-3xl border border-border p-5">
+            <KYCStatusBadge userId={user?.id} />
+          </div>
+          
+          <Button asChild variant="outline" className="rounded-full w-full">
+            <Link href="/owner">Go to Dashboard</Link>
+          </Button>
+        </div>
+      </PageContainer>
+    );
+  }
 
   const updateForm = (updates: Partial<FormData>) => setForm((prev) => ({ ...prev, ...updates }));
   const updateAddress = (updates: AddressUpdate) => updateForm(updates);
