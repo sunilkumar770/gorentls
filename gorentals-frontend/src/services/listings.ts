@@ -276,7 +276,7 @@ export async function createListing(
     location: listing.location,
     city: listing.city,
     state: listing.state,
-    images: listing.listing_images?.map(i => i.image_url) || [],
+    images: listing.images || listing.listing_images?.map(i => i.image_url) || [],
   };
 
   const { data, error } = await supabase
