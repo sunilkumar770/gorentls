@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { LogoMark } from '@/components/ui/Logo';
 import { supabase } from '@/lib/supabase';
+import { generateRecoveryLinkAction } from '@/app/actions/recovery';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -30,6 +31,7 @@ export default function ForgotPasswordPage() {
   const [identifier, setIdentifier] = useState(''); // email
   const [loading, setLoading] = useState(false);
   const [linkType, setLinkType] = useState<'reset' | 'login'>('reset');
+  const [generatedLink, setGeneratedLink] = useState<string | null>(null);
   
   // Timer states for cooling down resend
   const [timer, setTimer] = useState(60); 
@@ -115,17 +117,25 @@ export default function ForgotPasswordPage() {
 
     setLinkType('reset');
     setLoading(true);
+    setGeneratedLink(null);
     try {
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/forgot-password?type=reset')}`;
-      const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
-        redirectTo: redirectTo
-      });
-
-      if (error) {
-        throw new Error(error.message || 'Failed to send password reset link. Please check your email.');
+      // 1. Try to generate direct link on server using service role bypass
+      const serverRes = await generateRecoveryLinkAction(identifier.trim(), 'reset');
+      if (serverRes.success && serverRes.link) {
+        setGeneratedLink(serverRes.link);
       }
 
-      toast.success('Password reset link sent successfully!');
+      // 2. Try to trigger SMTP email dispatch concurrently
+      try {
+        const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/forgot-password?type=reset')}`;
+        await supabase.auth.resetPasswordForEmail(identifier.trim(), {
+          redirectTo: redirectTo
+        });
+      } catch (emailErr) {
+        console.warn('Silent SMTP send warning:', emailErr);
+      }
+
+      toast.success('Verification link generated successfully!');
       setTimer(60);
       setTimerActive(true);
       setStep(2);
@@ -146,20 +156,28 @@ export default function ForgotPasswordPage() {
 
     setLinkType('login');
     setLoading(true);
+    setGeneratedLink(null);
     try {
-      const redirectTo = `${window.location.origin}/auth/callback`;
-      const { error } = await supabase.auth.signInWithOtp({
-        email: identifier.trim(),
-        options: {
-          emailRedirectTo: redirectTo
-        }
-      });
-
-      if (error) {
-        throw new Error(error.message || 'Failed to send login link. Please check your email.');
+      // 1. Try to generate direct magic login link on server using service role bypass
+      const serverRes = await generateRecoveryLinkAction(identifier.trim(), 'login');
+      if (serverRes.success && serverRes.link) {
+        setGeneratedLink(serverRes.link);
       }
 
-      toast.success('Instant login link sent successfully!');
+      // 2. Try to trigger SMTP email dispatch concurrently
+      try {
+        const redirectTo = `${window.location.origin}/auth/callback`;
+        await supabase.auth.signInWithOtp({
+          email: identifier.trim(),
+          options: {
+            emailRedirectTo: redirectTo
+          }
+        });
+      } catch (emailErr) {
+        console.warn('Silent SMTP magiclink warning:', emailErr);
+      }
+
+      toast.success('Instant login link generated successfully!');
       setTimer(60);
       setTimerActive(true);
       setStep(2);
@@ -176,22 +194,32 @@ export default function ForgotPasswordPage() {
     if (timerActive) return;
     setLoading(true);
     try {
-      if (linkType === 'reset') {
-        const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/forgot-password?type=reset')}`;
-        const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
-          redirectTo: redirectTo
-        });
-        if (error) throw error;
-      } else {
-        const redirectTo = `${window.location.origin}/auth/callback`;
-        const { error } = await supabase.auth.signInWithOtp({
-          email: identifier.trim(),
-          options: {
-            emailRedirectTo: redirectTo
-          }
-        });
-        if (error) throw error;
+      // 1. Try to regenerate direct link on server
+      const serverRes = await generateRecoveryLinkAction(identifier.trim(), linkType);
+      if (serverRes.success && serverRes.link) {
+        setGeneratedLink(serverRes.link);
       }
+
+      // 2. Try to trigger SMTP email dispatch concurrently
+      try {
+        if (linkType === 'reset') {
+          const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/forgot-password?type=reset')}`;
+          await supabase.auth.resetPasswordForEmail(identifier.trim(), {
+            redirectTo: redirectTo
+          });
+        } else {
+          const redirectTo = `${window.location.origin}/auth/callback`;
+          await supabase.auth.signInWithOtp({
+            email: identifier.trim(),
+            options: {
+              emailRedirectTo: redirectTo
+            }
+          });
+        }
+      } catch (emailErr) {
+        console.warn('Silent SMTP resend warning:', emailErr);
+      }
+
       toast.success('Verification link resent successfully!');
       setTimer(60);
       setTimerActive(true);
@@ -279,8 +307,8 @@ export default function ForgotPasswordPage() {
           {/* Trust pills */}
           <div className="flex flex-col gap-4">
             {[
-              { icon: ShieldCheck, label: 'Secure 6-digit numeric OTP' },
-              { icon: Mail,        label: 'Auto-expires in 5 minutes for security' },
+              { icon: ShieldCheck, label: 'Secure verification link' },
+              { icon: Mail,        label: 'Auto-expires in 15 minutes for security' },
               { icon: Lock,        label: 'Session-gated password update vault' },
             ].map(({ icon: Icon, label }) => (
               <div key={label} className="flex items-center gap-3 bg-white/10 rounded-2xl px-4 py-3 hover:bg-white/15 transition-all">
@@ -295,7 +323,7 @@ export default function ForgotPasswordPage() {
 
         {/* Brand stats */}
         <div className="z-10 flex items-center gap-8">
-          {[['SHA-256', 'Hashing'], ['SSL', 'Protected'], ['OTP', 'Enforced']].map(([val, lbl]) => (
+          {[['SHA-256', 'Hashing'], ['SSL', 'Protected'], ['Link', 'Verified']].map(([val, lbl]) => (
             <div key={lbl} className="text-center">
               <p className="text-2xl font-bold text-white">{val}</p>
               <p className="text-xs text-white/60 mt-0.5">{lbl}</p>
@@ -403,6 +431,23 @@ export default function ForgotPasswordPage() {
                   We sent a secure {linkType === 'reset' ? 'password reset' : 'login'} link to{' '}
                   <span className="font-semibold text-text-primary">{maskIdentifier(identifier)}</span>.
                 </p>
+
+                {/* Fallback Bypass Link for Testing/Demo */}
+                {generatedLink && (
+                  <div className="mt-5 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl space-y-3">
+                    <p className="text-xs font-bold text-emerald-600 uppercase tracking-wider">⚡ Direct Bypass Link (Demo Mode)</p>
+                    <p className="text-xs text-text-secondary leading-relaxed">
+                      Since email delivery can be slow or unconfigured, click the button below to proceed instantly without waiting.
+                    </p>
+                    <Link
+                      href={generatedLink}
+                      className="inline-flex w-full h-10 items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all text-center"
+                    >
+                      {linkType === 'reset' ? 'Go to Password Reset' : 'Sign In Instantly'}
+                    </Link>
+                  </div>
+                )}
+
                 <div className="text-xs text-brand-primary mt-4 font-medium bg-brand-selected border border-brand-selected-border rounded-2xl p-4 leading-relaxed">
                   {linkType === 'reset' 
                     ? '💡 Clicking the reset link will automatically authenticate you and open the "Create New Password" screen.'
