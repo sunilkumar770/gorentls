@@ -23,12 +23,42 @@ const STORE_TYPES = [
   { value: 'OTHER', label: 'Other Rental Store' },
 ];
 
+interface StoreKYCApplication {
+  id: string;
+  user_id: string;
+  store_name: string;
+  store_phone: string;
+  store_email: string;
+  store_type: string;
+  store_address_line1: string;
+  store_address_line2: string | null;
+  store_city: string;
+  store_state: string;
+  store_pincode: string;
+  products_description: string;
+  products_quantity_summary: string;
+  passkey: string;
+  aadhaar_front_url: string | null;
+  aadhaar_back_url: string | null;
+  store_bill_url: string | null;
+  store_photo_url: string | null;
+  status: 'SUBMITTED' | 'VIDEO_CALL_SCHEDULED' | 'APPROVED' | 'REJECTED';
+  video_call_scheduled_at: string | null;
+  video_call_link: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  rejection_reason: string | null;
+  admin_notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export default function OwnerKYCPage() {
   const { user } = useAuth();
   const router = useRouter();
   
   const [submitting, setSubmitting] = useState(false);
-  const [existingKyc, setExistingKyc] = useState<any>(null);
+  const [existingKyc, setExistingKyc] = useState<StoreKYCApplication | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Form State
@@ -196,9 +226,10 @@ export default function OwnerKYCPage() {
 
       setExistingKyc(data);
       toast.success('KYC application submitted successfully!', { id: toastId });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      toast.error(err.message || 'Submission failed. Please try again.', { id: toastId });
+      const errMsg = err instanceof Error ? err.message : 'Submission failed. Please try again.';
+      toast.error(errMsg, { id: toastId });
     } finally {
       setSubmitting(false);
     }
