@@ -130,8 +130,6 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
 
     if (filters.category) {
       query = query.eq('category', filters.category);
-    } else {
-      query = query.in('category', ['cars', 'bikes', 'cameras', 'events']);
     }
     if (filters.city) {
       query = query.ilike('city', `%${filters.city}%`);
