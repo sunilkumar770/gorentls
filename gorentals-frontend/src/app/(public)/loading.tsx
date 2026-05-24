@@ -1,4 +1,6 @@
 // src/app/(public)/loading.tsx
+'use client';
+
 import React from 'react';
 
 export default function PublicLoading() {
