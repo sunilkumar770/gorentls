@@ -43,7 +43,8 @@ export default function AuthCallbackPage() {
               .eq('id', session.user.id)
               .maybeSingle();
 
-            const redirectPath = userData?.user_type === 'OWNER' ? '/owner' : nextPath;
+            const isPasswordReset = nextPath.includes('forgot-password');
+            const redirectPath = (userData?.user_type === 'OWNER' && !isPasswordReset) ? '/owner' : nextPath;
             router.replace(redirectPath);
           } else {
             throw new Error('Authorization code not found in request parameters.');
@@ -136,7 +137,8 @@ export default function AuthCallbackPage() {
         setStatusMessage('Welcome! Redirecting...');
         toast.success('Signed in successfully!');
         
-        const redirectPath = userRecord.user_type === 'OWNER' ? '/owner' : nextPath;
+        const isPasswordReset = nextPath.includes('forgot-password');
+        const redirectPath = (userRecord.user_type === 'OWNER' && !isPasswordReset) ? '/owner' : nextPath;
         setTimeout(() => {
           router.replace(redirectPath);
         }, 300);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
@@ -29,15 +29,13 @@ export default function ForgotPasswordPage() {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [identifier, setIdentifier] = useState(''); // email
   const [loading, setLoading] = useState(false);
+  const [linkType, setLinkType] = useState<'reset' | 'login'>('reset');
   
-  // OTP input states
-  const [otp, setOtp] = useState<string[]>(Array(6).fill(''));
-  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
-  const [timer, setTimer] = useState(300); // 5 minutes in seconds
+  // Timer states for cooling down resend
+  const [timer, setTimer] = useState(60); 
   const [timerActive, setTimerActive] = useState(false);
   
   // Password step states
-  const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -45,6 +43,32 @@ export default function ForgotPasswordPage() {
   
   // Redirect countdown state
   const [redirectCountdown, setRedirectCountdown] = useState(5);
+
+  // Check for recovery redirect on mount
+  useEffect(() => {
+    const checkSession = async () => {
+      if (typeof window === 'undefined') return;
+      const searchParams = new URLSearchParams(window.location.search);
+      const typeParam = searchParams.get('type');
+      if (typeParam === 'reset') {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          setStep(3);
+          setIdentifier(session.user.email || '');
+          toast.success('Account verified. Please create your new password.');
+        } else {
+          const errorMsg = searchParams.get('error_description');
+          if (errorMsg) {
+            toast.error(`Verification failed: ${decodeURIComponent(errorMsg)}`);
+          } else {
+            toast.error('Verification session expired or invalid. Please request a new link.');
+          }
+          router.replace('/forgot-password');
+        }
+      }
+    };
+    checkSession();
+  }, [router]);
 
   // ── Timer Effect ───────────────────────────────────────────────────
   useEffect(() => {
@@ -81,65 +105,99 @@ export default function ForgotPasswordPage() {
 
   // ── Handlers ───────────────────────────────────────────────────────
   
-  // Step 1: Initiate Password Reset (Request OTP)
-  const handleRequestOtp = async (e: React.FormEvent) => {
+  // Step 1: Initiate Password Reset (Request Email Link)
+  const handleSendResetLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!identifier.trim()) {
       toast.error('Please enter your email address');
       return;
     }
 
+    setLinkType('reset');
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim());
+      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/forgot-password?type=reset')}`;
+      const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
+        redirectTo: redirectTo
+      });
 
       if (error) {
-        throw new Error(error.message || 'Failed to request code. Please check your input.');
+        throw new Error(error.message || 'Failed to send password reset link. Please check your email.');
       }
 
-      toast.success('Verification code sent successfully!');
-      setTimer(300);
+      toast.success('Password reset link sent successfully!');
+      setTimer(60);
       setTimerActive(true);
       setStep(2);
-      
-      // Auto focus first OTP input block after transition
-      setTimeout(() => {
-        otpRefs.current[0]?.focus();
-      }, 300);
-    } catch (error: any) {
-      toast.error(error.message || 'Something went wrong. Please try again.');
+    } catch (error: unknown) {
+      const err = error as Error;
+      toast.error(err.message || 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Step 2: Verify OTP
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const otpCode = otp.join('');
-    if (otpCode.length < 6) {
-      toast.error('Please enter the full 6-digit code');
+  // Step 1: Request Direct Login Link (Magic Link)
+  const handleSendMagicLink = async () => {
+    if (!identifier.trim()) {
+      toast.error('Please enter your email address first');
       return;
     }
 
+    setLinkType('login');
     setLoading(true);
     try {
-      const { data, error } = await supabase.auth.verifyOtp({
+      const redirectTo = `${window.location.origin}/auth/callback`;
+      const { error } = await supabase.auth.signInWithOtp({
         email: identifier.trim(),
-        token: otpCode,
-        type: 'recovery'
+        options: {
+          emailRedirectTo: redirectTo
+        }
       });
 
       if (error) {
-        throw new Error(error.message || 'Invalid or expired verification code');
+        throw new Error(error.message || 'Failed to send login link. Please check your email.');
       }
 
-      // Supabase automatically logs in the user after a successful recovery OTP verification
-      // We don't need a reset token, we can just proceed to update the password
-      toast.success('Code verified successfully!');
-      setStep(3);
-    } catch (error: any) {
-      toast.error(error.message || 'OTP verification failed');
+      toast.success('Instant login link sent successfully!');
+      setTimer(60);
+      setTimerActive(true);
+      setStep(2);
+    } catch (error: unknown) {
+      const err = error as Error;
+      toast.error(err.message || 'Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Step 2: Resend Link
+  const handleResendLink = async () => {
+    if (timerActive) return;
+    setLoading(true);
+    try {
+      if (linkType === 'reset') {
+        const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/forgot-password?type=reset')}`;
+        const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
+          redirectTo: redirectTo
+        });
+        if (error) throw error;
+      } else {
+        const redirectTo = `${window.location.origin}/auth/callback`;
+        const { error } = await supabase.auth.signInWithOtp({
+          email: identifier.trim(),
+          options: {
+            emailRedirectTo: redirectTo
+          }
+        });
+        if (error) throw error;
+      }
+      toast.success('Verification link resent successfully!');
+      setTimer(60);
+      setTimerActive(true);
+    } catch (error: unknown) {
+      const err = error as Error;
+      toast.error(err.message || 'Failed to resend link. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -165,65 +223,12 @@ export default function ForgotPasswordPage() {
 
       toast.success('Password updated successfully!');
       setStep(4);
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to update password');
+    } catch (error: unknown) {
+      const err = error as Error;
+      toast.error(err.message || 'Failed to update password');
     } finally {
       setLoading(false);
     }
-  };
-
-  // ── OTP input focus handlers ───────────────────────────────────────
-  const handleOtpChange = (index: number, value: string) => {
-    const cleanValue = value.replace(/[^0-9]/g, '');
-    if (!cleanValue) {
-      const newOtp = [...otp];
-      newOtp[index] = '';
-      setOtp(newOtp);
-      return;
-    }
-
-    // Take only the last character if multi characters typed
-    const digit = cleanValue[cleanValue.length - 1];
-    const newOtp = [...otp];
-    newOtp[index] = digit;
-    setOtp(newOtp);
-
-    // Auto-focus next input
-    if (index < 5 && digit) {
-      otpRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace') {
-      if (!otp[index] && index > 0) {
-        // Empty value backspace: focus previous input
-        const newOtp = [...otp];
-        newOtp[index - 1] = '';
-        setOtp(newOtp);
-        otpRefs.current[index - 1]?.focus();
-      } else {
-        const newOtp = [...otp];
-        newOtp[index] = '';
-        setOtp(newOtp);
-      }
-    }
-  };
-
-  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    e.preventDefault();
-    const pastedData = e.clipboardData.getData('text').trim().replace(/[^0-9]/g, '');
-    if (pastedData.length === 6) {
-      const newOtp = pastedData.split('');
-      setOtp(newOtp);
-      otpRefs.current[5]?.focus();
-    }
-  };
-
-  const formatTimer = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
   const maskIdentifier = (val: string) => {
@@ -323,11 +328,11 @@ export default function ForgotPasswordPage() {
               <div className="mb-8">
                 <h1 className="text-3xl font-bold text-text-primary mb-2 tracking-tight">Reset password</h1>
                 <p className="text-text-secondary leading-relaxed">
-                  Enter your email address. We will send you a secure 6-digit verification code to your email to verify your identity.
+                  Enter your email address. We will send you a secure password reset link or an instant login link to your email inbox.
                 </p>
               </div>
 
-              <form onSubmit={handleRequestOtp} className="space-y-5">
+              <form onSubmit={handleSendResetLink} className="space-y-5">
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-text-primary">Email address</label>
                   <div className="relative">
@@ -350,12 +355,34 @@ export default function ForgotPasswordPage() {
                   disabled={loading}
                   className="w-full h-12 bg-brand-primary hover:bg-brand-hover text-white rounded-2xl text-sm font-bold transition-all transform active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60 shadow-lg shadow-brand-500/10 hover:shadow-brand-500/20"
                 >
-                  {loading ? (
+                  {loading && linkType === 'reset' ? (
                     <div className="w-5 h-5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
                   ) : (
                     <>
-                      <span>Send Verification Code</span>
+                      <span>Send Password Reset Link</span>
                       <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+
+                <div className="relative flex py-2 items-center">
+                  <div className="flex-grow border-t border-border/60"></div>
+                  <span className="flex-shrink mx-4 text-xs font-semibold text-text-muted uppercase tracking-wider">or</span>
+                  <div className="flex-grow border-t border-border/60"></div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSendMagicLink}
+                  disabled={loading}
+                  className="w-full h-12 bg-surface-subtle hover:bg-surface-raised border border-border-subtle text-text-primary rounded-2xl text-sm font-bold transition-all transform active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  {loading && linkType === 'login' ? (
+                    <div className="w-5 h-5 rounded-full border-2 border-brand-primary/40 border-t-brand-primary animate-spin" />
+                  ) : (
+                    <>
+                      <span>Send Instant Login Link</span>
+                      <Sparkles className="w-4 h-4 text-brand-primary" />
                     </>
                   )}
                 </button>
@@ -363,81 +390,53 @@ export default function ForgotPasswordPage() {
             </div>
           )}
 
-          {/* STEP 2: Verify OTP Screen */}
+          {/* STEP 2: Check Email / Link Sent Screen */}
           {step === 2 && (
             <div className="animate-in fade-in slide-in-from-right duration-300">
-              <div className="w-16 h-16 bg-status-warn-bg border border-status-warning-border rounded-2xl flex items-center justify-center mb-8">
-                <ShieldCheck className="w-8 h-8 text-status-warn-text" strokeWidth={1.5} />
+              <div className="w-16 h-16 bg-brand-selected border border-brand-selected-border rounded-2xl flex items-center justify-center mb-8">
+                <Mail className="w-8 h-8 text-brand-primary" strokeWidth={1.5} />
               </div>
 
               <div className="mb-8">
-                <h1 className="text-3xl font-bold text-text-primary mb-2 tracking-tight">Enter OTP Code</h1>
+                <h1 className="text-3xl font-bold text-text-primary mb-2 tracking-tight">Check your email</h1>
                 <p className="text-text-secondary leading-relaxed">
-                  We sent a 6-digit verification code to <span className="font-semibold text-text-primary">{maskIdentifier(identifier)}</span>.
+                  We sent a secure {linkType === 'reset' ? 'password reset' : 'login'} link to{' '}
+                  <span className="font-semibold text-text-primary">{maskIdentifier(identifier)}</span>.
                 </p>
-                <p className="text-xs text-brand-primary mt-2 font-medium bg-brand-selected border border-brand-selected-border rounded-lg p-2.5 inline-block">
-                  💡 The verification code is sent directly to your Gmail inbox via Supabase.
-                </p>
+                <div className="text-xs text-brand-primary mt-4 font-medium bg-brand-selected border border-brand-selected-border rounded-2xl p-4 leading-relaxed">
+                  {linkType === 'reset' 
+                    ? '💡 Clicking the reset link will automatically authenticate you and open the "Create New Password" screen.'
+                    : '💡 Clicking the login link will sign you in instantly and direct you to your dashboard.'}
+                </div>
               </div>
 
-              <form onSubmit={handleVerifyOtp} className="space-y-6">
-                <div className="space-y-3">
-                  <label className="text-sm font-semibold text-text-primary block text-center">6-Digit Verification Code</label>
-                  
-                  {/* OTP block input field */}
-                  <div className="flex justify-between gap-2 max-w-sm mx-auto">
-                    {otp.map((digit, idx) => (
-                      <input
-                        key={idx}
-                        ref={el => { otpRefs.current[idx] = el; }}
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={1}
-                        value={digit}
-                        onChange={e => handleOtpChange(idx, e.target.value)}
-                        onKeyDown={e => handleOtpKeyDown(idx, e)}
-                        onPaste={handleOtpPaste}
-                        className="w-12 h-14 bg-surface-subtle border border-border-subtle rounded-xl text-center text-xl font-bold text-text-primary focus:outline-none focus:bg-surface-base focus:ring-2 focus:ring-brand-500/40 transition-all border-none focus:shadow-md"
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Resend and timer options */}
-                <div className="flex items-center justify-between px-1 text-sm font-semibold">
-                  {timerActive ? (
-                    <span className="text-brand-primary bg-brand-selected border border-brand-selected-border px-3 py-1 rounded-full text-xs font-bold animate-pulse">
-                      Code expires in {formatTimer(timer)}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleRequestOtp}
-                      className="text-brand-primary hover:text-brand-hover flex items-center gap-1.5 transition-colors"
-                    >
-                      <RefreshCw className="w-4 h-4" />
-                      Resend Code
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => { setStep(1); setOtp(Array(6).fill('')); }}
-                    className="text-text-secondary hover:text-text-primary transition-colors"
-                  >
-                    Change email address
-                  </button>
-                </div>
-
+              <div className="space-y-4">
                 <button
-                  type="submit"
-                  disabled={loading || otp.join('').length < 6}
+                  type="button"
+                  onClick={handleResendLink}
+                  disabled={loading || timerActive}
                   className="w-full h-12 bg-brand-primary hover:bg-brand-hover text-white rounded-2xl text-sm font-bold transition-all transform active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60 shadow-lg"
                 >
                   {loading ? (
                     <div className="w-5 h-5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
-                  ) : 'Verify Verification Code'}
+                  ) : timerActive ? (
+                    <span>Resend available in {timer}s</span>
+                  ) : (
+                    <>
+                      <RefreshCw className="w-4 h-4" />
+                      <span>Resend Link</span>
+                    </>
+                  )}
                 </button>
-              </form>
+
+                <button
+                  type="button"
+                  onClick={() => { setStep(1); setTimerActive(false); }}
+                  className="w-full h-12 bg-surface-subtle hover:bg-surface-raised border border-border-subtle text-text-primary rounded-2xl text-sm font-bold transition-all text-center flex items-center justify-center"
+                >
+                  Change email address
+                </button>
+              </div>
             </div>
           )}
 
