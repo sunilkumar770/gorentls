@@ -1,8 +1,9 @@
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { Profile, UserRole } from '@/types';
 import { createClient } from '@supabase/supabase-js';
 
-export async function getCurrentUser(): Promise<Profile | null> {
+export const getCurrentUser = cache(async (): Promise<Profile | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get('gorentals_token')?.value;
 
@@ -75,4 +76,5 @@ export async function getCurrentUser(): Promise<Profile | null> {
     console.error('[getCurrentUser] Error:', error);
     return null;
   }
-}
+});
+

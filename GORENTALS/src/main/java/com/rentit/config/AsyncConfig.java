@@ -26,10 +26,10 @@ public class AsyncConfig {
     @Bean(name = "taskExecutor")
     public Executor taskExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(2);
-        executor.setMaxPoolSize(4);
-        executor.setQueueCapacity(100);
-        executor.setThreadNamePrefix("audit-");
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(25);
+        executor.setQueueCapacity(500);
+        executor.setThreadNamePrefix("async-task-");
         executor.initialize();
         // Wraps the executor so SecurityContextHolder is propagated to async threads
         return new DelegatingSecurityContextAsyncTaskExecutor(executor);

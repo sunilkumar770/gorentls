@@ -7,7 +7,7 @@ gorentals-frontend/out/
 gorentals-frontend/dist/
 gorentals-frontend/node_modules/
 
-# Environment files — NEVER commit these
+# Environment files ï¿½ NEVER commit these
 gorentals-frontend/.env
 gorentals-frontend/.env.local
 gorentals-frontend/.env.production
@@ -37,3 +37,7 @@ workflow_state.db
 **/startup.log
 GORENTALS/backend.log
 GORENTALS/startup.log
+.vercel
+scratch/
+.agents/
+.tmp/

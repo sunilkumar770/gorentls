@@ -6,29 +6,27 @@ import Image from 'next/image';
 import type { Listing } from '@/types';
 import { formatCurrency } from '@/lib/utils';
 import { useState } from 'react';
-import { MapPin, Camera, Gamepad2, Wrench, Tent, Music, Package, ArrowRight, Star, Bike, Laptop } from 'lucide-react';
+import { MapPin, Camera, Gamepad2, Wrench, Tent, Music, Package, ArrowRight, Star, Bike, Laptop, Car } from 'lucide-react';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 
-// ── Category icon map — teal palette only ─────────────────────
+// ── Category icon map ─────────────────────
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
-  CAMERAS:     Camera,
-  GAMING:      Gamepad2,
-  TOOLS:       Wrench,
-  CAMPING:     Tent,
-  AUDIO:       Music,
-  ELECTRONICS: Laptop,
-  SPORTS:      Bike,
-  LAPTOPS:     Laptop,
+  cars:        Car,
+  bikes:       Bike,
+  cameras:     Camera,
+  events:      Tent,
 };
 
 function getCategoryIcon(category?: string): React.ElementType {
   if (!category) return Package;
-  return CATEGORY_ICONS[category.toUpperCase()] ?? Package;
+  return CATEGORY_ICONS[category.toLowerCase()] ?? Package;
 }
 
 function getCategoryLabel(category?: string): string {
   if (!category) return '';
-  return category.charAt(0).toUpperCase() + category.slice(1).toLowerCase();
+  const norm = category.toLowerCase();
+  if (norm === 'events') return 'Parties & Events';
+  return norm.charAt(0).toUpperCase() + norm.slice(1);
 }
 
 export function ListingCard({ listing }: { listing: Listing }) {

@@ -25,7 +25,7 @@ function PaymentSuccessContent() {
     }
 
     let retryCount = 0;
-    const maxRetries = 4; // Total ~10 seconds of polling
+    const maxRetries = 8; // Total ~20 seconds of polling to safely handle backend cold starts or webhook delivery delays
     
     const fetchBooking = async () => {
       try {

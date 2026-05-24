@@ -34,7 +34,7 @@ export function useNotifications(userId: string | undefined) {
     }
   }, [userId]);
 
-  // Initial fetch and polling
+  // Initial fetch
   useEffect(() => {
     if (!userId) {
       setNotifications([]);
@@ -44,14 +44,7 @@ export function useNotifications(userId: string | undefined) {
     }
 
     fetchNotifications();
-
-    // Set up polling for unread count every 30 seconds as requested
-    pollingIntervalRef.current = setInterval(fetchUnreadCount, 30000);
-
-    return () => {
-      if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
-    };
-  }, [userId, fetchNotifications, fetchUnreadCount]);
+  }, [userId, fetchNotifications]);
 
   // Real-time channel fallback (Supabase Realtime is still great for instant updates)
   useEffect(() => {
