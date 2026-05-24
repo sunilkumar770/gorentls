@@ -7,7 +7,7 @@ const api = axios.create({
                      ? (typeof window !== 'undefined' ? '/api' : 'https://gorentals-backend.onrender.com/api') 
                      : 'http://localhost:8080/api'),
   withCredentials: true,
-  timeout:         15_000,
+  timeout:         60_000,
   headers: {
     'Content-Type': 'application/json',
   },
