@@ -63,18 +63,30 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     // 1. Initial fetch
     refreshUnread();
 
-    // 2. Setup real-time listener for messages in any of our conversations
+    // 2. Setup real-time listener for conversations where the user is a participant
     const channel = supabase
       .channel(`inbox:${user.id}`)
       .on(
         'postgres_changes',
         {
-          event: 'INSERT',
+          event: '*',
           schema: 'public',
-          table: 'messages',
+          table: 'conversations',
+          filter: `owner_id=eq.${user.id}`,
         },
         () => {
-          // Trigger debounced refresh whenever a new message is inserted
+          scheduleRefresh();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'conversations',
+          filter: `renter_id=eq.${user.id}`,
+        },
+        () => {
           scheduleRefresh();
         }
       )

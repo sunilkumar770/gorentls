@@ -14,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.cache.annotation.Cacheable;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -61,6 +62,7 @@ public class AdminService {
 
         // ── Dashboard ─────────────────────────────────────────────────────────────
         @Transactional(readOnly = true)
+        @Cacheable(value = "adminDashboardStats", key = "'global'")
         public AdminDashboardStats getDashboardStats() {
                 long totalUsers = userRepository.count();
                 long totalOwners = userRepository.countOwners();

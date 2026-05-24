@@ -1,14 +1,12 @@
 export const CATEGORIES = [
-  { value: 'cameras',  label: 'Cameras',   icon: '📷' },
-  { value: 'drones',   label: 'Drones',    icon: '🛸' },
-  { value: 'laptops',  label: 'Laptops',   icon: '💻' },
-  { value: 'audio',    label: 'Audio',     icon: '🎧' },
-  { value: 'tools',    label: 'Tools',     icon: '🔧' },
-  { value: 'camping',  label: 'Camping',   icon: '🏕️' },
-  { value: 'gaming',   label: 'Gaming',    icon: '🎮' },
-  { value: 'vehicles', label: 'Vehicles',  icon: '🚗' },
-  { value: 'electronics', label: 'Gadgets', icon: '📱' },
+  { value: 'cars',    label: 'Cars',             icon: '🚗' },
+  { value: 'bikes',   label: 'Bikes',            icon: '🚲' },
+  { value: 'cameras', label: 'Cameras',          icon: '📷' },
+  { value: 'events',  label: 'Parties & Events', icon: '🎉' },
 ] as const;
+
+export type CategoryValue = (typeof CATEGORIES)[number]['value'];
+
 
 export const CITIES = [
   'Hyderabad', 'Bengaluru', 'Mumbai', 'Delhi',

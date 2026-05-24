@@ -130,8 +130,8 @@ logging:
     org.springframework.web: WARN
     org.springframework.messaging: WARN
     org.springframework.security: WARN
-    org.hibernate.SQL: DEBUG
-    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+    org.hibernate.SQL: WARN
+    org.hibernate.type.descriptor.sql.BasicBinder: WARN
 
 server:
   port: ${PORT:8080}

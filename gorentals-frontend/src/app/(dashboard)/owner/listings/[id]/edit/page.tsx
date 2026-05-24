@@ -11,11 +11,8 @@ import { ChevronLeft, Loader2, Save, Eye, EyeOff, ImagePlus, Trash2, CheckCircle
 import { toast } from 'react-hot-toast';
 import { getListing, updateListing } from '@/services/listings';
 import type { Listing } from '@/types';
+import { CATEGORIES } from '@/constants';
 
-const CATEGORIES = [
-  'CAMERAS', 'GAMING', 'TOOLS', 'CAMPING', 'AUDIO',
-  'ELECTRONICS', 'SPORTS', 'LAPTOPS', 'OTHER',
-];
 const CONDITIONS = ['New', 'Like New', 'Good', 'Fair'];
 
 export default function EditListingPage() {
@@ -56,13 +53,13 @@ export default function EditListingPage() {
         setForm({
           title:           data.title           ?? '',
           description:     data.description     ?? '',
-          category:        data.category        ?? '',
+          category:        (data.category        ?? '').toLowerCase(),
           subcategory:     data.subcategory      ?? '',
           pricePerDay:     data.price_per_day    ?? 0,
           securityDeposit: data.security_deposit ?? 0,
           city:            data.city             ?? '',
           state:           data.state            ?? '',
-          condition:       (data as any).condition ?? 'Good',
+          condition:       (data as Listing & { condition?: string }).condition ?? 'Good',
           isAvailable:     data.is_available     ?? true,
         });
       } catch {
@@ -113,6 +110,7 @@ export default function EditListingPage() {
       setSaveSuccess(true);
       toast.success('Listing updated successfully!');
       setTimeout(() => setSaveSuccess(false), 3000);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       const msg = err?.response?.data?.message || 'Failed to save changes';
       toast.error(msg);
@@ -199,8 +197,13 @@ export default function EditListingPage() {
               >
                 <option value="">Select category</option>
                 {CATEGORIES.map(c => (
-                  <option key={c} value={c}>{c.charAt(0) + c.slice(1).toLowerCase()}</option>
+                  <option key={c.value} value={c.value}>{c.label}</option>
                 ))}
+                {form.category && !CATEGORIES.some(c => c.value === form.category) && (
+                  <option key={form.category} value={form.category} disabled>
+                    {form.category.charAt(0).toUpperCase() + form.category.slice(1)} (Legacy - Please change)
+                  </option>
+                )}
               </select>
             </div>
 

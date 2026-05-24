@@ -1,12 +1,12 @@
 // src/app/(public)/search/page.tsx
 'use client';
 
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Search as SearchIcon, SlidersHorizontal, X, Camera, Gamepad2,
   Wrench, Tent, Music, Package, Laptop, Car, Plane, Smartphone, Star,
-  MapPin, ChevronDown, Heart, Shield, CheckCircle, Map, ArrowLeft,
+  MapPin, ChevronDown, Heart, Shield, CheckCircle, Map, ArrowLeft, Bike,
 } from 'lucide-react';
 import { CATEGORIES } from '@/constants';
 import Image from 'next/image';
@@ -16,6 +16,8 @@ import { getListings } from '@/services/listings';
 import { Listing } from '@/types';
 import Link from 'next/link';
 import { MobileSheet } from '@/components/layout/MobileSheet';
+import { supabase } from '@/lib/supabase';
+import { SheetClose } from '@/components/ui/sheet';
 
 const SORT_OPTIONS = [
   { value: 'newest',     label: 'Newest' },
@@ -25,25 +27,29 @@ const SORT_OPTIONS = [
 ];
 const CONDITIONS = ['New', 'Like New', 'Good', 'Fair'] as const;
 const ICON_MAP: Record<string, React.ElementType> = {
-  cameras: Camera, gaming: Gamepad2, tools: Wrench, camping: Tent,
-  audio: Music, laptops: Laptop, vehicles: Car, drones: Plane, electronics: Smartphone,
+  cars: Car,
+  bikes: Bike,
+  cameras: Camera,
+  events: Tent,
 };
 
 const CATEGORY_EMOJIS: Record<string, string> = {
-  cameras: '📷', gaming: '🎮', tools: '🔧', camping: '⛺',
-  audio: '🎸', laptops: '💻', vehicles: '🚗', drones: '🚁', electronics: '📱',
+  cars: '🚗',
+  bikes: '🚲',
+  cameras: '📷',
+  events: '🎉',
 };
 
 // ── Search Listing Card (Stitch Design) ────────────────────────────
-function SearchListingCard({ listing }: { listing: Listing }) {
+function SearchListingCard({ listing, isAvailable = true }: { listing: Listing; isAvailable?: boolean }) {
   const image = listing.listing_images?.[0]?.image_url || '/placeholder-listing.jpg';
   const ownerName = listing.stores?.store_name || listing.owner?.fullName || 'Owner';
   const city = listing.stores?.store_city || 'India';
   const [saved, setSaved] = useState(false);
 
   return (
-    <Link href={`/listings/${listing.id}`} className="block group">
-      <article className="flex flex-col gap-2 cursor-pointer">
+    <Link href={`/listings/${listing.id}`} className={cn("block group transition-all", !isAvailable && "opacity-65 grayscale-[15%]")}>
+      <article className="flex flex-col gap-2 cursor-pointer relative">
         {/* Image */}
         <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-[#e5eeff] border border-[#E2E8F0]">
           <Image
@@ -57,15 +63,23 @@ function SearchListingCard({ listing }: { listing: Listing }) {
           <button
             aria-label="Save"
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); setSaved(!saved); }}
-            className="absolute top-3 right-3 p-2 rounded-full bg-white/80 backdrop-blur text-[#464555] hover:text-red-500 transition-colors shadow-sm"
+            className="absolute top-3 right-3 p-2 rounded-full bg-white/80 backdrop-blur text-[#464555] hover:text-red-500 transition-colors shadow-sm z-10"
           >
             <Heart className={cn('w-4 h-4', saved && 'fill-red-500 text-red-500')} />
           </button>
-          {/* Trust Badge */}
-          <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur rounded-full px-2 py-1 flex items-center gap-1 shadow-sm border border-[#E2E8F0]/50">
-            <CheckCircle className="w-3.5 h-3.5 text-[#F59E0B]" fill="currentColor" />
-            <span className="text-xs font-semibold text-[#0b1c30]">Verified</span>
-          </div>
+          
+          {/* Availability Status Badge */}
+          {!isAvailable ? (
+            <div className="absolute top-3 left-3 bg-orange-500 text-white rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shadow-md z-10">
+              Booked / Unavailable
+            </div>
+          ) : (
+            /* Trust Badge */
+            <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur rounded-full px-2 py-1 flex items-center gap-1 shadow-sm border border-[#E2E8F0]/50">
+              <CheckCircle className="w-3.5 h-3.5 text-[#F59E0B]" fill="currentColor" />
+              <span className="text-xs font-semibold text-[#0b1c30]">Verified</span>
+            </div>
+          )}
         </div>
 
         {/* Content */}
@@ -108,7 +122,13 @@ function SearchPageContent() {
   const [sort,      setSort]      = useState<'newest' | 'price_asc' | 'price_desc' | 'rating'>('newest');
   const [priceMax,  setPriceMax]  = useState(10000);
   const [condition, setCondition] = useState('');
-  const [filtersApplied, setFiltersApplied] = useState({ priceMax: 10000, condition: '' });
+
+  // Real-time date states
+  const [startDate, setStartDate] = useState('');
+  const [endDate,   setEndDate]   = useState('');
+
+  // Fetch blocked dates for listings to compute availability
+  const [blockedDates, setBlockedDates] = useState<{ listing_id: string; start_date: string; end_date: string; reason: string }[]>([]);
 
   useEffect(() => {
     setQuery(searchParams.get('q') ?? '');
@@ -125,7 +145,7 @@ function SearchPageContent() {
       try {
         const data = await getListings({
           category,
-          max_price: filtersApplied.priceMax,
+          max_price: priceMax,
           sort,
         });
 
@@ -135,6 +155,9 @@ function SearchPageContent() {
             l.title.toLowerCase().includes(submitted.toLowerCase()) ||
             l.description?.toLowerCase().includes(submitted.toLowerCase())
           );
+        }
+        if (condition) {
+          filtered = filtered.filter(l => l.condition === condition);
         }
         setListings(filtered);
       } catch (err) {
@@ -146,7 +169,30 @@ function SearchPageContent() {
     };
 
     fetchListings();
-  }, [category, submitted, filtersApplied, sort]);
+  }, [category, submitted, priceMax, condition, sort]);
+
+  // Fetch blocked ranges for current listings in real-time
+  useEffect(() => {
+    if (listings.length === 0) {
+      setBlockedDates([]);
+      return;
+    }
+
+    const fetchBlockedDates = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('blocked_dates')
+          .select('listing_id, start_date, end_date, reason')
+          .in('listing_id', listings.map(l => l.id));
+        if (error) throw error;
+        setBlockedDates(data || []);
+      } catch (err) {
+        console.error('Failed to fetch blocked dates for listings:', err);
+      }
+    };
+
+    fetchBlockedDates();
+  }, [listings]);
 
   useEffect(() => {
     const parts: string[] = [];
@@ -157,9 +203,46 @@ function SearchPageContent() {
 
   const handleSearch = (e: React.FormEvent) => { e.preventDefault(); setSubmitted(query); };
   const clearSearch = () => { setQuery(''); setSubmitted(''); };
-  const applyFilters = () => { setFiltersApplied({ priceMax, condition }); };
-  const clearFilters = () => { setPriceMax(10000); setCondition(''); setFiltersApplied({ priceMax: 10000, condition: '' }); };
-  const activeFilterCount = [priceMax < 10000, condition !== ''].filter(Boolean).length;
+  
+  const clearFilters = () => {
+    setPriceMax(10000);
+    setCondition('');
+    setStartDate('');
+    setEndDate('');
+  };
+
+  const activeFilterCount = [
+    priceMax < 10000,
+    condition !== '',
+    !!(startDate && endDate)
+  ].filter(Boolean).length;
+
+  const getLocalDateString = () => {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const isListingAvailable = (listingId: string, startStr: string, endStr: string) => {
+    if (!startStr || !endStr) return true;
+    return !blockedDates.some(block => {
+      if (block.listing_id !== listingId) return false;
+      return block.start_date <= endStr && block.end_date >= startStr;
+    });
+  };
+
+  const sortedListings = useMemo(() => {
+    if (!startDate || !endDate) return listings;
+    return [...listings].sort((a, b) => {
+      const aAvail = a.is_available && isListingAvailable(a.id, startDate, endDate);
+      const bAvail = b.is_available && isListingAvailable(b.id, startDate, endDate);
+      if (aAvail && !bAvail) return -1;
+      if (!aAvail && bAvail) return 1;
+      return 0;
+    });
+  }, [listings, blockedDates, startDate, endDate]);
 
   return (
     <div className="min-h-screen bg-[#f8f9ff] pb-24">
@@ -217,6 +300,33 @@ function SearchPageContent() {
             title="Filters"
           >
             <div className="space-y-6 mb-8 mt-2">
+              {/* Date range filter */}
+              <div className="space-y-3">
+                <p className="text-sm font-semibold text-[#0b1c30]">Filter by Dates</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-[10px] font-bold text-[#777587] uppercase tracking-wider">Start Date</label>
+                    <input
+                      type="date"
+                      value={startDate}
+                      min={getLocalDateString()}
+                      onChange={e => setStartDate(e.target.value)}
+                      className="w-full bg-white border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs text-[#0b1c30] focus:outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/10"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-[10px] font-bold text-[#777587] uppercase tracking-wider">End Date</label>
+                    <input
+                      type="date"
+                      value={endDate}
+                      min={startDate || getLocalDateString()}
+                      onChange={e => setEndDate(e.target.value)}
+                      className="w-full bg-white border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs text-[#0b1c30] focus:outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/10"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="space-y-3">
                 <p className="text-sm font-semibold text-[#0b1c30]">Max price / day</p>
                 <input
@@ -229,6 +339,7 @@ function SearchPageContent() {
                   <span className="text-xs font-semibold text-[#464555]">₹{priceMax.toLocaleString()}</span>
                 </div>
               </div>
+
               <div className="space-y-3">
                 <p className="text-sm font-semibold text-[#0b1c30]">Condition</p>
                 <div className="grid grid-cols-2 gap-2">
@@ -256,12 +367,13 @@ function SearchPageContent() {
               >
                 Clear all
               </button>
-              <button
-                onClick={applyFilters}
-                className="flex-1 py-3 rounded-full bg-[#3525cd] text-white text-sm font-semibold hover:bg-[#4f46e5] transition-colors"
-              >
-                Apply Filters
-              </button>
+              <SheetClose asChild>
+                <button
+                  className="flex-1 py-3 rounded-full bg-[#3525cd] text-white text-sm font-semibold hover:bg-[#4f46e5] transition-colors"
+                >
+                  Close & View
+                </button>
+              </SheetClose>
             </div>
           </MobileSheet>
         </div>
@@ -351,7 +463,16 @@ function SearchPageContent() {
           />
         ) : listings.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {listings.map(item => <SearchListingCard key={item.id} listing={item} />)}
+            {sortedListings.map(item => {
+              const isAvailable = item.is_available && isListingAvailable(item.id, startDate, endDate);
+              return (
+                <SearchListingCard
+                  key={item.id}
+                  listing={item}
+                  isAvailable={isAvailable}
+                />
+              );
+            })}
           </div>
         ) : (
           <EmptyState

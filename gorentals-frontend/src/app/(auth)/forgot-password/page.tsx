@@ -27,7 +27,7 @@ export default function ForgotPasswordPage() {
   
   // ── States ──────────────────────────────────────────────────────────
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [identifier, setIdentifier] = useState(''); // email or phone number
+  const [identifier, setIdentifier] = useState(''); // email
   const [loading, setLoading] = useState(false);
   
   // OTP input states
@@ -85,7 +85,7 @@ export default function ForgotPasswordPage() {
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!identifier.trim()) {
-      toast.error('Please enter your email or phone number');
+      toast.error('Please enter your email address');
       return;
     }
 
@@ -323,23 +323,23 @@ export default function ForgotPasswordPage() {
               <div className="mb-8">
                 <h1 className="text-3xl font-bold text-text-primary mb-2 tracking-tight">Reset password</h1>
                 <p className="text-text-secondary leading-relaxed">
-                  Enter your email address or phone number. We will send you a secure 6-digit OTP code to verify your identity.
+                  Enter your email address. We will send you a secure 6-digit verification code to your email to verify your identity.
                 </p>
               </div>
 
               <form onSubmit={handleRequestOtp} className="space-y-5">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-text-primary">Email address or Phone number</label>
+                  <label className="text-sm font-semibold text-text-primary">Email address</label>
                   <div className="relative">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center text-text-muted">
                       <Mail className="w-5 h-5 text-brand-primary/60" />
                     </div>
                     <input
-                      type="text"
+                      type="email"
                       required
                       value={identifier}
                       onChange={e => setIdentifier(e.target.value)}
-                      placeholder="email@example.com or 9876543210"
+                      placeholder="email@example.com"
                       className="w-full h-12 pl-12 pr-4 bg-surface-subtle border border-border-subtle rounded-2xl text-text-primary placeholder:text-text-muted text-sm font-medium focus:outline-none focus:bg-surface-base focus:ring-2 focus:ring-brand-500/30 transition-all"
                     />
                   </div>
@@ -373,10 +373,10 @@ export default function ForgotPasswordPage() {
               <div className="mb-8">
                 <h1 className="text-3xl font-bold text-text-primary mb-2 tracking-tight">Enter OTP Code</h1>
                 <p className="text-text-secondary leading-relaxed">
-                  We sent a 6-digit code to <span className="font-semibold text-text-primary">{maskIdentifier(identifier)}</span>.
+                  We sent a 6-digit verification code to <span className="font-semibold text-text-primary">{maskIdentifier(identifier)}</span>.
                 </p>
-                <p className="text-xs text-status-warn-text mt-2 font-medium bg-status-warn-bg border border-status-warning-border/50 rounded-lg p-2.5 inline-block">
-                  💡 Running locally? The SMS OTP code is logged clearly in your Spring Boot server logs!
+                <p className="text-xs text-brand-primary mt-2 font-medium bg-brand-selected border border-brand-selected-border rounded-lg p-2.5 inline-block">
+                  💡 The verification code is sent directly to your Gmail inbox via Supabase.
                 </p>
               </div>
 
@@ -424,7 +424,7 @@ export default function ForgotPasswordPage() {
                     onClick={() => { setStep(1); setOtp(Array(6).fill('')); }}
                     className="text-text-secondary hover:text-text-primary transition-colors"
                   >
-                    Change contact details
+                    Change email address
                   </button>
                 </div>
 

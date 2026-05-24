@@ -5,8 +5,10 @@ import { getCurrentUser } from '@/lib/auth';
 import { cookies } from 'next/headers';
 
 function getApiUrl(): string {
-  const url = process.env.API_URL; // Server-only, no NEXT_PUBLIC_ prefix
-  if (!url) throw new Error('FATAL: API_URL not set on server');
+  const url = process.env.API_URL || 
+              (process.env.NODE_ENV === 'production' 
+                ? 'https://gorentals-backend.onrender.com/api' 
+                : 'http://localhost:8080/api');
   if (process.env.NODE_ENV === 'production' && url.includes('localhost')) {
     throw new Error('FATAL: Production cannot route to localhost');
   }

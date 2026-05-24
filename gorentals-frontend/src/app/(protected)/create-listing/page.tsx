@@ -32,6 +32,7 @@ function ImagePreview({ file, index, onRemove }: { file: File; index: number; on
   const [url, setUrl] = useState("");
   useEffect(() => {
     const objectUrl = URL.createObjectURL(file);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setUrl(objectUrl);
     return () => URL.revokeObjectURL(objectUrl); // cleanup on unmount
   }, [file]);
@@ -136,15 +137,10 @@ export default function CreateListingWizard() {
   };
 
   const CATEGORY_PLACEHOLDERS: Record<string, string> = {
+    cars: "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=900&q=80",
+    bikes: "https://images.unsplash.com/photo-1485965120184-e220f721d03e?w=900&q=80",
     cameras: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=900&q=80",
-    drones: "https://images.unsplash.com/photo-1508614589041-895b88991e3e?w=900&q=80",
-    laptops: "https://images.unsplash.com/photo-1496181130204-7552cc14ac1a?w=900&q=80",
-    audio: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=900&q=80",
-    tools: "https://images.unsplash.com/photo-1581244277943-fe4a9c777189?w=900&q=80",
-    camping: "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=900&q=80",
-    gaming: "https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=900&q=80",
-    vehicles: "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=900&q=80",
-    electronics: "https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=900&q=80",
+    events: "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=900&q=80",
   };
 
   const handleSubmit = async () => {

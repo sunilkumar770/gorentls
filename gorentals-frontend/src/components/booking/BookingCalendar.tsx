@@ -25,6 +25,14 @@ interface BookingCalendarProps {
  */
 
 /**
+ * Safely parses a YYYY-MM-DD string into a local Date object at midnight
+ */
+const parseLocalDate = (dateStr: string) => {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  return new Date(year, month - 1, day);
+};
+
+/**
  * Custom Day component — handles specialised per-day styling and tooltips.
  */
 function CustomDayButton(props: DayButtonProps & { blockedRanges: BlockedRange[]; disabled?: boolean }) {
@@ -36,8 +44,8 @@ function CustomDayButton(props: DayButtonProps & { blockedRanges: BlockedRange[]
   const blockReason = useMemo(() => {
     const d = startOfDay(date);
     const range = blockedRanges.find(r => {
-      const start = startOfDay(new Date(r.startDate));
-      const end = startOfDay(new Date(r.endDate));
+      const start = startOfDay(parseLocalDate(r.startDate));
+      const end = startOfDay(parseLocalDate(r.endDate));
       return isWithinInterval(d, { start, end });
     });
     return range?.reason;
@@ -47,15 +55,15 @@ function CustomDayButton(props: DayButtonProps & { blockedRanges: BlockedRange[]
   const isBlocked = !!blockReason || isPast;
 
   const getDayStyles = () => {
-    if (isPast) return 'text-gray-300 cursor-not-allowed bg-gray-50 opacity-50';
-    if (blockReason === 'BOOKING') return 'bg-orange-500 text-white cursor-not-allowed border-orange-600 shadow-inner opacity-90';
-    if (blockReason === 'MANUAL') return 'bg-rose-600 text-white cursor-not-allowed border-rose-700 shadow-inner opacity-90';
+    if (isPast) return 'text-gray-300 cursor-not-allowed bg-gray-50 opacity-50 disabled:text-gray-300 disabled:bg-gray-50 disabled:opacity-50';
+    if (blockReason === 'BOOKING') return 'bg-orange-500 text-white cursor-not-allowed border-orange-600 shadow-inner opacity-90 disabled:bg-orange-500 disabled:text-white disabled:opacity-90';
+    if (blockReason === 'MANUAL') return 'bg-rose-600 text-white cursor-not-allowed border-rose-700 shadow-inner opacity-90 disabled:bg-rose-600 disabled:text-white disabled:opacity-90';
 
     if (modifiers.selected) {
       if (modifiers.range_start || modifiers.range_end) {
-        return 'bg-red-600 text-white font-bold ring-2 ring-red-600/20 z-10';
+        return 'bg-emerald-600 text-white font-bold ring-2 ring-emerald-600/20 z-10';
       }
-      return 'bg-red-600/10 text-red-600 font-semibold';
+      return 'bg-emerald-600/10 text-emerald-600 font-semibold';
     }
 
     return 'hover:bg-gray-100 text-gray-700';
@@ -123,8 +131,8 @@ export default function BookingCalendar({
     if (!range?.from || !range?.to) return false;
     
     return blockedRanges.some(blocked => {
-      const blockedStart = startOfDay(new Date(blocked.startDate));
-      const blockedEnd = startOfDay(new Date(blocked.endDate));
+      const blockedStart = startOfDay(parseLocalDate(blocked.startDate));
+      const blockedEnd = startOfDay(parseLocalDate(blocked.endDate));
       
       // Check if any date in the selected range (from -> to) overlaps with this blocked range
       return (
@@ -165,7 +173,7 @@ export default function BookingCalendar({
             <span>Owner Blocked</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 rounded-full bg-red-600" />
+            <div className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
             <span>Selection</span>
           </div>
         </div>
@@ -177,7 +185,7 @@ export default function BookingCalendar({
             onSelect={handleSelect}
             disabled={[
               { before: startOfDay(new Date()) },
-              ...blockedRanges.map(r => ({ from: new Date(r.startDate), to: new Date(r.endDate) }))
+              ...blockedRanges.map(r => ({ from: parseLocalDate(r.startDate), to: parseLocalDate(r.endDate) }))
             ]}
             components={{
               DayButton: (props) => <CustomDayButton {...props} blockedRanges={blockedRanges} disabled={disabled} />
