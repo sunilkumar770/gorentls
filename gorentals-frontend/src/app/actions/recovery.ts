@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@supabase/supabase-js';
+import { headers } from 'next/headers';
 
 function getSupabaseAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -21,10 +22,14 @@ export async function generateRecoveryLinkAction(email: string, type: 'reset' | 
   const cleanEmail = email.trim().toLowerCase();
 
   try {
+    // Dynamically retrieve origin from incoming request headers to support any Vercel URL
+    const headersList = await headers();
+    const host = headersList.get('host') || 'localhost:3000';
+    const protocol = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
+    const origin = `${protocol}://${host}`;
+
     // Generate recovery or magic login link using Supabase Admin Auth API
     if (type === 'reset') {
-      // Get origin from env or fallback
-      const origin = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
       const redirectTo = `${origin}/auth/callback?next=${encodeURIComponent('/reset-password')}`;
       
       const { data, error } = await supabase.auth.admin.generateLink({
@@ -46,7 +51,6 @@ export async function generateRecoveryLinkAction(email: string, type: 'reset' | 
       };
     } else {
       // Magic login link
-      const origin = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
       const redirectTo = `${origin}/auth/callback`;
       
       const { data, error } = await supabase.auth.admin.generateLink({
