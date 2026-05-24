@@ -2,9 +2,10 @@
 
 import React, { createContext, useState, useEffect } from 'react';
 import type { Profile } from '@/types';
-import { buildProfile, setToken, clearToken, authService } from '@/services/auth';
+import { setToken, clearToken, authService } from '@/services/auth';
 import { safeStorage } from '@/lib/safeStorage';
 import { supabase } from '@/lib/supabase';
+import { getToken } from '@/lib/cookies';
 
 interface AuthContextType {
   user: Profile | null;
@@ -38,8 +39,8 @@ export function AuthProvider({
         const { data: { session } } = await supabase.auth.getSession();
 
         if (!session) {
-          // Fallback: check safeStorage for legacy token
-          const storedToken = safeStorage.getItem('gorentals_token');
+          // Fallback: check cookie for legacy token
+          const storedToken = getToken();
           if (!storedToken) {
             setUser(null);
             setTokenState(null);
@@ -123,11 +124,11 @@ export function AuthProvider({
 
   const login = (newToken: string, newUser: Profile) => {
     setToken(newToken);
-    document.cookie = `gorentals_token=${newToken}; path=/; SameSite=Lax; max-age=${60 * 60 * 24 * 7}`;
     safeStorage.setItem('gorentals_user', JSON.stringify(newUser));
     setTokenState(newToken);
     setUser(newUser);
   };
+
 
   const logout = async () => {
     // 1. Clear local state synchronously first to prevent any race conditions
