@@ -1,5 +1,5 @@
 // src/app/(dashboard)/dashboard/page.tsx
-import { getCurrentUser } from '@/lib/auth'
+import { getCurrentUserFull } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { BookingCard } from '../components/BookingCard'
@@ -129,7 +129,7 @@ async function getRenterData(userId: string, token: string) {
 export default async function RenterDashboardPage() {
   const cookieStore = await cookies()
   const token = cookieStore.get('gorentals_token')?.value ?? ''
-  const user = await getCurrentUser()
+  const user = await getCurrentUserFull()
   if (!user) redirect('/login?from=/dashboard')
 
   const { bookings, messages } = await getRenterData(user.id, token)
