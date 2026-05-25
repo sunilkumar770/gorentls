@@ -8,6 +8,7 @@ import { formatCurrency } from '@/lib/utils';
 import { useState } from 'react';
 import { MapPin, Camera, Gamepad2, Wrench, Tent, Music, Package, ArrowRight, Star, Bike, Laptop, Car } from 'lucide-react';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { getListing, getAvailability } from '@/services/listings';
 
 // ── Category icon map ─────────────────────
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
@@ -43,11 +44,19 @@ export function ListingCard({ listing }: { listing: Listing }) {
   const Icon = getCategoryIcon(listing.category);
   const categoryLabel = getCategoryLabel(listing.category);
 
+  const prefetchData = () => {
+    getListing(listing.id);
+    getAvailability(listing.id);
+  };
+
   return (
     <Link
       href={`/listings/${listing.id}`}
       className="group block focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 rounded-2xl"
-      onMouseEnter={() => setHovered(true)}
+      onMouseEnter={() => {
+        setHovered(true);
+        prefetchData();
+      }}
       onMouseLeave={() => setHovered(false)}
     >
       <div className={`bg-card rounded-2xl overflow-hidden transition-all duration-300 border border-[#0F766E]/8 ${
