@@ -30,11 +30,19 @@ function getSupabaseAdminClient() {
   return createClient(supabaseUrl, supabaseKey);
 }
 
-const RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID!;
-if (!RAZORPAY_KEY_ID) throw new Error('NEXT_PUBLIC_RAZORPAY_KEY_ID environment variable is not set');
-
-const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET!;
-if (!RAZORPAY_KEY_SECRET) throw new Error('RAZORPAY_KEY_SECRET environment variable is not set');
+function getRazorpayKeys() {
+  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  
+  if (!keyId) {
+    throw new Error('NEXT_PUBLIC_RAZORPAY_KEY_ID environment variable is not set');
+  }
+  if (!keySecret) {
+    throw new Error('RAZORPAY_KEY_SECRET environment variable is not set');
+  }
+  
+  return { keyId, keySecret };
+}
 
 export interface CreateOrderInput {
   bookingId: string;
@@ -144,7 +152,8 @@ export async function createOrderAction(data: CreateOrderInput) {
       const amountInPaise = Math.round(amountVal * 100);
 
       // 2. Fetch Razorpay order directly
-      const authHeader = `Basic ${Buffer.from(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`).toString('base64')}`;
+      const { keyId, keySecret } = getRazorpayKeys();
+      const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
       
       const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
         method: 'POST',
@@ -260,8 +269,9 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
     if (fallbackToDirect) {
       // 1. Verify signature
       const text = `${data.razorpayOrderId}|${data.razorpayPaymentId}`;
+      const { keySecret } = getRazorpayKeys();
       const generatedSignature = crypto
-        .createHmac('sha256', RAZORPAY_KEY_SECRET)
+        .createHmac('sha256', keySecret)
         .update(text)
         .digest('hex');
 
