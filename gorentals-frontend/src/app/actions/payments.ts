@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth';
 import { cookies } from 'next/headers';
+import { supabase } from '@/lib/supabase';
 
 function getApiUrl(): string {
   const url = process.env.API_URL || 
@@ -49,6 +50,33 @@ export async function createOrderAction(data: CreateOrderInput) {
     }
 
     const API_URL = getApiUrl();
+
+    // Fetch booking details to get listingId and dates
+    const { data: booking, error: bookingErr } = await supabase
+      .from('bookings')
+      .select('listing_id, start_date, end_date')
+      .eq('id', data.bookingId)
+      .single();
+
+    if (bookingErr || !booking) {
+      return { error: 'Booking not found' };
+    }
+
+    // P0 Fix: Final overlap check at payment initiation
+    const { data: conflicts, error: conflictsError } = await supabase
+      .from('bookings')
+      .select('id')
+      .eq('listing_id', booking.listing_id)
+      .neq('id', data.bookingId)
+      .in('status', ['PENDING', 'CONFIRMED', 'IN_USE', 'ACTIVE'])
+      .lt('start_date', booking.end_date)
+      .gt('end_date', booking.start_date);
+
+    if (conflictsError) {
+      console.error('[payments] Overlap check failed:', conflictsError);
+    } else if (conflicts && conflicts.length > 0) {
+      return { error: 'These dates are no longer available. Someone else has completed a booking for this item.' };
+    }
 
     const res = await fetch(`${API_URL}/payments/order`, {
       method: 'POST',

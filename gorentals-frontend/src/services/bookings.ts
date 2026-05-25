@@ -127,6 +127,21 @@ export function mapBackendBookingToFrontend(data: any): Booking {
 }
 
 export async function createBooking(data: CreateBookingRequest): Promise<Booking> {
+  // P0 Fix: Pre-flight overlap check in the client service before invoking insert
+  const { data: conflicts, error: conflictsError } = await supabase
+    .from('bookings')
+    .select('id')
+    .eq('listing_id', data.listingId)
+    .in('status', ['PENDING_PAYMENT', 'PENDING', 'CONFIRMED', 'IN_USE', 'ACTIVE'])
+    .lt('start_date', data.endDate)
+    .gt('end_date', data.startDate);
+
+  if (conflictsError) {
+    console.error('[bookings] Failed to check date conflicts:', conflictsError);
+  } else if (conflicts && conflicts.length > 0) {
+    throw new Error('These dates are already booked. Please choose different dates.');
+  }
+
   const payload = {
     listingId: data.listingId,
     startDate: data.startDate,
