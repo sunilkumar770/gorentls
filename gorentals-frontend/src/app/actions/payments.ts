@@ -102,6 +102,9 @@ export async function createOrderAction(data: CreateOrderInput) {
     let orderData;
     let fallbackToDirect = false;
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000); // 3 seconds timeout
+
     try {
       const res = await fetch(`${API_URL}/payments/order`, {
         method: 'POST',
@@ -113,7 +116,10 @@ export async function createOrderAction(data: CreateOrderInput) {
           bookingId: data.bookingId,
           paymentKind: data.paymentKind,
         }),
+        signal: controller.signal
       });
+
+      clearTimeout(timeoutId);
 
       if (!res.ok) {
         const errText = await res.text();
@@ -124,7 +130,8 @@ export async function createOrderAction(data: CreateOrderInput) {
         orderData = await res.json();
       }
     } catch (fetchErr: any) {
-      console.error('[payments] Network error reaching backend payment server:', fetchErr);
+      clearTimeout(timeoutId);
+      console.error('[payments] Network error or timeout reaching backend payment server:', fetchErr);
       console.warn('[payments] Activating direct Razorpay fallback.');
       fallbackToDirect = true;
     }
@@ -228,6 +235,9 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
     let result;
     let fallbackToDirect = false;
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000); // 3 seconds timeout
+
     try {
       const res = await fetch(`${API_URL}/payments/confirm`, {
         method: 'POST',
@@ -242,7 +252,10 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
           razorpaySignature: data.razorpaySignature,
           paymentKind: data.paymentKind,
         }),
+        signal: controller.signal
       });
+
+      clearTimeout(timeoutId);
 
       if (!res.ok) {
         const errText = await res.text();
@@ -253,7 +266,8 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
         result = await res.json();
       }
     } catch (fetchErr: any) {
-      console.error('[payments] Network error reaching backend confirmation server:', fetchErr);
+      clearTimeout(timeoutId);
+      console.error('[payments] Network error or timeout reaching backend confirmation server:', fetchErr);
       console.warn('[payments] Activating direct payment confirmation.');
       fallbackToDirect = true;
     }
