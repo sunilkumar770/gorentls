@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/auth/health",
-      "schedule": "*/10 * * * *"
+      "schedule": "0 0 * * *"
     }
   ],
   "rewrites": [
