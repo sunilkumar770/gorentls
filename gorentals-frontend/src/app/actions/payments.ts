@@ -118,12 +118,8 @@ export async function createOrderAction(data: CreateOrderInput) {
       if (!res.ok) {
         const errText = await res.text();
         console.error('Spring Boot payments order creation failed:', errText);
-        if (res.status === 404 || res.status === 502 || res.status === 503 || res.status === 504) {
-          console.warn('[payments] Backend service down. Activating direct Razorpay fallback.');
-          fallbackToDirect = true;
-        } else {
-          return { error: `Failed to create payment order: ${errText}` };
-        }
+        console.warn('[payments] Backend payments order creation returned non-ok status:', res.status, '. Activating direct Razorpay fallback.');
+        fallbackToDirect = true;
       } else {
         orderData = await res.json();
       }
@@ -251,12 +247,8 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
       if (!res.ok) {
         const errText = await res.text();
         console.error('Spring Boot payments confirmation failed:', errText);
-        if (res.status === 404 || res.status === 502 || res.status === 503 || res.status === 504) {
-          console.warn('[payments] Backend service down. Activating direct payment confirmation.');
-          fallbackToDirect = true;
-        } else {
-          return { error: `Payment confirmation failed: ${errText}` };
-        }
+        console.warn('[payments] Backend payment confirmation returned non-ok status:', res.status, '. Activating direct payment confirmation.');
+        fallbackToDirect = true;
       } else {
         result = await res.json();
       }
