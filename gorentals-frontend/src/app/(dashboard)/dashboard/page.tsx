@@ -1,4 +1,5 @@
 // src/app/(dashboard)/dashboard/page.tsx
+import { Suspense } from 'react'
 import { getCurrentUserFull } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
@@ -6,14 +7,81 @@ import { BookingCard } from '../components/BookingCard'
 import Link from 'next/link'
 import { Button } from '@/components/ui/Button'
 import { Typography } from '@/components/ui/Typography'
-import { Card } from '@/components/ui/Card'
 import { Avatar } from '@/components/ui/Avatar'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { MessagePreview } from '../components/MessagePreview'
-
+import { Booking, Profile, BookingStatus, PaymentStatus } from '@/types'
 import { createClient } from '@supabase/supabase-js'
 
-async function getRenterData(userId: string, token: string) {
+interface DbBooking {
+  id: number | string;
+  start_date: string;
+  end_date: string;
+  total_days: number;
+  rental_amount: number;
+  security_deposit: number;
+  total_amount: number;
+  status: string;
+  payment_status: string;
+  created_at: string;
+  listings: {
+    id: number | string;
+    title: string;
+    city: string | null;
+    state: string | null;
+    price_per_day: number;
+    security_deposit: number;
+    images: string[] | null;
+    type: string;
+  } | null;
+}
+
+interface DbConversation {
+  id: number | string;
+  listing_id: number | string;
+  owner_id: number | string;
+  renter_id: number | string;
+  renter_unread: number;
+  owner_unread: number;
+  last_message: string | null;
+  last_message_at: string | null;
+  listings: {
+    title: string;
+    images: string[] | null;
+  } | null;
+  renter: {
+    id: string;
+    full_name: string;
+    email: string;
+    avatar_url?: string | null;
+  } | null;
+  owner: {
+    id: string;
+    full_name: string;
+    email: string;
+    avatar_url?: string | null;
+  } | null;
+}
+
+interface DashboardConversation {
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  ownerId: string;
+  renterId: string;
+  unreadCount: number;
+  lastMessageAt: string | null;
+  lastMessage: {
+    content: string | null;
+    timestamp: string | null;
+  } | null;
+  otherUser: {
+    fullName: string;
+    avatarUrl: string | null;
+  } | null;
+}
+
+async function getRenterData(userId: string, token: string): Promise<{ bookings: Booking[]; messages: DashboardConversation[] }> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   
@@ -46,18 +114,19 @@ async function getRenterData(userId: string, token: string) {
         .select(`
           *,
           listings (title, images),
-          renter:users!conversations_renter_id_fkey (id, full_name, email),
-          owner:users!conversations_owner_id_fkey (id, full_name, email)
+          renter:users!conversations_renter_id_fkey (id, full_name, email, avatar_url),
+          owner:users!conversations_owner_id_fkey (id, full_name, email, avatar_url)
         `)
         .or(`renter_id.eq.${userId},owner_id.eq.${userId}`)
     ])
 
-    const bookings = (bookingsRes.data || []).map((data: any) => {
-      const listingData = data.listings;
+    const bookings: Booking[] = (bookingsRes.data || []).map((data: unknown) => {
+      const d = data as DbBooking;
+      const listingData = d.listings;
       const listingImages = Array.isArray(listingData?.images) ? listingData.images : [];
 
       return {
-        id: String(data.id),
+        id: String(d.id),
         listing: {
           id: String(listingData?.id || ''),
           title: listingData?.title || '',
@@ -79,38 +148,49 @@ async function getRenterData(userId: string, token: string) {
           email: '',
           phone: '',
         },
-        startDate: data.start_date,
-        endDate: data.end_date,
-        totalDays: Number(data.total_days),
-        rentalAmount: Number(data.rental_amount),
-        securityDeposit: Number(data.security_deposit),
-        totalAmount: Number(data.total_amount),
-        status: data.status,
-        paymentStatus: data.payment_status,
+        startDate: d.start_date,
+        endDate: d.end_date,
+        totalDays: Number(d.total_days),
+        rentalAmount: Number(d.rental_amount),
+        securityDeposit: Number(d.security_deposit),
+        totalAmount: Number(d.total_amount),
+        status: d.status as BookingStatus,
+        paymentStatus: d.payment_status as PaymentStatus,
+        createdAt: d.created_at,
+        updatedAt: d.created_at,
       }
     })
 
-    const messages = (conversationsRes.data || []).map((data: any) => {
-      const listingData = data.listings;
-      const ownerData = data.owner;
-      const renterData = data.renter;
+    const messages: DashboardConversation[] = (conversationsRes.data || []).map((data: unknown) => {
+      const d = data as DbConversation;
+      const listingData = d.listings;
+      const ownerData = d.owner;
+      const renterData = d.renter;
 
-      const isRenter = String(data.renter_id) === userId;
+      const isRenter = String(d.renter_id) === userId;
       const unreadCount = isRenter 
-        ? Number(data.renter_unread || 0)
-        : Number(data.owner_unread || 0);
+        ? Number(d.renter_unread || 0)
+        : Number(d.owner_unread || 0);
 
       return {
-        id: String(data.id),
-        listingId: String(data.listing_id),
+        id: String(d.id),
+        listingId: String(d.listing_id),
         listingTitle: listingData?.title || 'Unknown Listing',
-        ownerId: String(data.owner_id),
-        ownerName: ownerData?.full_name || 'Owner',
-        renterId: String(data.renter_id),
-        renterName: renterData?.full_name || 'Renter',
-        lastMessage: data.last_message,
-        lastMessageAt: data.last_message_at,
+        ownerId: String(d.owner_id),
+        renterId: String(d.renter_id),
         unreadCount,
+        lastMessageAt: d.last_message_at,
+        lastMessage: {
+          content: d.last_message,
+          timestamp: d.last_message_at,
+        },
+        otherUser: isRenter ? {
+          fullName: ownerData?.full_name || 'Owner',
+          avatarUrl: ownerData?.avatar_url || '',
+        } : {
+          fullName: renterData?.full_name || 'Renter',
+          avatarUrl: renterData?.avatar_url || '',
+        },
       }
     }).sort((a, b) =>
       new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime()
@@ -126,45 +206,54 @@ async function getRenterData(userId: string, token: string) {
   }
 }
 
-export default async function RenterDashboardPage() {
-  const cookieStore = await cookies()
-  const token = cookieStore.get('gorentals_token')?.value ?? ''
-  const user = await getCurrentUserFull()
-  if (!user) redirect('/login?from=/dashboard')
-
-  const { bookings, messages } = await getRenterData(user.id, token)
-  
-  // Map backend statuses to dashboard categories
-  const activeBookings = (bookings || []).filter((b: any) => b.status === 'IN_USE')
-  const upcomingBookings = (bookings || []).filter((b: any) => ['PENDING', 'CONFIRMED'].includes(b.status))
-
+function RenterDashboardSkeleton() {
   return (
-    <div className="space-y-8 animate-in fade-in duration-normal">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Avatar 
-            src={user.avatarUrl} 
-            name={user.fullName} 
-            size="xl" 
-            className="rounded-2xl" 
-          />
-          <div>
-            <Typography variant="h2">
-              Hey {user.fullName.split(' ')[0]},
-            </Typography>
-            <Typography variant="body-sm" className="font-medium text-text-secondary">
-              You're logged in as a <span className="text-brand-primary capitalize">{user.role.toLowerCase()}</span>
-            </Typography>
+    <div className="space-y-8 animate-pulse">
+      {/* Stats Cards Skeleton */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {[...Array(3)].map((_, i) => (
+          <div key={i} className="bg-surface-lowest dark:bg-surface-subtle p-6 rounded-3xl border border-border-subtle/50 dark:border-slate-800/80 h-32 flex flex-col justify-between">
+            <div className="w-12 h-12 rounded-2xl bg-slate-200 dark:bg-slate-800"></div>
+            <div className="h-6 bg-slate-300 dark:bg-slate-700 rounded w-1/3 mt-3"></div>
+            <div className="h-3 bg-slate-200 dark:bg-slate-800 rounded w-1/2"></div>
           </div>
-        </div>
-        <Button asChild variant="primary" size="lg">
-          <Link href="/search">Explore Gear</Link>
-        </Button>
+        ))}
       </div>
 
+      {/* Lists Skeleton */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="space-y-4">
+          <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-1/4"></div>
+          <div className="space-y-3">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="bg-surface-lowest dark:bg-surface-subtle p-5 rounded-2xl border border-border-subtle/50 dark:border-slate-800/80 h-24"></div>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-4">
+          <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-1/4"></div>
+          <div className="space-y-3">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="bg-surface-lowest dark:bg-surface-subtle p-5 rounded-2xl border border-border-subtle/50 dark:border-slate-800/80 h-24"></div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+async function RenterDashboardContent({ userId, token, user }: { userId: string; token: string; user: Profile }) {
+  const { bookings, messages } = await getRenterData(userId, token);
+  
+  // Map backend statuses to dashboard categories
+  const activeBookings = (bookings || []).filter((b: Booking) => b.status === 'IN_USE');
+  const upcomingBookings = (bookings || []).filter((b: Booking) => ['PENDING', 'CONFIRMED'].includes(b.status));
+
+  return (
+    <>
       {/* Stats row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-in fade-in duration-normal">
         <StatCard
           label="Active Rentals"
           value={activeBookings.length}
@@ -181,7 +270,7 @@ export default async function RenterDashboardPage() {
         />
         <StatCard
           label="Unread Messages"
-          value={messages.filter((m: any) => m.unreadCount > 0).length}
+          value={messages.filter((m: DashboardConversation) => m.unreadCount > 0).length}
           icon="💬"
           empty="Inbox empty"
           variant="brand"
@@ -209,7 +298,7 @@ export default async function RenterDashboardPage() {
             />
           ) : (
             <div className="space-y-3">
-              {bookings.slice(0, 4).map((booking: any) => (
+              {bookings.slice(0, 4).map((booking: Booking) => (
                 <BookingCard key={booking.id} booking={booking} />
               ))}
             </div>
@@ -235,7 +324,7 @@ export default async function RenterDashboardPage() {
             />
           ) : (
             <div className="space-y-3">
-              {messages.map((msg: any) => (
+              {messages.map((msg: DashboardConversation) => (
                 <MessagePreview key={msg.id} conversation={msg} />
               ))}
             </div>
@@ -281,8 +370,46 @@ export default async function RenterDashboardPage() {
           <div className="absolute bottom-0 left-0 w-32 h-32 bg-brand-400/25 rounded-full -ml-10 -mb-10 blur-2xl" />
         </div>
       )}
+    </>
+  );
+}
+
+export default async function RenterDashboardPage() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get('gorentals_token')?.value ?? '';
+  const user = await getCurrentUserFull();
+  if (!user) redirect('/login?from=/dashboard');
+
+  return (
+    <div className="space-y-8 animate-in fade-in duration-normal">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Avatar 
+            src={user.avatarUrl} 
+            name={user.fullName} 
+            size="xl" 
+            className="rounded-2xl" 
+          />
+          <div>
+            <Typography variant="h2">
+              Hey {user.fullName.split(' ')[0]},
+            </Typography>
+            <Typography variant="body-sm" className="font-medium text-text-secondary">
+              You&apos;re logged in as a <span className="text-brand-primary capitalize">{user.role.toLowerCase()}</span>
+            </Typography>
+          </div>
+        </div>
+        <Button asChild variant="primary" size="lg">
+          <Link href="/search">Explore Gear</Link>
+        </Button>
+      </div>
+
+      <Suspense fallback={<RenterDashboardSkeleton />}>
+        <RenterDashboardContent userId={user.id} token={token} user={user} />
+      </Suspense>
     </div>
-  )
+  );
 }
 
 function StatCard({

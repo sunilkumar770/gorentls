@@ -454,6 +454,7 @@ public class AdminService {
                                 .id(user.getId())
                                 .fullName(user.getFullName())
                                 .isVerified(isVerified)
+                                .email(user.getEmail())
                                 .build();
         }
 
@@ -683,10 +684,12 @@ public class AdminService {
                                 .renter(UserPublicResponse.builder()
                                                 .id(renter.getId()).fullName(renter.getFullName())
                                                 .isVerified(false) // Admin view logic can be expanded
+                                                .email(renter.getEmail())
                                                 .build())
                                 .owner(UserPublicResponse.builder()
                                                 .id(owner.getId()).fullName(owner.getFullName())
                                                 .isVerified(true)
+                                                .email(owner.getEmail())
                                                 .build())
                                 .startDate(booking.getStartDate())
                                 .endDate(booking.getEndDate())

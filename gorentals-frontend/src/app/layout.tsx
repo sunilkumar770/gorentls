@@ -3,7 +3,6 @@ import { Inter, Manrope } from 'next/font/google';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/context/AuthContext';
 import { ChatProvider } from '@/context/ChatContext';
-import { getCurrentUser } from '@/lib/auth';
 import './globals.css';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { PwaRegister } from '@/components/providers/PwaRegister';
@@ -26,15 +25,13 @@ export const viewport = {
   ],
 };
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const user = await getCurrentUser();
-
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${inter.variable} ${manrope.variable} font-sans min-h-screen bg-background text-foreground flex flex-col antialiased`}>
         <ThemeProvider>
           <PwaRegister />
-          <AuthProvider initialUser={user}>
+          <AuthProvider initialUser={null}>
             <ChatProvider>
               {children}
               <Toaster

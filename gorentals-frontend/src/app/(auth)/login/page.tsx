@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Mail, Lock, AlertCircle, ArrowRight, Key, ShieldCheck } from "lucide-react"
@@ -9,7 +9,7 @@ import { Alert } from "@/components/ui/Alert"
 import { signIn, buildProfile } from "@/services/auth"
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton"
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter()
   const params = useSearchParams()
   const { login, user, isLoading: authLoading } = useAuth()
@@ -215,5 +215,17 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[#f8f9ff] flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-4 border-[#e5eeff] border-t-[#4f46e5] animate-spin" />
+      </div>
+    }>
+      <LoginForm />
+    </Suspense>
   )
 }

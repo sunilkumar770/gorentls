@@ -51,6 +51,7 @@ public class DtoMapper {
                 .id(user.getId())
                 .fullName(user.getFullName())
                 .isVerified(isVerified)
+                .email(user.getEmail())
                 .build();
     }
 
