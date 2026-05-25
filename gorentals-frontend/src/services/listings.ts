@@ -176,7 +176,16 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
   }
 }
 
+const listingCache = new Map<string, { data: Listing; timestamp: number }>();
+const CACHE_TTL = 30_000; // 30 seconds
+
 export async function getListing(id: string): Promise<Listing | null> {
+  const cached = listingCache.get(id);
+  const now = Date.now();
+  if (cached && now - cached.timestamp < CACHE_TTL) {
+    return cached.data;
+  }
+
   try {
     const { data, error } = await supabase
       .from('listings')
@@ -192,7 +201,12 @@ export async function getListing(id: string): Promise<Listing | null> {
       .eq('id', id)
       .single();
     if (error) throw error;
-    return mapListingResponse(data);
+    
+    const mapped = mapListingResponse(data);
+    if (mapped) {
+      listingCache.set(id, { data: mapped, timestamp: now });
+    }
+    return mapped;
   } catch (err: unknown) {
     console.error(`[listings] getListing(${id}) failed:`, err);
     return null;
@@ -421,7 +435,15 @@ export async function getMyListings(page = 0, size = 10) {
   };
 }
 
+const availabilityCache = new Map<string, { data: { blockedRanges: any[] }; timestamp: number }>();
+
 export async function getAvailability(listingId: string): Promise<{ blockedRanges: { startDate: string; endDate: string; reason: 'BOOKING' | 'MANUAL' }[] }> {
+  const cached = availabilityCache.get(listingId);
+  const now = Date.now();
+  if (cached && now - cached.timestamp < CACHE_TTL) {
+    return cached.data;
+  }
+
   try {
     const [blockedResult, bookingsResult] = await Promise.all([
       supabase
@@ -451,7 +473,9 @@ export async function getAvailability(listingId: string): Promise<{ blockedRange
       }))
     ];
 
-    return { blockedRanges };
+    const result = { blockedRanges };
+    availabilityCache.set(listingId, { data: result, timestamp: now });
+    return result;
   } catch (err: unknown) {
     console.error(`[listings] getAvailability(${listingId}) failed:`, err);
     return { blockedRanges: [] };
