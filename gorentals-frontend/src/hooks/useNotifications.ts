@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { notificationService } from '@/services/notifications';
-import type { Notification } from '@/types';
+import type { Notification, NotificationType } from '@/types';
 
 export function useNotifications(userId: string | undefined) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -64,6 +64,23 @@ export function useNotifications(userId: string | undefined) {
     });
   }, [userId, fetchUnreadCountDirect]);
 
+  // ── Polling Effect: Fetch unread count from Spring Boot backend API every 30 seconds when logged in ──
+  useEffect(() => {
+    if (!userId) return;
+
+    const poll = async () => {
+      try {
+        const count = await notificationService.getUnreadCount();
+        setUnreadCount(count);
+      } catch (err) {
+        console.warn('[useNotifications] Polling backend unread count failed:', err);
+      }
+    };
+
+    const interval = setInterval(poll, 30000);
+    return () => clearInterval(interval);
+  }, [userId]);
+
   // ── Real-time Supabase Postgres Changes Channel (Live Badge Updates) ──
   useEffect(() => {
     if (!userId) return;
@@ -78,7 +95,16 @@ export function useNotifications(userId: string | undefined) {
         table: 'notifications',
         filter: `user_id=eq.${userId}`,
       }, (payload) => {
-        const raw = payload.new as any;
+        const raw = payload.new as {
+          id: string | number;
+          user_id: string;
+          title?: string;
+          message?: string;
+          type?: NotificationType;
+          is_read?: boolean;
+          link?: string;
+          created_at?: string;
+        };
         const n: Notification = {
           id:        String(raw.id),
           userId:    String(raw.user_id),
@@ -102,7 +128,16 @@ export function useNotifications(userId: string | undefined) {
         table: 'notifications',
         filter: `user_id=eq.${userId}`,
       }, (payload) => {
-        const raw = payload.new as any;
+        const raw = payload.new as {
+          id: string | number;
+          user_id: string;
+          title?: string;
+          message?: string;
+          type?: NotificationType;
+          is_read?: boolean;
+          link?: string;
+          created_at?: string;
+        };
         const n: Notification = {
           id:        String(raw.id),
           userId:    String(raw.user_id),

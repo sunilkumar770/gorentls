@@ -104,193 +104,6 @@ function BookContent() {
   const thumbnail = listing.listing_images?.[0]?.image_url || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400&q=80';
 
   return (
-    <PageContainer className="py-6 md:py-10 max-w-5xl pb-32 md:pb-10">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10">
-        
-        {/* Left Column: Form */}
-        <div className="lg:col-span-7 space-y-8">
-          
-          {/* Item Summary Card */}
-          <div className="bg-surface-lowest rounded-3xl p-6 flex gap-5 items-center shadow-md border border-border-subtle/50 transition-all hover:shadow-lg">
-            <div className="w-24 h-24 rounded-2xl overflow-hidden bg-surface-subtle flex-shrink-0 relative shadow-inner">
-              <Image src={thumbnail} alt={listing.title} fill className="object-cover" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="text-[10px] font-black uppercase tracking-widest text-brand-600 bg-brand-selected px-2.5 py-1 rounded-full border border-brand-selected-border/30">
-                  {listing.subcategory || 'Gear'}
-                </span>
-              </div>
-              <h2 className="text-lg font-bold text-text-primary truncate">{listing.title}</h2>
-              <div className="flex items-center gap-1.5 text-text-secondary text-sm mt-1.5">
-                <MapPin className="w-4 h-4 text-brand-primary" />
-                <span className="truncate">{listing.stores?.store_city || 'Location available on request'}</span>
-              </div>
-              <p className="text-xs text-text-muted mt-2 font-medium">
-                Provided by <span className="text-brand-primary font-bold">{listing.stores?.store_name || 'Verified Owner'}</span>
-              </p>
-            </div>
-          </div>
-
-          {/* Date Selection */}
-          <div className="bg-surface-lowest rounded-[2rem] p-6 md:p-8 space-y-6 shadow-md border border-border-subtle/50">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-brand-selected rounded-xl flex items-center justify-center text-brand-600 shadow-sm border border-brand-selected-border/20">
-                <Calendar className="w-5 h-5" />
-              </div>
-              <h3 className="text-lg font-bold text-text-primary tracking-tight">Select rental dates</h3>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-text-muted uppercase tracking-widest ml-1">Start Date</label>
-                <div className="relative group">
-                  <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted group-focus-within:text-brand-primary transition-colors pointer-events-none" />
-                  <input 
-                    type="date" 
-                    value={startDate} 
-                    onChange={e => setStartDate(e.target.value)}
-                    min={new Date().toISOString().split('T')[0]}
-                    className="w-full h-14 pl-12 pr-4 bg-surface-subtle/60 rounded-2xl text-sm font-bold text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20 transition-all border border-border-subtle/40 hover:border-border-default focus:border-brand-primary focus:bg-surface-lowest" 
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-text-muted uppercase tracking-widest ml-1">End Date</label>
-                <div className="relative group">
-                  <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted group-focus-within:text-brand-primary transition-colors pointer-events-none" />
-                  <input 
-                    type="date" 
-                    value={endDate} 
-                    onChange={e => setEndDate(e.target.value)}
-                    min={startDate || new Date().toISOString().split('T')[0]}
-                    className="w-full h-14 pl-12 pr-4 bg-surface-subtle/60 rounded-2xl text-sm font-bold text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20 transition-all border border-border-subtle/40 hover:border-border-default focus:border-brand-primary focus:bg-surface-lowest" 
-                  />
-                </div>
-              </div>
-            </div>
-
-            {days > 0 && (
-              <div className="p-4 bg-brand-selected/50 border border-brand-selected-border/20 rounded-2xl flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
-                <Info className="w-5 h-5 text-brand-primary shrink-0" />
-                <p className="text-sm font-semibold text-text-primary">
-                  You&apos;re renting this item for <span className="text-brand-primary font-black">{days} day{days > 1 ? 's' : ''}</span>
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Shipping Options */}
-          <div className="bg-surface-lowest rounded-[2rem] p-6 md:p-8 space-y-6 shadow-md border border-border-subtle/50">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-brand-selected rounded-xl flex items-center justify-center text-brand-600 shadow-sm border border-brand-selected-border/20">
-                <Truck className="w-5 h-5" />
-              </div>
-              <h3 className="text-lg font-bold text-text-primary tracking-tight">Fulfillment method</h3>
-            </div>
-
-            <div className="space-y-3">
-              {SHIPPING_OPTIONS.map((opt) => (
-                <label key={opt.id} className={`group relative flex items-center justify-between p-5 rounded-2xl cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-sm border ${shipping === opt.id ? 'bg-brand-selected border-brand-selected-border' : 'bg-surface-subtle/40 border-border-subtle/50 hover:bg-surface-subtle/70'}`}>
-                  <input type="radio" name="shipping" value={opt.id} checked={shipping === opt.id} onChange={() => setShipping(opt.id)} className="sr-only" />
-                  <div className="flex items-center gap-4">
-                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${shipping === opt.id ? 'border-brand-primary bg-brand-primary' : 'border-border-default bg-surface-lowest group-hover:border-border-strong'}`}>
-                      {shipping === opt.id && <CheckCircle2 className="w-3.5 h-3.5 text-white fill-brand-primary" />}
-                    </div>
-                    <div>
-                      <p className="font-bold text-text-primary text-sm">{opt.name}</p>
-                      <p className="text-xs text-text-secondary font-medium mt-0.5">{opt.time}</p>
-                    </div>
-                  </div>
-                  <p className="font-black text-text-primary text-sm">{opt.price === 0 ? 'FREE' : formatCurrency(opt.price)}</p>
-                </label>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Order Summary */}
-        <div className="lg:col-span-5">
-          <div className="sticky top-28 space-y-6">
-            <div className="bg-surface-lowest rounded-[2.5rem] p-8 shadow-lg border border-border-subtle/50">
-              <h3 className="text-xl font-black text-text-primary mb-8 tracking-tight">Booking Summary</h3>
-              
-              <div className="space-y-5">
-                <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">
-                  <span>Rental ({formatCurrency(price)}/day)</span>
-                  <span className="text-text-primary">{formatCurrency(subtotal)}</span>
-                </div>
-                <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">
-                  <span>Fulfillment</span>
-                  <span className="text-text-primary">{shippingPrice === 0 ? 'FREE' : formatCurrency(shippingPrice)}</span>
-                </div>
-                <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider pb-4 border-b border-border-subtle/40">
-                  <span>Service fee (10%)</span>
-                  <span className="text-text-primary">{formatCurrency(serviceFee)}</span>
-                </div>
-                <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider pb-4">
-                  <span>Duration</span>
-                  <span className="text-brand-primary font-black">{days} day{days > 1 ? 's' : ''}</span>
-                </div>
-                
-                <div className="pt-8 mt-4 bg-brand-primary -mx-8 px-8 py-8 rounded-b-[2.5rem] text-white">
-                  <div className="flex justify-between items-center gap-4">
-                    <div>
-                      <p className="text-[9px] font-black uppercase tracking-[0.2em] mb-1 opacity-80">Total Amount</p>
-                      <p className="text-3xl font-black tracking-tight">{formatCurrency(total)}</p>
-                    </div>
-                    <Link 
-                      href={`/checkout?item=${id}&start=${startDate}&end=${endDate}`} 
-                      className={`h-14 px-6 bg-white text-brand-primary hover:bg-brand-selected rounded-full font-black text-sm transition-all flex items-center justify-center gap-2 shadow-xl shadow-brand-900/20 ${days === 0 ? 'opacity-50 pointer-events-none grayscale' : 'active:scale-95'}`}
-                    >
-                      <span>Book Now</span>
-                      <Zap className="w-4 h-4 fill-brand-primary text-brand-primary" />
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Trust Badge */}
-            <div className="bg-surface-lowest rounded-[2rem] p-6 flex items-start gap-4 border border-border-subtle/50 shadow-md">
-              <div className="w-12 h-12 bg-brand-selected rounded-2xl flex items-center justify-center flex-shrink-0 text-brand-primary border border-brand-selected-border/20 shadow-inner">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <div>
-                <h4 className="font-bold text-text-primary text-sm tracking-tight">GoRentals Escrow Protected</h4>
-                <p className="text-xs text-text-secondary leading-relaxed mt-1 font-medium">
-                  Your funds are secured in escrow and only released to the owner after successful gear receipt. 100% money-back guarantee.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      {/* Mobile Floating Sticky CTA */}
-      <div className="fixed bottom-6 left-4 right-4 p-4 bg-surface-lowest/90 backdrop-blur-md rounded-3xl border border-border-subtle/50 shadow-[0_10px_30px_rgba(0,0,0,0.08)] lg:hidden z-50 flex items-center justify-between safe-bottom">
-        <div>
-          <p className="text-[9px] font-black text-text-muted uppercase tracking-widest mb-0.5">Total Amount</p>
-          <p className="text-xl font-black text-text-primary tracking-tight">{formatCurrency(total)}</p>
-        </div>
-        <Link 
-          href={`/checkout?item=${id}&start=${startDate}&end=${endDate}`} 
-          className={`h-12 px-6 bg-brand-primary text-white hover:bg-brand-hover rounded-full font-bold text-xs transition-all flex items-center gap-2 shadow-lg shadow-brand-500/20 active:scale-95 ${days === 0 ? 'opacity-50 pointer-events-none grayscale' : ''}`}
-        >
-          <span>Confirm & Pay Deposit</span>
-          <Zap className="w-4 h-4 fill-white" />
-        </Link>
-      </div>
-    </PageContainer>
-  );
-}
-
-export default function BookPage() {
-  const searchParams = useSearchParams();
-  const id = searchParams.get('id');
-
-  return (
     <div className="min-h-screen bg-surface-base pb-20">
       {/* Header / Nav */}
       <div className="bg-surface-lowest/80 backdrop-blur-md px-6 py-5 sticky top-0 z-50 border-b border-border-subtle/30 shadow-sm hidden md:block">
@@ -304,17 +117,201 @@ export default function BookPage() {
         </div>
       </div>
 
-      <Suspense fallback={
-        <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 bg-surface-base">
-          <div className="relative flex items-center justify-center">
-            <Loader2 className="w-12 h-12 text-brand-primary animate-spin" />
-            <div className="absolute w-6 h-6 rounded-full bg-brand-100 animate-ping" />
+      <PageContainer className="py-6 md:py-10 max-w-5xl pb-32 md:pb-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10">
+          
+          {/* Left Column: Form */}
+          <div className="lg:col-span-7 space-y-8">
+            
+            {/* Item Summary Card */}
+            <div className="bg-surface-lowest rounded-3xl p-6 flex gap-5 items-center shadow-md border border-border-subtle/50 transition-all hover:shadow-lg">
+              <div className="w-24 h-24 rounded-2xl overflow-hidden bg-surface-subtle flex-shrink-0 relative shadow-inner">
+                <Image src={thumbnail} alt={listing.title} fill className="object-cover" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-brand-600 bg-brand-selected px-2.5 py-1 rounded-full border border-brand-selected-border/30">
+                    {listing.subcategory || 'Gear'}
+                  </span>
+                </div>
+                <h2 className="text-lg font-bold text-text-primary truncate">{listing.title}</h2>
+                <div className="flex items-center gap-1.5 text-text-secondary text-sm mt-1.5">
+                  <MapPin className="w-4 h-4 text-brand-primary" />
+                  <span className="truncate">{listing.stores?.store_city || 'Location available on request'}</span>
+                </div>
+                <p className="text-xs text-text-muted mt-2 font-medium">
+                  Provided by <span className="text-brand-primary font-bold">{listing.stores?.store_name || 'Verified Owner'}</span>
+                </p>
+              </div>
+            </div>
+
+            {/* Date Selection */}
+            <div className="bg-surface-lowest rounded-[2rem] p-6 md:p-8 space-y-6 shadow-md border border-border-subtle/50">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-brand-selected rounded-xl flex items-center justify-center text-brand-600 shadow-sm border border-brand-selected-border/20">
+                  <Calendar className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-text-primary tracking-tight">Select rental dates</h3>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-text-muted uppercase tracking-widest ml-1">Start Date</label>
+                  <div className="relative group">
+                    <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted group-focus-within:text-brand-primary transition-colors pointer-events-none" />
+                    <input 
+                      type="date" 
+                      value={startDate} 
+                      onChange={e => setStartDate(e.target.value)}
+                      min={new Date().toISOString().split('T')[0]}
+                      className="w-full h-14 pl-12 pr-4 bg-surface-subtle/60 rounded-2xl text-sm font-bold text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20 transition-all border border-border-subtle/40 hover:border-border-default focus:border-brand-primary focus:bg-surface-lowest" 
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-text-muted uppercase tracking-widest ml-1">End Date</label>
+                  <div className="relative group">
+                    <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted group-focus-within:text-brand-primary transition-colors pointer-events-none" />
+                    <input 
+                      type="date" 
+                      value={endDate} 
+                      onChange={e => setEndDate(e.target.value)}
+                      min={startDate || new Date().toISOString().split('T')[0]}
+                      className="w-full h-14 pl-12 pr-4 bg-surface-subtle/60 rounded-2xl text-sm font-bold text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20 transition-all border border-border-subtle/40 hover:border-border-default focus:border-brand-primary focus:bg-surface-lowest" 
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {days > 0 && (
+                <div className="p-4 bg-brand-selected/50 border border-brand-selected-border/20 rounded-2xl flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
+                  <Info className="w-5 h-5 text-brand-primary shrink-0" />
+                  <p className="text-sm font-semibold text-text-primary">
+                    You&apos;re renting this item for <span className="text-brand-primary font-black">{days} day{days > 1 ? 's' : ''}</span>
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Shipping Options */}
+            <div className="bg-surface-lowest rounded-[2rem] p-6 md:p-8 space-y-6 shadow-md border border-border-subtle/50">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-brand-selected rounded-xl flex items-center justify-center text-brand-600 shadow-sm border border-brand-selected-border/20">
+                  <Truck className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-text-primary tracking-tight">Fulfillment method</h3>
+              </div>
+
+              <div className="space-y-3">
+                {SHIPPING_OPTIONS.map((opt) => (
+                  <label key={opt.id} className={`group relative flex items-center justify-between p-5 rounded-2xl cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-sm border ${shipping === opt.id ? 'bg-brand-selected border-brand-selected-border' : 'bg-surface-subtle/40 border-border-subtle/50 hover:bg-surface-subtle/70'}`}>
+                    <input type="radio" name="shipping" value={opt.id} checked={shipping === opt.id} onChange={() => setShipping(opt.id)} className="sr-only" />
+                    <div className="flex items-center gap-4">
+                      <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${shipping === opt.id ? 'border-brand-primary bg-brand-primary' : 'border-border-default bg-surface-lowest group-hover:border-border-strong'}`}>
+                        {shipping === opt.id && <CheckCircle2 className="w-3.5 h-3.5 text-white fill-brand-primary" />}
+                      </div>
+                      <div>
+                        <p className="font-bold text-text-primary text-sm">{opt.name}</p>
+                        <p className="text-xs text-text-secondary font-medium mt-0.5">{opt.time}</p>
+                      </div>
+                    </div>
+                    <p className="font-black text-text-primary text-sm">{opt.price === 0 ? 'FREE' : formatCurrency(opt.price)}</p>
+                  </label>
+                ))}
+              </div>
+            </div>
           </div>
-          <p className="text-text-secondary font-medium tracking-wide">Loading booking environment...</p>
+
+          {/* Right Column: Order Summary */}
+          <div className="lg:col-span-5">
+            <div className="sticky top-28 space-y-6">
+              <div className="bg-surface-lowest rounded-[2.5rem] p-8 shadow-lg border border-border-subtle/50">
+                <h3 className="text-xl font-black text-text-primary mb-8 tracking-tight">Booking Summary</h3>
+                
+                <div className="space-y-5">
+                  <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">
+                    <span>Rental ({formatCurrency(price)}/day)</span>
+                    <span className="text-text-primary">{formatCurrency(subtotal)}</span>
+                  </div>
+                  <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">
+                    <span>Fulfillment</span>
+                    <span className="text-text-primary">{shippingPrice === 0 ? 'FREE' : formatCurrency(shippingPrice)}</span>
+                  </div>
+                  <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider pb-4 border-b border-border-subtle/40">
+                    <span>Service fee (10%)</span>
+                    <span className="text-text-primary">{formatCurrency(serviceFee)}</span>
+                  </div>
+                  <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider pb-4">
+                    <span>Duration</span>
+                    <span className="text-brand-primary font-black">{days} day{days > 1 ? 's' : ''}</span>
+                  </div>
+                  
+                  <div className="pt-8 mt-4 bg-brand-primary -mx-8 px-8 py-8 rounded-b-[2.5rem] text-white">
+                    <div className="flex justify-between items-center gap-4">
+                      <div>
+                        <p className="text-[9px] font-black uppercase tracking-[0.2em] mb-1 opacity-80">Total Amount</p>
+                        <p className="text-3xl font-black tracking-tight">{formatCurrency(total)}</p>
+                      </div>
+                      <Link 
+                        href={`/checkout?item=${id}&start=${startDate}&end=${endDate}`} 
+                        className={`h-14 px-6 bg-white text-brand-primary hover:bg-brand-selected rounded-full font-black text-sm transition-all flex items-center justify-center gap-2 shadow-xl shadow-brand-900/20 ${days === 0 ? 'opacity-50 pointer-events-none grayscale' : 'active:scale-95'}`}
+                      >
+                        <span>Book Now</span>
+                        <Zap className="w-4 h-4 fill-brand-primary text-brand-primary" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Trust Badge */}
+              <div className="bg-surface-lowest rounded-[2rem] p-6 flex items-start gap-4 border border-border-subtle/50 shadow-md">
+                <div className="w-12 h-12 bg-brand-selected rounded-2xl flex items-center justify-center flex-shrink-0 text-brand-primary border border-brand-selected-border/20 shadow-inner">
+                  <ShieldCheck className="w-6 h-6" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-text-primary text-sm tracking-tight">GoRentals Escrow Protected</h4>
+                  <p className="text-xs text-text-secondary leading-relaxed mt-1 font-medium">
+                    Your funds are secured in escrow and only released to the owner after successful gear receipt. 100% money-back guarantee.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
         </div>
-      }>
-        <BookContent />
-      </Suspense>
+
+        {/* Mobile Floating Sticky CTA */}
+        <div className="fixed bottom-6 left-4 right-4 p-4 bg-surface-lowest/90 backdrop-blur-md rounded-3xl border border-border-subtle/50 shadow-[0_10px_30px_rgba(0,0,0,0.08)] lg:hidden z-50 flex items-center justify-between safe-bottom">
+          <div>
+            <p className="text-[9px] font-black text-text-muted uppercase tracking-widest mb-0.5">Total Amount</p>
+            <p className="text-xl font-black text-text-primary tracking-tight">{formatCurrency(total)}</p>
+          </div>
+          <Link 
+            href={`/checkout?item=${id}&start=${startDate}&end=${endDate}`} 
+            className={`h-12 px-6 bg-brand-primary text-white hover:bg-brand-hover rounded-full font-bold text-xs transition-all flex items-center gap-2 shadow-lg shadow-brand-500/20 active:scale-95 ${days === 0 ? 'opacity-50 pointer-events-none grayscale' : ''}`}
+          >
+            <span>Confirm & Pay Deposit</span>
+            <Zap className="w-4 h-4 fill-white" />
+          </Link>
+        </div>
+      </PageContainer>
     </div>
+  );
+}
+
+export default function BookPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-surface-base pb-20 flex flex-col items-center justify-center gap-6">
+        <div className="relative flex items-center justify-center">
+          <Loader2 className="w-12 h-12 text-brand-primary animate-spin" />
+          <div className="absolute w-6 h-6 rounded-full bg-brand-100 animate-ping" />
+        </div>
+        <p className="text-text-secondary font-medium tracking-wide">Loading booking environment...</p>
+      </div>
+    }>
+      <BookContent />
+    </Suspense>
   );
 }

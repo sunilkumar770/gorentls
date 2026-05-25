@@ -3,15 +3,84 @@ import { getCurrentUserFull } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Typography } from '@/components/ui/Typography'
-import { Card } from '@/components/ui/Card'
 import { RealtimeAnalytics } from '@/components/analytics/RealtimeAnalytics'
 import { AlertCircle, TrendingUp, Info, ShieldCheck, ChevronRight } from 'lucide-react'
 import { BookingRequestCard } from '@/app/(dashboard)/components/BookingRequestCard'
 import { AutoApproveToggle } from '@/app/(dashboard)/components/AutoApproveToggle'
 import { cn } from '@/lib/utils'
 import { createClient } from '@supabase/supabase-js'
+
+interface DbListing {
+  id: string;
+  title: string;
+  description: string | null;
+  category: string;
+  subcategory: string | null;
+  price_per_day: number;
+  security_deposit: number;
+  is_available: boolean;
+  is_published: boolean;
+  created_at: string;
+  owner_id: string;
+  city?: string | null;
+  state?: string | null;
+  images?: string[] | null;
+}
+
+interface DbBookingRow {
+  id: string | number;
+  rental_amount: number;
+  total_amount: number;
+  status: string;
+  start_date: string;
+  end_date: string;
+  created_at: string;
+  listing_id: string | number;
+  renter: { full_name: string } | null;
+  listings: { id: string | number; title: string; owner_id: string } | null;
+}
+
+interface OwnerDashboardListing extends DbListing {
+  pricePerDay: number;
+  isPublished: boolean;
+  isAvailable: boolean;
+}
+
+interface PendingBooking {
+  id: string;
+  startDate: string;
+  endDate: string;
+  totalAmount: number;
+  status: string;
+  renter: {
+    fullName: string;
+  };
+  listing: {
+    title: string;
+  };
+}
+
+interface AnalyticsStats {
+  today: { label: string; timestamp: string; earnings: number; bookings: number }[];
+  last7d: { label: string; timestamp: string; earnings: number; bookings: number }[];
+  last30d: { label: string; timestamp: string; earnings: number; bookings: number }[];
+  allTime: {
+    totalRevenue: number;
+    pendingPayout: number;
+    totalBookings: number;
+    completedBookings: number;
+    confirmedBookings: number;
+    pendingBookings: number;
+    cancelledBookings: number;
+    completionRate: number;
+    cancellationRate: number;
+    averageBookingValue: number;
+  };
+  listingIds: string[];
+}
 
 export const dynamic = 'force-dynamic'
 
@@ -54,7 +123,13 @@ function getHourlyBuckets() {
   return buckets
 }
 
-async function getOwnerData(ownerId: string, token: string) {
+async function getOwnerData(ownerId: string, token: string): Promise<{
+  listings: OwnerDashboardListing[];
+  drafts: OwnerDashboardListing[];
+  pendingBookings: PendingBooking[];
+  earnings: { totalEarned: number; pendingPayout: number };
+  analyticsStats: AnalyticsStats;
+}> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   
@@ -122,20 +197,20 @@ async function getOwnerData(ownerId: string, token: string) {
         .order('created_at', { ascending: false })
     ])
 
-    const allListings = listingsRes.data || []
-    const bookingsData = bookingsRes.data || []
+    const allListings = (listingsRes.data || []) as DbListing[]
+    const bookingsData = (bookingsRes.data || []) as unknown as DbBookingRow[]
 
-    const listingsData = allListings.filter((item: any) => item.is_published === true)
-    const draftsData = allListings.filter((item: any) => item.is_published !== true)
+    const listingsData = allListings.filter((item) => item.is_published === true)
+    const draftsData = allListings.filter((item) => item.is_published !== true)
 
-    const listings = listingsData.map((item: any) => ({
+    const listings: OwnerDashboardListing[] = listingsData.map((item) => ({
       ...item,
       pricePerDay: Number(item.price_per_day) || 0,
       isPublished: item.is_published,
       isAvailable: item.is_available,
     }))
 
-    const drafts = draftsData.map((item: any) => ({
+    const drafts: OwnerDashboardListing[] = draftsData.map((item) => ({
       ...item,
       pricePerDay: Number(item.price_per_day) || 0,
       isPublished: item.is_published,
@@ -149,7 +224,7 @@ async function getOwnerData(ownerId: string, token: string) {
     const currentMonth = now.getMonth()
     const currentYear = now.getFullYear()
 
-    bookingsData.forEach((b: any) => {
+    bookingsData.forEach((b: DbBookingRow) => {
       const amt = Number(b.rental_amount) || 0
       const bDate = new Date(b.created_at)
       if (
@@ -167,9 +242,9 @@ async function getOwnerData(ownerId: string, token: string) {
     const earnings = { totalEarned, pendingPayout }
 
     // Map pending bookings for UI
-    const pendingBookings = bookingsData
-      .filter((b: any) => b.status === 'PENDING')
-      .map((b: any) => ({
+    const pendingBookings: PendingBooking[] = bookingsData
+      .filter((b: DbBookingRow) => b.status === 'PENDING')
+      .map((b: DbBookingRow) => ({
         id: String(b.id),
         startDate: b.start_date,
         endDate: b.end_date,
@@ -184,7 +259,7 @@ async function getOwnerData(ownerId: string, token: string) {
       }))
 
     // Get owner's listing IDs for realtime filtering
-    const listingIds = allListings.map((l: any) => String(l.id))
+    const listingIds = allListings.map((l) => String(l.id))
 
     // Helper functions for time buckets
     const hourlyBuckets = getHourlyBuckets()
@@ -194,7 +269,7 @@ async function getOwnerData(ownerId: string, token: string) {
     // Summary counters
     let allTimeRevenue = 0
     let allTimePendingPayout = 0
-    let totalBookingsCount = bookingsData.length
+    const totalBookingsCount = bookingsData.length
     let completedBookingsCount = 0
     let confirmedBookingsCount = 0
     let pendingBookingsCount = 0
@@ -211,7 +286,7 @@ async function getOwnerData(ownerId: string, token: string) {
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
     thirtyDaysAgo.setHours(0, 0, 0, 0)
 
-    bookingsData.forEach((b: any) => {
+    bookingsData.forEach((b: DbBookingRow) => {
       const bDate = new Date(b.created_at)
       const amt = Number(b.rental_amount) || 0
       const status = b.status
@@ -314,6 +389,195 @@ async function getOwnerData(ownerId: string, token: string) {
   }
 }
 
+function OwnerDashboardSkeleton() {
+  return (
+    <div className="space-y-8 animate-pulse">
+      {/* Basic stats skeleton */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+        {[...Array(5)].map((_, i) => (
+          <div key={i} className="bg-surface-lowest dark:bg-surface-subtle p-5 rounded-2xl border border-border-subtle/40 dark:border-slate-800/80 h-[100px] flex flex-col justify-between">
+            <div className="h-2.5 bg-slate-200 dark:bg-slate-800 rounded w-2/3"></div>
+            <div className="h-6 bg-slate-300 dark:bg-slate-700 rounded w-1/2"></div>
+          </div>
+        ))}
+      </div>
+
+      {/* Analytics & Performance skeleton */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 space-y-4">
+          <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-1/4"></div>
+          <div className="bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/50 dark:border-slate-800 h-96"></div>
+        </div>
+        <div className="space-y-4">
+          <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-1/3"></div>
+          <div className="space-y-3">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="bg-surface-lowest dark:bg-surface-subtle p-5 rounded-2xl border border-border-subtle/50 dark:border-slate-800/80 h-24"></div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Requests skeleton */}
+      <div className="space-y-4">
+        <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-1/5"></div>
+        <div className="space-y-3">
+          {[...Array(2)].map((_, i) => (
+            <div key={i} className="bg-surface-lowest dark:bg-surface-subtle p-6 rounded-3xl border border-border-subtle/50 dark:border-slate-800 h-20"></div>
+          ))}
+        </div>
+      </div>
+
+      {/* Inventory skeleton */}
+      <div className="space-y-4">
+        <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-1/5"></div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/50 dark:border-slate-800/80 overflow-hidden h-80">
+              <div className="aspect-[4/3] bg-slate-200 dark:bg-slate-800"></div>
+              <div className="p-5 space-y-3">
+                <div className="h-4 bg-slate-300 dark:bg-slate-700 rounded w-3/4"></div>
+                <div className="h-3 bg-slate-200 dark:bg-slate-800 rounded w-1/2"></div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+async function OwnerDashboardContent({ ownerId, token }: { ownerId: string; token: string }) {
+  const { listings, drafts, pendingBookings: allPendingBookings, earnings, analyticsStats } = await getOwnerData(ownerId, token)
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  const pendingBookings = (allPendingBookings || []).filter((booking: PendingBooking) => {
+    if (!booking.startDate) return false
+    const start = new Date(booking.startDate)
+    start.setHours(0, 0, 0, 0)
+    return start >= today
+  })
+
+  return (
+    <>
+      {/* Grid of basic stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 animate-in fade-in duration-normal">
+        <StatItem label="Active Listings" value={listings.length} />
+        <StatItem label="New Requests" value={pendingBookings.length} highlight={pendingBookings.length > 0} />
+        <Link href="/owner/drafts" className="block focus:outline-none">
+          <StatItem label="Draft Items" value={drafts.length} highlight={drafts.length > 0} />
+        </Link>
+        <StatItem 
+          label="This Month" 
+          value={earnings?.totalEarned != null ? `₹${earnings.totalEarned.toLocaleString('en-IN')}` : '₹0'} 
+          variant="success"
+        />
+        <StatItem 
+          label="Payout Balance" 
+          value={earnings?.pendingPayout != null ? `₹${earnings.pendingPayout.toLocaleString('en-IN')}` : '₹0'} 
+        />
+      </div>
+
+      {/* Analytics & Performance */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 space-y-4">
+          <div className="flex items-center justify-between">
+            <Typography variant="h4" className="text-text-primary font-bold tracking-tight flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-brand-primary" />
+              Store Analytics
+            </Typography>
+          </div>
+          <RealtimeAnalytics ownerId={ownerId} initialStats={analyticsStats} />
+        </div>
+
+        <div className="space-y-4">
+          <Typography variant="h4" className="text-text-primary font-bold tracking-tight flex items-center gap-2">
+            <Info className="w-5 h-5 text-brand-primary" />
+            Performance Tips
+          </Typography>
+          <div className="space-y-3">
+            <TipCard 
+              icon="📸" 
+              title="Add 5 High-Quality Photos" 
+              desc="Listings with more photos get 2.4x more inquiries." 
+            />
+            <TipCard 
+              icon="⚡" 
+              title="Faster Response Time" 
+              desc="Replying within 1 hour boosts search visibility." 
+            />
+            <TipCard 
+              icon="🛡️" 
+              title="Review Descriptions" 
+              desc="Mention included accessories clearly to avoid customer disputes." 
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Pending Booking Requests */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <Typography variant="h4" className="flex items-center gap-2 text-text-primary font-bold tracking-tight">
+            New Requests
+            {pendingBookings.length > 0 && (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-brand-primary text-white text-xs font-bold">
+                {pendingBookings.length}
+              </span>
+            )}
+          </Typography>
+          <Link href="/owner/bookings" className="text-sm text-brand-primary font-bold hover:underline inline-flex items-center gap-0.5">
+            Manage all <ChevronRight className="w-4 h-4" />
+          </Link>
+        </div>
+        
+        {pendingBookings.length === 0 ? (
+          <div className="bg-surface-lowest dark:bg-surface-subtle p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 text-center flex flex-col items-center justify-center shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
+            <span className="text-4xl mb-3">📋</span>
+            <Typography variant="body-md" className="font-bold text-text-primary">All Caught Up</Typography>
+            <Typography variant="body-sm" className="text-text-secondary mt-1">New rental requests from customers will show up here.</Typography>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {pendingBookings.slice(0, 5).map((booking: PendingBooking) => (
+              <BookingRequestCard key={booking.id} booking={booking} />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Owner Inventory */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <Typography variant="h4" className="text-text-primary font-bold tracking-tight">Your Inventory</Typography>
+          <Link href="/owner/listings" className="text-sm text-brand-primary font-bold hover:underline inline-flex items-center gap-0.5">
+            Manage items <ChevronRight className="w-4 h-4" />
+          </Link>
+        </div>
+
+        {listings.length === 0 ? (
+          <div className="bg-surface-lowest dark:bg-surface-subtle p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 text-center flex flex-col items-center justify-center shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
+            <span className="text-4xl mb-3">🏷️</span>
+            <Typography variant="body-md" className="font-bold text-text-primary">No active listings</Typography>
+            <Typography variant="body-sm" className="text-text-secondary mt-1 mb-4">Add your first item to start earning today.</Typography>
+            <Button asChild variant="secondary" size="sm" className="bg-brand-primary text-white border-none rounded-full px-6">
+              <Link href="/create-listing">Add Item</Link>
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {listings.slice(0, 6).map((item: OwnerDashboardListing) => (
+              <OwnerListingCard key={item.id} item={item} />
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  )
+}
+
 export default async function OwnerDashboardPage() {
   const cookieStore = await cookies()
   const token = cookieStore.get('gorentals_token')?.value ?? ''
@@ -321,18 +585,6 @@ export default async function OwnerDashboardPage() {
 
   if (!user) redirect('/login?from=/owner')
   if (user.role !== 'OWNER' && user.role !== 'ADMIN') redirect('/dashboard')
-
-  const { listings, drafts, pendingBookings: allPendingBookings, earnings, analyticsStats } = await getOwnerData(user.id, token)
-
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-
-  const pendingBookings = (allPendingBookings || []).filter((booking: any) => {
-    if (!booking.startDate) return false
-    const start = new Date(booking.startDate)
-    start.setHours(0, 0, 0, 0)
-    return start >= today
-  })
 
   return (
     <div className="space-y-8 animate-in fade-in duration-normal max-w-7xl mx-auto px-4 md:px-0">
@@ -391,123 +643,15 @@ export default async function OwnerDashboardPage() {
         <AutoApproveToggle initialEnabled={user.autoApproveBookings ?? false} />
       </div>
 
-      {/* Grid of basic stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-        <StatItem label="Active Listings" value={listings.length} />
-        <StatItem label="New Requests" value={pendingBookings.length} highlight={pendingBookings.length > 0} />
-        <Link href="/owner/drafts" className="block focus:outline-none">
-          <StatItem label="Draft Items" value={drafts.length} highlight={drafts.length > 0} />
-        </Link>
-        <StatItem 
-          label="This Month" 
-          value={earnings?.totalEarned != null ? `₹${earnings.totalEarned.toLocaleString('en-IN')}` : '₹0'} 
-          variant="success"
-        />
-        <StatItem 
-          label="Payout Balance" 
-          value={earnings?.pendingPayout != null ? `₹${earnings.pendingPayout.toLocaleString('en-IN')}` : '₹0'} 
-        />
-      </div>
-
-      {/* Analytics & Performance */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
-            <Typography variant="h4" className="text-text-primary font-bold tracking-tight flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-brand-primary" />
-              Store Analytics
-            </Typography>
-          </div>
-          <RealtimeAnalytics ownerId={user.id} initialStats={analyticsStats} />
-        </div>
-
-        <div className="space-y-4">
-          <Typography variant="h4" className="text-text-primary font-bold tracking-tight flex items-center gap-2">
-            <Info className="w-5 h-5 text-brand-primary" />
-            Performance Tips
-          </Typography>
-          <div className="space-y-3">
-            <TipCard 
-              icon="📸" 
-              title="Add 5 High-Quality Photos" 
-              desc="Listings with more photos get 2.4x more inquiries." 
-            />
-            <TipCard 
-              icon="⚡" 
-              title="Faster Response Time" 
-              desc="Replying within 1 hour boosts search visibility." 
-            />
-            <TipCard 
-              icon="🛡️" 
-              title="Review Descriptions" 
-              desc="Mention included accessories clearly to avoid customer disputes." 
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Pending Booking Requests */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <Typography variant="h4" className="flex items-center gap-2 text-text-primary font-bold tracking-tight">
-            New Requests
-            {pendingBookings.length > 0 && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-brand-primary text-white text-xs font-bold">
-                {pendingBookings.length}
-              </span>
-            )}
-          </Typography>
-          <Link href="/owner/bookings" className="text-sm text-brand-primary font-bold hover:underline inline-flex items-center gap-0.5">
-            Manage all <ChevronRight className="w-4 h-4" />
-          </Link>
-        </div>
-        
-        {pendingBookings.length === 0 ? (
-          <div className="bg-surface-lowest dark:bg-surface-subtle p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 text-center flex flex-col items-center justify-center shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
-            <span className="text-4xl mb-3">📋</span>
-            <Typography variant="body-md" className="font-bold text-text-primary">All Caught Up</Typography>
-            <Typography variant="body-sm" className="text-text-secondary mt-1">New rental requests from customers will show up here.</Typography>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {pendingBookings.slice(0, 5).map((booking: any) => (
-              <BookingRequestCard key={booking.id} booking={booking} />
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Owner Inventory */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <Typography variant="h4" className="text-text-primary font-bold tracking-tight">Your Inventory</Typography>
-          <Link href="/owner/listings" className="text-sm text-brand-primary font-bold hover:underline inline-flex items-center gap-0.5">
-            Manage items <ChevronRight className="w-4 h-4" />
-          </Link>
-        </div>
-
-        {listings.length === 0 ? (
-          <div className="bg-surface-lowest dark:bg-surface-subtle p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 text-center flex flex-col items-center justify-center shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
-            <span className="text-4xl mb-3">🏷️</span>
-            <Typography variant="body-md" className="font-bold text-text-primary">No active listings</Typography>
-            <Typography variant="body-sm" className="text-text-secondary mt-1 mb-4">Add your first item to start earning today.</Typography>
-            <Button asChild variant="secondary" size="sm" className="bg-brand-primary text-white border-none rounded-full px-6">
-              <Link href="/create-listing">Add Item</Link>
-            </Button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {listings.slice(0, 6).map((item: any) => (
-              <OwnerListingCard key={item.id} item={item} />
-            ))}
-          </div>
-        )}
-      </div>
+      <Suspense fallback={<OwnerDashboardSkeleton />}>
+        <OwnerDashboardContent ownerId={user.id} token={token} />
+      </Suspense>
     </div>
   )
 }
 
-function StatItem({ label, value, highlight, variant }: { label: string; value: any; highlight?: boolean; variant?: 'success' | 'brand' }) {
+
+function StatItem({ label, value, highlight, variant }: { label: string; value: string | number; highlight?: boolean; variant?: 'success' | 'brand' }) {
   return (
     <div className={cn(
       "bg-surface-lowest dark:bg-surface-subtle p-5 rounded-2xl border border-border-subtle/40 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(11,28,48,0.03)]",
@@ -526,7 +670,7 @@ function StatItem({ label, value, highlight, variant }: { label: string; value: 
   )
 }
 
-function OwnerListingCard({ item }: { item: any }) {
+function OwnerListingCard({ item }: { item: OwnerDashboardListing }) {
   return (
     <div className="bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/50 dark:border-slate-800/80 overflow-hidden shadow-[0_4px_20px_rgba(11,28,48,0.02)] hover:shadow-[0_12px_32px_rgba(11,28,48,0.06)] hover:-translate-y-0.5 transition-all duration-300 group">
       <div className="aspect-[4/3] bg-surface-base dark:bg-slate-900 relative overflow-hidden">

@@ -159,6 +159,22 @@ function SearchPageContent() {
         if (condition) {
           filtered = filtered.filter(l => l.condition === condition);
         }
+
+        // Parallel/Concurrent fetch of blocked dates inside the same load cycle to prevent waterfalls and layout flickering!
+        if (filtered.length > 0) {
+          const { data: blockedData, error: blockedError } = await supabase
+            .from('blocked_dates')
+            .select('listing_id, start_date, end_date, reason')
+            .in('listing_id', filtered.map(l => l.id));
+          if (blockedError) {
+            console.error('Failed to fetch blocked dates for listings:', blockedError);
+          } else {
+            setBlockedDates(blockedData || []);
+          }
+        } else {
+          setBlockedDates([]);
+        }
+
         setListings(filtered);
       } catch (err) {
         setError('Failed to load listings. Please try again.');
@@ -170,29 +186,6 @@ function SearchPageContent() {
 
     fetchListings();
   }, [category, submitted, priceMax, condition, sort]);
-
-  // Fetch blocked ranges for current listings in real-time
-  useEffect(() => {
-    if (listings.length === 0) {
-      setBlockedDates([]);
-      return;
-    }
-
-    const fetchBlockedDates = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('blocked_dates')
-          .select('listing_id, start_date, end_date, reason')
-          .in('listing_id', listings.map(l => l.id));
-        if (error) throw error;
-        setBlockedDates(data || []);
-      } catch (err) {
-        console.error('Failed to fetch blocked dates for listings:', err);
-      }
-    };
-
-    fetchBlockedDates();
-  }, [listings]);
 
   useEffect(() => {
     const parts: string[] = [];

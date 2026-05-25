@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
@@ -14,7 +14,7 @@ import { toast } from 'react-hot-toast';
  * synchronizes profiles with Supabase, handles Edge tokens,
  * and presents a breathtaking, premium UI transition.
  */
-export default function AuthCallbackPage() {
+function AuthCallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { login } = useAuth();
@@ -142,10 +142,11 @@ export default function AuthCallbackPage() {
         setTimeout(() => {
           router.replace(redirectPath);
         }, 300);
-      } catch (err: any) {
-        console.error('[auth/callback] Error during OAuth callback:', err);
-        setErrorMessage(err.message || 'Verification failed');
-        toast.error(err.message || 'Verification failed');
+      } catch (err) {
+        const error = err instanceof Error ? err : new Error(String(err));
+        console.error('[auth/callback] Error during OAuth callback:', error);
+        setErrorMessage(error.message || 'Verification failed');
+        toast.error(error.message || 'Verification failed');
         setTimeout(() => {
           router.replace('/login?error=oauth_failed');
         }, 3000);
@@ -250,5 +251,17 @@ export default function AuthCallbackPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function AuthCallbackPage() {
+  return (
+    <Suspense fallback={
+      <div className="relative flex flex-col items-center justify-center min-h-screen bg-gradient-to-tr from-slate-950 via-slate-900 to-indigo-950 text-white font-sans">
+        <div className="w-10 h-10 rounded-full border-4 border-white/10 border-t-violet-400 animate-spin" />
+      </div>
+    }>
+      <AuthCallbackContent />
+    </Suspense>
   );
 }

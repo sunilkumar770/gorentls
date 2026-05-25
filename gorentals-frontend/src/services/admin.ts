@@ -2,7 +2,6 @@
 // Financial ops (payouts, ledger) → Spring Boot (transactional safety)
 
 import api from '@/lib/axios';
-import { supabase } from '@/lib/supabase';
 
 export interface AdminStats {
   totalUsers: number;
@@ -140,252 +139,146 @@ export interface PageResponse<T> {
   size: number;
 }
 
-// ── Database Row Type Definitions ──────────────────────────────────────────
-interface DBUserProfile {
-  kyc_status: 'PENDING' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | null;
-  kyc_document_type: string | null;
-  kyc_document_id: string | null;
-  kyc_document_url: string | null;
-  profile_picture: string | null;
-  city: string | null;
-  state: string | null;
-  address: string | null;
-  pincode: string | null;
-}
-
-interface DBUser {
+interface DBUserResponse {
   id: string;
-  full_name: string | null;
-  email: string;
-  phone: string | null;
-  user_type: 'RENTER' | 'OWNER' | 'ADMIN';
-  is_active: boolean;
-  created_at: string;
-  user_profiles: DBUserProfile[] | DBUserProfile | null;
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  userType: 'RENTER' | 'OWNER' | 'ADMIN';
+  isActive: boolean;
+  isVerified: boolean;
+  createdAt: string;
+  kycStatus?: 'PENDING' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | null;
+  kycDocumentType?: string | null;
+  kycDocumentId?: string | null;
+  kycDocumentUrl?: string | null;
 }
 
-interface DBListing {
+interface DBListingResponse {
   id: string;
   title: string;
-  city: string | null;
-  category: string | null;
-  is_published: boolean;
-  price_per_day: number;
-  users: {
-    full_name: string | null;
-    email: string;
-  } | null;
+  city?: string;
+  category?: string;
+  isPublished?: boolean;
+  pricePerDay?: number;
+  owner?: { fullName?: string; email?: string };
 }
 
-interface DBBooking {
+interface DBBookingResponse {
   id: string;
   status: string;
-  start_date: string;
-  end_date: string;
-  total_days: number;
-  rental_amount: number;
-  total_amount: number;
-  payment_status: string;
-  created_at: string;
-  renter_id: string;
-  listing_id: string;
-  users: {
-    full_name: string | null;
-    email: string;
-    phone: string | null;
-  } | null;
-  listings: {
-    title: string;
-    owner_id: string;
-    city: string | null;
-    users: {
-      full_name: string | null;
-      email: string;
-    } | null;
-  } | null;
+  startDate: string;
+  endDate: string;
+  totalDays: number;
+  rentalAmount?: number;
+  totalAmount?: number;
+  paymentStatus: string;
+  createdAt: string;
+  renter?: { id?: string; fullName?: string; email?: string; phone?: string };
+  listing?: { id?: string; title?: string; city?: string };
+  owner?: { id?: string; fullName?: string; email?: string };
 }
 
-interface DBAuditLog {
+interface DBAuditLogResponse {
   id: string;
-  admin_email: string | null;
+  adminEmail?: string;
   action: string;
-  entity_type: string | null;
-  entity_id: string | null;
-  description: string | null;
-  ip_address: string | null;
-  created_at: string;
-}
-
-// ── Private Helper: Audit Log ──────────────────────────────────────────────
-async function auditLog(action: string, targetId: string, details: string): Promise<void> {
-  const { data: { user } } = await supabase.auth.getUser();
-  const isValidUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetId);
-  const entityType = action.split('_')[1] || 'USER';
-
-  const { error } = await supabase.from('admin_audit_logs').insert({
-    admin_user_id: user?.id || null,
-    admin_email: user?.email || '',
-    action,
-    entity_type: entityType,
-    entity_id: isValidUUID ? targetId : null,
-    description: details,
-    created_at: new Date().toISOString(),
-  });
-
-  if (error) {
-    console.error('[auditLog] Failed to write audit log:', error.message);
-  }
+  entityType?: string;
+  entityId?: string;
+  description?: string;
+  ipAddress?: string | null;
+  createdAt: string;
 }
 
 export const adminService = {
   // ── Stats ────────────────────────────────────────────────────────────────
   getStats: async (): Promise<AdminStats> => {
-    const { data, error } = await supabase.rpc('get_admin_dashboard_stats');
-    if (error) throw new Error(error.message);
+    const { data } = await api.get('/admin/dashboard/stats');
     return data as AdminStats;
   },
 
   // ── Users ────────────────────────────────────────────────────────────────
   getUsers: async (page = 0, size = 20, search = ''): Promise<PageResponse<AdminUser>> => {
-    let query = supabase
-      .from('users')
-      .select('*, user_profiles(*)', { count: 'exact' });
-
-    if (search.trim()) {
-      query = query.or(`full_name.ilike.%${search.trim()}%,email.ilike.%${search.trim()}%,phone.ilike.%${search.trim()}%`);
-    }
-
-    const { data, error, count } = await query
-      .range(page * size, page * size + size - 1)
-      .order('created_at', { ascending: false });
-
-    if (error) throw new Error(error.message);
-
-    const rawUsers = data as unknown as DBUser[];
-    const content: AdminUser[] = (rawUsers || []).map((u) => {
-      const profile = Array.isArray(u.user_profiles) ? u.user_profiles[0] : u.user_profiles;
-      return {
-        id: u.id,
-        fullName: u.full_name || '',
-        email: u.email || '',
-        phone: u.phone || '',
-        userType: u.user_type,
-        isActive: u.is_active,
-        isVerified: profile?.kyc_status === 'APPROVED',
-        createdAt: u.created_at,
-        kycStatus: (profile?.kyc_status || 'PENDING') as AdminUser['kycStatus'],
-        kycDocumentType: profile?.kyc_document_type || null,
-        kycDocumentId: profile?.kyc_document_id || null,
-        kycDocumentUrl: profile?.kyc_document_url || null,
-        profilePicture: profile?.profile_picture || null,
-        city: profile?.city || null,
-        state: profile?.state || null,
-        address: profile?.address || null,
-        pincode: profile?.pincode || null,
-      };
+    const { data } = await api.get('/admin/users', {
+      params: { page, size, search }
     });
 
-    const totalElements = count || 0;
-    const totalPages = Math.ceil(totalElements / size);
+    const content: AdminUser[] = (data.content || []).map((u: DBUserResponse) => ({
+      id: u.id,
+      fullName: u.fullName || '',
+      email: u.email || '',
+      phone: u.phone || '',
+      userType: u.userType,
+      isActive: u.isActive,
+      isVerified: u.isVerified,
+      createdAt: u.createdAt,
+      kycStatus: u.kycStatus || 'PENDING',
+      kycDocumentType: u.kycDocumentType || null,
+      kycDocumentId: u.kycDocumentId || null,
+      kycDocumentUrl: u.kycDocumentUrl || null,
+      profilePicture: null,
+      city: null,
+      state: null,
+      address: null,
+      pincode: null,
+    }));
 
     return {
       content,
-      totalElements,
-      totalPages,
-      number: page,
-      size,
+      totalElements: data.totalElements,
+      totalPages: data.totalPages,
+      number: data.number,
+      size: data.size,
     };
   },
 
   verifyUserKYC: async (userId: string): Promise<unknown> => {
-    const { data, error } = await supabase
-      .from('user_profiles')
-      .update({ kyc_status: 'APPROVED' })
-      .eq('user_id', userId)
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-    await auditLog('VERIFY_KYC', userId, `KYC approved for user ${userId}`);
+    const { data } = await api.patch(`/admin/users/${userId}/verify`);
     return data;
   },
 
   suspendUser: async (userId: string): Promise<unknown> => {
-    const { data, error } = await supabase
-      .from('users')
-      .update({ is_active: false })
-      .eq('id', userId)
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-    await auditLog('SUSPEND_USER', userId, `User ${userId} suspended by admin`);
+    const { data } = await api.patch(`/admin/users/${userId}/suspend`);
     return data;
   },
 
   unsuspendUser: async (userId: string): Promise<unknown> => {
-    const { data, error } = await supabase
-      .from('users')
-      .update({ is_active: true })
-      .eq('id', userId)
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-    await auditLog('UNSUSPEND_USER', userId, `User ${userId} reactivated by admin`);
+    const { data } = await api.patch(`/admin/users/${userId}/unsuspend`);
     return data;
   },
 
   // ── Owners ───────────────────────────────────────────────────────────────
   getOwners: async (page = 0, size = 20, search = ''): Promise<PageResponse<AdminUser>> => {
-    let query = supabase
-      .from('users')
-      .select('*, user_profiles(*)', { count: 'exact' })
-      .eq('user_type', 'OWNER');
-
-    if (search.trim()) {
-      query = query.or(`full_name.ilike.%${search.trim()}%,email.ilike.%${search.trim()}%,phone.ilike.%${search.trim()}%`);
-    }
-
-    const { data, error, count } = await query
-      .range(page * size, page * size + size - 1)
-      .order('created_at', { ascending: false });
-
-    if (error) throw new Error(error.message);
-
-    const rawUsers = data as unknown as DBUser[];
-    const content: AdminUser[] = (rawUsers || []).map((u) => {
-      const profile = Array.isArray(u.user_profiles) ? u.user_profiles[0] : u.user_profiles;
-      return {
-        id: u.id,
-        fullName: u.full_name || '',
-        email: u.email || '',
-        phone: u.phone || '',
-        userType: u.user_type,
-        isActive: u.is_active,
-        isVerified: profile?.kyc_status === 'APPROVED',
-        createdAt: u.created_at,
-        kycStatus: (profile?.kyc_status || 'PENDING') as AdminUser['kycStatus'],
-        kycDocumentType: profile?.kyc_document_type || null,
-        kycDocumentId: profile?.kyc_document_id || null,
-        kycDocumentUrl: profile?.kyc_document_url || null,
-        profilePicture: profile?.profile_picture || null,
-        city: profile?.city || null,
-        state: profile?.state || null,
-        address: profile?.address || null,
-        pincode: profile?.pincode || null,
-      };
+    const { data } = await api.get('/admin/owners', {
+      params: { page, size, search }
     });
 
-    const totalElements = count || 0;
-    const totalPages = Math.ceil(totalElements / size);
+    const content: AdminUser[] = (data.content || []).map((u: DBUserResponse) => ({
+      id: u.id,
+      fullName: u.fullName || '',
+      email: u.email || '',
+      phone: u.phone || '',
+      userType: u.userType,
+      isActive: u.isActive,
+      isVerified: u.isVerified,
+      createdAt: u.createdAt,
+      kycStatus: u.kycStatus || 'PENDING',
+      kycDocumentType: u.kycDocumentType || null,
+      kycDocumentId: u.kycDocumentId || null,
+      kycDocumentUrl: u.kycDocumentUrl || null,
+      profilePicture: null,
+      city: null,
+      state: null,
+      address: null,
+      pincode: null,
+    }));
 
     return {
       content,
-      totalElements,
-      totalPages,
-      number: page,
-      size,
+      totalElements: data.totalElements,
+      totalPages: data.totalPages,
+      number: data.number,
+      size: data.size,
     };
   },
 
@@ -396,219 +289,135 @@ export const adminService = {
 
   // ── Listings ─────────────────────────────────────────────────────────────
   getAllListings: async (page = 0, size = 20): Promise<PageResponse<AdminListing>> => {
-    const { data, error, count } = await supabase
-      .from('listings')
-      .select('*, users!owner_id(full_name, email)', { count: 'exact' })
-      .range(page * size, page * size + size - 1)
-      .order('created_at', { ascending: false });
-
-    if (error) throw new Error(error.message);
-
-    const rawListings = data as unknown as DBListing[];
-    const content: AdminListing[] = (rawListings || []).map((l) => {
-      const owner = l.users;
-      return {
-        id: l.id,
-        title: l.title,
-        city: l.city || '',
-        category: l.category || '',
-        isPublished: l.is_published,
-        is_published: l.is_published,
-        pricePerDay: Number(l.price_per_day),
-        price_per_day: Number(l.price_per_day),
-        rentalPricePerDay: Number(l.price_per_day),
-        ownerName: owner?.full_name || '',
-        owner: owner ? { fullName: owner.full_name ?? undefined, email: owner.email } : undefined,
-      };
-    });
-
-    const totalElements = count || 0;
-    const totalPages = Math.ceil(totalElements / size);
+    const { data } = await api.get('/admin/listings', { params: { page, size } });
+    const content: AdminListing[] = (data.content || []).map((l: DBListingResponse) => ({
+      id: l.id,
+      title: l.title,
+      city: l.city || '',
+      category: l.category || '',
+      isPublished: l.isPublished,
+      is_published: l.isPublished,
+      pricePerDay: Number(l.pricePerDay || 0),
+      price_per_day: Number(l.pricePerDay || 0),
+      rentalPricePerDay: Number(l.pricePerDay || 0),
+      ownerName: l.owner?.fullName || '',
+      owner: l.owner ? { fullName: l.owner.fullName } : undefined,
+    }));
 
     return {
       content,
-      totalElements,
-      totalPages,
-      number: page,
-      size,
+      totalElements: data.totalElements,
+      totalPages: data.totalPages,
+      number: data.number,
+      size: data.size,
     };
   },
 
   getPendingListings: async (page = 0, size = 20): Promise<PageResponse<AdminListing>> => {
-    const { data, error, count } = await supabase
-      .from('listings')
-      .select('*, users!owner_id(full_name, email)', { count: 'exact' })
-      .eq('is_published', false)
-      .range(page * size, page * size + size - 1)
-      .order('created_at', { ascending: false });
-
-    if (error) throw new Error(error.message);
-
-    const rawListings = data as unknown as DBListing[];
-    const content: AdminListing[] = (rawListings || []).map((l) => {
-      const owner = l.users;
-      return {
-        id: l.id,
-        title: l.title,
-        city: l.city || '',
-        category: l.category || '',
-        isPublished: l.is_published,
-        is_published: l.is_published,
-        pricePerDay: Number(l.price_per_day),
-        price_per_day: Number(l.price_per_day),
-        rentalPricePerDay: Number(l.price_per_day),
-        ownerName: owner?.full_name || '',
-        owner: owner ? { fullName: owner.full_name ?? undefined, email: owner.email } : undefined,
-      };
-    });
-
-    const totalElements = count || 0;
-    const totalPages = Math.ceil(totalElements / size);
+    const { data } = await api.get('/admin/listings/pending', { params: { page, size } });
+    const content: AdminListing[] = (data.content || []).map((l: DBListingResponse) => ({
+      id: l.id,
+      title: l.title,
+      city: l.city || '',
+      category: l.category || '',
+      isPublished: l.isPublished,
+      is_published: l.isPublished,
+      pricePerDay: Number(l.pricePerDay || 0),
+      price_per_day: Number(l.pricePerDay || 0),
+      rentalPricePerDay: Number(l.pricePerDay || 0),
+      ownerName: l.owner?.fullName || '',
+      owner: l.owner ? { fullName: l.owner.fullName } : undefined,
+    }));
 
     return {
       content,
-      totalElements,
-      totalPages,
-      number: page,
-      size,
+      totalElements: data.totalElements,
+      totalPages: data.totalPages,
+      number: data.number,
+      size: data.size,
     };
   },
 
   approveListing: async (listingId: string): Promise<unknown> => {
-    const { data, error } = await supabase
-      .from('listings')
-      .update({ is_published: true, is_available: true })
-      .eq('id', listingId)
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-    await auditLog('APPROVE_LISTING', listingId, `Listing ${listingId} approved`);
+    const { data } = await api.patch(`/admin/listings/${listingId}/approve`);
     return data;
   },
 
   rejectListing: async (listingId: string): Promise<unknown> => {
-    const { error } = await supabase
-      .from('listings')
-      .update({ is_published: false })
-      .eq('id', listingId)
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-    await auditLog('REJECT_LISTING', listingId, `Listing ${listingId} rejected`);
-    return { success: true };
+    const { data } = await api.delete(`/admin/listings/${listingId}/reject`);
+    return data;
   },
 
   // ── Bookings ─────────────────────────────────────────────────────────────
   getAllBookings: async (page = 0, size = 20): Promise<PageResponse<AdminBooking>> => {
-    const { data, error, count } = await supabase
-      .from('bookings')
-      .select('*, listings(title, owner_id, users!owner_id(full_name, email)), users!renter_id(full_name, email, phone)', { count: 'exact' })
-      .range(page * size, page * size + size - 1)
-      .order('created_at', { ascending: false });
-
-    if (error) throw new Error(error.message);
-
-    const rawBookings = data as unknown as DBBooking[];
-    const content: AdminBooking[] = (rawBookings || []).map((b) => {
-      const renter = b.users;
-      const listing = b.listings;
-      const owner = listing?.users;
-      return {
-        id: b.id,
-        status: b.status,
-        startDate: b.start_date,
-        endDate: b.end_date,
-        totalDays: b.total_days,
-        rentalAmount: Number(b.rental_amount),
-        totalAmount: Number(b.total_amount),
-        paymentStatus: b.payment_status,
-        createdAt: b.created_at,
-        renter: {
-          id: b.renter_id,
-          fullName: renter?.full_name || '',
-          email: renter?.email || '',
-          phone: renter?.phone || '',
+    const { data } = await api.get('/admin/bookings', { params: { page, size } });
+    const content: AdminBooking[] = (data.content || []).map((b: DBBookingResponse) => ({
+      id: b.id,
+      status: b.status,
+      startDate: b.startDate,
+      endDate: b.endDate,
+      totalDays: b.totalDays,
+      rentalAmount: Number(b.rentalAmount || 0),
+      totalAmount: Number(b.totalAmount || 0),
+      paymentStatus: b.paymentStatus,
+      createdAt: b.createdAt,
+      renter: {
+        id: b.renter?.id || '',
+        fullName: b.renter?.fullName || '',
+        email: b.renter?.email || '',
+        phone: b.renter?.phone || '',
+      },
+      listing: {
+        id: b.listing?.id || '',
+        title: b.listing?.title || '',
+        city: b.listing?.city || '',
+        owner: {
+          id: b.owner?.id || '',
+          fullName: b.owner?.fullName || '',
+          email: b.owner?.email || '',
         },
-        listing: {
-          id: b.listing_id,
-          title: listing?.title || '',
-          city: listing?.city || '',
-          owner: {
-            id: listing?.owner_id || '',
-            fullName: owner?.full_name || '',
-            email: owner?.email || '',
-          },
-        },
-      };
-    });
-
-    const totalElements = count || 0;
-    const totalPages = Math.ceil(totalElements / size);
+      },
+    }));
 
     return {
       content,
-      totalElements,
-      totalPages,
-      number: page,
-      size,
+      totalElements: data.totalElements,
+      totalPages: data.totalPages,
+      number: data.number,
+      size: data.size,
     };
   },
 
   // ── Audit Log ────────────────────────────────────────────────────────────
   getAuditLog: async (page = 0, size = 50): Promise<PageResponse<AuditLog>> => {
-    const { data, error, count } = await supabase
-      .from('admin_audit_logs')
-      .select('*', { count: 'exact' })
-      .range(page * size, page * size + size - 1)
-      .order('created_at', { ascending: false });
-
-    if (error) throw new Error(error.message);
-
-    const rawAuditLogs = data as unknown as DBAuditLog[];
-    const content: AuditLog[] = (rawAuditLogs || []).map((d) => ({
+    const { data } = await api.get('/admin/audit-log', { params: { page, size } });
+    const content: AuditLog[] = (data.content || []).map((d: DBAuditLogResponse) => ({
       id: d.id,
-      adminEmail: d.admin_email || '',
+      adminEmail: d.adminEmail || '',
       action: d.action,
-      entityType: d.entity_type || '',
-      entityId: d.entity_id || '',
+      entityType: d.entityType || '',
+      entityId: d.entityId || '',
       description: d.description || '',
-      ipAddress: d.ip_address || null,
-      createdAt: d.created_at,
+      ipAddress: d.ipAddress || null,
+      createdAt: d.createdAt,
     }));
-
-    const totalElements = count || 0;
-    const totalPages = Math.ceil(totalElements / size);
 
     return {
       content,
-      totalElements,
-      totalPages,
-      number: page,
-      size,
+      totalElements: data.totalElements,
+      totalPages: data.totalPages,
+      number: data.number,
+      size: data.size,
     };
   },
 
   // ── Secure Deletion ──────────────────────────────────────────────────────
   deleteUser: async (userId: string): Promise<void> => {
-    const { error } = await supabase
-      .from('users')
-      .delete()
-      .eq('id', userId);
-
-    if (error) throw new Error(error.message);
-    await auditLog('DELETE_USER', userId, `User ${userId} deleted by admin`);
+    await api.delete(`/admin/users/${userId}`);
   },
 
   deleteListing: async (listingId: string): Promise<void> => {
-    const { error } = await supabase
-      .from('listings')
-      .delete()
-      .eq('id', listingId);
-
-    if (error) throw new Error(error.message);
-    await auditLog('DELETE_LISTING', listingId, `Listing ${listingId} deleted`);
+    await api.delete(`/admin/listings/${listingId}`);
   },
 
   // ── Financial Controls: Payouts ──────────────────────────────────────────

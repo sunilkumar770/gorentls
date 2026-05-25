@@ -1,4 +1,10 @@
 {
+  "crons": [
+    {
+      "path": "/api/auth/health",
+      "schedule": "*/10 * * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/:path*",

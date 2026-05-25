@@ -15,4 +15,5 @@ public class UserPublicResponse {
     private UUID id;
     private String fullName;
     private Boolean isVerified;
+    private String email;
 }
