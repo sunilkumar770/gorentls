@@ -24,12 +24,15 @@ function PaymentSuccessContent() {
       return;
     }
 
+    let active = true;
     let retryCount = 0;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
     const maxRetries = 8; // Total ~20 seconds of polling to safely handle backend cold starts or webhook delivery delays
     
     const fetchBooking = async () => {
       try {
         const data = await getBooking(bookingId);
+        if (!active) return;
         setBooking(data);
         
         // Stop polling as soon as we have a payment ID or payment/booking status confirms capturing
@@ -47,20 +50,28 @@ function PaymentSuccessContent() {
 
         // Webhook might be slow, try again in 2.5 seconds
         retryCount++;
-        setTimeout(fetchBooking, 2500);
+        timerId = setTimeout(fetchBooking, 2500);
       } catch (err) {
         console.error('Failed to load booking details:', err);
+        if (!active) return;
         if (retryCount >= maxRetries) {
           toast.error('Failed to load booking details');
           setLoading(false);
         } else {
           retryCount++;
-          setTimeout(fetchBooking, 2500);
+          timerId = setTimeout(fetchBooking, 2500);
         }
       }
     };
 
     fetchBooking();
+
+    return () => {
+      active = false;
+      if (timerId) {
+        clearTimeout(timerId);
+      }
+    };
   }, [bookingId]);
 
   const handleDownloadReceipt = async () => {
