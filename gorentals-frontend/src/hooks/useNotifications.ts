@@ -11,7 +11,7 @@ export function useNotifications(userId: string | undefined) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // ── Optimized: Query Supabase directly for unread count (Fast path: ~10ms, no Render calls) ──
+  // ── Query Supabase directly for unread count (Instant: ~10ms, no Render calls) ──
   const fetchUnreadCountDirect = useCallback(async () => {
     if (!userId) return;
     try {
@@ -24,23 +24,17 @@ export function useNotifications(userId: string | undefined) {
       if (error) throw error;
       setUnreadCount(count || 0);
     } catch (err) {
-      console.warn('[useNotifications] Supabase unread count query fallback:', err);
-      // Failover to notificationService if needed
-      try {
-        const count = await notificationService.getUnreadCount();
-        setUnreadCount(count);
-      } catch (innerErr) {
-        console.error('[useNotifications] getUnreadCount failover failed:', innerErr);
-      }
+      console.warn('[useNotifications] Supabase unread count query failed:', err);
     }
   }, [userId]);
 
-  // ── On-demand: Fetches notifications from Render (only called when user is on notifications page or logs in) ──
+  // ── Fetches notifications on demand (direct from Supabase) ──
   const fetchNotifications = useCallback(async () => {
     if (!userId) return;
     try {
+      setLoading(true);
       const data = await notificationService.getNotifications(0, 20);
-      setNotifications(data.content as unknown as Notification[]);
+      setNotifications(data.content);
       setUnreadCount(data.unreadCount);
     } catch (err) {
       console.error('[useNotifications] fetchNotifications failure:', err);
@@ -49,7 +43,7 @@ export function useNotifications(userId: string | undefined) {
     }
   }, [userId]);
 
-  // ── Mount Effect: Fetch ONLY the unread count via Supabase (Zero Render cold starts) ──
+  // ── Mount Effect: Fetch ONLY the unread count via Supabase (Zero cold starts) ──
   useEffect(() => {
     if (!userId) {
       setNotifications([]);
@@ -58,30 +52,12 @@ export function useNotifications(userId: string | undefined) {
       return;
     }
 
-    // Direct Supabase unread count check is instant and never hits Render
     fetchUnreadCountDirect().finally(() => {
       setLoading(false);
     });
   }, [userId, fetchUnreadCountDirect]);
 
-  // ── Polling Effect: Fetch unread count from Spring Boot backend API every 30 seconds when logged in ──
-  useEffect(() => {
-    if (!userId) return;
-
-    const poll = async () => {
-      try {
-        const count = await notificationService.getUnreadCount();
-        setUnreadCount(count);
-      } catch (err) {
-        console.warn('[useNotifications] Polling backend unread count failed:', err);
-      }
-    };
-
-    const interval = setInterval(poll, 30000);
-    return () => clearInterval(interval);
-  }, [userId]);
-
-  // ── Real-time Supabase Postgres Changes Channel (Live Badge Updates) ──
+  // ── Real-time Supabase Postgres Changes Channel (Live Badge & Feed Updates) ──
   useEffect(() => {
     if (!userId) return;
     
@@ -117,7 +93,6 @@ export function useNotifications(userId: string | undefined) {
         };
 
         setNotifications(prev => [n, ...prev].slice(0, 20));
-        // Increment badge directly on realtime payload insert
         if (!n.isRead) {
           setUnreadCount(c => c + 1);
         }
@@ -149,9 +124,17 @@ export function useNotifications(userId: string | undefined) {
           createdAt: raw.created_at || new Date().toISOString()
         };
 
-        // Update local list if updated
         setNotifications(prev => prev.map(item => item.id === n.id ? n : item));
-        // Dynamically recalculate unread counts on updates
+        fetchUnreadCountDirect();
+      })
+      .on('postgres_changes', {
+        event: 'DELETE',
+        schema: 'public',
+        table: 'notifications',
+        filter: `user_id=eq.${userId}`,
+      }, (payload) => {
+        const deletedId = String(payload.old.id);
+        setNotifications(prev => prev.filter(item => item.id !== deletedId));
         fetchUnreadCountDirect();
       });
 
