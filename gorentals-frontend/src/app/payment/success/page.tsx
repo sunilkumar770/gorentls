@@ -32,8 +32,15 @@ function PaymentSuccessContent() {
         const data = await getBooking(bookingId);
         setBooking(data);
         
-        // If we have a payment ID or status is CONFIRMED, we can stop polling
-        if (data.razorpayPaymentId || data.status === 'CONFIRMED' || retryCount >= maxRetries) {
+        // Stop polling as soon as we have a payment ID or payment/booking status confirms capturing
+        const isPaid = 
+          data.razorpayPaymentId || 
+          data.paymentStatus === 'CAPTURED' || 
+          data.paymentStatus === 'COMPLETED' || 
+          data.status === 'CONFIRMED' || 
+          data.status === 'PENDING';
+
+        if (isPaid || retryCount >= maxRetries) {
           setLoading(false);
           return;
         }
