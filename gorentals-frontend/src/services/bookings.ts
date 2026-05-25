@@ -2,6 +2,7 @@
 // Supports both direct Supabase query and Spring Boot API fallback
 
 import { supabase } from '@/lib/supabase';
+import api from '@/lib/axios';
 import type { Booking, BookingStatus, PaymentStatus } from '@/types';
 
 export interface CreateBookingRequest {
@@ -69,55 +70,71 @@ function mapBookingResponse(data: any): Booking {
   };
 }
 
+export function mapBackendBookingToFrontend(data: any): Booking {
+  if (!data) throw new Error('No booking data returned from backend');
+  
+  const listingData = data.listing;
+  const renterData = data.renter;
+  const ownerData = data.owner || listingData?.owner;
+
+  const listingImages = Array.isArray(listingData?.images) ? listingData.images : [];
+
+  return {
+    id: String(data.id),
+    listing: {
+      id: String(listingData?.id || ''),
+      title: listingData?.title || '',
+      city: listingData?.city || '',
+      state: listingData?.state || '',
+      pricePerDay: Number(listingData?.pricePerDay) || 0,
+      securityDeposit: Number(listingData?.securityDeposit) || 0,
+      images: listingImages,
+      listing_images: listingImages.map((url: string, idx: number) => ({
+        id: `${listingData?.id}-img-${idx}`,
+        image_url: url,
+        is_primary: idx === 0,
+      })),
+      type: listingData?.type || 'General',
+    },
+    renter: {
+      id: String(renterData?.id || ''),
+      fullName: renterData?.fullName || '',
+      email: renterData?.email || '',
+      phone: renterData?.phone || '',
+    },
+    owner: {
+      id: String(ownerData?.id || ''),
+      fullName: ownerData?.fullName || '',
+      email: ownerData?.email || '',
+      phone: ownerData?.phone || '',
+    },
+    startDate: data.startDate,
+    endDate: data.endDate,
+    totalDays: Number(data.totalDays),
+    rentalAmount: Number(data.rentalAmount),
+    securityDeposit: Number(data.securityDeposit),
+    totalAmount: Number(data.totalAmount),
+    gstAmount: Number(data.gstAmount || 0),
+    platformFee: Number(data.platformFee || 0),
+    status: data.status as BookingStatus,
+    paymentStatus: data.paymentStatus as PaymentStatus,
+    message: data.message ?? '',
+    razorpayOrderId: data.razorpayOrderId ?? undefined,
+    razorpayPaymentId: data.razorpayPaymentId ?? undefined,
+    createdAt: data.createdAt,
+    updatedAt: data.updatedAt,
+  };
+}
+
 export async function createBooking(data: CreateBookingRequest): Promise<Booking> {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not authenticated');
+  const payload = {
+    listingId: data.listingId,
+    startDate: data.startDate,
+    endDate: data.endDate,
+  };
 
-  const platformFee = Math.round(data.rentalAmount * 0.05 * 100) / 100;
-  const gstAmount = Math.round(data.rentalAmount * 0.18 * 100) / 100;
-
-  const { data: booking, error: bError } = await supabase
-    .from('bookings')
-    .insert({
-      listing_id: data.listingId,
-      renter_id: user.id,
-      start_date: data.startDate,
-      end_date: data.endDate,
-      total_days: data.totalDays,
-      rental_amount: data.rentalAmount,
-      security_deposit: data.securityDeposit,
-      total_amount: data.totalAmount,
-      platform_fee: platformFee,
-      gst_amount: gstAmount,
-      status: 'PENDING_PAYMENT',
-      payment_status: 'PENDING',
-      message: data.message,
-    })
-    .select(`
-      *,
-      renter:users!bookings_renter_id_fkey (id, full_name, email, phone),
-      listings (
-        id, title, city, state, price_per_day, security_deposit, images, type,
-        users!listings_owner_id_fkey (id, full_name, email, phone)
-      )
-    `)
-    .single();
-
-  if (bError) throw bError;
-
-  // Insert into blocked_dates to lock these dates
-  const { error: bdError } = await supabase
-    .from('blocked_dates')
-    .insert({
-      listing_id: data.listingId,
-      booking_id: booking.id,
-      start_date: data.startDate,
-      end_date: data.endDate,
-      reason: 'BOOKING',
-    });
-  if (bdError) console.warn('[bookings] Failed to block dates:', bdError);
-
-  return mapBookingResponse(booking);
+  const response = await api.post('/bookings', payload);
+  return mapBackendBookingToFrontend(response.data);
 }
 
 export async function getBooking(bookingId: string): Promise<Booking> {
