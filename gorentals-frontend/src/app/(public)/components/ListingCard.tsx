@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { MapPin } from 'lucide-react'
+import { getListing, getAvailability } from '@/services/listings'
 
 interface Listing {
   id: string
@@ -17,9 +18,15 @@ export function ListingCard({ item }: { item: Listing }) {
   const hasImage = item.images && item.images.length > 0
   const ownerInitial = item.owner?.fullName?.charAt(0)?.toUpperCase() ?? '?'
 
+  const prefetchData = () => {
+    getListing(item.id);
+    getAvailability(item.id);
+  }
+
   return (
     <Link
       href={`/listings/${item.id}`}
+      onMouseEnter={prefetchData}
       className="group block rounded-xl border border-[#E2E8F0] bg-white overflow-hidden hover:shadow-lg hover:border-[#4f46e5]/30 transition-all duration-300"
     >
       {/* Image container */}
