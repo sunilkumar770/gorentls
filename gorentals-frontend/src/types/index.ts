@@ -5,6 +5,7 @@
 
 // ── Enums (must match Spring Boot BookingStatus exactly) ─────
 export type BookingStatus =
+  | 'PENDING'
   | 'PENDING_PAYMENT'
   | 'CONFIRMED'
   | 'IN_USE'
@@ -13,6 +14,7 @@ export type BookingStatus =
   | 'CANCELLED'
   | 'NO_SHOW'
   | 'DISPUTED';
+
 
 export type PaymentStatus =
   | 'PENDING'
