@@ -278,6 +278,10 @@ public class BookingPaymentController {
 
         paymentRepo.save(payment);
 
+        // SYNC: Link the captured payment ID and status to the booking synchronously
+        booking.setRazorpayPaymentId(req.razorpayPaymentId());
+        booking.setPaymentStatus("CAPTURED");
+
         // ── Apply to escrow state machine ──────────────────────────────────────
         escrowService.applyPayment(booking, payment);
         notificationService.notifyPaymentCaptured(booking, payment);

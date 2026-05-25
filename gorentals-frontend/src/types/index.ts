@@ -20,6 +20,7 @@ export type PaymentStatus =
   | 'PENDING'
   | 'INITIATED'
   | 'COMPLETED'
+  | 'CAPTURED'
   | 'PAID'         // legacy alias — treat same as COMPLETED
   | 'FAILED'
   | 'REFUNDED';
