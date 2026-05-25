@@ -4,10 +4,16 @@ import { getCurrentUser } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 
 function getApiUrl(): string {
-  const url = process.env.API_URL || 
-              (process.env.NODE_ENV === 'production' 
-                ? 'https://gorentals-backend.onrender.com/api' 
-                : 'http://localhost:8080/api');
+  let url = process.env.API_URL || 
+            process.env.NEXT_PUBLIC_API_URL || 
+            (process.env.NODE_ENV === 'production' 
+              ? 'https://gorentals-backend.onrender.com/api' 
+              : 'http://localhost:8080/api');
+  
+  if (!url.endsWith('/api') && !url.endsWith('/api/')) {
+    url = url.endsWith('/') ? `${url}api` : `${url}/api`;
+  }
+
   if (process.env.NODE_ENV === 'production' && url.includes('localhost')) {
      throw new Error('FATAL: Production cannot route to localhost');
   }
