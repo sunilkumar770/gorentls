@@ -1,11 +1,22 @@
 import axios, { AxiosError } from 'axios';
 import { getToken, deleteTokenCookie } from './cookies';
 
+function getAxiosBaseUrl(): string {
+  let url = process.env.NEXT_PUBLIC_API_URL;
+  if (!url) {
+    return process.env.NODE_ENV === 'production' 
+      ? (typeof window !== 'undefined' ? '/api' : 'https://gorentals-backend.onrender.com/api') 
+      : 'http://localhost:8080/api';
+  }
+
+  if (url.startsWith('http') && !url.endsWith('/api') && !url.endsWith('/api/')) {
+    url = url.endsWith('/') ? `${url}api` : `${url}/api`;
+  }
+  return url;
+}
+
 const api = axios.create({
-  baseURL:         process.env.NEXT_PUBLIC_API_URL || 
-                   (process.env.NODE_ENV === 'production' 
-                     ? (typeof window !== 'undefined' ? '/api' : 'https://gorentals-backend.onrender.com/api') 
-                     : 'http://localhost:8080/api'),
+  baseURL:         getAxiosBaseUrl(),
   withCredentials: true,
   timeout:         60_000,
   headers: {
