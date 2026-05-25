@@ -2,20 +2,37 @@ import { supabase } from '@/lib/supabase';
 import { AvailabilityResponse } from '@/types';
 
 export async function getAvailability(listingId: string): Promise<AvailabilityResponse> {
-  const { data, error } = await supabase
-    .from('blocked_dates')
-    .select('start_date, end_date, reason')
-    .eq('listing_id', listingId);
+  const [blockedResult, bookingsResult] = await Promise.all([
+    supabase
+      .from('blocked_dates')
+      .select('id, start_date, end_date, reason')
+      .eq('listing_id', listingId),
+    supabase
+      .from('bookings')
+      .select('id, start_date, end_date')
+      .eq('listing_id', listingId)
+      .in('status', ['PENDING_PAYMENT', 'PENDING', 'CONFIRMED', 'IN_USE', 'ACTIVE'])
+  ]);
 
-  if (error) throw error;
+  if (blockedResult.error) throw blockedResult.error;
+  if (bookingsResult.error) throw bookingsResult.error;
 
-  return {
-    blockedRanges: (data || []).map((r: any) => ({
+  const blockedRanges = [
+    ...(blockedResult.data || []).map((r: any) => ({
+      id: r.id,
       startDate: r.start_date,
       endDate: r.end_date,
-      reason: r.reason === 'BOOKING' ? 'BOOKING' : 'MANUAL',
+      reason: r.reason === 'BOOKING' ? ('BOOKING' as const) : ('MANUAL' as const),
     })),
-  };
+    ...(bookingsResult.data || []).map((r: any) => ({
+      id: r.id,
+      startDate: r.start_date,
+      endDate: r.end_date,
+      reason: 'BOOKING' as const,
+    })),
+  ];
+
+  return { blockedRanges };
 }
 
 export async function blockDates(

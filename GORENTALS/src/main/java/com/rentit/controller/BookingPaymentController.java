@@ -12,6 +12,9 @@ import com.rentit.repository.UserRepository;
 import com.rentit.service.BookingEscrowService;
 import com.rentit.service.RazorpayIntegrationService;
 import com.rentit.service.NotificationService;
+import com.rentit.model.enums.BookingStatus;
+import java.util.List;
+import org.springframework.http.HttpStatus;
 import jakarta.validation.Valid;
 import org.json.JSONObject;
 import org.slf4j.Logger;
@@ -151,6 +154,23 @@ public class BookingPaymentController {
         String kind = req.paymentKind() != null
             ? req.paymentKind().toUpperCase()
             : "ADVANCE";
+
+        // P0 Fix: Database-level overlap validation check at payment order creation
+        if ("ADVANCE".equals(kind)) {
+            boolean hasOverlap = bookingRepo.existsConflictingBooking(
+                booking.getListing().getId(),
+                booking.getStartDate(),
+                booking.getEndDate(),
+                List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.IN_USE, BookingStatus.COMPLETED)
+            );
+            if (hasOverlap) {
+                throw new BusinessException(
+                    "These dates are no longer available. Someone else has booked this item.",
+                    "DATES_ALREADY_BOOKED",
+                    HttpStatus.CONFLICT
+                );
+            }
+        }
 
         BigDecimal amount = switch (kind) {
             case "ADVANCE"          -> booking.getAdvanceAmount();

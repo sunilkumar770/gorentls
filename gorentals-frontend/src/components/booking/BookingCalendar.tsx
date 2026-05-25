@@ -56,8 +56,8 @@ function CustomDayButton(props: DayButtonProps & { blockedRanges: BlockedRange[]
 
   const getDayStyles = () => {
     if (isPast) return 'text-gray-300 cursor-not-allowed bg-gray-50 opacity-50 disabled:text-gray-300 disabled:bg-gray-50 disabled:opacity-50';
-    if (blockReason === 'BOOKING') return 'bg-orange-500 text-white cursor-not-allowed border-orange-600 shadow-inner opacity-90 disabled:bg-orange-500 disabled:text-white disabled:opacity-90';
-    if (blockReason === 'MANUAL') return 'bg-rose-600 text-white cursor-not-allowed border-rose-700 shadow-inner opacity-90 disabled:bg-rose-600 disabled:text-white disabled:opacity-90';
+    if (blockReason === 'BOOKING') return 'day-blocked';
+    if (blockReason === 'MANUAL') return 'day-manual-blocked';
 
     if (modifiers.selected) {
       if (modifiers.range_start || modifiers.range_end) {
@@ -66,7 +66,7 @@ function CustomDayButton(props: DayButtonProps & { blockedRanges: BlockedRange[]
       return 'bg-emerald-600/10 text-emerald-600 font-semibold';
     }
 
-    return 'hover:bg-gray-100 text-gray-700';
+    return 'hover:bg-gray-100 text-gray-700 dark:text-slate-300 dark:hover:bg-slate-800';
   };
 
   const getTooltipText = (): string | null => {
@@ -79,14 +79,16 @@ function CustomDayButton(props: DayButtonProps & { blockedRanges: BlockedRange[]
   const tooltip = getTooltipText();
 
   return (
-    <div className="relative group flex items-center justify-center">
+    <div 
+      className="relative group flex items-center justify-center"
+      onMouseEnter={() => setShowTooltip(true)}
+      onMouseLeave={() => setShowTooltip(false)}
+    >
       <button
         {...buttonProps}
         type="button"
         disabled={isBlocked || disabled}
         aria-label={`${format(date, 'PPPP')}${tooltip ? `. ${tooltip}` : ''}`}
-        onMouseEnter={() => setShowTooltip(true)}
-        onMouseLeave={() => setShowTooltip(false)}
         className={`
           w-10 h-10 md:w-11 md:h-11 flex items-center justify-center text-sm rounded-xl transition-all relative
           ${getDayStyles()}

@@ -322,4 +322,44 @@
     from { transform: rotate(0deg); }
     to   { transform: rotate(360deg); }
   }
+
+  /* Booking Calendar Blocked/Frozen Dates (Amber/Orange) */
+  .day-blocked {
+    background-color: #FFF0D6 !important;
+    color: #92400E !important;
+    text-decoration: line-through !important;
+    text-decoration-color: #92400E !important;
+    cursor: not-allowed !important;
+    border: 1px solid #F59E0B !important;
+    border-radius: 8px !important;
+    opacity: 1 !important;
+  }
+
+  .dark .day-blocked,
+  [data-theme="dark"] .day-blocked {
+    background-color: #3A2800 !important;
+    color: #FDBA74 !important;
+    text-decoration-color: #FDBA74 !important;
+    border-color: #92400E !important;
+  }
+
+  /* Booking Calendar Manual Blocked Dates (Rose/Red) */
+  .day-manual-blocked {
+    background-color: #FEE2E2 !important;
+    color: #991B1B !important;
+    text-decoration: line-through !important;
+    text-decoration-color: #991B1B !important;
+    cursor: not-allowed !important;
+    border: 1px solid #F87171 !important;
+    border-radius: 8px !important;
+    opacity: 1 !important;
+  }
+
+  .dark .day-manual-blocked,
+  [data-theme="dark"] .day-manual-blocked {
+    background-color: #450A0A !important;
+    color: #FECACA !important;
+    text-decoration-color: #FECACA !important;
+    border-color: #991B1B !important;
+  }
 }
