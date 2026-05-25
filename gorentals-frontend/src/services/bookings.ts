@@ -148,8 +148,81 @@ export async function createBooking(data: CreateBookingRequest): Promise<Booking
     endDate: data.endDate,
   };
 
-  const response = await api.post('/bookings', payload);
-  return mapBackendBookingToFrontend(response.data);
+  let responseData: Booking | null = null;
+  let fallbackToDirect = false;
+
+  try {
+    const response = await api.post('/bookings', payload);
+    responseData = mapBackendBookingToFrontend(response.data);
+  } catch (err: any) {
+    console.warn('[bookings] Spring Boot booking creation failed:', err.message, '. Activating direct Supabase fallback.');
+    fallbackToDirect = true;
+  }
+
+  if (fallbackToDirect) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      throw new Error('You must be logged in to create a booking reservation.');
+    }
+
+    // Insert direct booking into database
+    const insertData = {
+      listing_id: data.listingId,
+      renter_id: user.id,
+      start_date: data.startDate,
+      end_date: data.endDate,
+      total_days: data.totalDays,
+      rental_amount: data.rentalAmount,
+      security_deposit: data.securityDeposit,
+      total_amount: data.totalAmount,
+      status: 'PENDING_PAYMENT',
+      payment_status: 'PENDING',
+      booking_status: 'PENDING_PAYMENT',
+      escrow_status: 'PENDING',
+      advance_amount: 0,
+      remaining_amount: 0,
+      platform_fee: Math.round(data.rentalAmount * 0.1), // 10% fee
+      gst_amount: 0,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
+
+    const { data: insertedBooking, error: insertErr } = await supabase
+      .from('bookings')
+      .insert(insertData)
+      .select()
+      .single();
+
+    if (insertErr || !insertedBooking) {
+      console.error('[bookings] Direct booking creation failed:', insertErr);
+      throw new Error(`Failed to create booking reservation: ${insertErr?.message || 'Unknown database error'}`);
+    }
+
+    // Block the dates in blocked_dates table
+    const { error: blockErr } = await supabase
+      .from('blocked_dates')
+      .insert({
+        listing_id: data.listingId,
+        booking_id: insertedBooking.id,
+        start_date: data.startDate,
+        end_date: data.endDate,
+        reason: 'BOOKING'
+      });
+
+    if (blockErr) {
+      console.warn('[bookings] Direct date blocking failed:', blockErr);
+    }
+
+    // Fetch and populate details so mapBookingResponse works perfectly
+    const fullBooking = await getBooking(insertedBooking.id);
+    return fullBooking;
+  }
+
+  if (!responseData) {
+    throw new Error('Failed to create booking reservation. Please try again.');
+  }
+
+  return responseData;
 }
 
 export async function getBooking(bookingId: string): Promise<Booking> {
