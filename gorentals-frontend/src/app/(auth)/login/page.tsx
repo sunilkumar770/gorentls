@@ -46,7 +46,7 @@ function LoginForm() {
         const profile = buildProfile(data)
         login(data.accessToken, profile)
 
-        const redirectPath = params.get('from') || (profile.role === 'OWNER' ? '/owner' : '/dashboard')
+        const redirectPath = params.get('redirect') || params.get('from') || (profile.role === 'OWNER' ? '/owner' : '/dashboard')
         router.push(redirectPath)
       }
     } catch {
