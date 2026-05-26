@@ -14,7 +14,15 @@ import {
   approveListingAction,
   rejectListingAction,
   deleteUserAction,
-  deleteListingAction
+  deleteListingAction,
+  holdPayoutAction,
+  releasePayoutAction,
+  forceSuccessPayoutAction,
+  forceFailedPayoutAction,
+  verifyOwnerPayoutAccountAction,
+  suspendOwnerPayoutAccountAction,
+  blockOwnerPayoutAccountAction,
+  reinstateOwnerPayoutAccountAction
 } from '@/app/actions/admin';
 
 // ─── Local Interface Declarations (Preserved for Backwards Compatibility) ───
@@ -525,102 +533,280 @@ export const adminService = {
   },
 
   // ══════════════════════════════════════════════════════════════════════════
-  // ── DEPRECATION PLACEHOLDERS FOR PHASE 3: FINANCIAL OPERATIONS ───────────
+  // ── PHASE 3: FINANCIAL OPERATIONS ────────────────────────────────────────
   // ══════════════════════════════════════════════════════════════════════════
   
   getPayouts: async (page = 0, size = 20, status?: string, ownerId?: string): Promise<PageResponse<AdminPayout>> => {
-    console.warn('[adminService] getPayouts currently routes via Spring Boot proxy rewrites. Will migrate in Phase 3.');
-    const { data } = await api.get('/admin/payouts', {
-      params: { page, size, status, ownerId }
-    });
+    const from = page * size;
+    const to = from + size - 1;
+
+    let query = supabase
+      .from('payouts')
+      .select('*', { count: 'exact' });
+
+    if (status && status !== '') {
+      query = query.eq('status', status);
+    }
+    if (ownerId && ownerId !== '') {
+      query = query.eq('owner_id', ownerId);
+    }
+
+    const { data, count, error } = await query
+      .order('created_at', { ascending: false })
+      .range(from, to);
+
+    if (error) {
+      console.error('[adminService] getPayouts failed:', error);
+      throw error;
+    }
+
+    const content: AdminPayout[] = (data || []).map((p: any) => ({
+      id: String(p.id),
+      bookingId: String(p.booking_id),
+      ownerId: String(p.owner_id),
+      grossAmount: Number(p.gross_amount || 0),
+      tdsAmount: Number(p.tds_amount || 0),
+      netAmount: Number(p.net_amount || 0),
+      status: p.status,
+      scheduledAt: p.scheduled_at,
+      executedAt: p.executed_at,
+      failureReason: p.failure_reason,
+      rpPayoutId: p.rp_payout_id,
+      fundAccountId: p.fund_account_id,
+      createdAt: p.created_at,
+      updatedAt: p.updated_at,
+      retryCount: p.retry_count || 0,
+      nextRetryAt: p.next_retry_at,
+    }));
+
     return {
-      content: data.content,
-      totalElements: data.totalElements,
-      totalPages: data.totalPages,
-      number: data.number,
+      content,
+      totalElements: count || 0,
+      totalPages: Math.ceil((count || 0) / size),
+      number: page,
       size,
     };
   },
 
-  holdPayout: async (payoutId: string): Promise<AdminPayout> => {
-    console.warn('[adminService] holdPayout currently routes via Spring Boot proxy. Will migrate in Phase 3.');
-    const { data } = await api.patch(`/admin/payouts/${payoutId}/hold`);
-    return data;
+  holdPayout: async (payoutId: string): Promise<any> => {
+    const res = await holdPayoutAction(payoutId);
+    if (res.error) throw new Error(res.error);
+    return res;
   },
 
-  releasePayout: async (payoutId: string): Promise<AdminPayout> => {
-    console.warn('[adminService] releasePayout currently routes via Spring Boot proxy. Will migrate in Phase 3.');
-    const { data } = await api.patch(`/admin/payouts/${payoutId}/release`);
-    return data;
+  releasePayout: async (payoutId: string): Promise<any> => {
+    const res = await releasePayoutAction(payoutId);
+    if (res.error) throw new Error(res.error);
+    return res;
   },
 
-  forceSuccessPayout: async (payoutId: string): Promise<AdminPayout> => {
-    console.warn('[adminService] forceSuccessPayout currently routes via Spring Boot proxy. Will migrate in Phase 3.');
-    const { data } = await api.patch(`/admin/payouts/${payoutId}/force-success`);
-    return data;
+  forceSuccessPayout: async (payoutId: string): Promise<any> => {
+    const res = await forceSuccessPayoutAction(payoutId);
+    if (res.error) throw new Error(res.error);
+    return res;
   },
 
-  forceFailedPayout: async (payoutId: string, reason?: string): Promise<AdminPayout> => {
-    console.warn('[adminService] forceFailedPayout currently routes via Spring Boot proxy. Will migrate in Phase 3.');
-    const { data } = await api.patch(`/admin/payouts/${payoutId}/force-failed`, { reason });
-    return data;
+  forceFailedPayout: async (payoutId: string, reason?: string): Promise<any> => {
+    const res = await forceFailedPayoutAction(payoutId, reason || '');
+    if (res.error) throw new Error(res.error);
+    return res;
   },
 
   getLedger: async (page = 0, size = 20, account?: string): Promise<PageResponse<AdminLedgerTransaction>> => {
-    console.warn('[adminService] getLedger currently routes via Spring Boot proxy. Will migrate in Phase 3.');
-    const { data } = await api.get('/admin/ledger', {
-      params: { page, size, account }
+    const from = page * size;
+    const to = from + size - 1;
+
+    let query = supabase
+      .from('ledger_transactions')
+      .select('*', { count: 'exact' });
+
+    if (account && account !== '') {
+      if (account === 'BANK_SETTLEMENT') {
+        query = query.or('description.ilike.%captured%,description.ilike.%transferred%,description.ilike.%payout%,description.ilike.%refund%');
+      } else {
+        let dbAccount = account;
+        if (account === 'SECURITY_HOLD') dbAccount = 'SECURITY_DEPOSIT';
+        else if (account === 'TAX_TDS') dbAccount = 'TDS';
+        else if (account === 'TAX_TCS') dbAccount = 'GST';
+        query = query.eq('account', dbAccount);
+      }
+    }
+
+    const { data, count, error } = await query
+      .order('created_at', { ascending: false })
+      .range(from, to);
+
+    if (error) {
+      console.error('[adminService] getLedger failed:', error);
+      throw error;
+    }
+
+    const content: AdminLedgerTransaction[] = (data || []).map((l: any) => {
+      let feAccount = l.account;
+      if (l.account === 'SECURITY_DEPOSIT') feAccount = 'SECURITY_HOLD';
+      else if (l.account === 'TDS') feAccount = 'TAX_TDS';
+      else if (l.account === 'GST') feAccount = 'TAX_TCS';
+
+      return {
+        id: String(l.id),
+        bookingId: String(l.booking_id),
+        paymentId: l.reference_id || null,
+        account: feAccount as any,
+        direction: inferLedgerDirection(l.account, l.description),
+        amount: Number(l.amount || 0),
+        currency: 'INR',
+        reason: l.description || '',
+        metadata: null,
+        createdAt: l.created_at,
+      };
     });
+
     return {
-      content: data.content,
-      totalElements: data.totalElements,
-      totalPages: data.totalPages,
-      number: data.number,
+      content,
+      totalElements: count || 0,
+      totalPages: Math.ceil((count || 0) / size),
+      number: page,
       size,
     };
   },
 
   getLedgerForBooking: async (bookingId: string): Promise<AdminLedgerTransaction[]> => {
-    console.warn('[adminService] getLedgerForBooking currently routes via Spring Boot proxy. Will migrate in Phase 3.');
-    const { data } = await api.get(`/admin/ledger/booking/${bookingId}`);
-    return data;
+    const { data, error } = await supabase
+      .from('ledger_transactions')
+      .select('*')
+      .eq('booking_id', bookingId)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      console.error(`[adminService] getLedgerForBooking failed for ${bookingId}:`, error);
+      throw error;
+    }
+
+    return (data || []).map((l: any) => {
+      let feAccount = l.account;
+      if (l.account === 'SECURITY_DEPOSIT') feAccount = 'SECURITY_HOLD';
+      else if (l.account === 'TDS') feAccount = 'TAX_TDS';
+      else if (l.account === 'GST') feAccount = 'TAX_TCS';
+
+      return {
+        id: String(l.id),
+        bookingId: String(l.booking_id),
+        paymentId: l.reference_id || null,
+        account: feAccount as any,
+        direction: inferLedgerDirection(l.account, l.description),
+        amount: Number(l.amount || 0),
+        currency: 'INR',
+        reason: l.description || '',
+        metadata: null,
+        createdAt: l.created_at,
+      };
+    });
   },
 
   getOwnerPayoutAccounts: async (page = 0, size = 20, status?: string): Promise<PageResponse<AdminOwnerPayoutAccount>> => {
-    console.warn('[adminService] getOwnerPayoutAccounts currently routes via Spring Boot proxy. Will migrate in Phase 3.');
-    const { data } = await api.get('/admin/owner-payout-accounts', {
-      params: { page, size, status }
-    });
+    const from = page * size;
+    const to = from + size - 1;
+
+    let query = supabase
+      .from('owner_payout_accounts')
+      .select('*, owner:users(id, full_name, email)', { count: 'exact' });
+
+    if (status && status !== '') {
+      query = query.eq('status', status);
+    }
+
+    const { data, count, error } = await query
+      .order('created_at', { ascending: false })
+      .range(from, to);
+
+    if (error) {
+      console.error('[adminService] getOwnerPayoutAccounts failed:', error);
+      throw error;
+    }
+
+    const content: AdminOwnerPayoutAccount[] = (data || []).map((o: any) => ({
+      id: String(o.id),
+      ownerId: String(o.owner_id),
+      accountType: o.account_type as any,
+      accountNumber: o.account_number,
+      ifsc: o.ifsc,
+      upiId: o.upi_id,
+      fundAccountId: o.fund_account_id,
+      status: o.status as any,
+      verificationRef: o.verification_ref,
+      verifiedAt: o.verified_at,
+      createdAt: o.created_at,
+      updatedAt: o.updated_at,
+    }));
+
     return {
-      content: data.content,
-      totalElements: data.totalElements,
-      totalPages: data.totalPages,
-      number: data.number,
+      content,
+      totalElements: count || 0,
+      totalPages: Math.ceil((count || 0) / size),
+      number: page,
       size,
     };
   },
 
-  verifyOwnerPayoutAccount: async (accountId: string, fundAccountId?: string, verificationRef?: string): Promise<AdminOwnerPayoutAccount> => {
-    console.warn('[adminService] verifyOwnerPayoutAccount currently routes via Spring Boot proxy. Will migrate in Phase 3.');
-    const { data } = await api.patch(`/admin/owner-payout-accounts/${accountId}/verify`, { fundAccountId, verificationRef });
-    return data;
+  verifyOwnerPayoutAccount: async (accountId: string, fundAccountId?: string, verificationRef?: string): Promise<any> => {
+    const res = await verifyOwnerPayoutAccountAction(accountId, fundAccountId, verificationRef);
+    if (res.error) throw new Error(res.error);
+    return res;
   },
 
-  suspendOwnerPayoutAccount: async (accountId: string): Promise<AdminOwnerPayoutAccount> => {
-    console.warn('[adminService] suspendOwnerPayoutAccount currently routes via Spring Boot proxy. Will migrate in Phase 3.');
-    const { data } = await api.patch(`/admin/owner-payout-accounts/${accountId}/suspend`);
-    return data;
+  suspendOwnerPayoutAccount: async (accountId: string): Promise<any> => {
+    const res = await suspendOwnerPayoutAccountAction(accountId);
+    if (res.error) throw new Error(res.error);
+    return res;
   },
 
-  blockOwnerPayoutAccount: async (accountId: string): Promise<AdminOwnerPayoutAccount> => {
-    console.warn('[adminService] blockOwnerPayoutAccount currently routes via Spring Boot proxy. Will migrate in Phase 3.');
-    const { data } = await api.patch(`/admin/owner-payout-accounts/${accountId}/block`);
-    return data;
+  blockOwnerPayoutAccount: async (accountId: string): Promise<any> => {
+    const res = await blockOwnerPayoutAccountAction(accountId);
+    if (res.error) throw new Error(res.error);
+    return res;
   },
 
-  reinstateOwnerPayoutAccount: async (accountId: string, verificationRef?: string): Promise<AdminOwnerPayoutAccount> => {
-    console.warn('[adminService] reinstateOwnerPayoutAccount currently routes via Spring Boot proxy. Will migrate in Phase 3.');
-    const { data } = await api.patch(`/admin/owner-payout-accounts/${accountId}/reinstate`, { verificationRef });
-    return data;
+  reinstateOwnerPayoutAccount: async (accountId: string, verificationRef?: string): Promise<any> => {
+    const res = await reinstateOwnerPayoutAccountAction(accountId, verificationRef);
+    if (res.error) throw new Error(res.error);
+    return res;
   },
 };
+
+// Helper function to infer transaction direction since Supabase ledger_transactions does not have a direction column.
+function inferLedgerDirection(account: string, description: string): 'DEBIT' | 'CREDIT' {
+  const desc = description ? description.toLowerCase() : '';
+  
+  if (account === 'RENTER_ESCROW') {
+    // Escrow increases when payment is captured
+    if (desc.includes('held') || desc.includes('captured')) {
+      return 'CREDIT';
+    }
+    // Escrow decreases when payout split or refund occurs
+    return 'DEBIT';
+  }
+  
+  if (account === 'OWNER_ESCROW') {
+    // Owner escrow increases when split allocates to owner
+    if (desc.includes('split') || desc.includes('allocated') || desc.includes('forfeit')) {
+      return 'CREDIT';
+    }
+    // Owner escrow decreases when net payout is transferred
+    if (desc.includes('transferred') || desc.includes('payout')) {
+      return 'DEBIT';
+    }
+    return 'DEBIT';
+  }
+  
+  if (account === 'SECURITY_DEPOSIT') {
+    // Security deposit increases when captured
+    if (desc.includes('captured')) {
+      return 'CREDIT';
+    }
+    // Decreases when returned/refunded
+    return 'DEBIT';
+  }
+  
+  // Platform fee, TDS, GST are generally credited when split from escrow
+  return 'CREDIT';
+}
