@@ -7,7 +7,6 @@ import {
   createContext, useContext, useEffect,
   useState, useCallback, useRef,
 } from 'react';
-import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
 import { getConversations } from '@/services/messages';
@@ -25,8 +24,6 @@ const ChatContext = createContext<ChatContextType>({
 export function ChatProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [totalUnread, setTotalUnread] = useState(0);
-  const pathname = usePathname();
-  const isDashboard = pathname ? (pathname.startsWith('/dashboard') || pathname.startsWith('/owner')) : false;
 
   const channelRef = useRef<any>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -64,9 +61,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     }
 
     // 1. Initial fetch
-    if (!isDashboard) {
-      refreshUnread();
-    }
+    refreshUnread();
 
     // 2. Setup real-time listener for conversations where the user is a participant
     const channel = supabase
@@ -106,7 +101,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [user?.id, refreshUnread, scheduleRefresh, isDashboard]);
+  }, [user?.id, refreshUnread, scheduleRefresh]);
 
   return (
     <ChatContext.Provider value={{ totalUnread, refreshUnread }}>

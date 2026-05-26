@@ -3,13 +3,24 @@
 import { getCurrentUser } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { supabase } from '@/lib/supabase';
 import { createClient } from '@supabase/supabase-js';
 
 function getSupabaseAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
   return createClient(supabaseUrl, supabaseKey);
+}
+
+function getSupabaseServerClient(token: string) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    global: {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    }
+  });
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -43,7 +54,8 @@ export async function getEscrowSummary(bookingId: string) {
     throw new Error('No authentication token found');
   }
 
-  const { data: booking, error: bookingErr } = await supabase
+  const supabaseClient = getSupabaseServerClient(token);
+  const { data: booking, error: bookingErr } = await supabaseClient
     .from('bookings')
     .select('id, status, booking_status, escrow_status, advance_amount, remaining_amount, platform_fee, gst_amount, total_amount, tds_amount, tcs_amount, dispute_window_ends_at')
     .eq('id', bookingId)
@@ -175,7 +187,8 @@ export async function getDisputesAction(bookingId: string) {
   }
 
   // Fetch booking to verify caller is renter or owner
-  const { data: booking, error: bookingErr } = await supabase
+  const supabaseClient = getSupabaseServerClient(token);
+  const { data: booking, error: bookingErr } = await supabaseClient
     .from('bookings')
     .select('id, renter_id, listings(owner_id)')
     .eq('id', bookingId)
@@ -192,7 +205,7 @@ export async function getDisputesAction(bookingId: string) {
     throw new Error('Unauthorized: You are not authorized to view disputes for this booking');
   }
 
-  const { data: disputes, error: disputesErr } = await supabase
+  const { data: disputes, error: disputesErr } = await supabaseClient
     .from('disputes')
     .select('*')
     .eq('booking_id', bookingId);
