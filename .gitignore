@@ -7,11 +7,13 @@ gorentals-frontend/out/
 gorentals-frontend/dist/
 gorentals-frontend/node_modules/
 
-# Environment files � NEVER commit these
+# Environment files – NEVER commit these
 gorentals-frontend/.env
 gorentals-frontend/.env.local
 gorentals-frontend/.env.production
+gorentals-frontend/.env.vercel.prod
 *.env
+.env*
 
 # Test/scratch output files
 e2e_out.txt
