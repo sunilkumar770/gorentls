@@ -18,7 +18,7 @@ export function setTokenCookie(token: string): void {
   if (typeof window !== 'undefined') {
     const hostname = window.location.hostname;
     if (hostname.endsWith('gorentls.com')) {
-      options.domain = '.gorentls.com';
+      options.domain = 'gorentls.com';
     }
   }
 
@@ -31,7 +31,7 @@ export function deleteTokenCookie(): void {
   if (typeof window !== 'undefined') {
     const hostname = window.location.hostname;
     if (hostname.endsWith('gorentls.com')) {
-      options.domain = '.gorentls.com';
+      options.domain = 'gorentls.com';
     }
   }
   
