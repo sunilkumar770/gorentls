@@ -1,8 +1,7 @@
-// src/services/bookings.ts — COMPLETE HYBRID FILE
-// Supports both direct Supabase query and Spring Boot API fallback
+// src/services/bookings.ts — COMPLETE SUPABASE-ONLY FILE
+// Direct Supabase query and transactional safety
 
 import { supabase } from '@/lib/supabase';
-import api from '@/lib/axios';
 import type { Booking, BookingStatus, PaymentStatus } from '@/types';
 
 export interface CreateBookingRequest {
@@ -70,159 +69,87 @@ function mapBookingResponse(data: any): Booking {
   };
 }
 
-export function mapBackendBookingToFrontend(data: any): Booking {
-  if (!data) throw new Error('No booking data returned from backend');
-  
-  const listingData = data.listing;
-  const renterData = data.renter;
-  const ownerData = data.owner || listingData?.owner;
-
-  const listingImages = Array.isArray(listingData?.images) ? listingData.images : [];
-
-  return {
-    id: String(data.id),
-    listing: {
-      id: String(listingData?.id || ''),
-      title: listingData?.title || '',
-      city: listingData?.city || '',
-      state: listingData?.state || '',
-      pricePerDay: Number(listingData?.pricePerDay) || 0,
-      securityDeposit: Number(listingData?.securityDeposit) || 0,
-      images: listingImages,
-      listing_images: listingImages.map((url: string, idx: number) => ({
-        id: `${listingData?.id}-img-${idx}`,
-        image_url: url,
-        is_primary: idx === 0,
-      })),
-      type: listingData?.type || 'General',
-    },
-    renter: {
-      id: String(renterData?.id || ''),
-      fullName: renterData?.fullName || '',
-      email: renterData?.email || '',
-      phone: renterData?.phone || '',
-    },
-    owner: {
-      id: String(ownerData?.id || ''),
-      fullName: ownerData?.fullName || '',
-      email: ownerData?.email || '',
-      phone: ownerData?.phone || '',
-    },
-    startDate: data.startDate,
-    endDate: data.endDate,
-    totalDays: Number(data.totalDays),
-    rentalAmount: Number(data.rentalAmount),
-    securityDeposit: Number(data.securityDeposit),
-    totalAmount: Number(data.totalAmount),
-    gstAmount: Number(data.gstAmount || 0),
-    platformFee: Number(data.platformFee || 0),
-    status: data.status as BookingStatus,
-    paymentStatus: data.paymentStatus as PaymentStatus,
-    message: data.message ?? '',
-    razorpayOrderId: data.razorpayOrderId ?? undefined,
-    razorpayPaymentId: data.razorpayPaymentId ?? undefined,
-    createdAt: data.createdAt,
-    updatedAt: data.updatedAt,
-  };
-}
-
 export async function createBooking(data: CreateBookingRequest): Promise<Booking> {
-  // P0 Fix: Pre-flight overlap check in the client service before invoking insert
+  // STEP 1: Authenticate user — reject if no session
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    throw new Error('You must be logged in to create a booking reservation.');
+  }
+
+  // STEP 2: Overlap/conflict check
   const { data: conflicts, error: conflictsError } = await supabase
-    .from('bookings')
+    .from('blocked_dates')
     .select('id')
     .eq('listing_id', data.listingId)
-    .in('status', ['PENDING_PAYMENT', 'PENDING', 'CONFIRMED', 'IN_USE', 'ACTIVE'])
     .lt('start_date', data.endDate)
     .gt('end_date', data.startDate);
 
   if (conflictsError) {
-    console.error('[bookings] Failed to check date conflicts:', conflictsError);
+    console.error('[bookings] Overlap check failed:', conflictsError);
   } else if (conflicts && conflicts.length > 0) {
     throw new Error('These dates are already booked. Please choose different dates.');
   }
 
-  const payload = {
-    listingId: data.listingId,
-    startDate: data.startDate,
-    endDate: data.endDate,
+  // Insert direct booking into database
+  const insertData = {
+    listing_id: data.listingId,
+    renter_id: user.id,
+    start_date: data.startDate,
+    end_date: data.endDate,
+    total_days: data.totalDays,
+    rental_amount: data.rentalAmount,
+    security_deposit: data.securityDeposit,
+    total_amount: data.totalAmount,
+    status: 'PENDING_PAYMENT',
+    payment_status: 'PENDING',
+    booking_status: 'PENDING_PAYMENT',
+    escrow_status: 'PENDING',
+    advance_amount: 0,
+    remaining_amount: 0,
+    platform_fee: Math.round(data.rentalAmount * 0.1), // 10% fee
+    gst_amount: 0,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
   };
 
-  let responseData: Booking | null = null;
-  let fallbackToDirect = false;
+  const { data: insertedBooking, error: insertErr } = await supabase
+    .from('bookings')
+    .insert(insertData)
+    .select()
+    .single();
 
-  try {
-    const response = await api.post('/bookings', payload);
-    responseData = mapBackendBookingToFrontend(response.data);
-  } catch (err: any) {
-    console.warn('[bookings] Spring Boot booking creation failed:', err.message, '. Activating direct Supabase fallback.');
-    fallbackToDirect = true;
+  if (insertErr || !insertedBooking) {
+    console.error('[bookings] Direct booking creation failed:', insertErr);
+    throw new Error(`Failed to create booking reservation: ${insertErr?.message || 'Unknown database error'}`);
   }
 
-  if (fallbackToDirect) {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      throw new Error('You must be logged in to create a booking reservation.');
-    }
-
-    // Insert direct booking into database
-    const insertData = {
+  // Block the dates in blocked_dates table
+  const { error: blockErr } = await supabase
+    .from('blocked_dates')
+    .insert({
       listing_id: data.listingId,
-      renter_id: user.id,
+      booking_id: insertedBooking.id,
       start_date: data.startDate,
       end_date: data.endDate,
-      total_days: data.totalDays,
-      rental_amount: data.rentalAmount,
-      security_deposit: data.securityDeposit,
-      total_amount: data.totalAmount,
-      status: 'PENDING_PAYMENT',
-      payment_status: 'PENDING',
-      booking_status: 'PENDING_PAYMENT',
-      escrow_status: 'PENDING',
-      advance_amount: 0,
-      remaining_amount: 0,
-      platform_fee: Math.round(data.rentalAmount * 0.1), // 10% fee
-      gst_amount: 0,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
-    };
+      reason: 'BOOKING'
+    });
 
-    const { data: insertedBooking, error: insertErr } = await supabase
+  if (blockErr) {
+    console.warn('[bookings] Direct date blocking failed, rolling back booking:', blockErr);
+    // Cleanup transaction: Delete the created booking to preserve transaction safety
+    const { error: deleteErr } = await supabase
       .from('bookings')
-      .insert(insertData)
-      .select()
-      .single();
-
-    if (insertErr || !insertedBooking) {
-      console.error('[bookings] Direct booking creation failed:', insertErr);
-      throw new Error(`Failed to create booking reservation: ${insertErr?.message || 'Unknown database error'}`);
+      .delete()
+      .eq('id', insertedBooking.id);
+    if (deleteErr) {
+      console.error('[bookings] Failed to rollback orphaned booking:', deleteErr);
     }
-
-    // Block the dates in blocked_dates table
-    const { error: blockErr } = await supabase
-      .from('blocked_dates')
-      .insert({
-        listing_id: data.listingId,
-        booking_id: insertedBooking.id,
-        start_date: data.startDate,
-        end_date: data.endDate,
-        reason: 'BOOKING'
-      });
-
-    if (blockErr) {
-      console.warn('[bookings] Direct date blocking failed:', blockErr);
-    }
-
-    // Fetch and populate details so mapBookingResponse works perfectly
-    const fullBooking = await getBooking(insertedBooking.id);
-    return fullBooking;
+    throw new Error(`Failed to block dates for booking: ${blockErr.message}`);
   }
 
-  if (!responseData) {
-    throw new Error('Failed to create booking reservation. Please try again.');
-  }
-
-  return responseData;
+  // Fetch and populate details so mapBookingResponse works perfectly
+  const fullBooking = await getBooking(insertedBooking.id);
+  return fullBooking;
 }
 
 export async function getBooking(bookingId: string): Promise<Booking> {
