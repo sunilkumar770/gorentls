@@ -24,6 +24,7 @@ import { formatCurrency } from '@/lib/utils';
 import { toast } from 'react-hot-toast';
 import { createOrderAction, confirmPaymentAction } from '@/app/actions/payments';
 import { PageContainer } from '@/components/layout/PageContainer';
+import { supabase } from '@/lib/supabase';
 
 const loadRazorpayScript = (): Promise<boolean> => {
   return new Promise((resolve) => {
@@ -172,10 +173,33 @@ function CheckoutContent() {
       }
 
       // 4. Create a payment order via backend API
-      const order = await createOrderAction({
+      let order = await createOrderAction({
         bookingId: booking.id,
         paymentKind: 'ADVANCE',
       });
+
+      if (order.error === 'SESSION_EXPIRED') {
+        console.warn('[checkout] Stale token detected during order creation, attempting client-side refresh...');
+        const { data: { session }, error: refreshError } = await supabase.auth.getSession();
+        
+        if (session && !refreshError) {
+          const Cookies = (await import('js-cookie')).default;
+          Cookies.set('gorentals_token', session.access_token, {
+            expires: 7,
+            sameSite: 'lax',
+            secure: process.env.NODE_ENV === 'production',
+            path: '/'
+          });
+          
+          console.info('[checkout] Cookie token refreshed, retrying createOrderAction...');
+          order = await createOrderAction({
+            bookingId: booking.id,
+            paymentKind: 'ADVANCE',
+          });
+        } else {
+          throw new Error('Your session has expired. Please refresh the page and sign in again.');
+        }
+      }
 
       if (order.error) {
         throw new Error(order.error);
@@ -201,13 +225,39 @@ function CheckoutContent() {
             setIsSubmitting(true);
             
             // 6. Confirm and verify payment on the backend
-            const confirmRes = await confirmPaymentAction({
+            let confirmRes = await confirmPaymentAction({
               bookingId: booking.id,
               paymentKind: 'ADVANCE',
               razorpayOrderId: response.razorpay_order_id,
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
             });
+
+            if (confirmRes.error === 'SESSION_EXPIRED') {
+              console.warn('[checkout] Session expired during payment verification, attempting client-side refresh...');
+              const { data: { session }, error: refreshError } = await supabase.auth.getSession();
+              
+              if (session && !refreshError) {
+                const Cookies = (await import('js-cookie')).default;
+                Cookies.set('gorentals_token', session.access_token, {
+                  expires: 7,
+                  sameSite: 'lax',
+                  secure: process.env.NODE_ENV === 'production',
+                  path: '/'
+                });
+                
+                console.info('[checkout] Cookie token refreshed, retrying confirmPaymentAction...');
+                confirmRes = await confirmPaymentAction({
+                  bookingId: booking.id,
+                  paymentKind: 'ADVANCE',
+                  razorpayOrderId: response.razorpay_order_id,
+                  razorpayPaymentId: response.razorpay_payment_id,
+                  razorpaySignature: response.razorpay_signature,
+                });
+              } else {
+                throw new Error('Your session has expired. Please contact support to manually verify your payment.');
+              }
+            }
 
             if (confirmRes.error) {
               throw new Error(confirmRes.error);

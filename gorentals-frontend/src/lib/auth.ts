@@ -115,7 +115,12 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
     // Full 4-table database join (used only on dedicated dynamic dashboard entry points)
     const { data: userData, error: userError } = await supabase
       .from('users')
-      .select('*, user_profiles(*), user_subscriptions(*), user_settings(*)')
+      .select(`
+        id, full_name, email, phone, user_type, is_active, created_at, updated_at,
+        user_profiles (kyc_status, is_verified, profile_picture, address, city, state, pincode),
+        user_subscriptions (plan_type, payment_status, expiry_date),
+        user_settings (auto_approve_bookings)
+      `)
       .eq('id', user.id)
       .single();
 

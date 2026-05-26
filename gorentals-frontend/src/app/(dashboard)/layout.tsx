@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation'
 import { MobileTopBar } from '@/components/layout/MobileTopBar'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { DashboardNav } from './components/DashboardNav'
-import { loadRenterDashboardLayoutData, loadOwnerDashboardLayoutData } from './_data'
 
 export default async function DashboardLayout({
   children,
@@ -14,21 +13,12 @@ export default async function DashboardLayout({
 
   if (!user) redirect('/login?redirect=/dashboard')
 
-  const isOwnerOrAdmin = user.role === 'OWNER' || user.role === 'ADMIN'
-  const data = isOwnerOrAdmin
-    ? await loadOwnerDashboardLayoutData()
-    : await loadRenterDashboardLayoutData()
-
-  if (!data) redirect('/login?redirect=/dashboard')
-
   return (
     <div className="flex min-h-screen flex-col bg-background">
       {/* Desktop navigation */}
       <div className="hidden md:block">
         <DashboardNav 
-          user={data.user} 
-          unreadMessages={data.summary.unreadMessages}
-          unreadNotifications={data.summary.unreadNotifications}
+          user={user} 
         />
       </div>
       {/* Mobile top bar */}
@@ -39,10 +29,7 @@ export default async function DashboardLayout({
       </main>
       
       {/* Mobile bottom nav */}
-      <BottomNav 
-        unreadMessages={data.summary.unreadMessages}
-        unreadNotifications={data.summary.unreadNotifications}
-      />
+      <BottomNav />
     </div>
   )
 }

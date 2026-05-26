@@ -8,11 +8,17 @@ import crypto from 'crypto';
 // Helper to get administrative Supabase client
 function getSupabaseAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseKey) {
+    throw new Error('CRITICAL CONFIGURATION ERROR: SUPABASE_SERVICE_ROLE_KEY is missing from environment. Ingestion aborted.');
+  }
   return createClient(supabaseUrl, supabaseKey);
 }
 
 export async function POST(req: Request) {
+  let lockAcquired = false;
+  let activeEventId = '';
+
   try {
     const signature = req.headers.get('x-razorpay-signature');
     if (!signature) {
@@ -22,8 +28,8 @@ export async function POST(req: Request) {
 
     const rawBody = await req.text();
 
-    // Verify signature using the webhook secret, fallback to the API key secret
-    const secret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET;
+    // Verify signature using the webhook secret exclusively - NO fallbacks
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
     if (!secret) {
       console.error('[webhook] RAZORPAY_WEBHOOK_SECRET is not configured on Vercel.');
       return Response.json({ error: 'Webhook secret not configured' }, { status: 500 });
@@ -35,7 +41,7 @@ export async function POST(req: Request) {
       .digest('hex');
 
     if (expectedSignature !== signature) {
-      console.warn('[webhook] Invalid signature. Expected:', expectedSignature, 'Got:', signature);
+      console.warn('[webhook] Invalid signature. Signature verification failed.');
       return Response.json({ error: 'Invalid signature' }, { status: 400 });
     }
 
@@ -51,6 +57,7 @@ export async function POST(req: Request) {
     const event = body.event;
     // Idempotency event ID - read standard event header per Razorpay recommendation, fallback to body.id
     const eventId = req.headers.get('x-razorpay-event-id') || body.id || `${body.account_id || 'acc'}_${body.created_at || Date.now()}`;
+    activeEventId = eventId;
 
     const supabaseAdmin = getSupabaseAdminClient();
 
@@ -71,7 +78,7 @@ export async function POST(req: Request) {
       return Response.json({ received: true, alreadyProcessed: true }, { status: 200 });
     }
 
-    // Store event ID first to guard against concurrent re-entries
+    // Store event ID first to guard against concurrent re-entries (acquire lock)
     const { error: storeErr } = await supabaseAdmin
       .from('webhook_events')
       .insert({
@@ -86,23 +93,32 @@ export async function POST(req: Request) {
       return Response.json({ error: 'Database lock failed' }, { status: 500 });
     }
 
+    lockAcquired = true;
     console.info(`[webhook] Processing event: ${event} (eventId=${eventId})`);
 
     // Process specific event types
     switch (event) {
       case 'payment.captured': {
-        const paymentEntity = body.payload.payment.entity;
+        const paymentEntity = body.payload?.payment?.entity;
+        if (!paymentEntity) {
+          console.error('[WEBHOOK CORRUPTION ERROR] Malformed payload received: missing payload.payment.entity structure.');
+          return Response.json({ error: 'Invalid payload schema structure' }, { status: 400 });
+        }
+
         const rpPaymentId = paymentEntity.id;
         const rpOrderId = paymentEntity.order_id;
         const amountPaise = paymentEntity.amount;
         const amountINR = amountPaise / 100;
+        
+        // P0 Fix: Normalize variable resolution across flexible parameters from notes object
         const notes = paymentEntity.notes || {};
-        const bookingId = notes.booking_id;
-        const paymentKind = (notes.payment_kind || 'ADVANCE').toUpperCase();
+        const bookingId = notes.booking_id || notes.bookingId;
+        const paymentKind = (notes.payment_kind || notes.paymentKind || 'ADVANCE').toUpperCase();
 
         if (!bookingId) {
-          console.warn('[webhook] payment.captured notes is missing booking_id for payment ID:', rpPaymentId);
-          break;
+          console.error(`[WEBHOOK UNRESOLVABLE TRANS] Payment ID ${rpPaymentId} missing internal booking metadata notes identifier.`);
+          // CRITICAL: Return 422 to inform Razorpay that the payload is broken so it alerts our engineers without dropping silently
+          return Response.json({ error: 'Unresolvable entity transaction tracking metadata' }, { status: 422 });
         }
 
         // Check if payment already exists in database
@@ -113,20 +129,20 @@ export async function POST(req: Request) {
           .maybeSingle();
 
         if (existingPayment) {
-          console.info(`[webhook] Payment ${rpPaymentId} already exists in DB, skipping`);
+          console.info(`[webhook] Payment ${rpPaymentId} already processed, terminating gracefully.`);
           break;
         }
 
-        // Fetch the corresponding booking
+        // Fetch the corresponding booking using our administrative client context
         const { data: booking, error: bookingErr } = await supabaseAdmin
           .from('bookings')
           .select('*')
           .eq('id', bookingId)
-          .single();
+          .maybeSingle();
 
         if (bookingErr || !booking) {
-          console.error(`[webhook] Booking ${bookingId} not found for captured payment ${rpPaymentId}`);
-          break;
+          console.error(`[WEBHOOK DATABASE MISMATCH] Booking ${bookingId} not found for captured payment reference ${rpPaymentId}`);
+          return Response.json({ error: 'Target booking instance mismatch' }, { status: 422 });
         }
 
         // Record payment in Supabase
@@ -424,9 +440,24 @@ export async function POST(req: Request) {
     return Response.json({ received: true }, { status: 200 });
   } catch (err: any) {
     console.error('[webhook] Critical error in webhook handler:', err.message || err);
-    // Return 200 OK so Razorpay doesn't keep retrying standard webhooks on internal database processing hiccups,
-    // or return 500 if we want Razorpay to retry later. Let's return 500 for strict correctness if it's a transient failure,
-    // but the transaction was rolled back.
+    if (lockAcquired && activeEventId) {
+      try {
+        console.warn(`[webhook] Attempting to release idempotency lock for eventId=${activeEventId}`);
+        const supabaseAdmin = getSupabaseAdminClient();
+        const { error: deleteErr } = await supabaseAdmin
+          .from('webhook_events')
+          .delete()
+          .eq('event_id', activeEventId);
+        
+        if (deleteErr) {
+          console.error('[webhook] Failed to delete webhook event lock record:', deleteErr);
+        } else {
+          console.info(`[webhook] Successfully released lock for eventId=${activeEventId}`);
+        }
+      } catch (cleanupErr: any) {
+        console.error('[webhook] Exception caught during lock release cleanup:', cleanupErr.message || cleanupErr);
+      }
+    }
     return Response.json({ error: err.message || 'Internal handler error' }, { status: 500 });
   }
 }

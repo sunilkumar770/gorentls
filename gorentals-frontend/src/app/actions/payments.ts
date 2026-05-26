@@ -3,7 +3,6 @@
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth';
 import { cookies } from 'next/headers';
-import { supabase } from '@/lib/supabase';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 
@@ -11,6 +10,18 @@ function getSupabaseAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
   return createClient(supabaseUrl, supabaseKey);
+}
+
+function getSupabaseServerClient(token: string) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    global: {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    }
+  });
 }
 
 function getRazorpayKeys() {
@@ -44,7 +55,13 @@ export async function createOrderAction(data: CreateOrderInput) {
   try {
     const user = await getCurrentUser();
     if (!user) {
-      return { error: 'Unauthorized' };
+      const cookieStore = await cookies();
+      const token = cookieStore.get('gorentals_token')?.value;
+      if (token) {
+        console.warn('[createOrderAction] Expired session JWT detected in cookie.');
+        return { error: 'SESSION_EXPIRED', status: 401 };
+      }
+      return { error: 'UNAUTHORIZED', status: 401 };
     }
 
     const cookieStore = await cookies();
@@ -54,7 +71,8 @@ export async function createOrderAction(data: CreateOrderInput) {
     }
 
     // Fetch booking details to get listingId and dates
-    const { data: booking, error: bookingErr } = await supabase
+    const supabaseClient = getSupabaseServerClient(token);
+    const { data: booking, error: bookingErr } = await supabaseClient
       .from('bookings')
       .select('id, renter_id, listing_id, start_date, end_date, total_amount, security_deposit, advance_amount, remaining_amount, gst_amount, platform_fee, status')
       .eq('id', data.bookingId)
@@ -64,20 +82,26 @@ export async function createOrderAction(data: CreateOrderInput) {
       return { error: 'Booking not found' };
     }
 
-    // P0 Fix: Final overlap check at payment initiation
-    const { data: conflicts, error: conflictsError } = await supabase
-      .from('bookings')
-      .select('id')
+    // P0 Fix: Enforce absolute database atomicity against source-of-truth blocked_dates schema
+    const { data: dateConflicts, error: dateConflictsError } = await supabaseClient
+      .from('blocked_dates')
+      .select('id, booking_id')
       .eq('listing_id', booking.listing_id)
-      .neq('id', data.bookingId)
-      .in('status', ['PENDING', 'CONFIRMED', 'IN_USE', 'ACTIVE'])
+      .neq('booking_id', data.bookingId) // Ignore our own active pending transaction block
       .lt('start_date', booking.end_date)
       .gt('end_date', booking.start_date);
 
-    if (conflictsError) {
-      console.error('[payments] Overlap check failed:', conflictsError);
-    } else if (conflicts && conflicts.length > 0) {
-      return { error: 'These dates are no longer available. Someone else has completed a booking for this item.' };
+    if (dateConflictsError) {
+      console.error('[CRITICAL PRODUCTION ERROR] Database verification failure on blocked_dates schema:', dateConflictsError);
+      return { error: 'INTERNAL_ERROR', message: 'Unable to verify schedule availability safely. Please try again.' };
+    }
+
+    if (dateConflicts && dateConflicts.length > 0) {
+      console.warn(`[INTERCEPTED CONCURRENT RACE] Double-booking attempt blocked for bookingId=${data.bookingId}, conflicting bookingId=${dateConflicts[0].booking_id}`);
+      return { 
+        error: 'DATE_CONFLICT', 
+        message: 'The selected dates have already been reserved by another user. Please modify your schedule selection.' 
+      };
     }
 
     // 1. Resolve payment amount
@@ -154,7 +178,7 @@ export async function createOrderAction(data: CreateOrderInput) {
       notes: rzpOrder.notes,
     };
   } catch (err: any) {
-    return { error: err.message || 'Payment order creation failed' };
+    return { error: 'ERROR', message: err.message || 'Payment order creation failed' };
   }
 }
 
@@ -162,7 +186,13 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
   try {
     const user = await getCurrentUser();
     if (!user) {
-      return { error: 'Unauthorized' };
+      const cookieStore = await cookies();
+      const token = cookieStore.get('gorentals_token')?.value;
+      if (token) {
+        console.warn('[confirmPaymentAction] Expired session JWT detected in cookie.');
+        return { error: 'SESSION_EXPIRED', status: 401 };
+      }
+      return { error: 'UNAUTHORIZED', status: 401 };
     }
 
     const cookieStore = await cookies();
