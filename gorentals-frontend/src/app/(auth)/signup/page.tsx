@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
@@ -21,8 +21,17 @@ export default function SignupPage() {
   const [emailCheckLoading, setEmailCheckLoading] = useState(false)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [redirecting, setRedirecting] = useState(false)
   const router = useRouter()
-  const { login } = useAuth()
+  const { login, user, isLoading: authLoading } = useAuth()
+
+  // Redirect already-authenticated users away from signup
+  useEffect(() => {
+    if (!authLoading && user) {
+      setRedirecting(true)
+      router.replace(user.role === 'OWNER' ? '/owner' : '/dashboard')
+    }
+  }, [user, authLoading, router])
 
   // Check if email already exists when user leaves the email field
   const handleEmailBlur = async () => {
@@ -98,6 +107,20 @@ export default function SignupPage() {
     } finally {
       setIsLoading(false)
     }
+  }
+
+  // Show spinner while auth state is resolving or redirecting
+  if (authLoading || redirecting) {
+    return (
+      <div className="min-h-screen bg-[#f8f9ff] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-10 h-10 rounded-full border-4 border-[#e5eeff] border-t-[#4f46e5] animate-spin" />
+          <p className="text-sm text-[#464555] font-medium">
+            {redirecting ? 'Redirecting to dashboard...' : 'Loading...'}
+          </p>
+        </div>
+      </div>
+    )
   }
 
   return (

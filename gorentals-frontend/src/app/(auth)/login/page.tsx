@@ -19,15 +19,17 @@ function LoginForm() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [showPassword, setShowPassword] = useState(false)
+  const [redirecting, setRedirecting] = useState(false)
 
   const oauthError = params.get('error')
 
   useEffect(() => {
     if (!authLoading && user) {
+      setRedirecting(true)
       const redirectPath = params.get('redirect') || params.get('from') || (user.role === 'OWNER' ? '/owner' : '/dashboard')
       router.replace(redirectPath)
     }
-  }, [user, authLoading, router, params])
+  }, [user, authLoading, router])
 
   const handleSubmit = async (e: React.FormEvent) => {
     if (e) e.preventDefault()
@@ -57,6 +59,18 @@ function LoginForm() {
   }
 
   return (
+    <>
+    {/* Show spinner while auth state is resolving or redirecting */}
+    {(authLoading || redirecting) ? (
+      <div className="min-h-screen bg-[#f8f9ff] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-10 h-10 rounded-full border-4 border-[#e5eeff] border-t-[#4f46e5] animate-spin" />
+          <p className="text-sm text-[#464555] font-medium">
+            {redirecting ? 'Redirecting to dashboard...' : 'Loading...'}
+          </p>
+        </div>
+      </div>
+    ) : (
     <div className="min-h-screen flex bg-[#f8f9ff]">
       {/* Left Panel — Cinematic (desktop only) */}
       <div className="hidden md:flex md:flex-1 relative bg-[#1E293B] overflow-hidden group">
@@ -215,6 +229,8 @@ function LoginForm() {
         </div>
       </div>
     </div>
+    )}
+    </>
   )
 }
 
