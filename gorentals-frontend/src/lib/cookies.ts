@@ -7,14 +7,33 @@ export function getToken(): string | null {
 }
 
 export function setTokenCookie(token: string): void {
-  Cookies.set(TOKEN_NAME, token, {
+  const options: Cookies.CookieAttributes = {
     expires: 7,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-  });
+  };
+
+  // Dynamically set domain for sharing cookies between subdomains in production
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname;
+    if (hostname.endsWith('gorentls.com')) {
+      options.domain = '.gorentls.com';
+    }
+  }
+
+  Cookies.set(TOKEN_NAME, token, options);
 }
 
 export function deleteTokenCookie(): void {
-  Cookies.remove(TOKEN_NAME, { path: '/' });
+  const options: Cookies.CookieAttributes = { path: '/' };
+  
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname;
+    if (hostname.endsWith('gorentls.com')) {
+      options.domain = '.gorentls.com';
+    }
+  }
+  
+  Cookies.remove(TOKEN_NAME, options);
 }
