@@ -1,23 +1,35 @@
-import { getCurrentUser } from '@/lib/auth'
+import { getCurrentUserFull } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { MobileTopBar } from '@/components/layout/MobileTopBar'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { DashboardNav } from './components/DashboardNav'
+import { loadRenterDashboardLayoutData, loadOwnerDashboardLayoutData } from './_data'
 
 export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const user = await getCurrentUser()
+  const user = await getCurrentUserFull()
 
   if (!user) redirect('/login?redirect=/dashboard')
+
+  const isOwnerOrAdmin = user.role === 'OWNER' || user.role === 'ADMIN'
+  const data = isOwnerOrAdmin
+    ? await loadOwnerDashboardLayoutData()
+    : await loadRenterDashboardLayoutData()
+
+  if (!data) redirect('/login?redirect=/dashboard')
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
       {/* Desktop navigation */}
       <div className="hidden md:block">
-        <DashboardNav user={user} />
+        <DashboardNav 
+          user={data.user} 
+          unreadMessages={data.summary.unreadMessages}
+          unreadNotifications={data.summary.unreadNotifications}
+        />
       </div>
       {/* Mobile top bar */}
       <MobileTopBar />
@@ -27,7 +39,11 @@ export default async function DashboardLayout({
       </main>
       
       {/* Mobile bottom nav */}
-      <BottomNav />
+      <BottomNav 
+        unreadMessages={data.summary.unreadMessages}
+        unreadNotifications={data.summary.unreadNotifications}
+      />
     </div>
   )
 }
+

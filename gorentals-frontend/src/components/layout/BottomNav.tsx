@@ -7,10 +7,18 @@ import { cn } from "@/lib/utils";
 import { useChat } from "@/context/ChatContext";
 import { useAuth } from "@/hooks/useAuth";
 
-export function BottomNav() {
+export function BottomNav({
+  unreadMessages,
+  unreadNotifications
+}: {
+  unreadMessages?: number;
+  unreadNotifications?: number;
+} = {}) {
   const pathname = usePathname();
-  const { totalUnread } = useChat();
+  const { totalUnread: chatUnread } = useChat();
   const { user } = useAuth();
+
+  const totalUnread = unreadMessages !== undefined ? unreadMessages : chatUnread;
 
   const isOwner = user?.role === "OWNER";
 
