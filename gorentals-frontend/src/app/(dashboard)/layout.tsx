@@ -1,3 +1,7 @@
+// Enforce serverless function execution to sit directly next to the Supabase Mumbai instance
+export const preferredRegion = 'bom1'; // Vercel Mumbai (bom1) regional routing hook
+export const maxDuration = 15;        // Prevent long server execution hangs
+
 import { getCurrentUserFull } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { MobileTopBar } from '@/components/layout/MobileTopBar'
