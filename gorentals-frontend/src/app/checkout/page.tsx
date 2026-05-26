@@ -1,5 +1,9 @@
 'use client';
 
+// Enforce serverless function execution to sit directly next to the Supabase Mumbai instance
+export const preferredRegion = 'bom1'; // Vercel Mumbai (bom1) regional routing hook
+export const maxDuration = 15;        // Prevent long server execution hangs
+
 import React, { useState, useEffect, Suspense, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
@@ -352,7 +356,11 @@ function CheckoutContent() {
                     src={listing.listing_images?.[0]?.image_url || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400&q=80'} 
                     alt={listing.title} 
                     fill
-                    className="object-cover"
+                    sizes="(max-width: 640px) 100vw, 112px"
+                    priority={true} // Forces immediate prioritization of critical visual fold data
+                    placeholder="blur"
+                    blurDataURL="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNGM0Y0RjYiLz48L3N2Zz4="
+                    className="object-cover transition-opacity duration-300 hover:opacity-95"
                   />
                 </div>
                 <div className="flex-1 space-y-4 min-w-0">
@@ -441,8 +449,9 @@ function CheckoutContent() {
           </div>
 
           {/* Sidebar / Price Sticky */}
-          <div className="lg:col-span-5">
-            <div className="sticky top-28 space-y-6">
+          {/* Hardened against Cumulative Layout Shift (CLS) using layout boundaries */}
+          <div className="lg:col-span-5 min-h-[520px] w-full contain-intrinsic-size-[520px]">
+            <div className="sticky top-28 space-y-6 animate-in fade-in duration-200">
               <div className="bg-surface-lowest rounded-[2.5rem] p-8 md:p-10 shadow-lg border border-border-subtle/50">
                 <h3 className="text-xl font-black text-text-primary mb-8 tracking-tight">Booking Summary</h3>
                 
