@@ -2,11 +2,14 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { notificationService } from '@/services/notifications';
 import type { Notification, NotificationType } from '@/types';
 
 export function useNotifications(userId: string | undefined) {
+  const pathname = usePathname();
+  const isDashboard = pathname ? (pathname.startsWith('/dashboard') || pathname.startsWith('/owner')) : false;
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -52,10 +55,15 @@ export function useNotifications(userId: string | undefined) {
       return;
     }
 
+    if (isDashboard) {
+      setLoading(false);
+      return;
+    }
+
     fetchUnreadCountDirect().finally(() => {
       setLoading(false);
     });
-  }, [userId, fetchUnreadCountDirect]);
+  }, [userId, fetchUnreadCountDirect, isDashboard]);
 
   // ── Real-time Supabase Postgres Changes Channel (Live Badge & Feed Updates) ──
   useEffect(() => {

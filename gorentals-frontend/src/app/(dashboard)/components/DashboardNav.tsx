@@ -27,10 +27,19 @@ const OWNER_NAV = [
   { href: '/dashboard/profile',   label: 'Profile',   icon: '👤' },
 ]
 
-export function DashboardNav({ user }: { user: AuthUser }) {
+export function DashboardNav({ 
+  user,
+  unreadMessages,
+  unreadNotifications
+}: { 
+  user: AuthUser;
+  unreadMessages?: number;
+  unreadNotifications?: number;
+}) {
   const pathname = usePathname()
   const { logout } = useAuth()
-  const { totalUnread } = useChat()
+  const { totalUnread: chatUnread } = useChat()
+  const totalUnread = unreadMessages !== undefined ? unreadMessages : chatUnread
   const baseNav = user.role === 'OWNER' ? OWNER_NAV : RENTER_NAV;
   const nav = user.subscriptionStatus === 'ACTIVE'
     ? [...baseNav, { href: '/subscribe', label: 'Premium', icon: '👑' }]
