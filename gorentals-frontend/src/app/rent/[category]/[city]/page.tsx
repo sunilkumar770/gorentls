@@ -131,7 +131,10 @@ export default async function LocalLandingPage({ params }: Props) {
       </section>
 
       {/* Listings Grid */}
-      <ListingGrid listings={listings} />
+      <ListingGrid 
+        listings={listings} 
+        emptyStateDescription={`GoRentals is growing fast in ${city}. We are expanding to bring peer-to-peer equipment rentals to ${city}.`}
+      />
     </div>
   )
 }

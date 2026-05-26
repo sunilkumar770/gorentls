@@ -10,6 +10,7 @@ import { AlertCircle, ChevronLeft, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { RazorpayCheckout } from '@/components/payment/RazorpayCheckout';
 import { toast } from 'react-hot-toast';
+import { Button } from '@/components/ui/Button';
 
 function CheckoutPaymentContent({ bookingId }: { bookingId: string }) {
   const router = useRouter();
@@ -66,9 +67,11 @@ function CheckoutPaymentContent({ bookingId }: { bookingId: string }) {
           <h2 className="text-3xl font-black text-text tracking-tight">{error || 'Booking not found'}</h2>
           <p className="text-muted font-medium max-w-xs mx-auto">The booking you are trying to pay for is invalid or already processed.</p>
         </div>
-        <Link href="/my-rentals" className="bg-indigo-600 text-white font-bold px-10 py-4 rounded-2xl hover:bg-indigo-700 transition-all text-sm shadow-xl shadow-indigo-100">
-          Back to rentals
-        </Link>
+        <Button asChild variant="gradient" size="lg">
+          <Link href="/my-rentals">
+            Back to rentals
+          </Link>
+        </Button>
       </div>
     );
   }

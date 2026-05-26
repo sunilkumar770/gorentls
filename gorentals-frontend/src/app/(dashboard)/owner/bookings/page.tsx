@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { Button } from '@/components/ui/Button'
 import { Loader2, Check, X, Clock, Calendar, AlertCircle } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 
@@ -244,21 +245,25 @@ export default function OwnerBookingsPage() {
                 <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
                   {booking.status === 'PENDING' && !expired ? (
                     <>
-                      <button
+                      <Button
                         onClick={() => handleAction(booking.id, 'CONFIRMED')}
-                        disabled={processingId === booking.id}
-                        className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 text-white text-xs font-bold px-6 py-3 rounded-2xl transition-all shadow-md shadow-indigo-500/10 active:scale-95"
+                        loading={processingId === booking.id}
+                        variant="success"
+                        size="sm"
+                        leftIcon={<Check className="w-3.5 h-3.5" />}
+                        className="flex-1 sm:flex-none shadow-md shadow-emerald-500/10"
                       >
-                        {processingId === booking.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
                         Approve
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         onClick={() => handleAction(booking.id, 'CANCELLED')}
                         disabled={processingId === booking.id}
-                        className="flex-1 sm:flex-none flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold px-6 py-3 rounded-2xl transition-all active:scale-95"
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 sm:flex-none"
                       >
                         Decline
-                      </button>
+                      </Button>
                     </>
                   ) : expired ? (
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/20 px-4 py-2.5 rounded-2xl border border-rose-100 dark:border-rose-900/30">

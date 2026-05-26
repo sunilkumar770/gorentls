@@ -16,7 +16,7 @@ interface Listing {
   owner?: { fullName: string; isVerified?: boolean }
 }
 
-export function ListingGrid({ listings }: { listings: Listing[] }) {
+export function ListingGrid({ listings, emptyStateDescription }: { listings: Listing[]; emptyStateDescription?: string }) {
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
       <div className="flex items-end justify-between mb-10">
@@ -43,7 +43,7 @@ export function ListingGrid({ listings }: { listings: Listing[] }) {
         <EmptyState
           icon="✨"
           title="Your community is just getting started"
-          description="GoRentals is growing fast in Hyderabad. We are expanding to bring peer-to-peer equipment rentals to Hyderabad."
+          description={emptyStateDescription ?? "GoRentals is growing fast in Hyderabad. We are expanding to bring peer-to-peer equipment rentals to Hyderabad."}
           size="lg"
         />
       ) : (
