@@ -110,8 +110,15 @@ export function AuthProvider({
     const handlePageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
         // Page was restored from the back-forward cache.
-        // Force a full reload to ensure we have the correct, fresh auth state.
-        window.location.reload();
+        // Silently refresh the session instead of a full page reload to avoid blink.
+        supabase.auth.getSession().then(({ data: { session } }) => {
+          if (!session) {
+            setUser(null);
+            setTokenState(null);
+            clearToken();
+            safeStorage.removeItem('gorentals_user');
+          }
+        });
       }
     };
     window.addEventListener('pageshow', handlePageShow);
