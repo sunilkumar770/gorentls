@@ -10,7 +10,7 @@ export function setTokenCookie(token: string): void {
   Cookies.set(TOKEN_NAME, token, {
     expires: 7,
     sameSite: 'lax',
-    secure: process.env.NEXT_PUBLIC_ENV === 'production',
+    secure: process.env.NODE_ENV === 'production',
     path: '/',
   });
 }
