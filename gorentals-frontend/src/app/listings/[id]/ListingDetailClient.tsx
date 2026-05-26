@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -29,6 +29,7 @@ import BookingCalendar from '@/components/booking/BookingCalendar';
 import { DateRange } from 'react-day-picker';
 import { format } from 'date-fns';
 import ProtectionExplainer from '@/components/trust/ProtectionExplainer';
+import { getAvailability } from '@/services/listings';
 
 const CONDITION_COLORS: Record<string, string> = { 
   'New': 'bg-brand-600 text-white', 
@@ -47,7 +48,25 @@ export default function ListingDetailClient({
   const router = useRouter();
   const { user } = useAuth();
   const [listing] = useState<Listing>(initialListing);
-  const [blockedRanges] = useState<BlockedRange[]>(initialBlockedRanges);
+  const [blockedRanges, setBlockedRanges] = useState<BlockedRange[]>(initialBlockedRanges);
+
+  useEffect(() => {
+    let active = true;
+    async function loadFreshAvailability() {
+      try {
+        const res = await getAvailability(listing.id);
+        if (active && res?.blockedRanges) {
+          setBlockedRanges(res.blockedRanges as BlockedRange[]);
+        }
+      } catch (err) {
+        console.warn('Failed to load fresh availability:', err);
+      }
+    }
+    loadFreshAvailability();
+    return () => {
+      active = false;
+    };
+  }, [listing.id]);
   
   const [activeImg, setActiveImg] = useState(0);
   const [selectedRange, setSelectedRange] = useState<DateRange | undefined>();
