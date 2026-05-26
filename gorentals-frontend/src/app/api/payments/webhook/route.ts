@@ -49,8 +49,8 @@ export async function POST(req: Request) {
     }
 
     const event = body.event;
-    // Idempotency event ID
-    const eventId = body.id || `${body.account_id || 'acc'}_${body.created_at || Date.now()}`;
+    // Idempotency event ID - read standard event header per Razorpay recommendation, fallback to body.id
+    const eventId = req.headers.get('x-razorpay-event-id') || body.id || `${body.account_id || 'acc'}_${body.created_at || Date.now()}`;
 
     const supabaseAdmin = getSupabaseAdminClient();
 
