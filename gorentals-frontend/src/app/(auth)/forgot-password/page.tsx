@@ -421,6 +421,15 @@ export default function ForgotPasswordPage() {
                     ? '💡 Clicking the reset link will securely redirect you to the new password creation vault.'
                     : '💡 Clicking the login link will sign you in instantly and direct you to your dashboard.'}
                 </div>
+
+                <div className="text-xs text-amber-600 dark:text-amber-500 mt-4 font-medium bg-amber-500/5 border border-amber-500/20 rounded-2xl p-4 leading-relaxed space-y-1">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <span>⚠️ Email not showing up?</span>
+                  </div>
+                  <p className="text-text-secondary">
+                    Standard automated links can be slow or directed to your <strong>Spam or Junk folder</strong> by Google/Yahoo mail services. Please check there, wait up to 2 minutes, or try the <strong>Instant Login Link</strong> alternative if delivery remains delayed.
+                  </p>
+                </div>
               </div>
 
               <div className="space-y-4">
