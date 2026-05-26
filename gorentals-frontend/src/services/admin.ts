@@ -3,7 +3,6 @@
 // Routes 12 core CRUD, approval, stats, and audit log endpoints directly to Supabase & secure Server Actions
 // Retains placeholders with comments for Phase 3 Financial Operations
 
-import api from '@/lib/axios';
 import { supabase } from '@/lib/supabase';
 import type { UserRole } from '@/types';
 import {
