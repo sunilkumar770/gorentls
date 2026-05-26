@@ -33,7 +33,7 @@
   --text-primary:       #0b1c30; /* on-surface / on-background */
   --text-secondary:     #464555; /* on-surface-variant */
   --text-tertiary:      #565e74; /* secondary */
-  --text-muted:         #777587; /* outline */
+  --text-muted:         #64748b; /* outline (WCAG AA slate-500) */
   --text-inverse:       #ffffff;
 
   /* === BRAND SELECTION / ACTIVE STATE TOKEN === */
