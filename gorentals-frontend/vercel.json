@@ -5,12 +5,6 @@
       "schedule": "0 0 * * *"
     }
   ],
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "https://gorentals-backend.onrender.com/api/:path*"
-    }
-  ],
   "headers": [
     {
       "source": "/(.*)",
