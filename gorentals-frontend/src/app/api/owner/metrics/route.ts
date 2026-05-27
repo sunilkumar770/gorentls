@@ -27,7 +27,7 @@ export async function GET() {
     // Execute aggregate operations across distinct structural tables concurrently via parallel thread processing
     const [listingsResponse, bookingsResponse] = await Promise.all([
       supabaseAdmin.from('listings').select('id').eq('owner_id', ownerId),
-      supabaseAdmin.from('bookings').select('total_amount, status').eq('owner_id', ownerId)
+      supabaseAdmin.from('bookings').select('total_amount, status, listings!inner(owner_id)').eq('listings.owner_id', ownerId)
     ]);
 
     if (listingsResponse.error) throw listingsResponse.error;
