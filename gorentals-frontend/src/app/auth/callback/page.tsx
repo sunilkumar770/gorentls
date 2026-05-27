@@ -28,6 +28,22 @@ function AuthCallbackContent() {
 
     async function handleCallback() {
       try {
+        // 1. Check for error parameters in query string or hash fragment
+        const errorParam = searchParams.get('error');
+        const errorDesc = searchParams.get('error_description');
+        if (errorParam) {
+          throw new Error(errorDesc || errorParam);
+        }
+
+        if (typeof window !== 'undefined' && window.location.hash) {
+          const hashParams = new URLSearchParams(window.location.hash.substring(1));
+          const hashError = hashParams.get('error');
+          const hashErrorDesc = hashParams.get('error_description');
+          if (hashError) {
+            throw new Error(hashErrorDesc || hashError);
+          }
+        }
+
         const code = searchParams.get('code');
         const nextPath = searchParams.get('next') ?? '/dashboard';
 

@@ -24,9 +24,13 @@ export async function generateRecoveryLinkAction(email: string, type: 'reset' | 
   try {
     // Dynamically retrieve origin from incoming request headers to support any Vercel URL
     const headersList = await headers();
-    const host = headersList.get('host') || 'localhost:3000';
-    const protocol = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
-    const origin = `${protocol}://${host}`;
+    let host = headersList.get('host') || 'localhost:3000';
+    let protocol = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
+    let origin = `${protocol}://${host}`;
+
+    if (host.includes('gorentls.com')) {
+      origin = 'https://www.gorentls.com';
+    }
 
     // Generate recovery or magic login link using Supabase Admin Auth API
     if (type === 'reset') {
