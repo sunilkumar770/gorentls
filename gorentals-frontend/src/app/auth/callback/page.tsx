@@ -148,7 +148,7 @@ function AuthCallbackContent() {
         setErrorMessage(error.message || 'Verification failed');
         toast.error(error.message || 'Verification failed');
         setTimeout(() => {
-          router.replace('/login?error=oauth_failed');
+          router.replace(`/login?error=oauth_failed&message=${encodeURIComponent(error.message || 'Verification failed')}`);
         }, 3000);
       }
     }
