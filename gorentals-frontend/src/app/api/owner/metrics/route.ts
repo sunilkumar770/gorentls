@@ -1,6 +1,7 @@
 // src/app/api/owner/metrics/route.ts - High Performance Asynchronous Metrics Processing Engine
 import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
+import { getOwnerAnalytics } from '@/app/actions/analytics';
 
 function getSupabaseAdminClient() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -24,32 +25,24 @@ export async function GET() {
 
     const ownerId = authData.user.id;
 
-    // Execute aggregate operations across distinct structural tables concurrently via parallel thread processing
-    const [listingsResponse, bookingsResponse] = await Promise.all([
-      supabaseAdmin.from('listings').select('id').eq('owner_id', ownerId),
-      supabaseAdmin.from('bookings').select('total_amount, status, listings!inner(owner_id)').eq('listings.owner_id', ownerId)
-    ]);
+    // Fetch the unified owner analytics stats
+    const analytics = await getOwnerAnalytics(ownerId);
 
-    if (listingsResponse.error) throw listingsResponse.error;
-    if (bookingsResponse.error) throw bookingsResponse.error;
-
-    const totalListings = listingsResponse.data?.length || 0;
-    const items = bookingsResponse.data || [];
-
-    // Calculate dynamic dashboard financial metrics safely from transactional row entries
-    const activeRentalsCount = items.filter(b => ['CONFIRMED', 'IN_USE', 'ACTIVE'].includes(b.status || '')).length;
-    const generatedRevenue = items
-      .filter(b => ['CONFIRMED', 'IN_USE', 'ACTIVE', 'COMPLETED'].includes(b.status || ''))
-      .reduce((sum, b) => sum + (Number(b.total_amount) || 0), 0);
+    // Maintain backwards compatibility for the active KPI metrics cards
+    const totalListings = analytics.listingIds.length;
+    const activeRentalsCount = analytics.allTime.confirmedBookings; // Confirmed/in-use/returned active bookings count
+    const grossEarnings = analytics.allTime.totalRevenue;
+    const platformFeesCollected = Math.round(grossEarnings * 0.10);
 
     return Response.json({
       success: true,
       metrics: {
         totalListings,
         activeRentalsCount,
-        grossEarnings: generatedRevenue,
-        platformFeesCollected: Math.round(generatedRevenue * 0.10)
-      }
+        grossEarnings,
+        platformFeesCollected
+      },
+      analytics
     }, { status: 200 });
 
   } catch (err: any) {
@@ -57,3 +50,4 @@ export async function GET() {
     return Response.json({ error: 'Internal pipeline metrics processing failure' }, { status: 500 });
   }
 }
+

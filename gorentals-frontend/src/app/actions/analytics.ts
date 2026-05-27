@@ -4,7 +4,7 @@
 import { cookies } from 'next/headers';
 import { getCurrentUser } from '@/lib/auth';
 import { createClient } from '@supabase/supabase-js';
-import { AnalyticsDataPoint } from '@/types/analytics';
+import { AnalyticsDataPoint, OwnerAnalyticsData } from '@/types/analytics';
 
 function getCustomRangeDailyBuckets(start: Date, end: Date) {
   const buckets: Record<string, { label: string; timestamp: string; earnings: number; bookings: number }> = {};
@@ -168,4 +168,197 @@ export async function getCustomRangeAnalytics(ownerId: string, fromDate: string,
     console.error('Server Action getCustomRangeAnalytics failed:', err);
     throw err;
   }
+}
+
+export async function getOwnerAnalytics(ownerId: string): Promise<OwnerAnalyticsData> {
+  // Authentication check
+  const user = await getCurrentUser();
+  if (!user) {
+    throw new Error('Unauthorized: User not logged in');
+  }
+  if (user.role !== 'OWNER' && user.role !== 'ADMIN') {
+    throw new Error('Unauthorized: Insufficient permissions');
+  }
+  if (user.role !== 'ADMIN' && user.id !== ownerId) {
+    throw new Error('Unauthorized: Owner mismatch');
+  }
+
+  const cookieStore = await cookies();
+  const token = cookieStore.get('gorentals_token')?.value ?? '';
+  
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return {
+      today: [],
+      last7d: [],
+      last30d: [],
+      allTime: {
+        totalRevenue: 0,
+        pendingPayout: 0,
+        totalBookings: 0,
+        completedBookings: 0,
+        confirmedBookings: 0,
+        pendingBookings: 0,
+        cancelledBookings: 0,
+        completionRate: 0,
+        cancellationRate: 0,
+        averageBookingValue: 0
+      },
+      listingIds: []
+    };
+  }
+
+  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+    global: {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    }
+  });
+
+  // Fetch listings
+  const { data: listingsData, error: listingsError } = await supabase
+    .from('listings')
+    .select('id')
+    .eq('owner_id', ownerId);
+
+  if (listingsError) {
+    throw new Error(`Failed to fetch listings: ${listingsError.message}`);
+  }
+
+  const listingIds = (listingsData || []).map(l => l.id);
+
+  // Fetch all bookings for the owner's listings
+  const { data: bookingsData, error: bookingsError } = await supabase
+    .from('bookings')
+    .select(`
+      id,
+      rental_amount,
+      total_amount,
+      status,
+      escrow_status,
+      created_at,
+      listing_id,
+      listings!inner (
+        id,
+        owner_id
+      )
+    `)
+    .eq('listings.owner_id', ownerId)
+    .order('created_at', { ascending: true });
+
+  if (bookingsError) {
+    throw new Error(`Failed to fetch bookings: ${bookingsError.message}`);
+  }
+
+  const bookings = bookingsData || [];
+
+  // Compute time buckets
+  const now = new Date();
+  
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const todayEnd = new Date();
+  todayEnd.setHours(23, 59, 59, 999);
+
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+  sevenDaysAgo.setHours(0, 0, 0, 0);
+
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
+  thirtyDaysAgo.setHours(0, 0, 0, 0);
+
+  const todayBuckets = getCustomRangeHourlyBuckets(todayStart);
+  const last7dBuckets = getCustomRangeDailyBuckets(sevenDaysAgo, now);
+  const last30dBuckets = getCustomRangeDailyBuckets(thirtyDaysAgo, now);
+
+  let totalRevenue = 0;
+  let pendingPayout = 0;
+  let completedBookings = 0;
+  let confirmedBookings = 0;
+  let pendingBookings = 0;
+  let cancelledBookings = 0;
+
+  bookings.forEach((b: any) => {
+    const createdAtStr = b.created_at;
+    const bDate = new Date(createdAtStr);
+    const amt = Number(b.rental_amount) || 0;
+    const status = b.status || '';
+
+    // Update all-time aggregates
+    if (status === 'COMPLETED') {
+      completedBookings++;
+      totalRevenue += amt;
+    } else if (['CONFIRMED', 'IN_USE', 'RETURNED'].includes(status)) {
+      confirmedBookings++;
+      totalRevenue += amt;
+      if (['CONFIRMED', 'IN_USE'].includes(status)) {
+        pendingPayout += amt;
+      }
+    } else if (['PENDING', 'PENDING_PAYMENT'].includes(status)) {
+      pendingBookings++;
+    } else if (status === 'CANCELLED') {
+      cancelledBookings++;
+    }
+
+    const isRevenueState = ['COMPLETED', 'CONFIRMED', 'IN_USE', 'RETURNED', 'PENDING', 'PENDING_PAYMENT'].includes(status);
+
+    if (isRevenueState) {
+      // Check if booking belongs to Today
+      if (bDate >= todayStart && bDate <= todayEnd) {
+        const hrKey = bDate.getHours().toString().padStart(2, '0') + ':00';
+        if (todayBuckets[hrKey]) {
+          todayBuckets[hrKey].earnings += amt;
+          todayBuckets[hrKey].bookings += 1;
+        }
+      }
+
+      // Check if booking belongs to Last 7 Days
+      if (bDate >= sevenDaysAgo && bDate <= now) {
+        const dayKey = new Date(bDate.getFullYear(), bDate.getMonth(), bDate.getDate()).toDateString();
+        if (last7dBuckets[dayKey]) {
+          last7dBuckets[dayKey].earnings += amt;
+          last7dBuckets[dayKey].bookings += 1;
+        }
+      }
+
+      // Check if booking belongs to Last 30 Days
+      if (bDate >= thirtyDaysAgo && bDate <= now) {
+        const dayKey = new Date(bDate.getFullYear(), bDate.getMonth(), bDate.getDate()).toDateString();
+        if (last30dBuckets[dayKey]) {
+          last30dBuckets[dayKey].earnings += amt;
+          last30dBuckets[dayKey].bookings += 1;
+        }
+      }
+    }
+  });
+
+  const totalBookings = bookings.length;
+  const completionRate = totalBookings > 0 ? ((completedBookings + confirmedBookings) / totalBookings) * 100 : 0;
+  const cancellationRate = totalBookings > 0 ? (cancelledBookings / totalBookings) * 100 : 0;
+  const averageBookingValue = (completedBookings + confirmedBookings) > 0 
+    ? totalRevenue / (completedBookings + confirmedBookings) 
+    : 0;
+
+  return {
+    today: Object.values(todayBuckets),
+    last7d: Object.values(last7dBuckets),
+    last30d: Object.values(last30dBuckets),
+    allTime: {
+      totalRevenue,
+      pendingPayout,
+      totalBookings,
+      completedBookings,
+      confirmedBookings,
+      pendingBookings,
+      cancelledBookings,
+      completionRate,
+      cancellationRate,
+      averageBookingValue
+    },
+    listingIds
+  };
 }
