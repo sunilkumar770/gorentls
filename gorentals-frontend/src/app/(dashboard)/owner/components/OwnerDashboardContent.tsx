@@ -3,6 +3,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { ShieldAlert, Layers, Sparkles, TrendingUp, DollarSign } from 'lucide-react';
+import { RealtimeAnalytics } from '@/components/analytics/RealtimeAnalytics';
+import { useAuth } from '@/hooks/useAuth';
+import { OwnerAnalyticsData } from '@/types/analytics';
 
 interface MetricPayload {
   totalListings: number;
@@ -12,7 +15,9 @@ interface MetricPayload {
 }
 
 export function OwnerDashboardContent() {
+  const { user } = useAuth();
   const [metrics, setMetrics] = useState<MetricPayload | null>(null);
+  const [analytics, setAnalytics] = useState<OwnerAnalyticsData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,6 +31,7 @@ export function OwnerDashboardContent() {
         const json = await res.json();
         if (json.success) {
           setMetrics(json.metrics);
+          setAnalytics(json.analytics);
         } else {
           throw new Error(json.error || 'Unknown aggregate conversion exception');
         }
@@ -53,11 +59,21 @@ export function OwnerDashboardContent() {
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 animate-in fade-in duration-300">
-      <MetricDisplayCard title="Active Listings" value={metrics?.totalListings || 0} icon={<Layers className="w-5 h-5" />} description="Published market units" />
-      <MetricDisplayCard title="Live Orders" value={metrics?.activeRentalsCount || 0} icon={<Sparkles className="w-5 h-5" />} description="Active gear handshakes" />
-      <MetricDisplayCard title="Gross Vol" value={`₹${(metrics?.grossEarnings || 0).toLocaleString('en-IN')}`} icon={<TrendingUp className="w-5 h-5" />} description="Total ledger value processed" />
-      <MetricDisplayCard title="Net Yield" value={`₹${((metrics?.grossEarnings || 0) - (metrics?.platformFeesCollected || 0)).toLocaleString('en-IN')}`} icon={<DollarSign className="w-5 h-5" />} description="Net wallet cash available" />
+    <div className="space-y-10 animate-in fade-in duration-300">
+      {/* 4 basic KPI cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <MetricDisplayCard title="Active Listings" value={metrics?.totalListings || 0} icon={<Layers className="w-5 h-5" />} description="Published market units" />
+        <MetricDisplayCard title="Live Orders" value={metrics?.activeRentalsCount || 0} icon={<Sparkles className="w-5 h-5" />} description="Active gear handshakes" />
+        <MetricDisplayCard title="Gross Vol" value={`₹${(metrics?.grossEarnings || 0).toLocaleString('en-IN')}`} icon={<TrendingUp className="w-5 h-5" />} description="Total ledger value processed" />
+        <MetricDisplayCard title="Net Yield" value={`₹${((metrics?.grossEarnings || 0) - (metrics?.platformFeesCollected || 0)).toLocaleString('en-IN')}`} icon={<DollarSign className="w-5 h-5" />} description="Net wallet cash available" />
+      </div>
+
+      {/* Visual Chart Component */}
+      {analytics && user && (
+        <div className="pt-2">
+          <RealtimeAnalytics ownerId={user.id} initialStats={analytics} />
+        </div>
+      )}
     </div>
   );
 }
