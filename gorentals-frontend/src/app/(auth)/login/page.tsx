@@ -22,6 +22,7 @@ function LoginForm() {
   const [redirecting, setRedirecting] = useState(false)
 
   const oauthError = params.get('error')
+  const oauthErrorMessage = params.get('message') || "Google sign-in failed. Please try again or use email."
 
   useEffect(() => {
     if (!authLoading && user) {
@@ -115,9 +116,9 @@ function LoginForm() {
 
           {/* OAuth Error */}
           {oauthError && (
-            <Alert variant="error" className="rounded-2xl mb-5">
-              <AlertCircle size={16} className="inline mr-2" />
-              Google sign-in failed. Please try again or use email.
+            <Alert variant="error" className="rounded-2xl mb-5 text-sm leading-relaxed">
+              <AlertCircle size={16} className="inline mr-2 shrink-0" />
+              {oauthErrorMessage}
             </Alert>
           )}
 
