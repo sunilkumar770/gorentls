@@ -274,10 +274,14 @@ export const authService = {
  */
 export async function signInWithGoogle(): Promise<{ error?: string }> {
   try {
-    const origin =
+    let origin =
       typeof window !== 'undefined'
         ? window.location.origin
         : process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+
+    if (origin.includes('gorentls.com')) {
+      origin = 'https://www.gorentls.com';
+    }
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',

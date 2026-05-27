@@ -27,6 +27,12 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [linkType, setLinkType] = useState<'reset' | 'login'>('reset');
   
+  const getRedirectOrigin = () => {
+    if (typeof window === 'undefined') return 'https://www.gorentls.com';
+    const origin = window.location.origin;
+    return origin.includes('gorentls.com') ? 'https://www.gorentls.com' : origin;
+  };
+  
   // Timer states for cooling down resend
   const [timer, setTimer] = useState(60); 
   const [timerActive, setTimerActive] = useState(false);
@@ -78,7 +84,7 @@ export default function ForgotPasswordPage() {
     setLinkType('reset');
     setLoading(true);
     try {
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/reset-password')}`;
+      const redirectTo = `${getRedirectOrigin()}/auth/callback?next=${encodeURIComponent('/reset-password')}`;
       const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
         redirectTo: redirectTo
       });
@@ -109,7 +115,7 @@ export default function ForgotPasswordPage() {
     setLinkType('login');
     setLoading(true);
     try {
-      const redirectTo = `${window.location.origin}/auth/callback`;
+      const redirectTo = `${getRedirectOrigin()}/auth/callback`;
       const { error } = await supabase.auth.signInWithOtp({
         email: identifier.trim(),
         options: {
@@ -139,13 +145,13 @@ export default function ForgotPasswordPage() {
     setLoading(true);
     try {
       if (linkType === 'reset') {
-        const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/reset-password')}`;
+        const redirectTo = `${getRedirectOrigin()}/auth/callback?next=${encodeURIComponent('/reset-password')}`;
         const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
           redirectTo: redirectTo
         });
         if (error) throw error;
       } else {
-        const redirectTo = `${window.location.origin}/auth/callback`;
+        const redirectTo = `${getRedirectOrigin()}/auth/callback`;
         const { error } = await supabase.auth.signInWithOtp({
           email: identifier.trim(),
           options: {
