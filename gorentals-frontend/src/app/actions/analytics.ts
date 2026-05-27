@@ -230,23 +230,33 @@ export async function getOwnerAnalytics(ownerId: string): Promise<OwnerAnalytics
 
   const listingIds = (listingsData || []).map(l => l.id);
 
-  // Fetch all bookings for the owner's listings
+  if (listingIds.length === 0) {
+    return {
+      today: [],
+      last7d: [],
+      last30d: [],
+      allTime: {
+        totalRevenue: 0,
+        pendingPayout: 0,
+        totalBookings: 0,
+        completedBookings: 0,
+        confirmedBookings: 0,
+        pendingBookings: 0,
+        cancelledBookings: 0,
+        completionRate: 0,
+        cancellationRate: 0,
+        averageBookingValue: 0
+      },
+      listingIds: []
+    };
+  }
+
+  // Optimized: Query bookings directly using list of owner's listingIds.
+  // This uses the index on listing_id and avoids a costly table join.
   const { data: bookingsData, error: bookingsError } = await supabase
     .from('bookings')
-    .select(`
-      id,
-      rental_amount,
-      total_amount,
-      status,
-      escrow_status,
-      created_at,
-      listing_id,
-      listings!inner (
-        id,
-        owner_id
-      )
-    `)
-    .eq('listings.owner_id', ownerId)
+    .select('id, rental_amount, total_amount, status, escrow_status, created_at, listing_id')
+    .in('listing_id', listingIds)
     .order('created_at', { ascending: true });
 
   if (bookingsError) {
