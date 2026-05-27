@@ -1,57 +1,51 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useTransition } from 'react'
 import { Card } from '@/components/ui/Card'
 import { Typography } from '@/components/ui/Typography'
 import { toast } from 'react-hot-toast'
-import { Sparkles, Shield, Clock, AlertCircle } from 'lucide-react'
+import { Sparkles, Shield, Clock, Loader2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 
 interface AutoApproveToggleProps {
-  initialEnabled: boolean
+  initialState: boolean
+  userId: string
 }
 
-export function AutoApproveToggle({ initialEnabled }: AutoApproveToggleProps) {
-  const [enabled, setEnabled] = useState(initialEnabled)
-  const [loading, setLoading] = useState(false)
+export function AutoApproveToggle({ initialState, userId }: AutoApproveToggleProps) {
+  const [enabled, setEnabled] = useState<boolean>(initialState)
+  const [isPending, startTransition] = useTransition()
 
-  const toggleSettings = async () => {
-    if (loading) return
-    setLoading(true)
-    const nextState = !enabled
+  const handleToggleStateMutation = async () => {
+    const targetState = !enabled
 
-    try {
-      const { data: { user }, error: userErr } = await supabase.auth.getUser()
-      if (userErr || !user) {
-        toast.error('Session expired. Please log in again.')
-        setLoading(false)
-        return
+    // 1. Trigger instant optimistic state switch update on screen to capture instant tactile response
+    setEnabled(targetState)
+
+    // 2. Wrap database network execution within non-blocking transition lane
+    startTransition(async () => {
+      try {
+        const { error } = await supabase
+          .from('user_settings')
+          .upsert({
+            user_id: userId,
+            auto_approve_bookings: targetState
+          })
+
+        if (error) throw error
+
+        toast.success(
+          targetState
+            ? '⚡ Instant Booking Enabled! All incoming requests will be approved instantly.'
+            : '🔒 Manual Booking Enabled. You will review all requests manually.'
+        )
+      } catch (err: any) {
+        console.error('[AutoApproveToggle] Reversal rollback:', err.message || err)
+        // 3. Rollback: Instantly revert state
+        setEnabled(!targetState)
+        toast.error('Network synchronization failure. State reverted safely.')
       }
-
-      const { error: updateErr } = await supabase
-        .from('user_settings')
-        .upsert({
-          user_id: user.id,
-          auto_approve_bookings: nextState
-        })
-
-      if (updateErr) {
-        toast.error(updateErr.message || 'Failed to update auto-approve preference')
-        return
-      }
-
-      setEnabled(nextState)
-      toast.success(
-        nextState
-          ? '⚡ Instant Booking Enabled! All incoming requests will be approved instantly.'
-          : '🔒 Manual Booking Enabled. You will review all requests manually.'
-      )
-    } catch (err) {
-      console.error('[AutoApproveToggle] error:', err)
-      toast.error('Network connection issue')
-    } finally {
-      setLoading(false)
-    }
+    })
   }
 
   return (
@@ -64,7 +58,7 @@ export function AutoApproveToggle({ initialEnabled }: AutoApproveToggleProps) {
         <div className="space-y-3 max-w-xl">
           <div className="flex items-center gap-2">
             <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400">
-              <Sparkles className="w-4 h-4 animate-pulse" />
+              <Sparkles className="w-4 h-4 animate-pulse text-indigo-400" />
             </span>
             <span className="text-xs font-bold uppercase tracking-widest text-indigo-400">
               Preference Settings
@@ -83,11 +77,11 @@ export function AutoApproveToggle({ initialEnabled }: AutoApproveToggleProps) {
         {/* The Premium Toggle Switch */}
         <div className="flex flex-col items-center sm:items-end justify-center shrink-0">
           <button
-            onClick={toggleSettings}
-            disabled={loading}
+            onClick={handleToggleStateMutation}
+            disabled={isPending}
             className={`w-20 h-10 rounded-full p-1 transition-all duration-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/30 ${
               enabled ? 'bg-gradient-to-r from-emerald-500 to-teal-500' : 'bg-slate-700'
-            } relative shadow-lg ${loading ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
+            } relative shadow-lg ${isPending ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
             aria-label="Toggle Instant Booking"
           >
             <div
@@ -95,8 +89,8 @@ export function AutoApproveToggle({ initialEnabled }: AutoApproveToggleProps) {
                 enabled ? 'translate-x-10' : 'translate-x-0'
               }`}
             >
-              {loading ? (
-                <div className="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+              {isPending ? (
+                <Loader2 className="w-4 h-4 text-indigo-600 animate-spin" />
               ) : enabled ? (
                 <span className="text-xs">⚡</span>
               ) : (
@@ -114,7 +108,7 @@ export function AutoApproveToggle({ initialEnabled }: AutoApproveToggleProps) {
       {/* Feature cards for explanation */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8 relative z-10 pt-6 border-t border-white/10">
         <div
-          onClick={() => !enabled && toggleSettings()}
+          onClick={() => !enabled && handleToggleStateMutation()}
           className={`flex gap-4 p-4 rounded-xl transition-all duration-300 cursor-pointer ${
             enabled 
               ? 'bg-white/5 border border-emerald-500/30 shadow-md shadow-emerald-500/5 scale-[1.02]' 
@@ -137,7 +131,7 @@ export function AutoApproveToggle({ initialEnabled }: AutoApproveToggleProps) {
         </div>
 
         <div
-          onClick={() => enabled && toggleSettings()}
+          onClick={() => enabled && handleToggleStateMutation()}
           className={`flex gap-4 p-4 rounded-xl transition-all duration-300 cursor-pointer ${
             !enabled 
               ? 'bg-white/5 border border-indigo-500/30 shadow-md shadow-indigo-500/5 scale-[1.02]' 

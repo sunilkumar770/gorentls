@@ -7,7 +7,8 @@ import { createListing } from "@/services/listings";
 import { compressImage } from "@/lib/image-compressor";
 import {
   Camera, ImagePlus, Loader2, MapPin, CheckCircle2,
-  Package, Tag, ArrowRight, ArrowLeft, AlertCircle, Building2
+  Package, Tag, ArrowRight, ArrowLeft, AlertCircle, Building2,
+  ShieldCheck, AlertTriangle, FileText
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import UpgradeOwnerCard from "@/components/UpgradeOwnerCard";
@@ -75,6 +76,63 @@ const STEPS = [
 
 const TOTAL = STEPS.length;
 
+interface ListingPublishGuardProps {
+  isVerified: boolean;
+  isSubmitting: boolean;
+  onSaveDraftAction: () => Promise<void>;
+  onPublishLiveAction: () => Promise<void>;
+}
+
+export function ListingPublishGuard({ isVerified, isSubmitting, onSaveDraftAction, onPublishLiveAction }: ListingPublishGuardProps) {
+  return (
+    <div className="bg-surface-lowest border border-border-subtle/50 rounded-[2rem] p-6 md:p-8 shadow-sm space-y-6 max-w-3xl mx-auto">
+      <div className="flex flex-col sm:flex-row items-start gap-4 pb-4 border-b border-border-subtle/40">
+        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border shadow-sm ${
+          isVerified 
+            ? 'bg-status-success-bg border-status-success-border/30 text-status-success-text' 
+            : 'bg-status-warn-bg border-status-warning-border/30 text-status-warn-text'
+        }`}>
+          {isVerified ? <ShieldCheck className="w-6 h-6" /> : <AlertTriangle className="w-6 h-6" />}
+        </div>
+        <div className="space-y-1">
+          <h3 className="text-lg font-black text-text-primary tracking-tight">Final Step: Content Visibility Guard</h3>
+          <p className="text-xs font-medium text-text-secondary leading-relaxed">
+            {isVerified 
+              ? 'Your identity verification profile is completely approved. This item will automatically publish to the public marketplace directory upon saving.' 
+              : 'Your verification documents are currently pending review. You are allowed to save full configurations as drafts, but listing status activation requires an approved KYC status.'}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <button
+          type="button"
+          onClick={onSaveDraftAction}
+          disabled={isSubmitting}
+          className="h-12 bg-surface-subtle hover:bg-surface-hover disabled:opacity-50 border border-border-subtle text-text-primary rounded-full font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+        >
+          <FileText className="w-4 h-4 text-text-secondary" />
+          <span>Save Item as Draft</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onPublishLiveAction}
+          disabled={isSubmitting || !isVerified}
+          className={`h-12 rounded-full font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 active:scale-[0.98] ${
+            isVerified 
+              ? 'bg-brand-primary text-white hover:bg-brand-hover shadow-lg shadow-brand-500/10' 
+              : 'bg-surface-base border border-border-subtle text-text-muted cursor-not-allowed'
+          }`}
+        >
+          <span>Publish Gear Live</span>
+          <ArrowRight className="w-4 h-4 shrink-0" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ─── MAIN COMPONENT ────────────────────────────────────────────
 export default function CreateListingWizard() {
   const { user } = useAuth();
@@ -89,34 +147,6 @@ export default function CreateListingWizard() {
   const isKycApproved = user?.kycStatus === "APPROVED";
 
   if (!isOwner) return <UpgradeOwnerCard />;
-
-  if (!isKycApproved) {
-    return (
-      <PageContainer>
-        <div className="max-w-md mx-auto space-y-6 pt-12 pb-24 text-center animate-in fade-in zoom-in-95">
-          <div className="w-16 h-16 bg-amber-50 dark:bg-amber-950/20 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4 border border-amber-200">
-            <Building2 className="w-8 h-8 text-brand-primary" />
-          </div>
-          <div>
-            <h2 className="text-2xl font-display font-black text-text-primary tracking-tight">
-              Store KYC Required
-            </h2>
-            <p className="text-sm text-text-secondary mt-2 leading-relaxed font-sans">
-              You must verify your store details to list items. Verified stores attract 2.4x more bookings and access automated direct payouts.
-            </p>
-          </div>
-          
-          <div className="text-left bg-surface-lowest rounded-3xl border border-border p-5">
-            <KYCStatusBadge userId={user?.id} />
-          </div>
-          
-          <Button asChild variant="outline" className="rounded-full w-full">
-            <Link href="/owner">Go to Dashboard</Link>
-          </Button>
-        </div>
-      </PageContainer>
-    );
-  }
 
   const updateForm = (updates: Partial<FormData>) => setForm((prev) => ({ ...prev, ...updates }));
   const updateAddress = (updates: AddressUpdate) => updateForm(updates);
@@ -379,6 +409,16 @@ export default function CreateListingWizard() {
                   </p>
                 </div>
               </div>
+
+              {/* Polished ListingPublishGuard Component integration */}
+              <div className="mt-8 pt-6 border-t border-[var(--border)]">
+                <ListingPublishGuard
+                  isVerified={isKycApproved}
+                  isSubmitting={loading}
+                  onSaveDraftAction={handleSubmit}
+                  onPublishLiveAction={handleSubmit}
+                />
+              </div>
             </div>
           )}
         </div>
@@ -392,7 +432,7 @@ export default function CreateListingWizard() {
             <ArrowLeft className="w-4 h-4" /> Back
           </button>
 
-          {step < TOTAL ? (
+          {step < TOTAL && (
             <button onClick={handleNextStep}
               disabled={
                 (step === 1 && (!form.title?.trim() || !form.description?.trim())) ||
@@ -401,12 +441,6 @@ export default function CreateListingWizard() {
               }
               className="flex items-center gap-2 bg-brand-primary hover:bg-brand-hover text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-md active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
               Continue <ArrowRight className="w-4 h-4" />
-            </button>
-          ) : (
-            <button onClick={handleSubmit} disabled={loading || !canPublish}
-              className="flex items-center gap-2 gradient-teal text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-md active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed">
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-              {loading ? "Publishing..." : isKycApproved ? "Publish Listing" : "Save as Draft"}
             </button>
           )}
         </div>

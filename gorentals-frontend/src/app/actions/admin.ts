@@ -43,7 +43,6 @@ export async function verifyUserKYCAction(userId: string) {
       .from('user_profiles')
       .update({
         kyc_status: 'APPROVED',
-        is_verified: true,
         updated_at: new Date().toISOString()
       })
       .eq('user_id', userId);

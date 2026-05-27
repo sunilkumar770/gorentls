@@ -18,27 +18,33 @@ export interface BackendAuthResponse {
 /** 
  * Normalizes the backend/Supabase auth response into a consistent frontend Profile shape.
  */
-export function buildProfile(data: Record<string, unknown>): Profile {
-  const rawType: string = (data.user_type as string) ?? (data.userType as string) ?? (data.role as string) ?? '';
-  const userType = rawType.replace(/^ROLE_/, '').toUpperCase();
+export function buildProfile(data: any, profileDetails?: any): Profile {
+  if (!data) return {} as Profile;
 
-  const profileDetails = (data.user_profiles && Array.isArray(data.user_profiles) ? data.user_profiles[0] : data.user_profiles) || {};
+  const rawType: string = (data.user_type as string) ?? (data.userType as string) ?? (data.role as string) ?? '';
+  const userType = rawType.replace(/^ROLE_/, '').toUpperCase() as UserRole;
+
+  const resolvedProfileDetails = profileDetails || (data.user_profiles && Array.isArray(data.user_profiles) ? data.user_profiles[0] : data.user_profiles) || {};
+  
+  // Resolve source-of-truth kyc_status using strict fallback evaluation rules
+  const kycStatus = (resolvedProfileDetails?.kyc_status as string) ?? (data.kycStatus as string) ?? (data.kyc_status as string) ?? 'PENDING';
 
   return {
-    id:              (data.id as string)       ?? (data.userId as string)    ?? '',
-    fullName:        (data.fullName as string) ?? (data.full_name as string) ?? (data.name as string) ?? '',
+    id:              String(data.id ?? data.userId ?? ''),
+    fullName:        (data.fullName as string) ?? (data.full_name as string) ?? (data.name as string) ?? 'GoRentals User',
     email:           (data.email as string)    ?? '',
     phone:           (data.phone as string)    ?? (data.phoneNumber as string) ?? '',
-    role:            userType as UserRole,
-    userType:        userType as UserRole,
-    kycStatus:       (profileDetails.kyc_status as string) ?? (data.kycStatus as string) ?? (data.kyc_status as string) ?? 'PENDING',
-    isActive:        (data.is_active as boolean) ?? (data.isActive as boolean) ?? true,
-    isVerified:      (profileDetails.is_verified as boolean) ?? (data.isVerified as boolean) ?? (data.is_verified as boolean) ?? false,
-    profilePicture:  (profileDetails.profile_picture as string) ?? (data.profilePicture as string) ?? (data.profile_picture as string) ?? '',
-    address:         (profileDetails.address as string) ?? (data.address as string) ?? '',
-    city:            (profileDetails.city as string) ?? (data.city as string) ?? '',
-    state:           (profileDetails.state as string) ?? (data.state as string) ?? '',
-    pincode:         (profileDetails.pincode as string) ?? (data.pincode as string) ?? '',
+    role:            userType,
+    userType:        userType,
+    kycStatus:       kycStatus,
+    isActive:        data.is_active !== false && data.isActive !== false,
+    // CRITICAL CORE FIX: Absolute mirrored rule from server layout validation query
+    isVerified:      kycStatus === 'APPROVED', 
+    profilePicture:  (resolvedProfileDetails?.profile_picture as string) ?? (data.profilePicture as string) ?? (data.profile_picture as string) ?? '',
+    address:         (resolvedProfileDetails?.address as string) ?? (data.address as string) ?? '',
+    city:            (resolvedProfileDetails?.city as string) ?? (data.city as string) ?? '',
+    state:           (resolvedProfileDetails?.state as string) ?? (data.state as string) ?? '',
+    pincode:         (resolvedProfileDetails?.pincode as string) ?? (data.pincode as string) ?? '',
     createdAt:       (data.created_at as string) ?? (data.createdAt as string) ?? new Date().toISOString(),
     updatedAt:       (data.updated_at as string) ?? (data.updatedAt as string) ?? new Date().toISOString(),
   } as Profile;

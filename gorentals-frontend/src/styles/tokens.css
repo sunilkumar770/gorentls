@@ -132,10 +132,11 @@
   --border-default:     #334155;
   --border-strong:      #475569;
 
-  --text-primary:       #f8fafc;
-  --text-secondary:     #bec6e0; /* secondary-fixed-dim */
-  --text-tertiary:      #94a3b8;
-  --text-muted:         #64748b;
+  /* Text Token Optimization: Restored distinct typographical depth hierarchy */
+  --text-primary:       #f8fafc; /* Slate 50: Peak crisp visibility */
+  --text-secondary:     #cbd5e1; /* Slate 300: High structural data visibility */
+  --text-tertiary:      #94a3b8; /* Slate 400: Label and auxiliary element notes */
+  --text-muted:         #94a3b8; /* Slate 400: Distinct secondary hierarchy complying with WCAG AA */
   --text-inverse:       #0f172a;
 
   /* Dark mode selection state */
