@@ -11,7 +11,7 @@ const PROTECTED_PATHS = [
   '/create-listing',
   '/profile',
   '/wishlist',
-  '/my-bookings',
+  '/my-rentals',
   '/notifications',
 ];
 
@@ -96,7 +96,7 @@ export const config = {
     '/create-listing/:path*',
     '/profile/:path*',
     '/wishlist/:path*',
-    '/my-bookings/:path*',
+    '/my-rentals/:path*',
     '/notifications/:path*',
     '/admin/:path*',
   ],

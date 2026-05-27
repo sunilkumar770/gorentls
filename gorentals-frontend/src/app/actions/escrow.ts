@@ -169,7 +169,7 @@ export async function openDisputeAction(data: {
       created_at: new Date().toISOString()
     });
 
-  revalidatePath(`/my-bookings`);
+  revalidatePath(`/my-rentals`);
   revalidatePath(`/owner/bookings`);
   revalidatePath(`/checkout/${data.bookingId}`);
 

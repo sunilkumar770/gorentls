@@ -225,7 +225,7 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
 
     if (existingPayment) {
       console.warn('[payments] Duplicate confirmPayment call — payment already processed:', data.razorpayPaymentId);
-      revalidatePath(`/my-bookings`);
+      revalidatePath(`/my-rentals`);
       revalidatePath(`/checkout/${data.bookingId}`);
       return { success: true, data: { status: 'ALREADY_APPLIED', bookingId: data.bookingId, paymentKind: data.paymentKind, escrowStatus: 'UNKNOWN' } };
     }
@@ -321,7 +321,7 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
       escrowStatus: targetEscrow
     };
 
-    revalidatePath(`/my-bookings`);
+    revalidatePath(`/my-rentals`);
     revalidatePath(`/checkout/${data.bookingId}`);
 
     return { success: true, data: result };
