@@ -48,9 +48,22 @@ export default function StoresPage() {
   const [loading, setLoading]             = useState(true);
 
   useEffect(() => {
-    getListings({ size: 100 }).then(data => {
-      setListings(data);
-    }).finally(() => setLoading(false));
+    const fetchPromise = getListings({ size: 100 });
+    const timeoutPromise = new Promise<Listing[]>((resolve) => 
+      setTimeout(() => {
+        console.warn('[StoresPage] Fetching listings timed out, falling back to empty list');
+        resolve([]);
+      }, 4000)
+    );
+
+    Promise.race([fetchPromise, timeoutPromise])
+      .then(data => {
+        setListings(data);
+      })
+      .catch(err => {
+        console.error('[StoresPage] Error fetching listings:', err);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const stores = useMemo(() => deriveStores(listings), [listings]);
