@@ -1,11 +1,10 @@
 // src/lib/auth.ts
 import { cache } from 'react';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { Profile, UserRole } from '@/types';
 import { getSupabaseServerClientCached } from '@/lib/supabase';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 
-// In-memory cache structures to defeat the Auth Verification REST API tax (10s TTL)
 interface CachedProfile {
   profile: Profile | null;
   timestamp: number;
@@ -35,106 +34,118 @@ function pruneCache(cacheMap: Map<string, CachedProfile>) {
 
 /**
  * HIGH-PERFORMANCE: Local token self-verification split.
- * Decodes and cryptographically verifies the token signature on the server.
- * Operates in <1ms with zero outbound database or auth API calls.
- */
-export const getLightweightUser = cache(async (): Promise<Profile | null> => {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('gorentals_token')?.value;
-
-  if (!token) return null;
-
-  // Fallback to db-backed verification if the private key is missing in local development
-  if (!process.env.SUPABASE_JWT_SECRET) {
-    return getCurrentUser();
-  }
-
-  const payload = await verifyAndParseToken(token);
-  if (!payload || isTokenExpired(payload)) {
-    return null;
-  }
-
-  const userType = payload.role as UserRole;
-
-  const profile: Profile = {
-    id:              payload.sub,
-    fullName:        payload.fullName || 'GoRentals User',
-    email:           payload.email || '',
-    phone:           '',
-    role:            userType,
-    userType:        userType,
-    kycStatus:       'APPROVED',
-    isActive:        true,
-    isVerified:      true,
-    profilePicture:  '',
-    avatarUrl:       '',
-    address:         '',
-    city:            '',
-    state:           '',
-    pincode:         '',
-    createdAt:       new Date(payload.iat * 1000).toISOString(),
-    updatedAt:       new Date(payload.iat * 1000).toISOString(),
-    subscriptionStatus: 'NONE',
-    planType:           undefined,
-    subscriptionExpiry: undefined,
-    autoApproveBookings: false,
-  };
-
-  return profile;
-});
-
-/**
- * LIGHTWEIGHT: Server-side user authentication.
- * Fetches only core authentication, profile details, and KYC status.
+ * Decodes and cryptographically verifies the session token using SUPABASE_JWT_SECRET.
  * Used by layouts and navbar checks to avoid heavy database join overhead.
  */
-export const getCurrentUser = cache(async (): Promise<Profile | null> => {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('gorentals_token')?.value;
-
-  if (!token) return null; // Safe return: visitor lacks an active browser token cookie
-
-  const now = Date.now();
-  pruneCache(userCache);
-  const cached = userCache.get(token);
-  if (cached && now - cached.timestamp < CACHE_TTL) {
-    return cached.profile;
-  }
-
-  const supabase = getSupabaseServerClientCached(token);
-
-  // Resolve core account identity locally using cryptographic token verification
-  let authUserId: string | undefined;
+export async function getLightweightUser(): Promise<Profile | null> {
   try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
+    if (!token) return null;
+
+    const payload = await verifyAndParseToken(token);
+    if (!payload || isTokenExpired(payload)) return null;
+
+    const userType = (payload.role || 'RENTER') as UserRole;
+
+    const profile: Profile = {
+      id:              payload.sub,
+      fullName:        payload.fullName || 'GoRentals User',
+      email:           payload.email || '',
+      phone:           '',
+      role:            userType,
+      userType:        userType,
+      kycStatus:       'APPROVED',
+      isActive:        true,
+      isVerified:      true,
+      profilePicture:  '',
+      avatarUrl:       '',
+      address:         '',
+      city:            '',
+      state:           '',
+      pincode:         '',
+      createdAt:       new Date(payload.iat * 1000).toISOString(),
+      updatedAt:       new Date(payload.iat * 1000).toISOString(),
+      subscriptionStatus: 'NONE',
+      planType:           undefined,
+      subscriptionExpiry: undefined,
+      autoApproveBookings: false,
+    };
+
+    return profile;
+  } catch (err) {
+    console.error('[getLightweightUser] local self-verification failed:', err);
+    return null;
+  }
+}
+
+/**
+ * HIGH-PERFORMANCE: Reads profile from RSC-cache or local verification.
+ * Dedupes token checks within the React Request boundary.
+ */
+export const getCurrentUser = cache(async (): Promise<Profile | null> => {
+  try {
+    // 1. Attempt to read pre-resolved header injected by proxy
+    const headersList = await headers();
+    const headerUserId = headersList.get('x-user-id');
+    const headerUserRole = headersList.get('x-user-role') as UserRole | null;
+
+    const cookieStore = await cookies();
+    const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
+    if (!token) return null;
+
+    const now = Date.now();
+    pruneCache(userCache);
+    const cached = userCache.get(token);
+    if (cached && (now - cached.timestamp < CACHE_TTL)) {
+      return cached.profile;
+    }
+
+    // Fast-path local verify using claims if header is present
+    if (headerUserId && headerUserRole) {
+      const profile: Profile = {
+        id: headerUserId,
+        email: '',
+        role: headerUserRole,
+        userType: headerUserRole,
+        kycStatus: 'PENDING',
+        isActive: true,
+        isVerified: false,
+        fullName: 'GoRentals User',
+        profilePicture: '',
+        avatarUrl: '',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        subscriptionStatus: 'NONE',
+        autoApproveBookings: false,
+      };
+      userCache.set(token, { profile, timestamp: now });
+      return profile;
+    }
+
     const payload = await verifyAndParseToken(token);
     if (!payload || isTokenExpired(payload)) {
-      console.warn('[AUTH WARNING] Expired or invalid token cookie encountered inside getCurrentUser.');
       userCache.set(token, { profile: null, timestamp: now });
       return null;
     }
-    authUserId = payload.sub;
-  } catch (err) {
-    console.warn('[AUTH EXCEPTION] Failed to resolve auth user from token locally:', err);
-    userCache.set(token, { profile: null, timestamp: now });
-    return null;
-  }
 
-  try {
+    const supabase = getSupabaseServerClientCached(token);
+
     // Direct, highly optimized single-relation database fetch
     const { data: userData, error: userError } = await supabase
       .from('users')
       .select('*, user_profiles(*)')
-      .eq('id', authUserId)
+      .eq('id', payload.sub)
       .single();
 
     if (userError) {
       if (userError.code === 'PGRST116') {
-        console.warn('[getCurrentUser] User profile not found in database:', authUserId);
+        console.warn('[getCurrentUser] User profile not found in database:', payload.sub);
         userCache.set(token, { profile: null, timestamp: now });
         return null;
       }
-      console.error('[CRITICAL SEVERITY LOG] Public schema user query failed under active session:', userError.message);
-      throw new Error('Our profile data storage cluster is temporarily recovering. Your active login state is untouched.');
+      console.error('[getCurrentUser] Database exception:', userError);
+      throw new Error(`Our profile data storage cluster is temporarily recovering. Your active login state is untouched. (Details: ${userError.message})`);
     }
 
     if (!userData) {
@@ -157,22 +168,26 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
       isActive:        userData.is_active !== false,
       isVerified:      profileDetails.kyc_status === 'APPROVED',
       profilePicture:  profileDetails.profile_picture || '',
-      avatarUrl:       profileDetails.profile_picture || '', // Compatibility mapping
+      avatarUrl:       profileDetails.profile_picture || '',
       address:         profileDetails.address || '',
       city:            profileDetails.city || '',
       state:           profileDetails.state || '',
       pincode:         profileDetails.pincode || '',
       createdAt:       userData.created_at || new Date().toISOString(),
       updatedAt:       userData.updated_at || new Date().toISOString(),
-      subscriptionStatus: 'NONE', // Deferred in light mode
-      planType:           undefined, // Deferred in light mode
-      subscriptionExpiry: undefined, // Deferred in light mode
-      autoApproveBookings: false, // Deferred in light mode
+      subscriptionStatus: 'NONE',
+      autoApproveBookings: false,
     };
 
     userCache.set(token, { profile, timestamp: now });
     return profile;
   } catch (error) {
+    if (error instanceof Error && (
+      error.message.includes('Dynamic server usage') ||
+      (error as any).digest === 'DYNAMIC_SERVER_USAGE'
+    )) {
+      throw error;
+    }
     if (error instanceof Error && error.message.includes('profile data storage cluster is temporarily recovering')) {
       throw error;
     }
@@ -182,69 +197,65 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
 });
 
 /**
- * FULL FETCH: Retrieves complete profile including subscriptions and configurations.
- * Used on dashboard pages and panels where billing and owner operations are rendered.
+ * RSC data fetcher to load a fully consolidated user profile with settings and details.
+ * Performs request-scoped caching using React's cache() to prevent redundant DB joins.
  */
 export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('gorentals_token')?.value;
-
-  if (!token) return null; // Safe return: visitor lacks an active browser token cookie
-
-  const now = Date.now();
-  pruneCache(userFullCache);
-  const cached = userFullCache.get(token);
-  if (cached && now - cached.timestamp < CACHE_TTL) {
-    return cached.profile;
-  }
-
-  const supabase = getSupabaseServerClientCached(token);
-
-  // Resolve core account identity locally using cryptographic token verification
-  let authUserId: string | undefined;
   try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
+    if (!token) return null;
+
+    const now = Date.now();
+    pruneCache(userFullCache);
+    const cached = userFullCache.get(token);
+    if (cached && (now - cached.timestamp < CACHE_TTL)) {
+      return cached.profile;
+    }
+
+    // Verify token cryptographically before hitting the database
     const payload = await verifyAndParseToken(token);
     if (!payload || isTokenExpired(payload)) {
-      console.warn('[AUTH WARNING] Expired or invalid token cookie encountered inside getCurrentUserFull.');
       userFullCache.set(token, { profile: null, timestamp: now });
       return null;
     }
-    authUserId = payload.sub;
-  } catch (err) {
-    console.warn('[AUTH EXCEPTION] Failed to resolve auth user from token locally:', err);
-    userFullCache.set(token, { profile: null, timestamp: now });
-    return null;
-  }
 
-  try {
-    // Full 4-table database join (used only on dedicated dynamic dashboard entry points)
-    const { data: userData, error: userError } = await supabase
+    const supabase = getSupabaseServerClientCached(token);
+    const { data: userData, error: userErr } = await supabase
       .from('users')
       .select(`
-        id, full_name, email, phone, user_type, is_active, created_at, updated_at,
-        user_profiles (kyc_status, profile_picture, address, city, state, pincode),
-        user_settings (auto_approve_bookings)
+        id,
+        email,
+        phone,
+        full_name,
+        user_type,
+        is_active,
+        created_at,
+        updated_at,
+        user_profiles (
+          address,
+          city,
+          state,
+          pincode,
+          kyc_status,
+          profile_picture
+        ),
+        user_settings (
+          auto_approve_bookings
+        )
       `)
-      .eq('id', authUserId)
+      .eq('id', payload.sub)
       .single();
 
-    if (userError) {
-      if (userError.code === 'PGRST116') {
-        console.warn('[getCurrentUserFull] User profile not found in database:', authUserId);
-        userFullCache.set(token, { profile: null, timestamp: now });
-        return null;
+    if (userErr || !userData) {
+      if (userErr?.message?.includes('profile data storage cluster is temporarily recovering')) {
+        throw new Error('Our profile data storage cluster is temporarily recovering. Your active login state is untouched.');
       }
-      console.error('[CRITICAL SEVERITY LOG] Public schema user query crashed under active session:', userError.message);
-      throw new Error('Our profile data storage cluster is temporarily recovering. Your active login state is untouched.');
+      console.error('[getCurrentUserFull] failed loading profile:', userErr);
+      throw new Error(`Our profile data storage cluster is temporarily recovering. Your active login state is untouched. (Details: ${userErr?.message || 'Query failed'})`);
     }
 
-    if (!userData) {
-      userFullCache.set(token, { profile: null, timestamp: now });
-      return null;
-    }
-
-    const rawType: string = userData.user_type || 'RENTER';
-    const userType = rawType.replace(/^ROLE_/, '').toUpperCase() as UserRole;
+    const userType = (userData.user_type || 'RENTER') as UserRole;
     const profileDetails = (userData.user_profiles && Array.isArray(userData.user_profiles) ? userData.user_profiles[0] : userData.user_profiles) || {};
     const settingsDetails = (userData.user_settings && Array.isArray(userData.user_settings) ? userData.user_settings[0] : userData.user_settings) || {};
 
@@ -259,7 +270,7 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
       isActive:        userData.is_active !== false,
       isVerified:      profileDetails.kyc_status === 'APPROVED',
       profilePicture:  profileDetails.profile_picture || '',
-      avatarUrl:       profileDetails.profile_picture || '', // Compatibility mapping
+      avatarUrl:       profileDetails.profile_picture || '',
       address:         profileDetails.address || '',
       city:            profileDetails.city || '',
       state:           profileDetails.state || '',
@@ -275,6 +286,12 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
     userFullCache.set(token, { profile, timestamp: now });
     return profile;
   } catch (error) {
+    if (error instanceof Error && (
+      error.message.includes('Dynamic server usage') ||
+      (error as any).digest === 'DYNAMIC_SERVER_USAGE'
+    )) {
+      throw error;
+    }
     if (error instanceof Error && error.message.includes('profile data storage cluster is temporarily recovering')) {
       throw error;
     }

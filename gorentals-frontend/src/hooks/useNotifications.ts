@@ -1,7 +1,7 @@
 // src/hooks/useNotifications.ts
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { notificationService } from '@/services/notifications';
 import type { Notification, NotificationType } from '@/types';
@@ -10,8 +10,9 @@ export function useNotifications(userId: string | undefined) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const channelRef = useRef<any>(null);
 
-  // ── Query Supabase directly for unread count (Instant: ~10ms, no Render calls) ──
+  // ── Query Supabase directly for unread count (Instant: ~10ms) ──
   const fetchUnreadCountDirect = useCallback(async () => {
     if (!userId) return;
     try {
@@ -43,7 +44,7 @@ export function useNotifications(userId: string | undefined) {
     }
   }, [userId]);
 
-  // ── Mount Effect: Fetch ONLY the unread count via Supabase (Zero cold starts) ──
+  // ── Mount Effect: Fetch ONLY the unread count via Supabase ──
   useEffect(() => {
     if (!userId) {
       setNotifications([]);
@@ -60,9 +61,11 @@ export function useNotifications(userId: string | undefined) {
   // ── Real-time Supabase Postgres Changes Channel (Live Badge & Feed Updates) ──
   useEffect(() => {
     if (!userId) return;
-    
-    const channelName = `notifications:${userId}:${Math.random().toString(36).slice(2)}`;
+
+    // Use a stable, user-specific channel name to avoid reconnect loops on re-renders
+    const channelName = `notifications:${userId}:stable`;
     const channel = supabase.channel(channelName);
+    channelRef.current = channel;
 
     channel
       .on('postgres_changes', {
@@ -71,16 +74,7 @@ export function useNotifications(userId: string | undefined) {
         table: 'notifications',
         filter: `user_id=eq.${userId}`,
       }, (payload) => {
-        const raw = payload.new as {
-          id: string | number;
-          user_id: string;
-          title?: string;
-          message?: string;
-          type?: NotificationType;
-          is_read?: boolean;
-          link?: string;
-          created_at?: string;
-        };
+        const raw = payload.new as any;
         const n: Notification = {
           id:        String(raw.id),
           userId:    String(raw.user_id),
@@ -103,16 +97,7 @@ export function useNotifications(userId: string | undefined) {
         table: 'notifications',
         filter: `user_id=eq.${userId}`,
       }, (payload) => {
-        const raw = payload.new as {
-          id: string | number;
-          user_id: string;
-          title?: string;
-          message?: string;
-          type?: NotificationType;
-          is_read?: boolean;
-          link?: string;
-          created_at?: string;
-        };
+        const raw = payload.new as any;
         const n: Notification = {
           id:        String(raw.id),
           userId:    String(raw.user_id),
@@ -141,7 +126,10 @@ export function useNotifications(userId: string | undefined) {
     channel.subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      if (channelRef.current) {
+        supabase.removeChannel(channelRef.current);
+        channelRef.current = null;
+      }
     };
   }, [userId, fetchUnreadCountDirect]);
 

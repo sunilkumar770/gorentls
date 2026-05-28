@@ -46,7 +46,7 @@ export function Navbar() {
   const isDashboard = pathname.startsWith('/dashboard') || pathname.startsWith('/owner')
   if (isDashboard) return null
 
-  const initials = user?.fullName?.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'U'
+  const initials = user?.fullName?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) || 'U'
 
   return (
     <nav className={`fixed top-0 left-0 right-0 z-[100] transition-all duration-300 ${

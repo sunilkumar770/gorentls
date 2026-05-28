@@ -1,7 +1,7 @@
 // src/app/(public)/search/page.tsx
 'use client';
 
-import { useState, useEffect, Suspense, useMemo } from 'react';
+import { useState, useEffect, Suspense, useMemo, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Search as SearchIcon, SlidersHorizontal, X, Camera,
@@ -230,13 +230,13 @@ function SearchPageContent() {
     return `${year}-${month}-${day}`;
   };
 
-  const isListingAvailable = (listingId: string, startStr: string, endStr: string) => {
+  const isListingAvailable = useCallback((listingId: string, startStr: string, endStr: string) => {
     if (!startStr || !endStr) return true;
     return !blockedDates.some(block => {
       if (block.listing_id !== listingId) return false;
       return block.start_date <= endStr && block.end_date >= startStr;
     });
-  };
+  }, [blockedDates]);
 
   const sortedListings = useMemo(() => {
     if (!startDate || !endDate) return listings;
@@ -247,7 +247,7 @@ function SearchPageContent() {
       if (!aAvail && bAvail) return 1;
       return 0;
     });
-  }, [listings, blockedDates, startDate, endDate]);
+  }, [listings, isListingAvailable, startDate, endDate]);
 
   return (
     <div className="min-h-screen bg-[var(--surface-base)] text-[var(--text-primary)] pb-24">
