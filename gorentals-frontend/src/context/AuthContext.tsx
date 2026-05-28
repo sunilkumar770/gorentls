@@ -20,6 +20,15 @@ interface AuthContextType {
 export type AuthUser = Profile;
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
+if (typeof globalThis !== 'undefined') {
+  if (!(globalThis as any).__forensic_auth_context_list) {
+    (globalThis as any).__forensic_auth_context_list = [];
+  }
+  const forensicId = `AUTH_CTX_${(globalThis as any).__forensic_auth_context_list.length + 1}_${typeof window === 'undefined' ? 'SERVER' : 'CLIENT'}`;
+  (AuthContext as any).__forensic_id = forensicId;
+  (globalThis as any).__forensic_auth_context_list.push(AuthContext);
+  console.log(`[FORENSIC] AuthContext instantiated: id=${forensicId}, isServer=${typeof window === 'undefined'}, global_count=${(globalThis as any).__forensic_auth_context_list.length}`);
+}
 
 export function AuthProvider({ 
   children,

@@ -16,12 +16,12 @@ export default async function MessagesPage() {
   const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value
 
   if (!token) {
-    redirect('/login?redirect=/dashboard/messages')
+    redirect('/login?clear=true&redirect=/dashboard/messages')
   }
 
   const payload = parseToken(token)
   if (!payload || isTokenExpired(payload)) {
-    redirect('/login?redirect=/dashboard/messages')
+    redirect('/login?clear=true&redirect=/dashboard/messages')
   }
 
   const userId = payload.sub
@@ -33,7 +33,7 @@ export default async function MessagesPage() {
   ])
 
   if (!user) {
-    redirect('/login?redirect=/dashboard/messages')
+    redirect('/login?clear=true&redirect=/dashboard/messages')
   }
 
   return (

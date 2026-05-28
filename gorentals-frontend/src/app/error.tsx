@@ -8,8 +8,12 @@ interface ErrorBoundaryProps {
   reset: () => void;
 }
 
+// Module-level state to persist retry attempts and timing across component remounts
+let globalRetryCount = 0;
+let lastRetryTimestamp = 0;
+
 export default function GlobalErrorBoundary({ error, reset }: ErrorBoundaryProps) {
-  const [retryCount, setRetryCount] = useState<number>(0);
+  const [retryCount, setRetryCount] = useState<number>(globalRetryCount);
   const [isRetrying, setIsRetrying] = useState<boolean>(false);
   const MAX_RETRY_LIMIT = 3;
 
@@ -17,17 +21,26 @@ export default function GlobalErrorBoundary({ error, reset }: ErrorBoundaryProps
     // Log exception vectors securely to production monitoring logs
     console.error(`[SYSTEM RENDERING FAULT] Capture digest: ${error.digest || 'Unspecified'}. Error message: ${error.message}`);
 
-    if (retryCount >= MAX_RETRY_LIMIT) {
+    const now = Date.now();
+    // If the last attempt was more than 15s ago, reset retry limits
+    if (now - lastRetryTimestamp > 15000) {
+      globalRetryCount = 0;
+      setRetryCount(0);
+    }
+    lastRetryTimestamp = now;
+
+    if (globalRetryCount >= MAX_RETRY_LIMIT) {
       console.warn('[BOUNDARY INTERCEPT] Maximum layout compilation retries reached. Automatic loops terminated.');
       return;
     }
 
     setIsRetrying(true);
     // Calculate strict exponential backoff interval math: 1s, 2s, 4s delays
-    const backoffDelay = Math.pow(2, retryCount) * 1000;
+    const backoffDelay = Math.pow(2, globalRetryCount) * 1000;
 
     const retryTimer = setTimeout(() => {
-      setRetryCount(prev => prev + 1);
+      globalRetryCount += 1;
+      setRetryCount(globalRetryCount);
       startTransition(() => {
         setIsRetrying(false);
         reset(); // Attempt dynamic functional recovery loop trigger
@@ -35,7 +48,7 @@ export default function GlobalErrorBoundary({ error, reset }: ErrorBoundaryProps
     }, backoffDelay);
 
     return () => clearTimeout(retryTimer);
-  }, [error, retryCount, reset]);
+  }, [error, reset]);
 
   return (
     <div className="min-h-screen bg-[var(--surface-base)] text-[var(--text-primary)] flex items-center justify-center p-6">

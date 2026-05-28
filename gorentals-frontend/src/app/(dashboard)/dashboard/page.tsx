@@ -378,9 +378,9 @@ export default async function RenterDashboardPage() {
   const cookieStore = await cookies();
   const token = cookieStore.get('gorentals_token')?.value ?? '';
   
-  if (!token) redirect('/login?from=/dashboard');
+  if (!token) redirect('/login?clear=true&from=/dashboard');
   const payload = parseToken(token);
-  if (!payload || isTokenExpired(payload)) redirect('/login?from=/dashboard');
+  if (!payload || isTokenExpired(payload)) redirect('/login?clear=true&from=/dashboard');
   
   const userId = payload.sub;
 
@@ -389,7 +389,7 @@ export default async function RenterDashboardPage() {
   const renterDataPromise = getRenterData(userId, token);
 
   const user = await userPromise;
-  if (!user) redirect('/login?from=/dashboard');
+  if (!user) redirect('/login?clear=true&from=/dashboard');
 
   return (
     <div className="space-y-8 animate-in fade-in duration-normal">
