@@ -98,6 +98,7 @@ export interface Listing {
     store_city: string;
     verification_status: string;
   };
+  blocked_dates?: { start_date: string; end_date: string; reason: string }[];
 }
 
 // ── Search filters ────────────────────────────────────────────
