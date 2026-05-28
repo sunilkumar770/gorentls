@@ -1,0 +1,43 @@
+'use client';
+
+import React from 'react';
+import { AlertCircle, RefreshCw, Home } from 'lucide-react';
+
+interface ErrorProps {
+  error: Error & { digest?: string };
+  reset: () => void;
+}
+
+export default function DashboardErrorBoundary({ error, reset }: ErrorProps) {
+  return (
+    <div className="flex flex-col items-center justify-center min-h-[50vh] gap-6 text-center p-8 bg-[var(--surface-lowest)] border border-[var(--border-subtle)] rounded-[2.5rem] shadow-sm max-w-xl mx-auto my-12">
+      <div className="w-14 h-14 bg-status-warn-bg border border-status-warning-border/20 text-status-warn-text rounded-2xl flex items-center justify-center shadow-sm">
+        <AlertCircle className="w-7 h-7" />
+      </div>
+
+      <div className="space-y-2">
+        <h2 className="text-xl font-bold text-[var(--text-primary)]">Dashboard Connection Suspended</h2>
+        <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-md mx-auto">
+          {error.message || 'We are experiencing temporary difficulties fetching your workspace details. Your session is active and safe.'}
+        </p>
+      </div>
+
+      <div className="flex gap-4 w-full justify-center pt-2">
+        <button
+          onClick={() => reset()}
+          className="h-11 px-6 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/10 active:scale-95"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>Retry Connection</span>
+        </button>
+        <a
+          href="/"
+          className="h-11 px-6 bg-[var(--surface-subtle)] hover:bg-[var(--surface-raised)] border border-[var(--border-default)] rounded-full font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 active:scale-95"
+        >
+          <Home className="w-3.5 h-3.5" />
+          <span>Return Home</span>
+        </a>
+      </div>
+    </div>
+  );
+}

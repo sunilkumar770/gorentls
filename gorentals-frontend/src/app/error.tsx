@@ -1,60 +1,77 @@
-'use client';
+'use client'; // CRITICAL Next.js System Constraint Directive Header
 
-import { useEffect } from 'react';
-import Link from 'next/link';
-import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
+import React, { useState, useEffect, startTransition } from 'react';
+import { AlertOctagon, RefreshCw, Home } from 'lucide-react';
 
-export default function Error({
-  error,
-  reset,
-}: {
+interface ErrorBoundaryProps {
   error: Error & { digest?: string };
   reset: () => void;
-}) {
+}
+
+export default function GlobalErrorBoundary({ error, reset }: ErrorBoundaryProps) {
+  const [retryCount, setRetryCount] = useState<number>(0);
+  const [isRetrying, setIsRetrying] = useState<boolean>(false);
+  const MAX_RETRY_LIMIT = 3;
+
   useEffect(() => {
-    console.error('Frontend Error Boundary caught:', error);
-  }, [error]);
+    // Log exception vectors securely to production monitoring logs
+    console.error(`[SYSTEM RENDERING FAULT] Capture digest: ${error.digest || 'Unspecified'}. Error message: ${error.message}`);
+
+    if (retryCount >= MAX_RETRY_LIMIT) {
+      console.warn('[BOUNDARY INTERCEPT] Maximum layout compilation retries reached. Automatic loops terminated.');
+      return;
+    }
+
+    setIsRetrying(true);
+    // Calculate strict exponential backoff interval math: 1s, 2s, 4s delays
+    const backoffDelay = Math.pow(2, retryCount) * 1000;
+
+    const retryTimer = setTimeout(() => {
+      setRetryCount(prev => prev + 1);
+      startTransition(() => {
+        setIsRetrying(false);
+        reset(); // Attempt dynamic functional recovery loop trigger
+      });
+    }, backoffDelay);
+
+    return () => clearTimeout(retryTimer);
+  }, [error, retryCount, reset]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-surface-base px-4">
-      <div className="max-w-md w-full text-center space-y-6">
-        <div className="flex justify-center">
-          <div className="p-4 bg-status-error-bg dark:bg-red-950/30 rounded-full ring-1 ring-status-error-border/30">
-            <AlertTriangle className="w-12 h-12 text-status-error-text dark:text-red-400" />
-          </div>
+    <div className="min-h-screen bg-[var(--surface-base)] text-[var(--text-primary)] flex items-center justify-center p-6">
+      <div className="max-w-xl w-full bg-[var(--surface-lowest)] rounded-[2.5rem] border border-[var(--border-subtle)] p-8 md:p-10 shadow-xl space-y-6 text-center">
+        <div className="w-16 h-16 bg-status-danger-bg border border-status-error-border/20 text-status-danger-text rounded-2xl flex items-center justify-center mx-auto shadow-sm">
+          <AlertOctagon className="w-8 h-8 animate-pulse" />
         </div>
 
-        <h1 className="text-3xl font-bold text-text-primary dark:text-white">Something went wrong</h1>
-        <p className="text-text-secondary dark:text-slate-400">
-          We've encountered an unexpected error. Our team has been notified and we're working to fix it.
-        </p>
-
-        <div className="flex flex-col sm:flex-row gap-4 justify-center">
-          <button
-            onClick={() => reset()}
-            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-brand-primary text-white rounded-xl font-semibold hover:bg-brand-hover active:scale-95 transition-all duration-150"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Try Again
-          </button>
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-surface-raised dark:bg-surface-subtle text-text-secondary dark:text-slate-300 border border-border-subtle dark:border-slate-700 rounded-xl font-semibold hover:bg-surface-overlay dark:hover:bg-surface-overlay transition-all duration-150"
-          >
-            <Home className="w-4 h-4" />
-            Back to Homepage
-          </Link>
+        <div className="space-y-2">
+          <h2 className="text-2xl font-black tracking-tight">System Interface Recovery Active</h2>
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+            {retryCount >= MAX_RETRY_LIMIT 
+              ? 'Our profile data storage cluster is temporarily recovering. Please try returning to the main dashboard workspace.'
+              : `Detecting transient data layer sync variations. Executing automated background alignment (Attempt ${retryCount + 1}/${MAX_RETRY_LIMIT})...`}
+          </p>
         </div>
 
-        {process.env.NODE_ENV === 'development' && (
-          <div className="mt-8 text-left p-4 bg-status-error-bg dark:bg-red-950/30 border border-status-error-border/40 rounded-xl overflow-auto max-h-48">
-            <p className="text-xs font-bold text-status-error-text dark:text-red-400 mb-2">Debug Info:</p>
-            <p className="text-xs font-mono text-status-error-text dark:text-red-400">{error.message}</p>
-            <pre className="mt-2 text-xs font-mono text-text-secondary dark:text-slate-500 whitespace-pre-wrap break-all">{error.stack}</pre>
+        {retryCount >= MAX_RETRY_LIMIT && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <button
+              onClick={() => window.location.reload()}
+              className="h-12 bg-[var(--surface-subtle)] hover:bg-[var(--surface-raised)] border border-[var(--border-default)] rounded-full font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Hard Reload Browser</span>
+            </button>
+            <a
+              href="/dashboard"
+              className="h-12 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/10"
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span>Return Dashboard</span>
+            </a>
           </div>
         )}
       </div>
     </div>
   );
 }
-

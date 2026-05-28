@@ -1,19 +1,19 @@
-"use client";
+'use client';
 
-import React, { createContext, useState, useEffect } from 'react';
-import type { Profile } from '@/types';
-import { setToken, clearToken, authService } from '@/services/auth';
-import { safeStorage } from '@/lib/safeStorage';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { getToken } from '@/lib/cookies';
+import { verifyAndParseToken } from '@/utils/jwt';
+import { setToken, clearToken } from '@/services/auth';
+import { safeStorage } from '@/lib/safeStorage';
+import type { Profile } from '@/types';
 
 interface AuthContextType {
-  user: Profile | null;
+  user: any;
   token: string | null;
   isLoading: boolean;
-  login: (token: string, user: Profile) => void;
+  login: (token: string, user: any) => void;
   logout: () => void;
-  updateUser: (newUser: Profile) => void;
+  updateUser: (newUser: any) => void;
   refreshUser: () => Promise<void>;
 }
 
@@ -22,140 +22,124 @@ export type AuthUser = Profile;
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ 
-  children, 
-  initialUser 
+  children,
+  initialUser = null
 }: { 
-  children: React.ReactNode; 
-  initialUser: Profile | null; 
+  children: React.ReactNode;
+  initialUser?: any;
 }) {
-  const [user, setUser] = useState<Profile | null>(initialUser);
+  const [user, setUser] = useState<any>(initialUser);
   const [token, setTokenState] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(!initialUser);
+  const [isLoading, setIsLoading] = useState<boolean>(!initialUser);
 
   useEffect(() => {
-    async function initAuth() {
+    async function initAuthSessionPipeline() {
       try {
-        // 1. Check Supabase session first (the source of truth) with a timeout race
-        const sessionPromise = supabase.auth.getSession();
-        const sessionTimeout = new Promise<{ data: { session: null } }>((resolve) => 
-          setTimeout(() => {
-            console.warn('[AuthContext] getSession timed out, falling back to null');
-            resolve({ data: { session: null } });
-          }, 3000)
-        );
-
-        const { data: { session } } = await Promise.race([sessionPromise, sessionTimeout]);
-
-        if (!session) {
-          // Fallback: check cookie for legacy token
-          const storedToken = getToken();
-          if (!storedToken) {
-            setUser(null);
-            setTokenState(null);
-            setIsLoading(false);
-            return;
-          }
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error || !session) {
+          setUser(null);
+          setTokenState(null);
+          clearToken();
+          return;
         }
 
-        const supabaseToken = session?.access_token;
+        const supabaseToken = session.access_token;
         if (supabaseToken) {
           setTokenState(supabaseToken);
           setToken(supabaseToken);
         }
 
-        // 2. Load cached user for instant UI response
-        const storedUser = safeStorage.getItem('gorentals_user');
-        if (storedUser) {
+        // Safe client parsing using our secure local verification engine
+        const parsedClaims = await verifyAndParseToken(supabaseToken);
+        if (parsedClaims) {
+          const resolvedRole = (parsedClaims.userType || parsedClaims.role || 'RENTER') as string;
+          const cleanRole = resolvedRole.replace(/^ROLE_/, '').toUpperCase();
+          const profile = {
+            id: parsedClaims.sub,
+            email: parsedClaims.email || '',
+            fullName: parsedClaims.fullName || 'GoRentals User',
+            role: cleanRole,
+            userType: cleanRole
+          };
+          setUser(profile);
+          safeStorage.setItem('gorentals_user', JSON.stringify(profile));
+        }
+
+        // 🛡️ DEV QUARANTINE: Only execute legacy Spring Boot synchronizations in local environments
+        if (process.env.NODE_ENV === 'development') {
           try {
-            setUser(JSON.parse(storedUser));
-          } catch {
-            safeStorage.removeItem('gorentals_user');
+            await fetch('http://127.0.0.1:8080/api/health', { 
+              signal: AbortSignal.timeout(1500) // Avoid hanging development sockets
+            });
+          } catch (devErr) {
+            console.info('[DEV NOTIFICATION] Local loopback sync skipped: Endpoint offline.');
           }
         }
 
-        // 3. Fetch fresh profile from Supabase with a timeout race
-        try {
-          const profilePromise = authService.getProfile();
-          const profileTimeout = new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('Profile fetch timed out')), 3000)
-          );
-          const profile = await Promise.race([profilePromise, profileTimeout]);
-          setUser(profile);
-          safeStorage.setItem('gorentals_user', JSON.stringify(profile));
-        } catch (err: unknown) { 
-          const _err = err as { message?: string };
-          console.warn('[AuthContext] Could not fetch profile:', _err?.message);
-        }
-      } catch (err) {
-        console.error('[AuthContext] Initialization failed:', err);
+      } catch (globalFault) {
+        console.error('[AUTH CONTEXT EXCEPTION] Critical initialization failure:', globalFault);
+        setUser(null);
+        setTokenState(null);
+        clearToken();
       } finally {
+        // P0 Fix: Enforce compilation unblocking under ALL execution pathways to clear hydration stalls
         setIsLoading(false);
       }
     }
 
-    initAuth();
+    initAuthSessionPipeline();
 
-    // Listen for Supabase auth state changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if (event === 'SIGNED_OUT') {
-          setUser(null);
-          setTokenState(null);
-          clearToken();
-          safeStorage.removeItem('gorentals_user');
-        } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
-          const newToken = session.access_token;
-          setTokenState(newToken);
-          setToken(newToken);
-          try {
-            const profile = await authService.getProfile();
+    // Bind clean listener channel for active token authentication mutations
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'SIGNED_OUT') {
+        setUser(null);
+        setTokenState(null);
+        clearToken();
+        safeStorage.removeItem('gorentals_user');
+      } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
+        const newToken = session.access_token;
+        setTokenState(newToken);
+        setToken(newToken);
+        try {
+          const claims = await verifyAndParseToken(newToken);
+          if (claims) {
+            const resolvedRole = (claims.userType || claims.role || 'RENTER') as string;
+            const cleanRole = resolvedRole.replace(/^ROLE_/, '').toUpperCase();
+            const profile = {
+              id: claims.sub,
+              email: claims.email || '',
+              fullName: claims.fullName || 'GoRentals User',
+              role: cleanRole,
+              userType: cleanRole
+            };
             setUser(profile);
             safeStorage.setItem('gorentals_user', JSON.stringify(profile));
-          } catch (e) {
-            console.warn('[AuthContext] onAuthStateChange profile fetch failed:', e);
           }
+        } catch (e) {
+          console.warn('[AuthContext] onAuthStateChange claims parse failed:', e);
         }
       }
-    );
-
-    // Listen for pageshow event to handle bfcache (back-forward cache) restores
-    const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        // Page was restored from the back-forward cache.
-        // Silently refresh the session instead of a full page reload to avoid blink.
-        supabase.auth.getSession().then(({ data: { session } }) => {
-          if (!session) {
-            setUser(null);
-            setTokenState(null);
-            clearToken();
-            safeStorage.removeItem('gorentals_user');
-          }
-        });
-      }
-    };
-    window.addEventListener('pageshow', handlePageShow);
+      setIsLoading(false);
+    });
 
     return () => {
       subscription.unsubscribe();
-      window.removeEventListener('pageshow', handlePageShow);
     };
   }, []);
 
-  const login = (newToken: string, newUser: Profile) => {
+  const login = (newToken: string, newUser: any) => {
     setToken(newToken);
     safeStorage.setItem('gorentals_user', JSON.stringify(newUser));
     setTokenState(newToken);
     setUser(newUser);
   };
 
-
   const logout = async () => {
-    // 1. Clear local state synchronously first to prevent any race conditions
     clearToken();
     setTokenState(null);
     setUser(null);
+    safeStorage.removeItem('gorentals_user');
 
-    // 2. Trigger Supabase signOut in the background
     try {
       await Promise.race([
         supabase.auth.signOut(),
@@ -165,22 +149,35 @@ export function AuthProvider({
       console.warn('[AuthContext] Supabase signOut timed out or failed:', err);
     }
     
-    // 3. Force complete page refresh to clear all cached layouts/states
     if (typeof window !== 'undefined') {
       window.location.href = '/';
     }
   };
 
-  const updateUser = (newUser: Profile) => {
+  const updateUser = (newUser: any) => {
     safeStorage.setItem('gorentals_user', JSON.stringify(newUser));
     setUser(newUser);
   };
 
   const refreshUser = async () => {
     try {
-      const profile = await authService.getProfile();
-      setUser(profile);
-      safeStorage.setItem('gorentals_user', JSON.stringify(profile));
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) {
+        const claims = await verifyAndParseToken(session.access_token);
+        if (claims) {
+          const resolvedRole = (claims.userType || claims.role || 'RENTER') as string;
+          const cleanRole = resolvedRole.replace(/^ROLE_/, '').toUpperCase();
+          const profile = {
+            id: claims.sub,
+            email: claims.email || '',
+            fullName: claims.fullName || 'GoRentals User',
+            role: cleanRole,
+            userType: cleanRole
+          };
+          setUser(profile);
+          safeStorage.setItem('gorentals_user', JSON.stringify(profile));
+        }
+      }
     } catch (err) {
       console.error('[AuthContext] Refresh failed:', err);
       throw err;
@@ -193,3 +190,11 @@ export function AuthProvider({
     </AuthContext.Provider>
   );
 }
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};

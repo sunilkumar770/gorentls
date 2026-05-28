@@ -28,20 +28,22 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const channelRef = useRef<any>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const userId = user?.id;
+
   // Core: fetch unread count from API
   const refreshUnread = useCallback(async (): Promise<void> => {
-    if (!user?.id) { setTotalUnread(0); return; }
+    if (!userId) { setTotalUnread(0); return; }
     try {
       const convs = await getConversations();
       const total = convs.reduce((sum, c) => {
-        const mine = String(user.id) === String(c.ownerId) ? c.ownerUnread : c.renterUnread;
+        const mine = String(userId) === String(c.ownerId) ? c.ownerUnread : c.renterUnread;
         return sum + (mine ?? 0);
       }, 0);
       setTotalUnread(total);
     } catch {
       // Keep last known value
     }
-  }, [user]);
+  }, [userId]);
 
   // Debounced refresh
   const scheduleRefresh = useCallback(() => {
@@ -50,7 +52,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUnread]);
 
   useEffect(() => {
-    if (!user?.id) {
+    if (!userId) {
       if (channelRef.current) {
         supabase.removeChannel(channelRef.current);
         channelRef.current = null;
@@ -63,16 +65,16 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     // 1. Initial fetch
     refreshUnread();
 
-    // 2. Setup real-time listener for conversations where the user is a participant
+    // 2. Setup stable real-time listener
     const channel = supabase
-      .channel(`inbox:${user.id}`)
+      .channel(`inbox:${userId}`)
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
           table: 'conversations',
-          filter: `owner_id=eq.${user.id}`,
+          filter: `owner_id=eq.${userId}`,
         },
         () => {
           scheduleRefresh();
@@ -84,7 +86,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           event: '*',
           schema: 'public',
           table: 'conversations',
-          filter: `renter_id=eq.${user.id}`,
+          filter: `renter_id=eq.${userId}`,
         },
         () => {
           scheduleRefresh();
@@ -101,7 +103,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [user?.id, refreshUnread, scheduleRefresh]);
+  }, [userId, refreshUnread, scheduleRefresh]);
 
   return (
     <ChatContext.Provider value={{ totalUnread, refreshUnread }}>
