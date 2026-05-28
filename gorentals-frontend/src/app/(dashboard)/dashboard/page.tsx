@@ -1,6 +1,6 @@
 // src/app/(dashboard)/dashboard/page.tsx
 import { Suspense } from 'react'
-import { getCurrentUserFull } from '@/lib/auth'
+import { getCurrentUser } from '@/lib/auth'
 
 export const preferredRegion = 'bom1'; // Pin serverless execution to Mumbai (Asia-Pacific)
 export const maxDuration = 15;        // Prevent long server execution hangs
@@ -15,7 +15,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { MessagePreview } from '../components/MessagePreview'
 import { Booking, Profile, BookingStatus, PaymentStatus } from '@/types'
-import { createClient } from '@supabase/supabase-js'
+import { getSupabaseServerClientCached } from '@/lib/supabase'
 import { parseToken, isTokenExpired } from '@/utils/jwt'
 
 interface DbBooking {
@@ -87,20 +87,7 @@ interface DashboardConversation {
 }
 
 async function getRenterData(userId: string, token: string): Promise<{ bookings: Booking[]; messages: DashboardConversation[] }> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  
-  if (!supabaseUrl || !supabaseAnonKey) {
-    return { bookings: [], messages: [] }
-  }
-
-  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-    global: {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    }
-  })
+  const supabase = getSupabaseServerClientCached(token)
 
   try {
     const [bookingsRes, conversationsRes] = await Promise.all([
@@ -123,6 +110,8 @@ async function getRenterData(userId: string, token: string): Promise<{ bookings:
           owner:users!conversations_owner_id_fkey (id, full_name, email)
         `)
         .or(`renter_id.eq.${userId},owner_id.eq.${userId}`)
+        .order('last_message_at', { ascending: false, nullsFirst: false })
+        .limit(3)
     ])
 
     const bookings: Booking[] = (bookingsRes.data || []).map((data: unknown) => {
@@ -396,7 +385,7 @@ export default async function RenterDashboardPage() {
   const userId = payload.sub;
 
   // Pre-fetch auth and renter data in parallel to defeat waterfalls
-  const userPromise = getCurrentUserFull();
+  const userPromise = getCurrentUser();
   const renterDataPromise = getRenterData(userId, token);
 
   const user = await userPromise;
