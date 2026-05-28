@@ -99,7 +99,11 @@ export async function verifyAndParseToken(token: string): Promise<UserJWT | null
       fullName: (payload.user_metadata as any)?.full_name || (payload.user_metadata as any)?.name || '',
     };
   } catch (error) {
-    console.error('[SECURITY ALARM] JWT crypt validation failed:', error);
+    let headerDetails = {};
+    try {
+      headerDetails = jwtDecode(token, { header: true });
+    } catch (e) {}
+    console.error('[SECURITY ALARM] JWT crypt validation failed:', error, 'JWT Header:', headerDetails);
     return null;
   }
 }
