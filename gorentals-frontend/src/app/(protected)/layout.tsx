@@ -1,6 +1,6 @@
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { MobileTopBar } from "@/components/layout/MobileTopBar";
-import { getCurrentUser } from '@/lib/auth';
+import { getLightweightUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 
 /**
@@ -13,7 +13,7 @@ export default async function ProtectedLayout({
   children: React.ReactNode;
 }) {
   // Server-side auth check - redirect if not authenticated
-  const user = await getCurrentUser();
+  const user = await getLightweightUser();
   
   if (!user) {
     // Redirect to login, preserving the attempted URL

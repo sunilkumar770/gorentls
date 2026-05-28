@@ -2,7 +2,7 @@
 export const preferredRegion = 'bom1'; // Vercel Mumbai (bom1) regional routing hook
 export const maxDuration = 15;        // Prevent long server execution hangs
 
-import { getCurrentUser } from '@/lib/auth'
+import { getLightweightUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { MobileTopBar } from '@/components/layout/MobileTopBar'
 import { BottomNav } from '@/components/layout/BottomNav'
@@ -13,7 +13,7 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const user = await getCurrentUser()
+  const user = await getLightweightUser()
 
   if (!user) redirect('/login?clear=true&redirect=/dashboard')
 

@@ -1,6 +1,5 @@
-// src/app/(dashboard)/dashboard/page.tsx
 import { Suspense } from 'react'
-import { getCurrentUser } from '@/lib/auth'
+import { getLightweightUser } from '@/lib/auth'
 
 export const preferredRegion = 'bom1'; // Pin serverless execution to Mumbai (Asia-Pacific)
 export const maxDuration = 15;        // Prevent long server execution hangs
@@ -385,12 +384,12 @@ export default async function RenterDashboardPage() {
   const userId = payload.sub;
 
   // Pre-fetch auth and renter data in parallel to defeat waterfalls
-  const userPromise = getCurrentUser();
   const renterDataPromise = getRenterData(userId, token);
 
-  const user = await userPromise;
-  if (!user) redirect('/login?clear=true&from=/dashboard');
-
+  const user = await getLightweightUser();
+  if (!user) {
+    redirect('/login?clear=true&from=/dashboard');
+  }
   return (
     <div className="space-y-8 animate-in fade-in duration-normal">
       {/* Header */}
