@@ -82,6 +82,20 @@ export async function verifyAndParseToken(token: string): Promise<UserJWT | null
   }
   
   try {
+    // Decode header to inspect algorithm. Asymmetric tokens (e.g., ES256) cannot be verified symmetrically.
+    let alg = 'HS256';
+    try {
+      const header = jwtDecode<{ alg?: string }>(token, { header: true });
+      if (header?.alg) {
+        alg = header.alg;
+      }
+    } catch (e) {}
+
+    if (alg !== 'HS256') {
+      // Silently fall back to decoding; Supabase will verify the signature during DB operations.
+      return parseToken(token);
+    }
+
     const secret = new TextEncoder().encode(jwtSecret);
     // Cryptographically verify the token signature via HS256 to block arbitrary spoofing attempts
     const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] });

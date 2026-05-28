@@ -148,7 +148,9 @@ export async function getConversation(conversationId: string, currentUserId: str
       .single();
 
     if (error) {
-      console.error('[lib/messages] Supabase error fetching conversation:', error);
+      if (error.code !== 'PGRST116') {
+        console.error('[lib/messages] Supabase error fetching conversation:', error);
+      }
       return null;
     }
 
