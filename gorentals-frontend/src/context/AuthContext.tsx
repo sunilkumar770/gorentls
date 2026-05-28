@@ -35,8 +35,16 @@ export function AuthProvider({
   useEffect(() => {
     async function initAuth() {
       try {
-        // 1. Check Supabase session first (the source of truth)
-        const { data: { session } } = await supabase.auth.getSession();
+        // 1. Check Supabase session first (the source of truth) with a timeout race
+        const sessionPromise = supabase.auth.getSession();
+        const sessionTimeout = new Promise<{ data: { session: null } }>((resolve) => 
+          setTimeout(() => {
+            console.warn('[AuthContext] getSession timed out, falling back to null');
+            resolve({ data: { session: null } });
+          }, 3000)
+        );
+
+        const { data: { session } } = await Promise.race([sessionPromise, sessionTimeout]);
 
         if (!session) {
           // Fallback: check cookie for legacy token
@@ -65,9 +73,13 @@ export function AuthProvider({
           }
         }
 
-        // 3. Fetch fresh profile from Supabase
+        // 3. Fetch fresh profile from Supabase with a timeout race
         try {
-          const profile = await authService.getProfile();
+          const profilePromise = authService.getProfile();
+          const profileTimeout = new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('Profile fetch timed out')), 3000)
+          );
+          const profile = await Promise.race([profilePromise, profileTimeout]);
           setUser(profile);
           safeStorage.setItem('gorentals_user', JSON.stringify(profile));
         } catch (err: unknown) { 
