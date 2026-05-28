@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 export interface RevenuePoint {
@@ -8,6 +9,20 @@ export interface RevenuePoint {
 }
 
 export function RevenueChart({ data, className }: { data: RevenuePoint[], className?: string }) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return (
+      <div className={`bg-slate-900/50 backdrop-blur-sm border border-slate-800 rounded-2xl p-6 h-[382px] animate-pulse flex items-center justify-center ${className}`}>
+        <div className="text-slate-500 text-xs font-semibold">Preparing performance visualization...</div>
+      </div>
+    );
+  }
+
   return (
     <div className={`bg-slate-900/50 backdrop-blur-sm border border-slate-800 rounded-2xl p-6 ${className}`}>
       <h3 className="text-lg font-semibold text-white mb-6">Revenue Performance</h3>

@@ -30,6 +30,9 @@ export function useOwnerBookingsRealtime(
     onBookingEventRef.current = onBookingEvent;
   }, [onBookingEvent]);
 
+  // Create a stable string key from the array values to avoid infinite reconnect loops
+  const listingIdsKey = listingIds.join(',');
+
   useEffect(() => {
     if (!enabled || listingIds.length === 0) return;
 
@@ -61,5 +64,5 @@ export function useOwnerBookingsRealtime(
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [listingIds, enabled]);
+  }, [listingIdsKey, enabled]);
 }
