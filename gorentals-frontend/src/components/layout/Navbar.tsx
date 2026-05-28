@@ -80,7 +80,7 @@ export function Navbar() {
                 {user ? (
                   <div className="flex items-center gap-2 sm:gap-4">
                     {/* Notifications Bell */}
-                    <Link href="/dashboard/notifications" className="relative p-2 text-text-secondary hover:text-brand-500 transition-colors">
+                    <Link href="/notifications" className="relative p-2 text-text-secondary hover:text-brand-500 transition-colors">
                       <Bell size={22} />
                       {notificationUnread > 0 && (
                         <span className="absolute top-1 right-1 w-4 h-4 bg-status-error-text text-white text-[10px] font-bold rounded-full flex items-center justify-center">
