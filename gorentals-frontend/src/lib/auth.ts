@@ -140,17 +140,59 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
 
     if (userError) {
       if (userError.code === 'PGRST116') {
-        console.warn('[getCurrentUser] User profile not found in database:', payload.sub);
-        userCache.set(token, { profile: null, timestamp: now });
-        return null;
+        console.warn('[getCurrentUser] User profile not found in database (or RLS blocked):', payload.sub);
+        const fallbackProfile: Profile = {
+          id:              payload.sub,
+          fullName:        payload.fullName || 'GoRentals User',
+          email:           payload.email || '',
+          phone:           '',
+          role:            payload.role as UserRole,
+          userType:        payload.role as UserRole,
+          kycStatus:       'PENDING',
+          isActive:        true,
+          isVerified:      false,
+          profilePicture:  '',
+          avatarUrl:       '',
+          address:         '',
+          city:            '',
+          state:           '',
+          pincode:         '',
+          createdAt:       new Date().toISOString(),
+          updatedAt:       new Date().toISOString(),
+          subscriptionStatus: 'NONE',
+          autoApproveBookings: false,
+        };
+        userCache.set(token, { profile: fallbackProfile, timestamp: now });
+        return fallbackProfile;
       }
       console.error('[getCurrentUser] Database exception:', userError);
       throw new Error(`Our profile data storage cluster is temporarily recovering. Your active login state is untouched. (Details: ${userError.message})`);
     }
 
     if (!userData) {
-      userCache.set(token, { profile: null, timestamp: now });
-      return null;
+      const fallbackProfile: Profile = {
+          id:              payload.sub,
+          fullName:        payload.fullName || 'GoRentals User',
+          email:           payload.email || '',
+          phone:           '',
+          role:            payload.role as UserRole,
+          userType:        payload.role as UserRole,
+          kycStatus:       'PENDING',
+          isActive:        true,
+          isVerified:      false,
+          profilePicture:  '',
+          avatarUrl:       '',
+          address:         '',
+          city:            '',
+          state:           '',
+          pincode:         '',
+          createdAt:       new Date().toISOString(),
+          updatedAt:       new Date().toISOString(),
+          subscriptionStatus: 'NONE',
+          autoApproveBookings: false,
+        };
+      userCache.set(token, { profile: fallbackProfile, timestamp: now });
+      return fallbackProfile;
     }
 
     const rawType: string = userData.user_type || 'RENTER';
