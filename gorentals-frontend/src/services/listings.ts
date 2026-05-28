@@ -67,6 +67,7 @@ function mapListingResponse(data: any): Listing {
             verification_status: 'verified',
           }
         : undefined,
+      blocked_dates: data.blocked_dates || [],
     };
   }
 
@@ -110,6 +111,7 @@ function mapListingResponse(data: any): Listing {
           verification_status: 'verified',
         }
       : undefined,
+    blocked_dates: data.blocked_dates || [],
   };
 }
 
@@ -124,6 +126,11 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
           full_name,
           email,
           user_profiles (kyc_status)
+        ),
+        blocked_dates (
+          start_date,
+          end_date,
+          reason
         )
       `)
       .eq('is_published', true);

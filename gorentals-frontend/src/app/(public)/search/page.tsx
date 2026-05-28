@@ -160,20 +160,21 @@ function SearchPageContent() {
           filtered = filtered.filter(l => l.condition === condition);
         }
 
-        // Parallel/Concurrent fetch of blocked dates inside the same load cycle to prevent waterfalls and layout flickering!
-        if (filtered.length > 0) {
-          const { data: blockedData, error: blockedError } = await supabase
-            .from('blocked_dates')
-            .select('listing_id, start_date, end_date, reason')
-            .in('listing_id', filtered.map(l => l.id));
-          if (blockedError) {
-            console.error('Failed to fetch blocked dates for listings:', blockedError);
-          } else {
-            setBlockedDates(blockedData || []);
+        // Pre-loaded blocked dates from unified server-side nested payload (0 network calls)
+        const dates: any[] = [];
+        filtered.forEach(l => {
+          if (l.blocked_dates) {
+            l.blocked_dates.forEach((d: any) => {
+              dates.push({
+                listing_id: l.id,
+                start_date: d.start_date,
+                end_date: d.end_date,
+                reason: d.reason
+              });
+            });
           }
-        } else {
-          setBlockedDates([]);
-        }
+        });
+        setBlockedDates(dates);
 
         setListings(filtered);
       } catch (err) {
