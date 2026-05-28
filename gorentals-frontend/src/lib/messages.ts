@@ -1,5 +1,5 @@
 // src/lib/messages.ts
-import { supabase } from '@/lib/supabase';
+import { createServerSupabaseClient } from '@/lib/supabase-server';
 
 export interface Conversation {
   id: string;
@@ -38,6 +38,7 @@ export interface ChatMessage {
 
 export async function getConversations(currentUserId: string): Promise<Conversation[]> {
   try {
+    const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase
       .from('conversations')
       .select(`
@@ -101,6 +102,7 @@ export async function getConversations(currentUserId: string): Promise<Conversat
 
 export async function getMessages(conversationId: string): Promise<ChatMessage[]> {
   try {
+    const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase
       .from('messages')
       .select(`
@@ -136,6 +138,7 @@ export async function getMessages(conversationId: string): Promise<ChatMessage[]
 
 export async function getConversation(conversationId: string, currentUserId: string): Promise<Conversation | null> {
   try {
+    const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase
       .from('conversations')
       .select(`
