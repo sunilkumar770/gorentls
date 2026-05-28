@@ -103,18 +103,18 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
 
   const supabase = getSupabaseServerClientCached(token);
 
-  // Resolve core account identity explicitly from Supabase Auth Server Layer
+  // Resolve core account identity locally using cryptographic token verification
   let authUserId: string | undefined;
   try {
-    const { data: authData, error: authError } = await supabase.auth.getUser(token);
-    if (authError || !authData?.user?.id) {
-      console.warn('[AUTH WARNING] Stale token cookie encountered inside getCurrentUser.');
+    const payload = await verifyAndParseToken(token);
+    if (!payload || isTokenExpired(payload)) {
+      console.warn('[AUTH WARNING] Expired or invalid token cookie encountered inside getCurrentUser.');
       userCache.set(token, { profile: null, timestamp: now });
       return null;
     }
-    authUserId = authData.user.id;
+    authUserId = payload.sub;
   } catch (err) {
-    console.warn('[AUTH EXCEPTION] Failed to resolve auth user from token:', err);
+    console.warn('[AUTH EXCEPTION] Failed to resolve auth user from token locally:', err);
     userCache.set(token, { profile: null, timestamp: now });
     return null;
   }
@@ -200,18 +200,18 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
 
   const supabase = getSupabaseServerClientCached(token);
 
-  // Resolve core account identity explicitly from Supabase Auth Server Layer
+  // Resolve core account identity locally using cryptographic token verification
   let authUserId: string | undefined;
   try {
-    const { data: authData, error: authError } = await supabase.auth.getUser(token);
-    if (authError || !authData?.user?.id) {
-      console.warn('[AUTH WARNING] Stale token cookie encountered inside getCurrentUserFull.');
+    const payload = await verifyAndParseToken(token);
+    if (!payload || isTokenExpired(payload)) {
+      console.warn('[AUTH WARNING] Expired or invalid token cookie encountered inside getCurrentUserFull.');
       userFullCache.set(token, { profile: null, timestamp: now });
       return null;
     }
-    authUserId = authData.user.id;
+    authUserId = payload.sub;
   } catch (err) {
-    console.warn('[AUTH EXCEPTION] Failed to resolve auth user from token:', err);
+    console.warn('[AUTH EXCEPTION] Failed to resolve auth user from token locally:', err);
     userFullCache.set(token, { profile: null, timestamp: now });
     return null;
   }
