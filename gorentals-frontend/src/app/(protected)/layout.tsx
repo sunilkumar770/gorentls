@@ -17,7 +17,7 @@ export default async function ProtectedLayout({
   
   if (!user) {
     // Redirect to login, preserving the attempted URL
-    redirect('/login?from=/protected');
+    redirect('/login?clear=true&from=/protected');
   }
 
   return (

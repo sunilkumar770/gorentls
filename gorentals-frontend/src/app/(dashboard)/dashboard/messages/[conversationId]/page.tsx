@@ -20,7 +20,7 @@ export default async function ConversationPage({
     getLightweightUser()
   ])
 
-  if (!user) redirect('/login?redirect=/dashboard/messages')
+  if (!user) redirect('/login?clear=true&redirect=/dashboard/messages')
   const { conversationId } = resolvedParams
 
   const [conversations, conversation, messages] = await Promise.all([

@@ -15,7 +15,7 @@ export default async function DashboardLayout({
 }) {
   const user = await getCurrentUser()
 
-  if (!user) redirect('/login?redirect=/dashboard')
+  if (!user) redirect('/login?clear=true&redirect=/dashboard')
 
   return (
     <div className="flex min-h-screen flex-col bg-background">

@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export default async function OwnerDashboardPage() {
   const user = await getCurrentUserFull();
 
-  if (!user) redirect('/login?from=/owner');
+  if (!user) redirect('/login?clear=true&from=/owner');
   if (user.role !== 'OWNER' && user.role !== 'ADMIN') redirect('/dashboard');
 
   return (

@@ -25,12 +25,38 @@ function LoginForm() {
   const oauthErrorMessage = params.get('message') || "Google sign-in failed. Please try again or use email."
 
   useEffect(() => {
-    if (!authLoading && user) {
+    const hasClear = params.get('clear') === 'true'
+    if (hasClear) {
+      console.log('[LoginForm] Auth redirect loop break initiated: clearing tokens and signing out');
+      
+      // Clear token & localStorage locally
+      import('@/services/auth').then(({ clearToken }) => {
+        clearToken();
+      });
+
+      // Trigger Supabase signOut
+      import('@/lib/supabase').then(({ supabase }) => {
+        supabase.auth.signOut().catch((err) => {
+          console.warn('[LoginForm] Supabase signOut error:', err);
+        });
+      });
+
+      // Remove the clear parameter from url
+      const newParams = new URLSearchParams(params.toString());
+      newParams.delete('clear');
+      const search = newParams.toString();
+      const query = search ? `?${search}` : '';
+      router.replace(`/login${query}`);
+    }
+  }, [params, router])
+
+  useEffect(() => {
+    if (!authLoading && user && params.get('clear') !== 'true') {
       setRedirecting(true)
       const redirectPath = params.get('redirect') || params.get('from') || (user.role === 'OWNER' ? '/owner' : '/dashboard')
       router.replace(redirectPath)
     }
-  }, [user, authLoading, router])
+  }, [user, authLoading, router, params])
 
   const handleSubmit = async (e: React.FormEvent) => {
     if (e) e.preventDefault()
