@@ -1,0 +1,58 @@
+'use server';
+
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+
+// Initialize admin client with the service role key to bypass RLS
+const adminAuthClient = createClient(supabaseUrl, supabaseServiceKey, {
+  auth: {
+    autoRefreshToken: false,
+    persistSession: false
+  }
+});
+
+export async function syncGoogleUser(googleUser: { id: string, email: string, full_name?: string }) {
+  if (!supabaseUrl || !supabaseServiceKey) {
+    throw new Error('Supabase environment variables missing');
+  }
+
+  const fullName = googleUser.full_name || googleUser.email.split('@')[0] || 'GoRentals User';
+
+  // 1. Upsert public.users
+  const { error: userError } = await adminAuthClient.from('users').upsert({
+    id: googleUser.id,
+    email: googleUser.email,
+    full_name: fullName,
+    user_type: 'RENTER',
+  }, { onConflict: 'id', ignoreDuplicates: true });
+
+  if (userError) {
+    console.error('[syncGoogleUser] Failed to upsert user:', userError);
+    throw new Error('Failed to create user record');
+  }
+
+  // 2. Upsert user_profiles
+  const { error: profileError } = await adminAuthClient.from('user_profiles').upsert({
+    user_id: googleUser.id,
+    kyc_status: 'PENDING',
+  }, { onConflict: 'user_id', ignoreDuplicates: true });
+
+  if (profileError) {
+    console.error('[syncGoogleUser] Failed to upsert profile:', profileError);
+    throw new Error('Failed to create user profile');
+  }
+
+  // 3. Upsert user_settings
+  const { error: settingsError } = await adminAuthClient.from('user_settings').upsert({
+    user_id: googleUser.id,
+  }, { onConflict: 'user_id', ignoreDuplicates: true });
+
+  if (settingsError) {
+    console.error('[syncGoogleUser] Failed to upsert settings:', settingsError);
+    throw new Error('Failed to create user settings');
+  }
+
+  return { success: true, user_type: 'RENTER' };
+}

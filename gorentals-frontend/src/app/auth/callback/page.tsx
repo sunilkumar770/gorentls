@@ -107,21 +107,13 @@ function AuthCallbackContent() {
             googleUser.email?.split('@')[0] ||
             'GoRentals User';
 
-          await supabase.from('users').upsert({
+          // Call the server action to safely upsert bypassing RLS
+          const { syncGoogleUser } = await import('@/app/actions/auth');
+          await syncGoogleUser({
             id: googleUser.id,
             email: googleUser.email!,
-            full_name: fullName,
-            user_type: 'RENTER',
-          }, { onConflict: 'id', ignoreDuplicates: true });
-
-          await supabase.from('user_profiles').upsert({
-            user_id: googleUser.id,
-            kyc_status: 'PENDING',
-          }, { onConflict: 'user_id', ignoreDuplicates: true });
-
-          await supabase.from('user_settings').upsert({
-            user_id: googleUser.id,
-          }, { onConflict: 'user_id', ignoreDuplicates: true });
+            full_name: fullName
+          });
 
           userRecord = {
             id: googleUser.id,
