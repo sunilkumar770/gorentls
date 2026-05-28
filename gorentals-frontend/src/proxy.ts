@@ -1,7 +1,5 @@
-import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
-import { jwtVerify } from 'jose';
-import { parseToken, isTokenExpired } from './utils/jwt';
+import { createServerClient } from '@supabase/ssr'
+import { NextResponse, type NextRequest } from 'next/server'
 
 // Protected paths matching
 const PROTECTED_PATHS = [
@@ -20,82 +18,143 @@ const ADMIN_PATHS = ['/admin'];
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // Create an initial response
+  let response = NextResponse.next({
+    request: {
+      headers: request.headers,
+    },
+  });
+
+  // Early exit for static files, APIs, and auth callback
+  if (
+    pathname.startsWith('/_next') ||
+    pathname.startsWith('/api') ||
+    pathname.startsWith('/auth/callback') ||
+    pathname.includes('favicon.ico')
+  ) {
+    return response;
+  }
+
+  // Allow admin login without session check
   if (pathname === '/admin/login') {
-    return NextResponse.next();
+    return response;
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+  if (!supabaseUrl || !supabaseKey) {
+    return response;
+  }
+
+  // Create Supabase SSR client
+  const supabase = createServerClient(supabaseUrl, supabaseKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value }) =>
+          request.cookies.set(name, value)
+        );
+        response = NextResponse.next({
+          request: {
+            headers: request.headers,
+          },
+        });
+        cookiesToSet.forEach(({ name, value, options }) =>
+          response.cookies.set(name, value, options)
+        );
+      },
+    },
+  });
+
+  // Get user. This automatically refreshes the session if expired.
+  const { data: { user } } = await supabase.auth.getUser();
+
+  // Retrieve current session to sync the access token
+  const { data: { session } } = await supabase.auth.getSession();
+
+  // Synchronize access token to gorentals_token cookie for legacy server components/actions compatibility
+  if (session?.access_token) {
+    request.cookies.set('gorentals_token', session.access_token);
+    response = NextResponse.next({
+      request: {
+        headers: request.headers,
+      },
+    });
+    response.cookies.set('gorentals_token', session.access_token, {
+      path: '/',
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      domain: request.nextUrl.hostname.endsWith('gorentls.com') ? 'gorentls.com' : undefined,
+    });
+  } else {
+    // If session is missing but token cookie exists, clear it
+    if (request.cookies.has('gorentals_token')) {
+      request.cookies.delete('gorentals_token');
+      response.cookies.delete('gorentals_token');
+    }
   }
 
   const isProtected = PROTECTED_PATHS.some(path => pathname.startsWith(path));
   const isAdminPath = ADMIN_PATHS.some(path => pathname.startsWith(path));
 
-  if (!isProtected && !isAdminPath) {
-    return NextResponse.next();
-  }
+  if (isProtected || isAdminPath) {
+    if (!user) {
+      // Redirect unauthenticated requests to login
+      const url = request.nextUrl.clone();
+      url.pathname = '/login';
+      url.searchParams.set('clear', 'true');
+      url.searchParams.set('redirect', pathname);
 
-  const token = request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value;
-
-  if (!token) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    url.searchParams.set('from', pathname);
-    return NextResponse.redirect(url);
-  }
-
-  let userId = '';
-  let role = 'RENTER';
-  const jwtSecret = process.env.SUPABASE_JWT_SECRET;
-
-  if (jwtSecret) {
-    try {
-      const secret = new TextEncoder().encode(jwtSecret);
-      const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] });
-      userId = payload.sub || '';
-      const rawRole = ((payload.user_metadata as any)?.user_type || (payload.app_metadata as any)?.user_type || payload.role || 'RENTER') as string;
-      role = rawRole.replace(/^ROLE_/, '').toUpperCase();
-    } catch (err) {
-      console.error('[SECURITY ALARM] Middleware JWT crypt validation failed:', err);
-      const loginRedirect = NextResponse.redirect(new URL('/login', request.url));
-      loginRedirect.cookies.delete('gorentals_token');
-      loginRedirect.cookies.delete('token');
-      return loginRedirect;
+      const redirectResponse = NextResponse.redirect(url);
+      
+      // Copy all cookies from the updated response to the redirect response
+      response.cookies.getAll().forEach(cookie => {
+        redirectResponse.cookies.set(cookie.name, cookie.value, {
+          path: cookie.path,
+          domain: cookie.domain,
+          secure: cookie.secure,
+          sameSite: cookie.sameSite,
+          expires: cookie.expires,
+        });
+      });
+      return redirectResponse;
     }
-  } else {
-    // Local dev fallback when JWT secret is not configured
-    const payload = parseToken(token);
-    if (!payload || isTokenExpired(payload)) {
-      const loginRedirect = NextResponse.redirect(new URL('/login', request.url));
-      loginRedirect.cookies.delete('gorentals_token');
-      loginRedirect.cookies.delete('token');
-      return loginRedirect;
+
+    // Role extraction and sanitization
+    const rawRole = (user?.user_metadata?.user_type || user?.app_metadata?.user_type || user?.role || 'RENTER') as string;
+    const role = rawRole.replace(/^ROLE_/, '').toUpperCase();
+    const userId = user.id;
+
+    // RBAC check for admin route
+    const isSuperAdmin = role === 'SUPER_ADMIN';
+    const isAdmin = role === 'ADMIN' || isSuperAdmin;
+
+    if (isAdminPath && !isAdmin) {
+      console.error(`[Proxy] Access denied for admin path ${pathname}: Role is ${role}`);
+      const dashUrl = request.nextUrl.clone();
+      dashUrl.pathname = '/dashboard';
+      dashUrl.search = '';
+      return NextResponse.redirect(dashUrl);
     }
-    userId = payload.sub;
-    role = payload.role;
+
+    // RBAC check for owner route
+    const isOwnerPath = pathname.startsWith('/owner') || pathname.startsWith('/create-listing');
+    if (isOwnerPath && !['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
+      console.error(`[Proxy] Access denied for owner path ${pathname}: Role is ${role}`);
+      const dashUrl = request.nextUrl.clone();
+      dashUrl.pathname = '/dashboard';
+      dashUrl.search = '';
+      return NextResponse.redirect(dashUrl);
+    }
+
+    // Inject identity headers for downstream Server Components & Server Actions
+    response.headers.set('x-user-id', userId);
+    response.headers.set('x-user-role', role);
   }
 
-  // RBAC Checks
-  const isSuperAdmin = role === 'SUPER_ADMIN';
-  const isAdmin = role === 'ADMIN' || isSuperAdmin;
-
-  if (isAdminPath && !isAdmin) {
-    console.error(`[Middleware] Access denied for admin path ${pathname}: Role is ${role}`);
-    const dashUrl = request.nextUrl.clone();
-    dashUrl.pathname = '/dashboard';
-    dashUrl.search = '';
-    return NextResponse.redirect(dashUrl);
-  }
-
-  const isOwnerPath = pathname.startsWith('/owner') || pathname.startsWith('/create-listing');
-  if (isOwnerPath && !['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
-    console.error(`[Middleware] Access denied for owner path ${pathname}: Role is ${role}`);
-    const dashUrl = request.nextUrl.clone();
-    dashUrl.pathname = '/dashboard';
-    dashUrl.search = '';
-    return NextResponse.redirect(dashUrl);
-  }
-
-  const response = NextResponse.next();
-  // Inject identity headers for RSC/server action downstream queries
-  response.headers.set('x-user-id', userId);
-  response.headers.set('x-user-role', role);
   return response;
 }
 
@@ -112,5 +171,3 @@ export const config = {
     '/admin/:path*',
   ],
 };
-
-export default proxy;

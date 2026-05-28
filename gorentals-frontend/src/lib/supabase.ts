@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { createBrowserClient } from '@supabase/ssr'
 import { cache } from 'react'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
@@ -16,7 +17,7 @@ export const isSupabaseConfigured =
   supabaseKey !== 'placeholder-anon-key' &&
   supabaseKey !== 'placeholder';
 
-export const supabase = createClient(supabaseUrl || 'https://placeholder.supabase.co', supabaseKey || 'placeholder', {
+export const supabase = createBrowserClient(supabaseUrl || 'https://placeholder.supabase.co', supabaseKey || 'placeholder', {
   realtime: {
     params: {
       eventsPerSecond: 10,
