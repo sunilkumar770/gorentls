@@ -39,6 +39,36 @@ function pruneCache(cacheMap: Map<string, CachedProfile>) {
  */
 export async function getLightweightUser(): Promise<Profile | null> {
   try {
+    // 1. Attempt to read pre-resolved header injected by proxy
+    const headersList = await headers();
+    const headerUserId = headersList.get('x-user-id');
+    const headerUserRole = headersList.get('x-user-role') as UserRole | null;
+
+    if (headerUserId && headerUserRole) {
+      const profile: Profile = {
+        id:              headerUserId,
+        fullName:        'GoRentals User',
+        email:           '',
+        phone:           '',
+        role:            headerUserRole,
+        userType:        headerUserRole,
+        kycStatus:       'APPROVED',
+        isActive:        true,
+        isVerified:      true,
+        profilePicture:  '',
+        avatarUrl:       '',
+        address:         '',
+        city:            '',
+        state:           '',
+        pincode:         '',
+        createdAt:       new Date().toISOString(),
+        updatedAt:       new Date().toISOString(),
+        subscriptionStatus: 'NONE',
+        autoApproveBookings: false,
+      };
+      return profile;
+    }
+
     const cookieStore = await cookies();
     const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
     if (!token) return null;
