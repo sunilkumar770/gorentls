@@ -9,7 +9,10 @@ import { getSupabaseServerClient } from '@/lib/supabase';
 
 function getSupabaseAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseKey) {
+    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot execute payment operations.');
+  }
   return createClient(supabaseUrl, supabaseKey);
 }
 
@@ -190,7 +193,7 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
       return { error: 'No authentication token found' };
     }
 
-    // 1. Verify signature
+    // 1. Verify signature with timing-safe comparison
     const text = `${data.razorpayOrderId}|${data.razorpayPaymentId}`;
     const { keySecret } = getRazorpayKeys();
     const generatedSignature = crypto
@@ -198,8 +201,10 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
       .update(text)
       .digest('hex');
 
-    if (generatedSignature !== data.razorpaySignature) {
-      console.error('[payments] Signature verification failed. Generated:', generatedSignature, 'Expected:', data.razorpaySignature);
+    const expectedSig = Buffer.from(generatedSignature, 'hex');
+    const receivedSig = Buffer.from(data.razorpaySignature, 'hex');
+    if (expectedSig.length !== receivedSig.length || !crypto.timingSafeEqual(expectedSig, receivedSig)) {
+      console.error('[payments] Signature verification failed.');
       return { error: 'Payment signature verification failed. Do not retry — contact support.' };
     }
 

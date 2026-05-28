@@ -1,12 +1,11 @@
 // src/app/(public)/search/page.tsx
 'use client';
 
-import { useState, useEffect, useRef, Suspense, useMemo } from 'react';
+import { useState, useEffect, Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
-  Search as SearchIcon, SlidersHorizontal, X, Camera, Gamepad2,
-  Wrench, Tent, Music, Package, Laptop, Car, Plane, Smartphone, Star,
-  MapPin, ChevronDown, Heart, Shield, CheckCircle, Map, ArrowLeft, Bike,
+  Search as SearchIcon, SlidersHorizontal, X, Camera,
+  Wrench, Tent, Star, MapPin, ChevronDown, Heart, CheckCircle, Map, ArrowLeft, Bike, Package
 } from 'lucide-react';
 import { CATEGORIES } from '@/constants';
 import Image from 'next/image';
@@ -16,7 +15,6 @@ import { getListings } from '@/services/listings';
 import { Listing } from '@/types';
 import Link from 'next/link';
 import { MobileSheet } from '@/components/layout/MobileSheet';
-import { supabase } from '@/lib/supabase';
 import { SheetClose } from '@/components/ui/sheet';
 
 const SORT_OPTIONS = [
@@ -25,13 +23,26 @@ const SORT_OPTIONS = [
   { value: 'price_desc', label: 'Price: High to Low' },
   { value: 'rating',     label: 'Top Rated' },
 ];
+
 const CONDITIONS = ['New', 'Like New', 'Good', 'Fair'] as const;
+
 const ICON_MAP: Record<string, React.ElementType> = {
-  cars: Car,
+  cars: CarIcon,
   bikes: Bike,
   cameras: Camera,
   events: Tent,
 };
+
+function CarIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <rect x="1" y="3" width="15" height="13" />
+      <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
+      <circle cx="5.5" cy="18.5" r="2.5" />
+      <circle cx="18.5" cy="18.5" r="2.5" />
+    </svg>
+  );
+}
 
 const CATEGORY_EMOJIS: Record<string, string> = {
   cars: '🚗',
@@ -44,14 +55,14 @@ const CATEGORY_EMOJIS: Record<string, string> = {
 function SearchListingCard({ listing, isAvailable = true }: { listing: Listing; isAvailable?: boolean }) {
   const image = listing.listing_images?.[0]?.image_url || '/placeholder-listing.jpg';
   const ownerName = listing.stores?.store_name || listing.owner?.fullName || 'Owner';
-  const city = listing.stores?.store_city || 'India';
+  const city = listing.stores?.store_city || 'Hyderabad';
   const [saved, setSaved] = useState(false);
 
   return (
     <Link href={`/listings/${listing.id}`} className={cn("block group transition-all", !isAvailable && "opacity-65 grayscale-[15%]")}>
       <article className="flex flex-col gap-2 cursor-pointer relative">
         {/* Image */}
-        <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-[#e5eeff] border border-[#E2E8F0]">
+        <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-[var(--surface-raised)] border border-[var(--border-subtle)]">
           <Image
             src={image}
             alt={listing.title}
@@ -63,7 +74,7 @@ function SearchListingCard({ listing, isAvailable = true }: { listing: Listing; 
           <button
             aria-label="Save"
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); setSaved(!saved); }}
-            className="absolute top-3 right-3 p-2 rounded-full bg-white/80 backdrop-blur text-[#464555] hover:text-red-500 transition-colors shadow-sm z-10"
+            className="absolute top-3 right-3 p-2 rounded-full bg-[var(--surface-base)]/80 backdrop-blur text-[var(--text-secondary)] hover:text-red-500 transition-colors shadow-sm z-10"
           >
             <Heart className={cn('w-4 h-4', saved && 'fill-red-500 text-red-500')} />
           </button>
@@ -75,9 +86,9 @@ function SearchListingCard({ listing, isAvailable = true }: { listing: Listing; 
             </div>
           ) : (
             /* Trust Badge */
-            <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur rounded-full px-2 py-1 flex items-center gap-1 shadow-sm border border-[#E2E8F0]/50">
+            <div className="absolute bottom-3 left-3 bg-[var(--surface-base)]/90 backdrop-blur rounded-full px-2 py-1 flex items-center gap-1 shadow-sm border border-[var(--border-subtle)]/50">
               <CheckCircle className="w-3.5 h-3.5 text-[#F59E0B]" fill="currentColor" />
-              <span className="text-xs font-semibold text-[#0b1c30]">Verified</span>
+              <span className="text-xs font-semibold text-[var(--text-primary)]">Verified</span>
             </div>
           )}
         </div>
@@ -85,21 +96,21 @@ function SearchListingCard({ listing, isAvailable = true }: { listing: Listing; 
         {/* Content */}
         <div className="flex flex-col gap-0.5 mt-1">
           <div className="flex justify-between items-start">
-            <h3 className="text-sm font-semibold text-[#0b1c30] truncate pr-3 group-hover:text-[#4f46e5] transition-colors">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)] truncate pr-3 group-hover:text-indigo-500 dark:group-hover:text-indigo-400 transition-colors">
               {listing.title}
             </h3>
             <div className="flex items-center gap-1 shrink-0">
-              <Star className="w-3.5 h-3.5 text-[#0b1c30]" fill="currentColor" />
-              <span className="text-xs font-medium text-[#0b1c30]">4.9</span>
+              <Star className="w-3.5 h-3.5 text-[var(--text-primary)]" fill="currentColor" />
+              <span className="text-xs font-medium text-[var(--text-primary)]">4.9</span>
             </div>
           </div>
-          <p className="text-sm text-[#464555] truncate flex items-center gap-1">
+          <p className="text-sm text-[var(--text-secondary)] truncate flex items-center gap-1">
             <MapPin className="w-3 h-3 shrink-0" />
             {city}
           </p>
           <div className="mt-1 flex items-baseline gap-1">
-            <span className="text-base font-semibold text-[#0b1c30]">₹{listing.price_per_day.toLocaleString()}</span>
-            <span className="text-sm text-[#464555]">/day</span>
+            <span className="text-base font-semibold text-[var(--text-primary)]">₹{listing.price_per_day.toLocaleString()}</span>
+            <span className="text-sm text-[var(--text-secondary)]">/day</span>
           </div>
         </div>
       </article>
@@ -239,16 +250,18 @@ function SearchPageContent() {
   }, [listings, blockedDates, startDate, endDate]);
 
   return (
-    <div className="min-h-screen bg-[#f8f9ff] pb-24">
+    <div className="min-h-screen bg-[var(--surface-base)] text-[var(--text-primary)] pb-24">
 
       {/* ── Sticky Top Bar ──────────────────────────────────────── */}
-      <div className="sticky top-0 z-40 bg-[#f8f9ff]/90 backdrop-blur-md border-b border-[#E2E8F0] shadow-sm">
+      <div className="sticky top-0 z-40 bg-[var(--surface-base)]/90 backdrop-blur-md border-b border-[var(--border-subtle)] shadow-sm">
         {/* Header Row */}
         <div className="w-full px-4 md:px-6 max-w-7xl mx-auto h-16 flex items-center gap-3">
+          
+          {/* Back Control Button: Formatted for explicit 44x44px mobile touch zones */}
           <button
             onClick={() => router.back()}
-            aria-label="Back"
-            className="text-[#464555] hover:bg-[#e5eeff] transition-colors p-2 rounded-full flex items-center justify-center -ml-1 shrink-0"
+            aria-label="Return to previous location history view"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -256,18 +269,18 @@ function SearchPageContent() {
           {/* Search bar — Stitch style pill */}
           <form onSubmit={handleSearch} className="flex-1 flex items-center gap-2">
             <div className="flex-1 relative">
-              <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#777587]" />
+              <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-tertiary)] pointer-events-none" />
               <input
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder="Search cameras, laptops, drones..."
-                className="w-full bg-white border border-[#E2E8F0] shadow-sm rounded-full py-2.5 pl-10 pr-4 text-sm text-[#0b1c30] placeholder:text-[#777587] focus:outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/10 transition-all"
+                className="h-11 w-full bg-[var(--surface-subtle)] border border-[var(--border-default)] shadow-sm rounded-xl pl-11 pr-10 text-sm text-[var(--text-primary)] placeholder-[var(--text-tertiary)] focus:outline-none focus:border-indigo-500 focus:bg-[var(--surface-lowest)] focus:ring-2 focus:ring-indigo-500/20 dark:bg-[var(--surface-subtle)] transition-all"
               />
               {query && (
                 <button
                   type="button"
                   onClick={clearSearch}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#777587] hover:text-[#464555]"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -275,14 +288,14 @@ function SearchPageContent() {
             </div>
           </form>
 
-          {/* Filters button */}
+          {/* Filters button: Hardened to 44x44px target bounds */}
           <MobileSheet
             trigger={
               <button
-                aria-label="Filters"
+                aria-label="Open advanced parametric catalog filter configuration panel"
                 className={cn(
-                  'text-[#464555] hover:bg-[#e5eeff] transition-colors p-2 rounded-full border border-[#E2E8F0] flex items-center justify-center shrink-0',
-                  activeFilterCount > 0 && 'bg-[#4f46e5] text-white border-[#4f46e5]'
+                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400',
+                  activeFilterCount > 0 && 'bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-500 hover:text-white'
                 )}
               >
                 <SlidersHorizontal className="w-5 h-5" />
@@ -296,46 +309,46 @@ function SearchPageContent() {
             <div className="space-y-6 mb-8 mt-2">
               {/* Date range filter */}
               <div className="space-y-3">
-                <p className="text-sm font-semibold text-[#0b1c30]">Filter by Dates</p>
+                <p className="text-sm font-semibold text-[var(--text-primary)]">Filter by Dates</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[10px] font-bold text-[#777587] uppercase tracking-wider">Start Date</label>
+                    <label className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider">Start Date</label>
                     <input
                       type="date"
                       value={startDate}
                       min={getLocalDateString()}
                       onChange={e => setStartDate(e.target.value)}
-                      className="w-full bg-white border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs text-[#0b1c30] focus:outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/10"
+                      className="w-full bg-[var(--surface-subtle)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:bg-[var(--surface-raised)]"
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[10px] font-bold text-[#777587] uppercase tracking-wider">End Date</label>
+                    <label className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-wider">End Date</label>
                     <input
                       type="date"
                       value={endDate}
                       min={startDate || getLocalDateString()}
                       onChange={e => setEndDate(e.target.value)}
-                      className="w-full bg-white border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs text-[#0b1c30] focus:outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/10"
+                      className="w-full bg-[var(--surface-subtle)] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:bg-[var(--surface-raised)]"
                     />
                   </div>
                 </div>
               </div>
 
               <div className="space-y-3">
-                <p className="text-sm font-semibold text-[#0b1c30]">Max price / day</p>
+                <p className="text-sm font-semibold text-[var(--text-primary)]">Max price / day</p>
                 <input
                   type="range" min={0} max={10000} step={100} value={priceMax}
                   onChange={e => setPriceMax(Number(e.target.value))}
-                  className="w-full accent-[#4f46e5]"
+                  className="w-full accent-indigo-600"
                 />
                 <div className="flex justify-between">
-                  <span className="text-xs font-semibold text-[#464555]">₹0</span>
-                  <span className="text-xs font-semibold text-[#464555]">₹{priceMax.toLocaleString()}</span>
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">₹0</span>
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">₹{priceMax.toLocaleString()}</span>
                 </div>
               </div>
 
               <div className="space-y-3">
-                <p className="text-sm font-semibold text-[#0b1c30]">Condition</p>
+                <p className="text-sm font-semibold text-[var(--text-primary)]">Condition</p>
                 <div className="grid grid-cols-2 gap-2">
                   {CONDITIONS.map(c => (
                     <button
@@ -344,8 +357,8 @@ function SearchPageContent() {
                       className={cn(
                         'py-2.5 px-4 rounded-full text-sm font-semibold transition-all',
                         condition === c
-                          ? 'bg-[#4f46e5] text-white shadow-sm'
-                          : 'bg-[#e5eeff] text-[#464555] hover:bg-[#dce9ff]'
+                          ? 'bg-indigo-600 text-white shadow-sm hover:bg-indigo-500'
+                          : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--surface-raised)]'
                       )}
                     >
                       {c}
@@ -357,13 +370,13 @@ function SearchPageContent() {
             <div className="flex gap-3">
               <button
                 onClick={clearFilters}
-                className="flex-1 py-3 rounded-full border border-[#E2E8F0] text-sm font-semibold text-[#464555] hover:bg-[#eff4ff] transition-colors"
+                className="flex-1 py-3 rounded-full border border-[var(--border-default)] text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] transition-colors"
               >
                 Clear all
               </button>
               <SheetClose asChild>
                 <button
-                  className="flex-1 py-3 rounded-full bg-[#3525cd] text-white text-sm font-semibold hover:bg-[#4f46e5] transition-colors"
+                  className="flex-1 py-3 rounded-full bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-500 transition-colors"
                 >
                   Close & View
                 </button>
@@ -381,8 +394,8 @@ function SearchPageContent() {
               className={cn(
                 'px-4 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-1.5 border',
                 !category
-                  ? 'bg-[#3525cd] text-white border-[#3525cd]'
-                  : 'bg-white text-[#464555] border-[#E2E8F0] hover:border-[#c7c4d8]'
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-[var(--surface-lowest)] text-[var(--text-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)] dark:bg-[var(--surface-raised)]'
               )}
             >
               All
@@ -397,8 +410,8 @@ function SearchPageContent() {
                   className={cn(
                     'px-4 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-1.5 border',
                     category === c.value
-                      ? 'bg-[#3525cd] text-white border-[#3525cd]'
-                      : 'bg-white text-[#464555] border-[#E2E8F0] hover:border-[#c7c4d8]'
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-[var(--surface-lowest)] text-[var(--text-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)] dark:bg-[var(--surface-raised)]'
                   )}
                 >
                   {emoji ? <span>{emoji}</span> : <Icon className="w-4 h-4" strokeWidth={1.5} />}
@@ -415,18 +428,18 @@ function SearchPageContent() {
 
         {/* Sort + Count Row */}
         <div className="flex items-center justify-between py-4">
-          <p className="text-sm text-[#464555] font-medium">
+          <p className="text-sm text-[var(--text-secondary)] font-medium">
             {loading ? '...' : `${listings.length} items found`}
           </p>
           <div className="relative">
             <select
               value={sort}
               onChange={e => setSort(e.target.value as typeof sort)}
-              className="appearance-none bg-white border border-[#E2E8F0] rounded-full pl-4 pr-8 py-2 text-sm font-medium text-[#0b1c30] focus:outline-none focus:border-[#4f46e5] cursor-pointer"
+              className="appearance-none bg-[var(--surface-lowest)] border border-[var(--border-default)] rounded-full pl-4 pr-8 py-2 text-sm font-medium text-[var(--text-primary)] focus:outline-none focus:border-indigo-500 dark:bg-[var(--surface-raised)] cursor-pointer"
             >
               {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#464555] pointer-events-none" />
+            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-secondary)] pointer-events-none" />
           </div>
         </div>
 
@@ -435,9 +448,9 @@ function SearchPageContent() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {[1, 2, 3, 4, 5, 6].map(i => (
               <div key={i} className="animate-pulse">
-                <div className="aspect-[4/3] rounded-xl bg-[#e5eeff] mb-2" />
-                <div className="h-4 rounded bg-[#e5eeff] mb-1 w-3/4" />
-                <div className="h-3 rounded bg-[#eff4ff] w-1/2" />
+                <div className="aspect-[4/3] rounded-xl bg-[var(--surface-raised)] mb-2" />
+                <div className="h-4 rounded bg-[var(--surface-raised)] mb-1 w-3/4" />
+                <div className="h-3 rounded bg-[var(--surface-subtle)] w-1/2" />
               </div>
             ))}
           </div>
@@ -449,7 +462,7 @@ function SearchPageContent() {
             action={
               <button
                 onClick={() => window.location.reload()}
-                className="px-6 py-3 bg-[#3525cd] text-white rounded-full text-sm font-semibold"
+                className="px-6 py-3 bg-indigo-600 text-white rounded-full text-sm font-semibold hover:bg-indigo-500"
               >
                 Try again
               </button>
@@ -470,13 +483,13 @@ function SearchPageContent() {
           </div>
         ) : (
           <EmptyState
-            icon={<SearchIcon className="w-10 h-10 text-[#777587]" />}
+            icon={<SearchIcon className="w-10 h-10 text-[var(--text-tertiary)]" />}
             title="No listings found"
             description="Try adjusting your filters or search terms to find what you are looking for."
             action={
               <button
                 onClick={() => { clearSearch(); clearFilters(); setCategory(''); }}
-                className="px-6 py-3 border border-[#E2E8F0] text-[#3525cd] rounded-full text-sm font-semibold hover:bg-[#eff4ff] transition-colors"
+                className="px-6 py-3 border border-[var(--border-default)] text-indigo-600 dark:text-indigo-400 rounded-full text-sm font-semibold hover:bg-[var(--surface-subtle)] transition-colors"
               >
                 Clear all filters
               </button>
@@ -487,7 +500,7 @@ function SearchPageContent() {
 
       {/* ── Floating Map FAB ─────────────────────────────────────── */}
       <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 md:bottom-8">
-        <button className="bg-[#213145] text-white hover:bg-[#213145]/90 px-5 py-3 rounded-full flex items-center gap-2 shadow-[0_8px_30px_rgba(0,0,0,0.15)] transition-transform active:scale-95 duration-150">
+        <button className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 px-5 py-3 rounded-full flex items-center gap-2 shadow-[0_8px_30px_rgba(0,0,0,0.15)] transition-transform active:scale-95 duration-150">
           <span className="text-sm font-medium tracking-wide">Map</span>
           <Map className="w-4 h-4" />
         </button>
@@ -499,8 +512,8 @@ function SearchPageContent() {
 export default function SearchPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-[#f8f9ff] flex items-center justify-center">
-        <div className="w-10 h-10 rounded-full border-4 border-[#e5eeff] border-t-[#4f46e5] animate-spin" />
+      <div className="min-h-screen bg-[var(--surface-base)] flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-4 border-[var(--surface-raised)] border-t-indigo-600 animate-spin" />
       </div>
     }>
       <SearchPageContent />

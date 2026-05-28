@@ -5,8 +5,17 @@ import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { revalidatePath } from 'next/cache';
 
-const RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_SeZg5VpXOL9ZOX';
-const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'pjMGDypSnDKbdfoBbgPDnbvf';
+function getRazorpayKeys() {
+  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  if (!keyId) {
+    throw new Error('NEXT_PUBLIC_RAZORPAY_KEY_ID environment variable is not set');
+  }
+  if (!keySecret) {
+    throw new Error('RAZORPAY_KEY_SECRET environment variable is not set');
+  }
+  return { keyId, keySecret };
+}
 
 export interface CreateSubscriptionInput {
   planType: 'RENTER_PREMIUM' | 'OWNER_PRO';
@@ -20,7 +29,10 @@ export interface ConfirmSubscriptionInput {
 
 function getSupabaseAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseKey) {
+    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot execute subscription operations.');
+  }
   return createClient(supabaseUrl, supabaseKey);
 }
 
@@ -33,7 +45,8 @@ export async function createSubscriptionOrderAction(data: CreateSubscriptionInpu
   else if (data.planType === 'OWNER_PRO') amount = 799;
   else throw new Error('Invalid plan type');
 
-  const authHeader = `Basic ${Buffer.from(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`).toString('base64')}`;
+  const { keyId, keySecret } = getRazorpayKeys();
+  const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
   
   const res = await fetch('https://api.razorpay.com/v1/orders', {
     method: 'POST',
@@ -82,15 +95,18 @@ export async function verifySubscriptionPaymentAction(data: ConfirmSubscriptionI
   const user = await getCurrentUser();
   if (!user) throw new Error('Unauthorized');
 
-  // Verify signature
+  // Verify signature with timing-safe comparison
+  const { keySecret } = getRazorpayKeys();
   const text = `${data.razorpayOrderId}|${data.razorpayPaymentId}`;
   const generatedSignature = crypto
-    .createHmac('sha256', RAZORPAY_KEY_SECRET)
+    .createHmac('sha256', keySecret)
     .update(text)
     .digest('hex');
 
-  if (generatedSignature !== data.razorpaySignature) {
-    throw new Error('Payment signature verification failed');
+  const expected = Buffer.from(generatedSignature, 'hex');
+  const received = Buffer.from(data.razorpaySignature, 'hex');
+  if (expected.length !== received.length || !crypto.timingSafeEqual(expected, received)) {
+    throw new Error('Payment signature verification failed. Do not retry — contact support.');
   }
 
   const supabase = getSupabaseAdminClient();
