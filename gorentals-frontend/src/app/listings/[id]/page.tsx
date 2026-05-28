@@ -1,7 +1,15 @@
+import { cache } from 'react';
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getListing, getAvailability } from '@/services/listings';
+import { getListing as fetchListing, getAvailability as fetchAvailability } from '@/services/listings';
 import ListingDetailClient from './ListingDetailClient';
+
+export const preferredRegion = 'bom1'; // Pin serverless execution to Mumbai (Asia-Pacific)
+export const maxDuration = 15;        // Prevent long server execution hangs
+
+
+const getListing = cache(fetchListing);
+const getAvailability = cache(fetchAvailability);
 
 interface Props {
   params: Promise<{ id: string }>;

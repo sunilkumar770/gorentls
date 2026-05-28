@@ -146,17 +146,6 @@ export function MobileChat({ conversationId, currentUserId }: MobileChatProps) {
 
       if (error) throw error;
 
-      // Update conversation last message
-      const { error: convErr } = await supabase
-        .from("conversations")
-        .update({
-          last_message: text,
-          last_message_at: new Date().toISOString(),
-        })
-        .eq("id", conversationId);
-
-      if (convErr) console.warn("[MobileChat] Failed to update last_message:", convErr);
-
       // Transition the message status from SENT to DELIVERED locally
       setMessages((prev) =>
         prev.map((m) => (m.tempId === tempId ? { ...m, status: "DELIVERED" } : m))

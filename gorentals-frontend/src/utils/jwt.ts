@@ -1,4 +1,5 @@
 import { jwtDecode } from 'jwt-decode';
+import { jwtVerify } from 'jose';
 
 export interface UserJWT {
   sub: string;      // userId or email
@@ -6,6 +7,8 @@ export interface UserJWT {
   userType?: string; // Sometimes roles are mapped to userType
   exp: number;
   iat: number;
+  email?: string;
+  fullName?: string;
 }
 
 interface DecodedToken {
@@ -14,6 +17,7 @@ interface DecodedToken {
   userType?: string;
   exp?: number;
   iat?: number;
+  email?: string;
   app_metadata?: {
     user_type?: string;
     role?: string;
@@ -21,6 +25,8 @@ interface DecodedToken {
   user_metadata?: {
     user_type?: string;
     role?: string;
+    full_name?: string;
+    name?: string;
   };
 }
 
@@ -56,10 +62,44 @@ export function parseToken(token: string): UserJWT | null {
       userType: resolvedRole,
       exp: decoded.exp || 0,
       iat: decoded.iat || 0,
+      email: decoded.email,
+      fullName: decoded.user_metadata?.full_name || decoded.user_metadata?.name || '',
     };
     
     return payload;
   } catch {
+    return null;
+  }
+}
+
+export async function verifyAndParseToken(token: string): Promise<UserJWT | null> {
+  if (!token) return null;
+  
+  const jwtSecret = process.env.SUPABASE_JWT_SECRET;
+  if (!jwtSecret) {
+    console.warn('[SECURITY WARNING] SUPABASE_JWT_SECRET is not configured. Falling back to unverified token parsing for local dev.');
+    return parseToken(token);
+  }
+  
+  try {
+    const secret = new TextEncoder().encode(jwtSecret);
+    // Cryptographically verify the token signature via HS256 to block arbitrary spoofing attempts
+    const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] });
+    
+    const rawType = ((payload.user_metadata as any)?.user_type || (payload.app_metadata as any)?.user_type || payload.role || 'RENTER') as string;
+    const resolvedRole = rawType.replace(/^ROLE_/, '').toUpperCase();
+      
+    return {
+      sub: payload.sub || '',
+      role: resolvedRole,
+      userType: resolvedRole,
+      exp: payload.exp || 0,
+      iat: payload.iat || 0,
+      email: payload.email as string || '',
+      fullName: (payload.user_metadata as any)?.full_name || (payload.user_metadata as any)?.name || '',
+    };
+  } catch (error) {
+    console.error('[SECURITY ALARM] JWT crypt validation failed:', error);
     return null;
   }
 }
@@ -72,4 +112,5 @@ export function isTokenExpired(token: string | UserJWT): boolean {
   const buffer = 10; // 10s buffer
   return (payload.exp - buffer) < (Date.now() / 1000);
 }
+
 

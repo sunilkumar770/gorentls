@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { cache } from 'react'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -22,6 +23,33 @@ export const supabase = createClient(supabaseUrl || 'https://placeholder.supabas
     },
   },
 })
+
+// RSC request-scoped client singleton cache
+export const getSupabaseServerClientCached = cache((token: string) => {
+  const url = supabaseUrl || 'https://placeholder.supabase.co';
+  const key = supabaseKey || 'placeholder';
+  return createClient(url, key, {
+    global: {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    }
+  });
+});
+
+// Non-cached version for Server Actions and API Route Handlers
+export const getSupabaseServerClient = (token: string) => {
+  const url = supabaseUrl || 'https://placeholder.supabase.co';
+  const key = supabaseKey || 'placeholder';
+  return createClient(url, key, {
+    global: {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    }
+  });
+};
+
 
 // Add a module-level Map to prevent duplicate channel creation
 const activeChannels = new Map<string, ReturnType<typeof supabase.channel>>()

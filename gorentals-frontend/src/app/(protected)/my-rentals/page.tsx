@@ -15,6 +15,8 @@ import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { Skeleton } from '@/components/ui/Skeleton';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { startConversation } from '@/services/messages';
 
 
 type TabType = 'bookings' | 'favorites';
@@ -22,12 +24,26 @@ type TabType = 'bookings' | 'favorites';
 export default function MyRentalsPage() {
   const { user, loading: authLoading } = useAuth();
   const { favorites, loading: favLoading, removeFavorite } = useFavorites();
+  const router = useRouter();
   
   const [activeTab, setActiveTab] = useState<TabType>('bookings');
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(true);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  const handleChatWithOwner = async (listingId: string) => {
+    try {
+      const conv = await startConversation(
+        listingId,
+        "Hi, I'm reaching out regarding your listing."
+      );
+      router.push(`/dashboard/messages/${conv.id}`);
+    } catch (err) {
+      console.error('Failed to start chat:', err);
+      toast.error('Failed to start chat with owner');
+    }
+  };
 
   useEffect(() => {
     if (!authLoading && user) {
@@ -221,6 +237,7 @@ export default function MyRentalsPage() {
                       cancelling={cancellingId === b.id}
                       onDownload={() => handleDownloadReceipt(b.id)}
                       downloading={downloadingId === b.id}
+                      onChat={() => handleChatWithOwner(b.listing.id)}
                     />
                   ))}
                 </div>
@@ -297,7 +314,7 @@ export default function MyRentalsPage() {
 
 // ── Components ──────────────────────────────────────────────────────────────
 
-function BookingCard({ booking, status, onCancel, cancelling, onDownload, downloading }: any) {
+function BookingCard({ booking, status, onCancel, cancelling, onDownload, downloading, onChat }: any) {
   const StatusIcon = status.icon;
   const image = booking.listing?.listing_images?.[0]?.image_url || booking.listing?.images?.[0];
 
@@ -371,9 +388,12 @@ function BookingCard({ booking, status, onCancel, cancelling, onDownload, downlo
                 {cancelling ? 'Cancelling...' : 'Cancel Request'}
               </button>
             )}
-            <Link href={`/messages?bookingId=${booking.id}`} className="px-5 py-2.5 border border-slate-200 text-muted text-sm font-bold rounded-xl hover:bg-subtle transition-all">
+            <button 
+              onClick={onChat}
+              className="px-5 py-2.5 border border-slate-200 text-muted text-sm font-bold rounded-xl hover:bg-subtle transition-all"
+            >
               Chat with Owner
-            </Link>
+            </button>
           </div>
         </div>
       </div>

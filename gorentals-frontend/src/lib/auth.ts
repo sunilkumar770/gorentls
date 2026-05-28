@@ -2,22 +2,68 @@
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { Profile, UserRole } from '@/types';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseServerClientCached } from '@/lib/supabase';
+import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
+
+// In-memory cache structures to defeat the Auth Verification REST API tax (10s TTL)
+interface CachedProfile {
+  profile: Profile | null;
+  timestamp: number;
+}
+
+const userCache = new Map<string, CachedProfile>();
+const userFullCache = new Map<string, CachedProfile>();
+const CACHE_TTL = 10000; // 10 seconds in milliseconds
 
 /**
- * Standard server-side Supabase client initialization helper.
+ * HIGH-PERFORMANCE: Local token self-verification split.
+ * Decodes and cryptographically verifies the token signature on the server.
+ * Operates in <1ms with zero outbound database or auth API calls.
  */
-function getSupabaseServerClient(token: string) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    global: {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    }
-  });
-}
+export const getLightweightUser = cache(async (): Promise<Profile | null> => {
+  const cookieStore = await cookies();
+  const token = cookieStore.get('gorentals_token')?.value;
+
+  if (!token) return null;
+
+  // Fallback to db-backed verification if the private key is missing in local development
+  if (!process.env.SUPABASE_JWT_SECRET) {
+    return getCurrentUser();
+  }
+
+  const payload = await verifyAndParseToken(token);
+  if (!payload || isTokenExpired(payload)) {
+    return null;
+  }
+
+  const userType = payload.role as UserRole;
+
+  const profile: Profile = {
+    id:              payload.sub,
+    fullName:        payload.fullName || 'GoRentals User',
+    email:           payload.email || '',
+    phone:           '',
+    role:            userType,
+    userType:        userType,
+    kycStatus:       'APPROVED',
+    isActive:        true,
+    isVerified:      true,
+    profilePicture:  '',
+    avatarUrl:       '',
+    address:         '',
+    city:            '',
+    state:           '',
+    pincode:         '',
+    createdAt:       new Date(payload.iat * 1000).toISOString(),
+    updatedAt:       new Date(payload.iat * 1000).toISOString(),
+    subscriptionStatus: 'NONE',
+    planType:           undefined,
+    subscriptionExpiry: undefined,
+    autoApproveBookings: false,
+  };
+
+  return profile;
+});
 
 /**
  * LIGHTWEIGHT: Server-side user authentication.
@@ -30,7 +76,13 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
 
   if (!token) return null; // Safe return: visitor lacks an active browser token cookie
 
-  const supabase = getSupabaseServerClient(token);
+  const now = Date.now();
+  const cached = userCache.get(token);
+  if (cached && now - cached.timestamp < CACHE_TTL) {
+    return cached.profile;
+  }
+
+  const supabase = getSupabaseServerClientCached(token);
 
   // Resolve core account identity explicitly from Supabase Auth Server Layer
   let authUserId: string | undefined;
@@ -38,11 +90,13 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
     const { data: authData, error: authError } = await supabase.auth.getUser(token);
     if (authError || !authData?.user?.id) {
       console.warn('[AUTH WARNING] Stale token cookie encountered inside getCurrentUser.');
+      userCache.set(token, { profile: null, timestamp: now });
       return null;
     }
     authUserId = authData.user.id;
   } catch (err) {
     console.warn('[AUTH EXCEPTION] Failed to resolve auth user from token:', err);
+    userCache.set(token, { profile: null, timestamp: now });
     return null;
   }
 
@@ -57,19 +111,23 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
     if (userError) {
       if (userError.code === 'PGRST116') {
         console.warn('[getCurrentUser] User profile not found in database:', authUserId);
+        userCache.set(token, { profile: null, timestamp: now });
         return null;
       }
       console.error('[CRITICAL SEVERITY LOG] Public schema user query failed under active session:', userError.message);
       throw new Error('Our profile data storage cluster is temporarily recovering. Your active login state is untouched.');
     }
 
-    if (!userData) return null;
+    if (!userData) {
+      userCache.set(token, { profile: null, timestamp: now });
+      return null;
+    }
 
     const rawType: string = userData.user_type || 'RENTER';
     const userType = rawType.replace(/^ROLE_/, '').toUpperCase() as UserRole;
     const profileDetails = (userData.user_profiles && Array.isArray(userData.user_profiles) ? userData.user_profiles[0] : userData.user_profiles) || {};
 
-    return {
+    const profile: Profile = {
       id:              String(userData.id),
       fullName:        userData.full_name || 'GoRentals User',
       email:           userData.email || '',
@@ -92,6 +150,9 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
       subscriptionExpiry: undefined, // Deferred in light mode
       autoApproveBookings: false, // Deferred in light mode
     };
+
+    userCache.set(token, { profile, timestamp: now });
+    return profile;
   } catch (error) {
     if (error instanceof Error && error.message.includes('profile data storage cluster is temporarily recovering')) {
       throw error;
@@ -111,7 +172,13 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
 
   if (!token) return null; // Safe return: visitor lacks an active browser token cookie
 
-  const supabase = getSupabaseServerClient(token);
+  const now = Date.now();
+  const cached = userFullCache.get(token);
+  if (cached && now - cached.timestamp < CACHE_TTL) {
+    return cached.profile;
+  }
+
+  const supabase = getSupabaseServerClientCached(token);
 
   // Resolve core account identity explicitly from Supabase Auth Server Layer
   let authUserId: string | undefined;
@@ -119,11 +186,13 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
     const { data: authData, error: authError } = await supabase.auth.getUser(token);
     if (authError || !authData?.user?.id) {
       console.warn('[AUTH WARNING] Stale token cookie encountered inside getCurrentUserFull.');
+      userFullCache.set(token, { profile: null, timestamp: now });
       return null;
     }
     authUserId = authData.user.id;
   } catch (err) {
     console.warn('[AUTH EXCEPTION] Failed to resolve auth user from token:', err);
+    userFullCache.set(token, { profile: null, timestamp: now });
     return null;
   }
 
@@ -142,20 +211,24 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
     if (userError) {
       if (userError.code === 'PGRST116') {
         console.warn('[getCurrentUserFull] User profile not found in database:', authUserId);
+        userFullCache.set(token, { profile: null, timestamp: now });
         return null;
       }
       console.error('[CRITICAL SEVERITY LOG] Public schema user query crashed under active session:', userError.message);
       throw new Error('Our profile data storage cluster is temporarily recovering. Your active login state is untouched.');
     }
 
-    if (!userData) return null;
+    if (!userData) {
+      userFullCache.set(token, { profile: null, timestamp: now });
+      return null;
+    }
 
     const rawType: string = userData.user_type || 'RENTER';
     const userType = rawType.replace(/^ROLE_/, '').toUpperCase() as UserRole;
     const profileDetails = (userData.user_profiles && Array.isArray(userData.user_profiles) ? userData.user_profiles[0] : userData.user_profiles) || {};
     const settingsDetails = (userData.user_settings && Array.isArray(userData.user_settings) ? userData.user_settings[0] : userData.user_settings) || {};
 
-    return {
+    const profile: Profile = {
       id:              String(userData.id),
       fullName:        userData.full_name || 'GoRentals User',
       email:           userData.email || '',
@@ -178,6 +251,9 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
       subscriptionExpiry: undefined,
       autoApproveBookings: settingsDetails?.auto_approve_bookings || false,
     };
+
+    userFullCache.set(token, { profile, timestamp: now });
+    return profile;
   } catch (error) {
     if (error instanceof Error && error.message.includes('profile data storage cluster is temporarily recovering')) {
       throw error;
