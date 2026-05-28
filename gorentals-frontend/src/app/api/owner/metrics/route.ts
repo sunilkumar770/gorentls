@@ -2,6 +2,7 @@
 import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import { getOwnerAnalytics } from '@/app/actions/analytics';
+import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 
 function getSupabaseAdminClient() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -16,14 +17,12 @@ export async function GET() {
       return Response.json({ error: 'Unauthenticated transaction request context' }, { status: 401 });
     }
 
-    const supabaseAdmin = getSupabaseAdminClient();
-    const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(token);
-    
-    if (authError || !authData?.user?.id) {
+    const payload = await verifyAndParseToken(token);
+    if (!payload || isTokenExpired(payload)) {
       return Response.json({ error: 'Invalid or expired credentials token context' }, { status: 401 });
     }
 
-    const ownerId = authData.user.id;
+    const ownerId = payload.sub;
 
     // Fetch the unified owner analytics stats
     const analytics = await getOwnerAnalytics(ownerId);

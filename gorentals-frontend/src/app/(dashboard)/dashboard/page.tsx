@@ -119,8 +119,8 @@ async function getRenterData(userId: string, token: string): Promise<{ bookings:
         .select(`
           *,
           listings (title, images),
-          renter:users!conversations_renter_id_fkey (id, full_name, email, avatar_url),
-          owner:users!conversations_owner_id_fkey (id, full_name, email, avatar_url)
+          renter:users!conversations_renter_id_fkey (id, full_name, email),
+          owner:users!conversations_owner_id_fkey (id, full_name, email)
         `)
         .or(`renter_id.eq.${userId},owner_id.eq.${userId}`)
     ])
