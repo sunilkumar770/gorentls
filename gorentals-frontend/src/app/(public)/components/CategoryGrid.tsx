@@ -1,32 +1,54 @@
-'use client'
+'use client';
 
-import Link from 'next/link'
-import { CATEGORIES } from '@/constants'
+import React from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { CATEGORIES } from '@/constants';
 
 export function CategoryGrid() {
-  return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <h2 className="text-headline-md font-semibold text-[#0B1C30] mb-5">
-        Explore categories
-      </h2>
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeCategory = searchParams.get('category') || '';
 
-      {/* Horizontal scroll chips on mobile, wrapping grid on desktop */}
-      <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-2 sm:flex-wrap sm:overflow-visible sm:pb-0">
-        {CATEGORIES.map((cat) => (
-          <Link
-            key={cat.value}
-            href={`/search?category=${cat.value}`}
-            className="flex flex-col items-center gap-2 px-4 py-3 min-w-[100px] rounded-xl bg-white border border-[#E2E8F0] hover:border-[#4f46e5] hover:shadow-md transition-all group shrink-0 text-center"
-          >
-            <span className="text-2xl group-hover:scale-110 transition-transform duration-200">
-              {cat.icon}
-            </span>
-            <span className="text-xs font-semibold text-[#0B1C30]/70 group-hover:text-[#4f46e5] transition-colors leading-tight whitespace-nowrap">
-              {cat.label}
-            </span>
-          </Link>
-        ))}
+  const handleCategorySelection = (slug: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (activeCategory === slug) {
+      params.delete('category'); // Toggle baseline state if selected twice
+    } else {
+      params.set('category', slug);
+    }
+    router.push(`/search?${params.toString()}`);
+  };
+
+  return (
+    <section className="w-full border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]/30 py-4 dark:bg-[var(--surface-lowest)]/20">
+      <div className="max-w-7xl mx-auto px-4">
+        {/* Horizontal Navigation Shell with overflow management scroll lines */}
+        <div 
+          className="flex items-center space-x-3 overflow-x-auto pb-2 scrollbar-none"
+          role="tablist"
+          aria-label="Filter listings by industry category mapping"
+        >
+          {CATEGORIES.map((cat) => {
+            const isSelected = activeCategory === cat.value;
+            return (
+              <button
+                key={cat.value}
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => handleCategorySelection(cat.value)}
+                className={`flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border px-4 py-2.5 text-xs font-bold tracking-tight transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--surface-base)] ${
+                  isSelected
+                    ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400 shadow-sm'
+                    : 'border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] dark:bg-[var(--surface-raised)]'
+                }`}
+              >
+                <span className="mr-1.5 text-sm">{cat.icon}</span>
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </section>
-  )
+  );
 }

@@ -14,6 +14,24 @@ interface CachedProfile {
 const userCache = new Map<string, CachedProfile>();
 const userFullCache = new Map<string, CachedProfile>();
 const CACHE_TTL = 10000; // 10 seconds in milliseconds
+const MAX_CACHE_SIZE = 500; // Maximum cached entries per map
+
+/** Evicts expired and excess entries to prevent memory leaks in warm serverless instances. */
+function pruneCache(cacheMap: Map<string, CachedProfile>) {
+  if (cacheMap.size <= MAX_CACHE_SIZE) return;
+  const now = Date.now();
+  for (const [key, value] of cacheMap) {
+    if (now - value.timestamp > CACHE_TTL) {
+      cacheMap.delete(key);
+    }
+  }
+  // If still over limit after TTL pruning, evict oldest entries
+  if (cacheMap.size > MAX_CACHE_SIZE) {
+    const entries = [...cacheMap.entries()].sort((a, b) => a[1].timestamp - b[1].timestamp);
+    const toRemove = entries.slice(0, cacheMap.size - MAX_CACHE_SIZE);
+    toRemove.forEach(([key]) => cacheMap.delete(key));
+  }
+}
 
 /**
  * HIGH-PERFORMANCE: Local token self-verification split.
@@ -77,6 +95,7 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
   if (!token) return null; // Safe return: visitor lacks an active browser token cookie
 
   const now = Date.now();
+  pruneCache(userCache);
   const cached = userCache.get(token);
   if (cached && now - cached.timestamp < CACHE_TTL) {
     return cached.profile;
@@ -173,6 +192,7 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
   if (!token) return null; // Safe return: visitor lacks an active browser token cookie
 
   const now = Date.now();
+  pruneCache(userFullCache);
   const cached = userFullCache.get(token);
   if (cached && now - cached.timestamp < CACHE_TTL) {
     return cached.profile;

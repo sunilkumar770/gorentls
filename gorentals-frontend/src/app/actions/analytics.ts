@@ -3,7 +3,7 @@
 
 import { cookies } from 'next/headers';
 import { getCurrentUser } from '@/lib/auth';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseServerClient } from '@/lib/supabase';
 import { AnalyticsDataPoint, OwnerAnalyticsData } from '@/types/analytics';
 
 function getCustomRangeDailyBuckets(start: Date, end: Date) {
@@ -67,23 +67,14 @@ export async function getCustomRangeAnalytics(ownerId: string, fromDate: string,
   const cookieStore = await cookies();
   const token = cookieStore.get('gorentals_token')?.value ?? '';
   
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (!token) {
     return {
       dataPoints: [],
       aggregates: { earnings: 0, bookings: 0, avgValue: 0 }
     };
   }
 
-  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-    global: {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    }
-  });
+  const supabase = getSupabaseServerClient(token);
 
   const start = new Date(`${fromDate}T00:00:00`);
   const end = new Date(`${toDate}T23:59:59.999`);
@@ -186,10 +177,7 @@ export async function getOwnerAnalytics(ownerId: string): Promise<OwnerAnalytics
   const cookieStore = await cookies();
   const token = cookieStore.get('gorentals_token')?.value ?? '';
   
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (!token) {
     return {
       today: [],
       last7d: [],
@@ -210,13 +198,7 @@ export async function getOwnerAnalytics(ownerId: string): Promise<OwnerAnalytics
     };
   }
 
-  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-    global: {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    }
-  });
+  const supabase = getSupabaseServerClient(token);
 
   // Fetch listings
   const { data: listingsData, error: listingsError } = await supabase

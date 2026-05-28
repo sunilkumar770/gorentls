@@ -11,14 +11,17 @@ import { revalidatePath } from 'next/cache';
 // Helper to get administrative Supabase client
 function getSupabaseAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseKey) {
+    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot execute admin operations.');
+  }
   return createClient(supabaseUrl, supabaseKey);
 }
 
 // Helper to assert current user is an authorized admin
 async function assertAdmin() {
   const adminProfile = await getCurrentUser();
-  if (!adminProfile || adminProfile.role !== 'ADMIN') {
+  if (!adminProfile || (adminProfile.role !== 'ADMIN' && adminProfile.role !== 'SUPER_ADMIN')) {
     throw new Error('Unauthorized: Administrative credentials required.');
   }
   return adminProfile;
