@@ -63,6 +63,7 @@ const CustomTooltip = ({ active, payload, label, activeTab }: any) => {
 };
 
 export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsProps) {
+  const [mounted, setMounted] = useState(false);
   const [timeframe, setTimeframe] = useState<'live' | 'today' | '7d' | '30d' | 'custom'>('7d');
   const [activeTab, setActiveTab] = useState<'earnings' | 'bookings' | 'metrics'>('earnings');
   
@@ -81,6 +82,11 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
   const [customData, setCustomData] = useState<{ dataPoints: AnalyticsDataPoint[] } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [rangeError, setRangeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
 
   // Fetch custom range server action handler
   const handleFetchCustomRange = async () => {
@@ -253,6 +259,20 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
 
   // Static performance values from allTime summary
   const summary = initialStats.allTime;
+
+  if (!mounted) {
+    return (
+      <div className="space-y-6">
+        <div className="h-16 bg-surface-lowest dark:bg-surface-subtle animate-pulse rounded-3xl border border-border-subtle/50" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="h-32 bg-surface-lowest dark:bg-surface-subtle animate-pulse rounded-2xl border border-border-subtle/40" />
+          ))}
+        </div>
+        <div className="h-[340px] bg-surface-lowest dark:bg-surface-subtle animate-pulse rounded-3xl border border-border-subtle/50" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
