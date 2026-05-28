@@ -98,12 +98,12 @@ export function AuthProvider({
     // Listen for Supabase auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        if (event === 'SIGNED_OUT' || !session) {
+        if (event === 'SIGNED_OUT') {
           setUser(null);
           setTokenState(null);
           clearToken();
           safeStorage.removeItem('gorentals_user');
-        } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
           const newToken = session.access_token;
           setTokenState(newToken);
           setToken(newToken);
