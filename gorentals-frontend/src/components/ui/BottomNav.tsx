@@ -5,10 +5,10 @@ import { usePathname } from 'next/navigation'
 import { Compass, MessageSquare, DollarSign, User } from 'lucide-react'
 
 const NAV_ITEMS = [
-  { href: '/',       label: 'Explore', icon: Compass       },
-  { href: '/inbox',  label: 'Inbox',   icon: MessageSquare },
-  { href: '/owner',  label: 'Earn',    icon: DollarSign    },
-  { href: '/profile',label: 'Profile', icon: User          },
+  { href: '/',                  label: 'Explore', icon: Compass       },
+  { href: '/dashboard/messages', label: 'Inbox',   icon: MessageSquare },
+  { href: '/owner',              label: 'Earn',    icon: DollarSign    },
+  { href: '/dashboard/profile',  label: 'Profile', icon: User          },
 ]
 
 export function BottomNav() {

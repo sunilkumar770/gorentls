@@ -1,15 +1,40 @@
 // src/app/(dashboard)/dashboard/messages/page.tsx
-import { getCurrentUser } from '@/lib/auth'
+import { cookies } from 'next/headers'
+import { getLightweightUser } from '@/lib/auth'
+
+export const preferredRegion = 'bom1'; // Pin serverless execution to Mumbai (Asia-Pacific)
+export const maxDuration = 15;        // Prevent long server execution hangs
+
 import { redirect } from 'next/navigation'
 import { getConversations } from '@/lib/messages'
 import { ConversationList } from './components/ConversationList'
 import { EmptyConversation } from './components/EmptyConversation'
+import { parseToken, isTokenExpired } from '@/utils/jwt'
 
 export default async function MessagesPage() {
-  const user = await getCurrentUser()
-  if (!user) redirect('/login?redirect=/dashboard/messages')
+  const cookieStore = await cookies()
+  const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value
 
-  const conversations = await getConversations(user.id)
+  if (!token) {
+    redirect('/login?redirect=/dashboard/messages')
+  }
+
+  const payload = parseToken(token)
+  if (!payload || isTokenExpired(payload)) {
+    redirect('/login?redirect=/dashboard/messages')
+  }
+
+  const userId = payload.sub
+
+  // Parallelize the user profile load and conversations query
+  const [user, conversations] = await Promise.all([
+    getLightweightUser(),
+    getConversations(userId)
+  ])
+
+  if (!user) {
+    redirect('/login?redirect=/dashboard/messages')
+  }
 
   return (
     <div className="h-[calc(100vh-8rem)] flex overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">

@@ -1,6 +1,10 @@
 // src/app/(dashboard)/dashboard/messages/[conversationId]/page.tsx
-import { getCurrentUser } from '@/lib/auth'
+import { getLightweightUser } from '@/lib/auth'
 import { redirect, notFound } from 'next/navigation'
+
+export const preferredRegion = 'bom1'; // Pin serverless execution to Mumbai (Asia-Pacific)
+export const maxDuration = 15;        // Prevent long server execution hangs
+
 import { getConversations, getMessages, getConversation } from '@/lib/messages'
 import { ConversationList } from '../components/ConversationList'
 import { ChatPanel } from '../components/ChatPanel'
@@ -11,9 +15,13 @@ export default async function ConversationPage({
 }: {
   params: Promise<{ conversationId: string }>
 }) {
-  const { conversationId } = await params
-  const user = await getCurrentUser()
+  const [resolvedParams, user] = await Promise.all([
+    params,
+    getLightweightUser()
+  ])
+
   if (!user) redirect('/login?redirect=/dashboard/messages')
+  const { conversationId } = resolvedParams
 
   const [conversations, conversation, messages] = await Promise.all([
     getConversations(user.id),

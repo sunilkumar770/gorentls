@@ -1,8 +1,8 @@
 // src/app/(dashboard)/_data.ts
 import { getCurrentUserFull } from '@/lib/auth';
 import { cookies } from 'next/headers';
-import { createClient } from '@supabase/supabase-js';
 import type { Profile } from '@/types';
+import { getSupabaseServerClientCached } from '@/lib/supabase';
 
 export interface RenterDashboardLayoutData {
   user: Profile;
@@ -29,21 +29,7 @@ async function getSupabaseServerClient() {
   const token = cookieStore.get('gorentals_token')?.value;
   if (!token) return null;
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  
-  if (!supabaseUrl || !supabaseAnonKey) {
-    console.warn('[getSupabaseServerClient] Supabase environment variables are missing');
-    return null;
-  }
-
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    global: {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    }
-  });
+  return getSupabaseServerClientCached(token);
 }
 
 export async function loadRenterDashboardLayoutData(): Promise<RenterDashboardLayoutData | null> {

@@ -5,7 +5,6 @@ import { parseToken, isTokenExpired } from './utils/jwt';
 // Protected route patterns
 const PROTECTED_PATHS = [
   '/dashboard',
-  '/messages',
   '/checkout',
   '/owner',
   '/create-listing',
@@ -90,7 +89,6 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     '/dashboard/:path*',
-    '/messages/:path*',
     '/checkout/:path*',
     '/owner/:path*',
     '/create-listing/:path*',

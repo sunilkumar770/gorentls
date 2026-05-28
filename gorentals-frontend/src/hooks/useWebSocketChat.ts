@@ -80,16 +80,6 @@ export function useWebSocketChat({
         })
 
       if (msgErr) throw msgErr
-
-      const { error: convErr } = await supabase
-        .from('conversations')
-        .update({
-          last_message: content,
-          last_message_at: new Date().toISOString()
-        })
-        .eq('id', conversationId)
-
-      if (convErr) console.warn('[useWebSocketChat] Failed to update last_message:', convErr)
     } catch (err) {
       console.error('[useWebSocketChat] Failed to send message:', err)
     }

@@ -1,6 +1,10 @@
 // src/app/(dashboard)/dashboard/page.tsx
 import { Suspense } from 'react'
 import { getCurrentUserFull } from '@/lib/auth'
+
+export const preferredRegion = 'bom1'; // Pin serverless execution to Mumbai (Asia-Pacific)
+export const maxDuration = 15;        // Prevent long server execution hangs
+
 import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { BookingCard } from '../components/BookingCard'
@@ -12,6 +16,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { MessagePreview } from '../components/MessagePreview'
 import { Booking, Profile, BookingStatus, PaymentStatus } from '@/types'
 import { createClient } from '@supabase/supabase-js'
+import { parseToken, isTokenExpired } from '@/utils/jwt'
 
 interface DbBooking {
   id: number | string;
@@ -243,8 +248,14 @@ function RenterDashboardSkeleton() {
   );
 }
 
-async function RenterDashboardContent({ userId, token, user }: { userId: string; token: string; user: Profile }) {
-  const { bookings, messages } = await getRenterData(userId, token);
+async function RenterDashboardContent({
+  renterDataPromise,
+  user
+}: {
+  renterDataPromise: Promise<{ bookings: Booking[]; messages: DashboardConversation[] }>;
+  user: Profile;
+}) {
+  const { bookings, messages } = await renterDataPromise;
   
   // Map backend statuses to dashboard categories
   const activeBookings = (bookings || []).filter((b: Booking) => b.status === 'IN_USE');
@@ -377,7 +388,18 @@ async function RenterDashboardContent({ userId, token, user }: { userId: string;
 export default async function RenterDashboardPage() {
   const cookieStore = await cookies();
   const token = cookieStore.get('gorentals_token')?.value ?? '';
-  const user = await getCurrentUserFull();
+  
+  if (!token) redirect('/login?from=/dashboard');
+  const payload = parseToken(token);
+  if (!payload || isTokenExpired(payload)) redirect('/login?from=/dashboard');
+  
+  const userId = payload.sub;
+
+  // Pre-fetch auth and renter data in parallel to defeat waterfalls
+  const userPromise = getCurrentUserFull();
+  const renterDataPromise = getRenterData(userId, token);
+
+  const user = await userPromise;
   if (!user) redirect('/login?from=/dashboard');
 
   return (
@@ -406,7 +428,7 @@ export default async function RenterDashboardPage() {
       </div>
 
       <Suspense fallback={<RenterDashboardSkeleton />}>
-        <RenterDashboardContent userId={user.id} token={token} user={user} />
+        <RenterDashboardContent renterDataPromise={renterDataPromise} user={user} />
       </Suspense>
     </div>
   );
