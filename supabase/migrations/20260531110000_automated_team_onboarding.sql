@@ -8,7 +8,7 @@ BEGIN
     new.id,
     new.email,
     coalesce(new.raw_user_meta_data->>'full_name', 'GoRentals User'),
-    coalesce(new.raw_app_metadata->>'user_type', new.raw_user_meta_data->>'user_type', 'RENTER'),
+    coalesce(new.raw_app_meta_data->>'user_type', new.raw_user_meta_data->>'user_type', 'RENTER'),
     true,
     now(),
     now()
