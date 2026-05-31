@@ -135,6 +135,16 @@ export function Navbar() {
                             <span>🏠</span> Dashboard
                           </Link>
                           
+                          {['ADMIN', 'SUPER_ADMIN'].includes(user.role || '') && (
+                            <Link 
+                              href="/admin" 
+                              className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/20 transition-colors"
+                              onClick={() => setMenuOpen(false)}
+                            >
+                              <span>🛡️</span> Control Center
+                            </Link>
+                          )}
+                          
                           <Link 
                             href="/dashboard/profile" 
                             className="flex items-center gap-3 px-4 py-2.5 text-sm text-text-secondary hover:bg-surface-subtle transition-colors"
@@ -197,6 +207,9 @@ export function Navbar() {
               <MobileNavLink href="/search" label="Browse" active={pathname.startsWith('/search')} onClick={() => setMobileMenuOpen(false)} />
               <MobileNavLink href="/stores" label="Stores" active={pathname.startsWith('/stores')} onClick={() => setMobileMenuOpen(false)} />
               <MobileNavLink href="/help" label="Help" active={pathname === '/help'} onClick={() => setMobileMenuOpen(false)} />
+              {['ADMIN', 'SUPER_ADMIN'].includes(user.role || '') && (
+                <MobileNavLink href="/admin" label="🛡️ Control Center" active={pathname.startsWith('/admin')} onClick={() => setMobileMenuOpen(false)} />
+              )}
             </div>
 
             {/* Theme Section in Mobile Menu */}

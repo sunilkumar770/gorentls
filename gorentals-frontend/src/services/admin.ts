@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import type { UserRole } from '@/types';
 import {
   verifyUserKYCAction,
+  rejectUserKYCAction,
   suspendUserAction,
   unsuspendUserAction,
   verifyOwnerAction,
@@ -249,6 +250,12 @@ export const adminService = {
   // ── 2. User KYC Verification (MUTATION Server Action) ──────────────────────
   verifyUserKYC: async (userId: string): Promise<unknown> => {
     const res = await verifyUserKYCAction(userId);
+    if (res.error) throw new Error(res.error);
+    return res;
+  },
+
+  rejectUserKYC: async (userId: string, reason: string): Promise<unknown> => {
+    const res = await rejectUserKYCAction(userId, reason);
     if (res.error) throw new Error(res.error);
     return res;
   },

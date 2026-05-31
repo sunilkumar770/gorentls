@@ -7,17 +7,18 @@ import dynamic from 'next/dynamic';
 import {
   Shield, Users, Package, TrendingUp,
   Building2, BookOpen, RefreshCw, ClipboardList,
-  CreditCard, Coins, Banknote,
+  CreditCard, Coins, Banknote, ShieldCheck
 } from 'lucide-react';
 import {
   adminService,
   type AdminStats,
 } from '@/services/admin';
 import { useAuth } from '@/hooks/useAuth';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader } from './components/shared';
+import { Suspense } from 'react';
 
-type Tab = 'overview' | 'users' | 'owners' | 'listings' | 'bookings' | 'payouts' | 'ledger' | 'payout-accounts' | 'audit';
+type Tab = 'overview' | 'users' | 'owners' | 'listings' | 'bookings' | 'payouts' | 'ledger' | 'payout-accounts' | 'audit' | 'kyc' | 'kyc-stores';
 
 // ─── Dynamic Tab Imports to minimize main JS bundle overhead ───
 
@@ -31,6 +32,14 @@ const UsersTab = dynamic(() => import('./components/UsersTab'), {
 });
 const OwnersTab = dynamic(() => import('./components/OwnersTab'), {
   loading: () => <Loader label="owners portal" />,
+  ssr: false,
+});
+const UserKYCTab = dynamic(() => import('./kyc/page'), {
+  loading: () => <Loader label="user KYC verifications" />,
+  ssr: false,
+});
+const StoreKYCTab = dynamic(() => import('./kyc-stores/page'), {
+  loading: () => <Loader label="store KYC verifications" />,
   ssr: false,
 });
 const ListingsTab = dynamic(() => import('./components/ListingsTab'), {
@@ -58,14 +67,23 @@ const AuditLogTab = dynamic(() => import('./components/AuditLogTab'), {
   ssr: false,
 });
 
-export default function AdminDashboard() {
+function AdminDashboard() {
   const { user, isLoading: authLoading, isAdmin } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<Tab>('overview');
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState(false);
   const [payoutTrigger, setPayoutTrigger] = useState(0);
+
+  // Sync tab state with query parameter if present
+  useEffect(() => {
+    const queryTab = searchParams.get('tab') as Tab;
+    if (queryTab && ['overview', 'users', 'owners', 'kyc', 'kyc-stores', 'listings', 'bookings', 'payouts', 'ledger', 'payout-accounts', 'audit'].includes(queryTab)) {
+      setActiveTab(queryTab);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!authLoading && (!user || !isAdmin)) {
@@ -104,6 +122,8 @@ export default function AdminDashboard() {
     { id: 'overview',        label: 'Overview',        icon: <TrendingUp size={15} /> },
     { id: 'users',           label: 'Users',           icon: <Users size={15} /> },
     { id: 'owners',          label: 'Owners',          icon: <Building2 size={15} /> },
+    { id: 'kyc',             label: 'User KYC',        icon: <ShieldCheck size={15} /> },
+    { id: 'kyc-stores',      label: 'Store KYC',       icon: <Building2 size={15} /> },
     { id: 'listings',        label: 'Listings',        icon: <Package size={15} /> },
     { id: 'bookings',        label: 'Bookings',        icon: <BookOpen size={15} /> },
     { id: 'payouts',         label: 'Payouts Log',     icon: <Banknote size={15} /> },
@@ -163,6 +183,8 @@ export default function AdminDashboard() {
         )}
         {activeTab === 'users'           && <UsersTab />}
         {activeTab === 'owners'          && <OwnersTab />}
+        {activeTab === 'kyc'             && <UserKYCTab />}
+        {activeTab === 'kyc-stores'      && <StoreKYCTab />}
         {activeTab === 'listings'        && <ListingsTab />}
         {activeTab === 'bookings'        && <BookingsTab />}
         {activeTab === 'payouts'         && <PayoutsTab payoutTrigger={payoutTrigger} onPayoutAltered={handlePayoutAltered} />}
@@ -172,5 +194,17 @@ export default function AdminDashboard() {
       </div>
 
     </div>
+  );
+}
+
+export default function AdminDashboardPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
+      </div>
+    }>
+      <AdminDashboard />
+    </Suspense>
   );
 }
