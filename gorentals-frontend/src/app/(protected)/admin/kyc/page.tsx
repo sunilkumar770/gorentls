@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { adminService } from "@/services/admin";
 import { Button } from "@/components/ui/Button";
+import { supabase } from "@/lib/supabase";
 
 interface KYCUser {
   id: string;
@@ -41,11 +42,29 @@ export default function AdminKYCPage() {
     }
   }, [pathname, router]);
 
+  useEffect(() => {
+    // Set up realtime listener for user_profiles to make the list update in real time
+    const channel = supabase
+      .channel('realtime:user_kyc')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_profiles' },
+        () => {
+          fetchPendingKYC();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   const fetchPendingKYC = async () => {
     setLoading(true);
     try {
       const result = await adminService.getUsers(0, 50, '');
-      const pending = result.content.filter(u => u.kycStatus === 'SUBMITTED');
+      const pending = result.content.filter(u => u.kycStatus === 'SUBMITTED' && u.userType === 'RENTER');
       setUsers(pending.map(u => ({
         id: u.id,
         fullName: u.fullName,
