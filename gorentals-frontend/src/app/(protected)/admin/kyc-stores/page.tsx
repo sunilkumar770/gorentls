@@ -134,6 +134,25 @@ export default function AdminKYCStoresPage() {
     }
   }, [isAdmin, fetchApplications]);
 
+  useEffect(() => {
+    if (!isAdmin) return;
+    // Set up realtime listener for owner_kyc_applications
+    const channel = supabase
+      .channel('realtime:store_kyc')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'owner_kyc_applications' },
+        () => {
+          fetchApplications();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [isAdmin, fetchApplications]);
+
   // Fetch signed URLs when an application is selected
   useEffect(() => {
     if (!selectedApp) {

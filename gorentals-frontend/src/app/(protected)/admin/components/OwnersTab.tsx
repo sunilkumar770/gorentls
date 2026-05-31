@@ -6,6 +6,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import { adminService, type AdminUser } from '@/services/admin';
 import { useDebounce } from '@/hooks/useDebounce';
 import { StatusBadge, Pagination, ActionBtn, Th, Td, SearchBar, Loader, TableWrap } from './shared';
+import { supabase } from '@/lib/supabase';
 
 export default function OwnersTab() {
   const [owners, setOwners] = useState<AdminUser[]>([]);
@@ -45,6 +46,26 @@ export default function OwnersTab() {
 
   useEffect(() => { setPage(0); }, [debouncedSearch]);
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('realtime:owners_tab')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'users' },
+        () => { load(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_profiles' },
+        () => { load(); }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [load]);
 
   return (
     <div className="space-y-3">

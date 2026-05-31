@@ -6,6 +6,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import { adminService, type AdminUser } from '@/services/admin';
 import { useDebounce } from '@/hooks/useDebounce';
 import { StatusBadge, Pagination, ActionBtn, Th, Td, SearchBar, Loader, TableWrap } from './shared';
+import { supabase } from '@/lib/supabase';
 
 export default function UsersTab() {
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -32,6 +33,26 @@ export default function UsersTab() {
   // Reset to page 0 when search changes
   useEffect(() => { setPage(0); }, [debouncedSearch]);
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('realtime:users_tab')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'users' },
+        () => { load(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_profiles' },
+        () => { load(); }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [load]);
 
   const act = async (id: string, fn: () => Promise<unknown>) => {
     setBusy(id);
