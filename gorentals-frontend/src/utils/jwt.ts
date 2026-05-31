@@ -100,7 +100,16 @@ export async function verifyAndParseToken(token: string): Promise<UserJWT | null
     // Cryptographically verify the token signature via HS256 to block arbitrary spoofing attempts
     const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] });
     
-    const rawType = ((payload.user_metadata as any)?.user_type || (payload.app_metadata as any)?.user_type || payload.role || 'RENTER') as string;
+    let rawType = '';
+    if ((payload.user_metadata as any)?.user_type) {
+      rawType = (payload.user_metadata as any).user_type;
+    } else if ((payload.app_metadata as any)?.user_type) {
+      rawType = (payload.app_metadata as any).user_type;
+    } else if (payload.role && payload.role !== 'authenticated') {
+      rawType = payload.role as string;
+    } else {
+      rawType = 'RENTER';
+    }
     const resolvedRole = rawType.replace(/^ROLE_/, '').toUpperCase();
       
     return {
