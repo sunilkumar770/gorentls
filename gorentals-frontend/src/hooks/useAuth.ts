@@ -14,7 +14,8 @@ export function useAuth() {
   return {
     ...ctx,
     isAuthenticated: !!user,
-    isAdmin: role === 'ADMIN',
+    isAdmin: role === 'ADMIN' || role === 'SUPER_ADMIN',
+    isSuperAdmin: role === 'SUPER_ADMIN',
     isOwner: role === 'OWNER',
     isRenter: role === 'RENTER',
     userType: role, // compatibility
