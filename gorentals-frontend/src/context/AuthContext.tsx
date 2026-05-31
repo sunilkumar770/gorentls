@@ -40,6 +40,11 @@ export function AuthProvider({
   const [user, setUser] = useState<any>(initialUser);
   const [token, setTokenState] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(!initialUser);
+  const tokenRef = React.useRef<string | null>(null);
+
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
 
   useEffect(() => {
     async function initAuthSessionPipeline() {
@@ -107,6 +112,13 @@ export function AuthProvider({
         safeStorage.removeItem('gorentals_user');
       } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
         const newToken = session.access_token;
+        
+        // Prevent redundant token write loops (Vector B)
+        if (newToken === tokenRef.current) {
+          setIsLoading(false);
+          return;
+        }
+
         setTokenState(newToken);
         setToken(newToken);
         try {
