@@ -72,7 +72,7 @@ function mapListingResponse(data: any): Listing {
   }
 
   // Supabase Row mapping
-  const ownerData = data.users;
+  const ownerData = data.users_public || data.users;
   const profiles = ownerData?.user_profiles;
   const profileDetails = Array.isArray(profiles) ? profiles[0] : profiles;
 
@@ -100,7 +100,7 @@ function mapListingResponse(data: any): Listing {
           id:        String(ownerData.id),
           fullName:  ownerData.full_name ?? 'GoRentals User',
           email:     ownerData.email ?? '',
-          kycStatus: profileDetails?.kyc_status ?? 'PENDING',
+          kycStatus: ownerData.kyc_status ?? profileDetails?.kyc_status ?? 'PENDING',
         }
       : undefined,
     stores: ownerData
@@ -121,11 +121,12 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
       .from('listings')
       .select(`
         *,
-        users (
+        users_public!listings_owner_id_fkey (
           id,
           full_name,
-          email,
-          user_profiles (kyc_status)
+          user_type,
+          kyc_status,
+          profile_picture
         ),
         blocked_dates (
           start_date,
@@ -198,11 +199,12 @@ export async function getListing(id: string): Promise<Listing | null> {
       .from('listings')
       .select(`
         *,
-        users (
+        users_public!listings_owner_id_fkey (
           id,
           full_name,
-          email,
-          user_profiles (kyc_status)
+          user_type,
+          kyc_status,
+          profile_picture
         )
       `)
       .eq('id', id)
@@ -228,11 +230,12 @@ export async function getOwnerListings(_ownerId?: string): Promise<Listing[]> {
     .from('listings')
     .select(`
       *,
-      users (
+      users_public!listings_owner_id_fkey (
         id,
         full_name,
-        email,
-        user_profiles (kyc_status)
+        user_type,
+        kyc_status,
+        profile_picture
       )
     `)
     .eq('owner_id', user.id)
@@ -248,11 +251,12 @@ export async function getListingsByOwner(ownerId: string): Promise<Listing[]> {
       .from('listings')
       .select(`
         *,
-        users (
+        users_public!listings_owner_id_fkey (
           id,
           full_name,
-          email,
-          user_profiles (kyc_status)
+          user_type,
+          kyc_status,
+          profile_picture
         )
       `)
       .eq('owner_id', ownerId)
@@ -306,11 +310,12 @@ export async function createListing(
     .insert(payload)
     .select(`
       *,
-      users (
+      users_public!listings_owner_id_fkey (
         id,
         full_name,
-        email,
-        user_profiles (kyc_status)
+        user_type,
+        kyc_status,
+        profile_picture
       )
     `)
     .single();
@@ -329,11 +334,12 @@ export async function toggleListingAvailability(
     .eq('id', listingId)
     .select(`
       *,
-      users (
+      users_public!listings_owner_id_fkey (
         id,
         full_name,
-        email,
-        user_profiles (kyc_status)
+        user_type,
+        kyc_status,
+        profile_picture
       )
     `)
     .single();
@@ -349,11 +355,12 @@ export async function publishListing(listingId: string): Promise<Listing> {
     .eq('id', listingId)
     .select(`
       *,
-      users (
+      users_public!listings_owner_id_fkey (
         id,
         full_name,
-        email,
-        user_profiles (kyc_status)
+        user_type,
+        kyc_status,
+        profile_picture
       )
     `)
     .single();
@@ -388,11 +395,12 @@ export async function updateListing(
     .eq('id', listingId)
     .select(`
       *,
-      users (
+      users_public!listings_owner_id_fkey (
         id,
         full_name,
-        email,
-        user_profiles (kyc_status)
+        user_type,
+        kyc_status,
+        profile_picture
       )
     `)
     .single();
@@ -420,11 +428,12 @@ export async function getMyListings(page = 0, size = 10) {
     .from('listings')
     .select(`
       *,
-      users (
+      users_public!listings_owner_id_fkey (
         id,
         full_name,
-        email,
-        user_profiles (kyc_status)
+        user_type,
+        kyc_status,
+        profile_picture
       )
     `, { count: 'exact' })
     .eq('owner_id', user.id)
@@ -499,11 +508,12 @@ export async function updateListingImages(listingId: string, imageUrls: string[]
     .eq('id', listingId)
     .select(`
       *,
-      users (
+      users_public!listings_owner_id_fkey (
         id,
         full_name,
-        email,
-        user_profiles (kyc_status)
+        user_type,
+        kyc_status,
+        profile_picture
       )
     `)
     .single();
