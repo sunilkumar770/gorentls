@@ -25,13 +25,15 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Early exit for static files, APIs, and auth callback
-  if (
+  // Early exit for static files, APIs, and auth callback to prevent unnecessary auth check overhead (Vector A)
+  const isStaticAsset =
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api') ||
     pathname.startsWith('/auth/callback') ||
-    pathname.includes('favicon.ico')
-  ) {
+    pathname.includes('favicon.ico') ||
+    /\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|otf|map|json)$/i.test(pathname);
+
+  if (isStaticAsset) {
     return response;
   }
 
