@@ -1,15 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import {
-  ShieldCheck, ShieldAlert, Clock, Eye, Check, X,
-  Search, Filter, ExternalLink, Loader2, User, Mail,
-  FileText, Calendar, AlertCircle, ChevronRight,
-  MoreVertical, Download, ZoomIn
+  ShieldCheck, ShieldAlert, Check, X,
+  Search, ExternalLink, Loader2, User, Mail,
+  FileText, ChevronRight, Download, ZoomIn
 } from "lucide-react";
 import { adminService } from "@/services/admin";
-import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/Button";
 
 interface KYCUser {
@@ -30,11 +29,21 @@ export default function AdminKYCPage() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [processing, setProcessing] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  const pathname = usePathname();
+  const router = useRouter();
+
+  // Redirect to unified Control Center if accessed directly
+  useEffect(() => {
+    if (pathname === '/admin/kyc') {
+      router.replace('/admin?tab=kyc');
+    }
+  }, [pathname, router]);
 
   const fetchPendingKYC = async () => {
     setLoading(true);
     try {
-      // Fetch users with SUBMITTED kyc status via adminService
       const result = await adminService.getUsers(0, 50, '');
       const pending = result.content.filter(u => u.kycStatus === 'SUBMITTED');
       setUsers(pending.map(u => ({
@@ -80,203 +89,192 @@ export default function AdminKYCPage() {
 
     setProcessing(selectedUser.id);
     try {
-      // Update kyc_status to REJECTED in Supabase
-      const { error } = await supabase
-        .from('user_profiles')
-        .update({ kyc_status: 'REJECTED', kyc_rejection_reason: rejectionReason })
-        .eq('user_id', selectedUser.id);
-      if (error) throw error;
+      await adminService.rejectUserKYC(selectedUser.id, rejectionReason);
       toast.success("KYC rejected with feedback");
       setUsers(prev => prev.filter(u => u.id !== selectedUser.id));
       setSelectedUser(null);
       setShowRejectModal(false);
       setRejectionReason("");
-    } catch (err) {
-      toast.error("Rejection failed");
+    } catch (err: any) {
+      toast.error(err.message || "Rejection failed");
     } finally {
       setProcessing(null);
     }
   };
 
+  const filteredUsers = users.filter(user => 
+    user.fullName.toLowerCase().includes(search.toLowerCase()) || 
+    user.email.toLowerCase().includes(search.toLowerCase())
+  );
+
   return (
-    <div className="min-h-screen bg-[var(--bg)] p-6 md:p-10">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
-          <div>
-            <h1 className="text-3xl font-display font-bold text-[var(--text)] flex items-center gap-3">
-              Trust & Safety
-              <ShieldCheck className="w-8 h-8 text-[var(--primary)]" />
-            </h1>
-            <p className="text-[var(--text-muted)] mt-1">Manage and verify owner identities.</p>
+    <div className="space-y-6 animate-in fade-in duration-normal">
+      {/* Sub-Header / Filters */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-2 border-b border-[var(--border)]">
+        <div>
+          <h2 className="text-xl font-display font-bold text-[var(--text)]">User KYC Submissions</h2>
+          <p className="text-xs text-[var(--text-muted)] mt-1">Review renter identity verifications.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="bg-card border border-[var(--border)] rounded-[var(--r-md)] px-4 py-2 flex items-center gap-2 shadow-sm focus-within:ring-2 focus-within:ring-[var(--primary)] transition-all">
+            <Search className="w-4 h-4 text-[var(--text-faint)]" />
+            <input 
+              placeholder="Search users..." 
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="bg-transparent border-none outline-none text-sm w-48 md:w-64"
+            />
           </div>
-          <div className="flex items-center gap-3">
-            <div className="bg-card border border-[var(--border)] rounded-[var(--r-md)] px-4 py-2 flex items-center gap-2 shadow-sm focus-within:ring-2 focus-within:ring-[var(--primary)] transition-all">
-              <Search className="w-4 h-4 text-[var(--text-faint)]" />
-              <input 
-                placeholder="Search users..." 
-                className="bg-transparent border-none outline-none text-sm w-48 md:w-64"
-              />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* List View */}
+        <div className="lg:col-span-7 xl:col-span-8 space-y-4">
+          <div className="bg-card rounded-[var(--r-xl)] border border-[var(--border)] shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--border)] bg-[var(--bg-faint)] flex items-center justify-between">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--text-faint)]">Pending Verifications</h3>
+              <span className="px-2.5 py-0.5 bg-[var(--primary-light)] text-[var(--primary)] rounded-full text-xs font-bold">
+                {filteredUsers.length} Requests
+              </span>
             </div>
-            <Button variant="ghost" size="md" className="gap-2">
-              <Filter className="w-4 h-4" /> Filter
-            </Button>
+
+            {loading ? (
+              <div className="p-20 flex flex-col items-center justify-center gap-4 text-[var(--text-faint)]">
+                <Loader2 className="w-10 h-10 animate-spin text-[var(--primary)]" />
+                <span className="font-medium">Fetching pending requests...</span>
+              </div>
+            ) : filteredUsers.length === 0 ? (
+              <div className="p-20 flex flex-col items-center justify-center text-center">
+                <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                  <Check className="w-8 h-8 text-gray-400" />
+                </div>
+                <h3 className="text-lg font-bold text-[var(--text)]">All Caught Up!</h3>
+                <p className="text-[var(--text-muted)] max-w-xs mx-auto">No pending KYC verifications match search.</p>
+              </div>
+            ) : (
+              <div className="divide-y divide-[var(--border)]">
+                {filteredUsers.map((user) => (
+                  <div 
+                    key={user.id}
+                    onClick={() => setSelectedUser(user)}
+                    className={`p-5 flex items-center justify-between hover:bg-[var(--primary-light)]/30 cursor-pointer transition-colors ${selectedUser?.id === user.id ? 'bg-[var(--primary-light)]/50 border-l-4 border-l-[var(--primary)]' : ''}`}
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-card border border-[var(--border)] rounded-full flex items-center justify-center font-bold text-[var(--primary)] shadow-sm">
+                        {user.fullName.charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <div className="font-bold text-[var(--text)]">{user.fullName}</div>
+                        <div className="text-xs text-[var(--text-muted)] flex items-center gap-2">
+                          <Mail className="w-3 h-3" /> {user.email}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-6">
+                      <div className="hidden md:block text-right">
+                        <div className="text-xs font-bold text-[var(--text-faint)] uppercase tracking-tight">Document</div>
+                        <div className="text-xs font-medium text-[var(--text-muted)]">{user.kycDocumentType}</div>
+                      </div>
+                      <ChevronRight className="w-5 h-5 text-[var(--text-faint)]" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          {/* List View */}
-          <div className="lg:col-span-7 xl:col-span-8 space-y-4">
-            <div className="bg-card rounded-[var(--r-xl)] border border-[var(--border)] shadow-sm overflow-hidden">
-              <div className="px-6 py-4 border-b border-[var(--border)] bg-[var(--bg-faint)] flex items-center justify-between">
-                <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--text-faint)]">Pending Verifications</h3>
-                <span className="px-2.5 py-0.5 bg-[var(--primary-light)] text-[var(--primary)] rounded-full text-xs font-bold">
-                  {users.length} Requests
-                </span>
-              </div>
-
-              {loading ? (
-                <div className="p-20 flex flex-col items-center justify-center gap-4 text-[var(--text-faint)]">
-                  <Loader2 className="w-10 h-10 animate-spin text-[var(--primary)]" />
-                  <span className="font-medium">Fetching pending requests...</span>
-                </div>
-              ) : users.length === 0 ? (
-                <div className="p-20 flex flex-col items-center justify-center text-center">
-                  <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-                    <Check className="w-8 h-8 text-gray-400" />
+        {/* Review Panel */}
+        <div className="lg:col-span-5 xl:col-span-4">
+          <div className="sticky top-6">
+            {selectedUser ? (
+              <div className="bg-card rounded-[var(--r-xl)] border border-[var(--border)] shadow-md overflow-hidden animate-in fade-in slide-in-from-right-4 duration-500">
+                {/* User Profile Header */}
+                <div className="p-6 border-b border-[var(--border)]">
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="w-16 h-16 bg-[var(--primary-light)] text-[var(--primary)] rounded-2xl flex items-center justify-center font-bold text-2xl shadow-inner">
+                      {selectedUser.fullName.charAt(0).toUpperCase()}
+                    </div>
                   </div>
-                  <h3 className="text-lg font-bold text-[var(--text)]">All Caught Up!</h3>
-                  <p className="text-[var(--text-muted)] max-w-xs mx-auto">No pending KYC verifications at the moment.</p>
+                  <h2 className="text-xl font-bold text-[var(--text)]">{selectedUser.fullName}</h2>
+                  <p className="text-sm text-[var(--text-muted)] mb-4">{selectedUser.email}</p>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-[var(--bg-faint)] p-3 rounded-[var(--r-md)] border border-[var(--border)]">
+                      <div className="text-[10px] font-bold text-[var(--text-faint)] uppercase mb-1">Doc Type</div>
+                      <div className="text-xs font-bold text-[var(--text)]">{selectedUser.kycDocumentType}</div>
+                    </div>
+                    <div className="bg-[var(--bg-faint)] p-3 rounded-[var(--r-md)] border border-[var(--border)]">
+                      <div className="text-[10px] font-bold text-[var(--text-faint)] uppercase mb-1">ID Number</div>
+                      <div className="text-xs font-bold text-[var(--text)]">{selectedUser.kycDocumentId}</div>
+                    </div>
+                  </div>
                 </div>
-              ) : (
-                <div className="divide-y divide-[var(--border)]">
-                  {users.map((user) => (
-                    <div 
-                      key={user.id}
-                      onClick={() => setSelectedUser(user)}
-                      className={`p-5 flex items-center justify-between hover:bg-[var(--primary-light)]/30 cursor-pointer transition-colors ${selectedUser?.id === user.id ? 'bg-[var(--primary-light)]/50 border-l-4 border-l-[var(--primary)]' : ''}`}
+
+                {/* Document Preview */}
+                <div className="p-6">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-sm font-bold text-[var(--text)] flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-[var(--primary)]" />
+                      Verification Document
+                    </h3>
+                    <a 
+                      href={selectedUser.kycDocumentUrl} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="text-xs font-bold text-[var(--primary)] flex items-center gap-1 hover:underline"
                     >
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-card border border-[var(--border)] rounded-full flex items-center justify-center font-bold text-[var(--primary)] shadow-sm">
-                          {user.fullName.charAt(0).toUpperCase()}
-                        </div>
-                        <div>
-                          <div className="font-bold text-[var(--text)]">{user.fullName}</div>
-                          <div className="text-xs text-[var(--text-muted)] flex items-center gap-2">
-                            <Mail className="w-3 h-3" /> {user.email}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-6">
-                        <div className="hidden md:block text-right">
-                          <div className="text-xs font-bold text-[var(--text-faint)] uppercase tracking-tight">Document</div>
-                          <div className="text-xs font-medium text-[var(--text-muted)]">{user.kycDocumentType}</div>
-                        </div>
-                        <ChevronRight className="w-5 h-5 text-[var(--text-faint)]" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Review Panel */}
-          <div className="lg:col-span-5 xl:col-span-4">
-            <div className="sticky top-6">
-              {selectedUser ? (
-                <div className="bg-card rounded-[var(--r-xl)] border border-[var(--border)] shadow-md overflow-hidden animate-in fade-in slide-in-from-right-4 duration-500">
-                  {/* User Profile Header */}
-                  <div className="p-6 border-b border-[var(--border)]">
-                    <div className="flex items-start justify-between mb-4">
-                      <div className="w-16 h-16 bg-[var(--primary-light)] text-[var(--primary)] rounded-2xl flex items-center justify-center font-bold text-2xl shadow-inner">
-                        {selectedUser.fullName.charAt(0).toUpperCase()}
-                      </div>
-                      <div className="flex gap-2">
-                        <button className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-400">
-                          <MoreVertical className="w-5 h-5" />
-                        </button>
-                      </div>
-                    </div>
-                    <h2 className="text-xl font-bold text-[var(--text)]">{selectedUser.fullName}</h2>
-                    <p className="text-sm text-[var(--text-muted)] mb-4">{selectedUser.email}</p>
-                    
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="bg-[var(--bg-faint)] p-3 rounded-[var(--r-md)] border border-[var(--border)]">
-                        <div className="text-[10px] font-bold text-[var(--text-faint)] uppercase mb-1">Doc Type</div>
-                        <div className="text-xs font-bold text-[var(--text)]">{selectedUser.kycDocumentType}</div>
-                      </div>
-                      <div className="bg-[var(--bg-faint)] p-3 rounded-[var(--r-md)] border border-[var(--border)]">
-                        <div className="text-[10px] font-bold text-[var(--text-faint)] uppercase mb-1">ID Number</div>
-                        <div className="text-xs font-bold text-[var(--text)]">{selectedUser.kycDocumentId}</div>
-                      </div>
-                    </div>
+                      Open Full <ExternalLink className="w-3 h-3" />
+                    </a>
                   </div>
-
-                  {/* Document Preview */}
-                  <div className="p-6">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-sm font-bold text-[var(--text)] flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-[var(--primary)]" />
-                        Verification Document
-                      </h3>
+                  <div className="relative group rounded-[var(--r-lg)] border border-[var(--border)] overflow-hidden aspect-[4/3] bg-gray-100">
+                    <img 
+                      src={selectedUser.kycDocumentUrl} 
+                      alt="KYC Document" 
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
+                      <button className="bg-card p-2 rounded-full shadow-lg transform hover:scale-110 transition-transform">
+                        <ZoomIn className="w-5 h-5 text-[var(--text)]" />
+                      </button>
                       <a 
                         href={selectedUser.kycDocumentUrl} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="text-xs font-bold text-[var(--primary)] flex items-center gap-1 hover:underline"
+                        download 
+                        className="bg-card p-2 rounded-full shadow-lg transform hover:scale-110 transition-transform"
                       >
-                        Open Full <ExternalLink className="w-3 h-3" />
+                        <Download className="w-5 h-5 text-[var(--text)]" />
                       </a>
                     </div>
-                    <div className="relative group rounded-[var(--r-lg)] border border-[var(--border)] overflow-hidden aspect-[4/3] bg-gray-100">
-                      <img 
-                        src={selectedUser.kycDocumentUrl} 
-                        alt="KYC Document" 
-                        className="w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
-                        <button className="bg-card p-2 rounded-full shadow-lg transform hover:scale-110 transition-transform">
-                          <ZoomIn className="w-5 h-5 text-[var(--text)]" />
-                        </button>
-                        <a 
-                          href={selectedUser.kycDocumentUrl} 
-                          download 
-                          className="bg-card p-2 rounded-full shadow-lg transform hover:scale-110 transition-transform"
-                        >
-                          <Download className="w-5 h-5 text-[var(--text)]" />
-                        </a>
-                      </div>
-                    </div>
                   </div>
+                </div>
 
-                  {/* Actions */}
-                  <div className="p-6 bg-[var(--bg-faint)] border-t border-[var(--border)] grid grid-cols-2 gap-4">
-                    <Button 
-                      variant="outline" 
-                      className="w-full text-red-600 border-red-200 hover:bg-red-50 gap-2"
-                      onClick={() => setShowRejectModal(true)}
-                      disabled={processing === selectedUser.id}
-                    >
-                      <X className="w-4 h-4" /> Reject
-                    </Button>
-                    <Button 
-                      variant="primary" 
-                      className="w-full gradient-teal gap-2"
-                      onClick={() => handleApprove(selectedUser.id)}
-                      loading={processing === selectedUser.id}
-                    >
-                      <Check className="w-4 h-4" /> Approve
-                    </Button>
-                  </div>
+                {/* Actions */}
+                <div className="p-6 bg-[var(--bg-faint)] border-t border-[var(--border)] grid grid-cols-2 gap-4">
+                  <Button 
+                    variant="outline" 
+                    className="w-full text-red-600 border-red-200 hover:bg-red-50 gap-2"
+                    onClick={() => setShowRejectModal(true)}
+                    disabled={processing === selectedUser.id}
+                  >
+                    <X className="w-4 h-4" /> Reject
+                  </Button>
+                  <Button 
+                    variant="primary" 
+                    className="w-full gradient-teal gap-2"
+                    onClick={() => handleApprove(selectedUser.id)}
+                    loading={processing === selectedUser.id}
+                  >
+                    <Check className="w-4 h-4" /> Approve
+                  </Button>
                 </div>
-              ) : (
-                <div className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border-2 border-dashed border-[var(--border)] p-12 text-center text-[var(--text-faint)]">
-                  <User className="w-12 h-12 mx-auto mb-4 opacity-20" />
-                  <p className="font-medium">Select a request to review the documents and verification details.</p>
-                </div>
-              )}
-            </div>
+              </div>
+            ) : (
+              <div className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border-2 border-dashed border-[var(--border)] p-12 text-center text-[var(--text-faint)]">
+                <User className="w-12 h-12 mx-auto mb-4 opacity-20" />
+                <p className="font-medium">Select a request to review the documents and verification details.</p>
+              </div>
+            )}
           </div>
         </div>
       </div>

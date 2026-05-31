@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { 
   Building2, User, Phone, Mail, MapPin, 
@@ -15,7 +15,6 @@ import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
-import { PageContainer } from '@/components/layout/PageContainer';
 
 interface StoreKYCApplication {
   id: string;
@@ -56,6 +55,7 @@ const PAGE_SIZE = 50;
 export default function AdminKYCStoresPage() {
   const { user, isLoading: authLoading, isAdmin } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   // State
   const [applications, setApplications] = useState<StoreKYCApplication[]>([]);
@@ -85,12 +85,12 @@ export default function AdminKYCStoresPage() {
 
   const [processingAppId, setProcessingAppId] = useState<string | null>(null);
 
-  // Route protection
+  // Route protection / Redirect to unified Control Center if accessed directly
   useEffect(() => {
-    if (!authLoading && (!user || !isAdmin)) {
-      router.push('/login?from=/admin/kyc-stores');
+    if (pathname === '/admin/kyc-stores') {
+      router.replace('/admin?tab=kyc-stores');
     }
-  }, [authLoading, user, isAdmin, router]);
+  }, [pathname, router]);
 
   // Fetch applications with pagination
   const fetchApplications = useCallback(async () => {
@@ -389,26 +389,22 @@ export default function AdminKYCStoresPage() {
   }
 
   return (
-    <PageContainer className="pb-24">
-      <div className="max-w-7xl mx-auto space-y-8 animate-in fade-in duration-normal">
-        
-        {/* Header Title */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border pb-6 gap-4">
-          <div>
-            <h1 className="text-3xl font-display font-black text-text-primary tracking-tight flex items-center gap-3">
-              Store KYC Center
-              <Building2 className="w-8 h-8 text-brand-primary" />
-            </h1>
-            <p className="text-text-secondary text-sm mt-1 leading-relaxed">
-              Verify business owner details, schedule video calls, and approve verified stores.
-            </p>
-          </div>
-          <div className="flex gap-2 items-center">
-            <Button variant="secondary" size="sm" onClick={handleCopyPage} className="rounded-full shadow-sm">
-              <Clipboard className="w-4 h-4 mr-1.5" /> Copy page ({applications.length})
-            </Button>
-          </div>
+    <div className="space-y-6 animate-in fade-in duration-normal">
+      
+      {/* Sub-Header / Filters */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border pb-2 gap-4">
+        <div>
+          <h2 className="text-xl font-display font-bold text-text-primary">Store KYC Submissions</h2>
+          <p className="text-xs text-text-secondary mt-1">
+            Verify business owner details, schedule video calls, and approve verified stores.
+          </p>
         </div>
+        <div className="flex gap-2 items-center">
+          <Button variant="secondary" size="sm" onClick={handleCopyPage} className="rounded-full shadow-sm">
+            <Clipboard className="w-4 h-4 mr-1.5" /> Copy page ({applications.length})
+          </Button>
+        </div>
+      </div>
 
         {/* Filters and Search Bar */}
         <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
@@ -795,7 +791,6 @@ export default function AdminKYCStoresPage() {
             )}
           </div>
         </div>
-      </div>
 
       {/* Video Call Scheduling Modal */}
       {showScheduleModal && selectedApp && (
@@ -903,6 +898,6 @@ export default function AdminKYCStoresPage() {
           </div>
         </div>
       )}
-    </PageContainer>
+    </div>
   );
 }

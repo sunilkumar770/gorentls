@@ -40,7 +40,13 @@ export function DashboardNav({
   const { logout } = useAuth()
   const { totalUnread: chatUnread } = useChat()
   const totalUnread = unreadMessages !== undefined ? unreadMessages : chatUnread
-  const baseNav = user.role === 'OWNER' ? OWNER_NAV : RENTER_NAV;
+  let baseNav = user.role === 'OWNER' ? OWNER_NAV : RENTER_NAV;
+  if (['ADMIN', 'SUPER_ADMIN'].includes(user.role || '')) {
+    baseNav = [
+      { href: '/admin', label: 'Control Center', icon: '🛡️' },
+      ...baseNav
+    ];
+  }
   const nav = user.subscriptionStatus === 'ACTIVE'
     ? [...baseNav, { href: '/subscribe', label: 'Premium', icon: '👑' }]
     : [...baseNav, { href: '/subscribe', label: 'Go Premium', icon: '💎' }];

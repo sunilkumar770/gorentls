@@ -33,30 +33,98 @@ export async function verifyUserKYCAction(userId: string) {
 
     const supabaseAdmin = getSupabaseAdminClient();
 
-    // 1. Approve the KYC store application
-    const { error: kycErr } = await supabaseAdmin
+    // 1. Approve the KYC store application (if it exists)
+    const { data: kycData, error: kycErr } = await supabaseAdmin
       .from('owner_kyc_applications')
       .update({ status: 'APPROVED', updated_at: new Date().toISOString() })
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .select();
 
     if (kycErr) throw kycErr;
 
-    // 2. Mark profile as verified and set KYC status
-    const { error: profileErr } = await supabaseAdmin
-      .from('user_profiles')
-      .update({
-        kyc_status: 'APPROVED',
-        updated_at: new Date().toISOString()
-      })
-      .eq('user_id', userId);
+    // 2. If no store application was updated (renter user), manually mark profile as verified and set KYC status + notification
+    if (!kycData || kycData.length === 0) {
+      const { error: profileErr } = await supabaseAdmin
+        .from('user_profiles')
+        .update({
+          kyc_status: 'APPROVED',
+          updated_at: new Date().toISOString()
+        })
+        .eq('user_id', userId);
 
-    if (profileErr) throw profileErr;
+      if (profileErr) throw profileErr;
+
+      const { error: notifErr } = await supabaseAdmin
+        .from('notifications')
+        .insert({
+          user_id: userId,
+          title: 'KYC Verification Approved',
+          message: 'Your identity verification (KYC) has been approved. Your account is now verified.',
+          type: 'KYC_UPDATE',
+          is_read: false
+        });
+
+      if (notifErr) throw notifErr;
+    }
 
     revalidatePath('/admin');
     return { success: true };
   } catch (err: any) {
     console.error(`[adminActions] verifyUserKYC failed for ${userId}:`, err.message || err);
     return { error: err.message || 'Verification failed.' };
+  }
+}
+
+export async function rejectUserKYCAction(userId: string, reason: string) {
+  try {
+    await assertAdmin();
+
+    const supabaseAdmin = getSupabaseAdminClient();
+
+    // 1. Reject the KYC store application (if it exists)
+    const { data: kycData, error: kycErr } = await supabaseAdmin
+      .from('owner_kyc_applications')
+      .update({ 
+        status: 'REJECTED', 
+        rejection_reason: reason,
+        updated_at: new Date().toISOString() 
+      })
+      .eq('user_id', userId)
+      .select();
+
+    if (kycErr) throw kycErr;
+
+    // 2. Mark profile kyc_status as REJECTED
+    const { error: profileErr } = await supabaseAdmin
+      .from('user_profiles')
+      .update({
+        kyc_status: 'REJECTED',
+        kyc_rejection_reason: reason,
+        updated_at: new Date().toISOString()
+      })
+      .eq('user_id', userId);
+
+    if (profileErr) throw profileErr;
+
+    // 3. If no store application was updated (renter user), insert notification manually
+    if (!kycData || kycData.length === 0) {
+      const { error: notifErr } = await supabaseAdmin
+        .from('notifications')
+        .insert({
+          user_id: userId,
+          title: 'KYC Verification Rejected',
+          message: `Your KYC verification was rejected. Reason: ${reason}. Please re-apply.`,
+          type: 'KYC_UPDATE',
+          is_read: false
+        });
+      if (notifErr) throw notifErr;
+    }
+
+    revalidatePath('/admin');
+    return { success: true };
+  } catch (err: any) {
+    console.error(`[adminActions] rejectUserKYC failed for ${userId}:`, err.message || err);
+    return { error: err.message || 'Rejection failed.' };
   }
 }
 
