@@ -1,21 +1,26 @@
 import { MetadataRoute } from 'next'
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://gorentals-frontend.vercel.app'
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.gorentls.com'
   return {
     rules: {
       userAgent: '*',
-      allow: ['/', '/search', '/listings/', '/stores/'],
+      allow: ['/', '/search', '/listings/', '/stores/', '/rent/'],
       disallow: [
+        '/admin/',
         '/dashboard/',
         '/owner/',
         '/checkout/',
         '/book/',
         '/api/',
         '/auth/',
-        '/payment/'
-      ]
+        '/payment/',
+        '/my-rentals/',
+        '/create-listing/',
+        '/notifications/',
+        '/subscribe/',
+      ],
     },
-    sitemap: `${baseUrl}/sitemap.xml`
+    sitemap: `${baseUrl}/sitemap.xml`,
   }
 }

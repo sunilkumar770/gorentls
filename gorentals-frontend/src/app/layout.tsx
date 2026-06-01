@@ -11,8 +11,44 @@ const inter   = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope' });
 
 export const metadata: Metadata = {
-  title: 'GoRentals — Rent Anything, Anywhere',
-  description: 'Skip the purchase. Rent high-quality gear, electronics, and tools from verified locals.',
+  metadataBase: new URL('https://www.gorentls.com'),
+  title: {
+    default: 'GoRentals | Premium Peer-to-Peer Rental Marketplace',
+    template: '%s | GoRentals',
+  },
+  description:
+    'Skip the purchase. Rent high-quality cars, bikes, cameras, and event gear from verified local owners on GoRentals — India\u0027s peer-to-peer rental marketplace with secure escrow payments.',
+  keywords: [
+    'rent near me',
+    'peer to peer rental',
+    'car rental Hyderabad',
+    'bike rental India',
+    'camera rental',
+    'event gear rental',
+    'GoRentals',
+    'gorentls',
+  ],
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    siteName: 'GoRentals',
+    title: 'GoRentals | Premium Peer-to-Peer Rental Marketplace',
+    description:
+      'Rent high-quality gear from verified local owners. Secure escrow payments, zero security deposits.',
+    url: 'https://www.gorentls.com',
+    images: [{ url: '/logo.png', width: 512, height: 512, alt: 'GoRentals Logo' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'GoRentals | Premium Peer-to-Peer Rental Marketplace',
+    description:
+      'Rent high-quality gear from verified local owners. Secure escrow payments, zero security deposits.',
+    images: ['/logo.png'],
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export const viewport = {

@@ -1,9 +1,18 @@
+import type { Metadata } from 'next'
 import { HeroSection } from './components/HeroSection'
 import { CategoryGrid } from './components/CategoryGrid'
 import { ListingGrid } from './components/ListingGrid'
 import { TrustBand } from './components/TrustBand'
 import { OwnerCTABand } from './components/OwnerCTABand'
 import { catalogClient } from '@/lib/server-catalog'
+
+// ── SEO: Homepage Metadata ────────────────────────────────────────────
+export const metadata: Metadata = {
+  title: 'GoRentals — Rent Cars, Bikes, Cameras & Event Gear Near You',
+  description:
+    'India\u0027s premier peer-to-peer rental marketplace. Rent verified cars, bikes, cameras, and event equipment from trusted local owners. Secure escrow payments, zero deposits, KYC-verified profiles.',
+  alternates: { canonical: 'https://www.gorentls.com' },
+}
 
 // ISR: Serve from Vercel Edge CDN for 60s without hitting Supabase
 export const revalidate = 60
@@ -72,6 +81,47 @@ export default async function HomePage() {
 
   return (
     <main className="min-h-screen bg-surface-base">
+      {/* ── Structured Data: Organization + WebSite ────────────── */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'Organization',
+            name: 'GoRentals',
+            url: 'https://www.gorentls.com',
+            logo: 'https://www.gorentls.com/logo.png',
+            description:
+              'India\u0027s peer-to-peer rental marketplace with secure escrow payments and KYC-verified owner profiles.',
+            sameAs: [],
+            contactPoint: {
+              '@type': 'ContactPoint',
+              contactType: 'customer support',
+              email: 'support@gorentls.com',
+            },
+          }),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'WebSite',
+            name: 'GoRentals',
+            url: 'https://www.gorentls.com',
+            potentialAction: {
+              '@type': 'SearchAction',
+              target: {
+                '@type': 'EntryPoint',
+                urlTemplate:
+                  'https://www.gorentls.com/search?q={search_term_string}',
+              },
+              'query-input': 'required name=search_term_string',
+            },
+          }),
+        }}
+      />
       <HeroSection />
       <div className="space-y-4">
         <CategoryGrid />
