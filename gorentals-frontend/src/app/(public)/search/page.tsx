@@ -24,7 +24,7 @@ const SORT_OPTIONS = [
   { value: 'rating',     label: 'Top Rated' },
 ];
 
-const CONDITIONS = ['New', 'Like New', 'Good', 'Fair'] as const;
+
 
 const ICON_MAP: Record<string, React.ElementType> = {
   cars: CarIcon,
@@ -132,7 +132,6 @@ function SearchPageContent() {
   const [category,  setCategory]  = useState(searchParams.get('category') ?? '');
   const [sort,      setSort]      = useState<'newest' | 'price_asc' | 'price_desc' | 'rating'>('newest');
   const [priceMax,  setPriceMax]  = useState(10000);
-  const [condition, setCondition] = useState('');
 
   // Real-time date states
   const [startDate, setStartDate] = useState('');
@@ -167,9 +166,6 @@ function SearchPageContent() {
             l.description?.toLowerCase().includes(submitted.toLowerCase())
           );
         }
-        if (condition) {
-          filtered = filtered.filter(l => l.condition === condition);
-        }
 
         // Pre-loaded blocked dates from unified server-side nested payload (0 network calls)
         const dates: any[] = [];
@@ -197,7 +193,7 @@ function SearchPageContent() {
     };
 
     fetchListings();
-  }, [category, submitted, priceMax, condition, sort]);
+  }, [category, submitted, priceMax, sort]);
 
   useEffect(() => {
     const parts: string[] = [];
@@ -211,14 +207,14 @@ function SearchPageContent() {
   
   const clearFilters = () => {
     setPriceMax(10000);
-    setCondition('');
+    setCategory('');
     setStartDate('');
     setEndDate('');
   };
 
   const activeFilterCount = [
     priceMax < 10000,
-    condition !== '',
+    category !== '',
     !!(startDate && endDate)
   ].filter(Boolean).length;
 
@@ -348,20 +344,21 @@ function SearchPageContent() {
               </div>
 
               <div className="space-y-3">
-                <p className="text-sm font-semibold text-[var(--text-primary)]">Condition</p>
+                <p className="text-sm font-semibold text-[var(--text-primary)]">Categories</p>
                 <div className="grid grid-cols-2 gap-2">
-                  {CONDITIONS.map(c => (
+                  {CATEGORIES.map(c => (
                     <button
-                      key={c}
-                      onClick={() => setCondition(condition === c ? '' : c)}
+                      key={c.value}
+                      onClick={() => setCategory(category === c.value ? '' : c.value)}
                       className={cn(
-                        'py-2.5 px-4 rounded-full text-sm font-semibold transition-all',
-                        condition === c
+                        'py-2.5 px-4 rounded-full text-sm font-semibold transition-all flex items-center justify-center gap-1.5',
+                        category === c.value
                           ? 'bg-indigo-600 text-white shadow-sm hover:bg-indigo-500'
                           : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--surface-raised)]'
                       )}
                     >
-                      {c}
+                      <span>{CATEGORY_EMOJIS[c.value]}</span>
+                      {c.label}
                     </button>
                   ))}
                 </div>
