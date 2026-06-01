@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { Alert } from '@/components/ui/Alert'
 import { buildProfile, signUp } from '@/services/auth'
 import GoogleAuthButton from '@/components/auth/GoogleAuthButton'
+import { LogoMark } from '@/components/ui/Logo'
 import { User, Mail, Phone, Lock, ArrowRight, Star } from 'lucide-react'
 
 export default function SignupPage() {
@@ -163,9 +164,7 @@ export default function SignupPage() {
           {/* Logo */}
           <div className="mb-8">
             <div className="flex items-center gap-2 mb-1">
-              <div className="w-9 h-9 rounded-xl bg-[#4f46e5] flex items-center justify-center">
-                <Star className="w-5 h-5 text-white" fill="currentColor" />
-              </div>
+              <LogoMark size={36} />
               <span className="text-2xl font-bold text-[#0b1c30] tracking-tight">GoRentals</span>
             </div>
             <p className="text-sm text-[#464555] mt-1">Join Hyderabad&apos;s trusted rental community</p>

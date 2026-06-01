@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation'
 import { useState, useRef, useEffect } from 'react'
 import { Menu, X, Bell } from 'lucide-react'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
+import { Logo } from '@/components/ui/Logo'
 
 export function Navbar() {
   const { user, logout, isLoading } = useAuth()
@@ -57,10 +58,7 @@ export function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2 group">
-            <div className="w-9 h-9 bg-brand-600 rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-brand-500/20 group-hover:scale-110 transition-transform">G</div>
-            <span className="font-bold text-text-primary text-xl tracking-tight hidden sm:block">GoRentals</span>
-          </Link>
+          <Logo textClassName="hidden sm:block" />
 
           {/* Navigation links */}
           <div className="hidden md:flex items-center gap-1">

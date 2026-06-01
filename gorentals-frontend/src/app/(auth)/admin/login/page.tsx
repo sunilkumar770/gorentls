@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Lock, Mail, ShieldAlert, Tent } from 'lucide-react';
+import { LogoMark } from '@/components/ui/Logo';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
@@ -42,9 +43,7 @@ export default function AdminLoginPage() {
       <div className="w-full max-w-md">
         {/* Security badge */}
         <div className="flex items-center justify-center gap-2 mb-8">
-          <div className="w-10 h-10 rounded-xl gradient-teal flex items-center justify-center">
-            <Tent className="w-5 h-5 text-white" />
-          </div>
+          <LogoMark size={36} />
           <span className="text-xl font-display font-bold text-white tracking-tight">GoRentals</span>
         </div>
 
