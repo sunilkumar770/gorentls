@@ -12,11 +12,16 @@ const REQUIRED_ENV_VARS = [
 
 const missingVars = REQUIRED_ENV_VARS.filter(v => !process.env[v]);
 if (missingVars.length > 0) {
-  if (process.env.CI === 'true' || process.env.SKIP_ENV_VALIDATION === 'true' || process.env.VERCEL !== '1') {
+  if (
+    process.env.CI === 'true' || 
+    process.env.SKIP_ENV_VALIDATION === 'true' || 
+    process.env.VERCEL !== '1' || 
+    process.env.VERCEL_ENV === 'preview'
+  ) {
     console.warn(
       `\n[GoRentals] Warning: Missing environment variables in this build context:\n` +
       missingVars.map(v => `  ⚠️  ${v}`).join('\n') +
-      `\nContinuing build because this is a local / non-Vercel compilation context.\n`
+      `\nContinuing build because this is a preview or local compilation context.\n`
     );
   } else {
     throw new Error(
