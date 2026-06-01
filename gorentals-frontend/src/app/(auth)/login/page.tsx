@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth"
 import { Alert } from "@/components/ui/Alert"
 import { signIn, buildProfile } from "@/services/auth"
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton"
+import { LogoMark } from "@/components/ui/Logo"
 
 function LoginForm() {
   const router = useRouter()
@@ -129,9 +130,7 @@ function LoginForm() {
           {/* Logo + Title */}
           <div className="mb-10">
             <div className="flex items-center gap-2 mb-2">
-              <div className="w-9 h-9 rounded-xl bg-[#4f46e5] flex items-center justify-center">
-                <Key className="w-5 h-5 text-white" />
-              </div>
+              <LogoMark size={36} />
               <span className="text-2xl font-bold text-[#0b1c30] tracking-tight">GoRentals</span>
             </div>
             <p className="text-sm text-[#464555] flex items-center gap-1.5 mt-1">
