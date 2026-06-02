@@ -13,36 +13,43 @@ const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope' });
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.gorentls.com'),
   title: {
-    default: 'GoRentals | Premium Peer-to-Peer Rental Marketplace',
+    default: 'GoRentals - India\'s Peer-to-Peer Rental Marketplace',
     template: '%s | GoRentals',
   },
   description:
-    'Skip the purchase. Rent high-quality cars, bikes, cameras, and event gear from verified local owners on GoRentals — India\u0027s peer-to-peer rental marketplace with secure escrow payments.',
+    'Rent high-quality cars, bikes, cameras, and event gear from verified local owners on GoRentals. India\'s trusted peer-to-peer rental marketplace with secure escrow payments and zero deposits. Available exclusively in India (Hyderabad, Bangalore, Mumbai, Delhi & more).',
   keywords: [
-    'rent near me',
-    'peer to peer rental',
-    'car rental Hyderabad',
-    'bike rental India',
-    'camera rental',
-    'event gear rental',
-    'GoRentals',
     'gorentls',
+    'gorentls.com',
+    'GoRentals India',
+    'GoRentals Hyderabad',
+    'peer to peer rental India',
+    'rent cars Bangalore',
+    'rent bikes Hyderabad',
+    'camera rentals Delhi',
+    'event gear rentals India',
+    'rentals in India',
   ],
+  icons: {
+    icon: '/favicon.ico',
+    shortcut: '/favicon.ico',
+    apple: '/icon.png',
+  },
   openGraph: {
     type: 'website',
-    locale: 'en_US',
+    locale: 'en_IN',
     siteName: 'GoRentals',
-    title: 'GoRentals | Premium Peer-to-Peer Rental Marketplace',
+    title: 'GoRentals - India\'s Peer-to-Peer Rental Marketplace',
     description:
-      'Rent high-quality gear from verified local owners. Secure escrow payments, zero security deposits.',
+      'Rent high-quality gear from verified local owners. Secure escrow payments, zero security deposits. Exclusive to India.',
     url: 'https://www.gorentls.com',
     images: [{ url: '/logo.png', width: 512, height: 512, alt: 'GoRentals Logo' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'GoRentals | Premium Peer-to-Peer Rental Marketplace',
+    title: 'GoRentals - India\'s Peer-to-Peer Rental Marketplace',
     description:
-      'Rent high-quality gear from verified local owners. Secure escrow payments, zero security deposits.',
+      'Rent high-quality gear from verified local owners. Secure escrow payments, zero security deposits. Exclusive to India.',
     images: ['/logo.png'],
   },
   robots: {
