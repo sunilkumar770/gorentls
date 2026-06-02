@@ -71,6 +71,51 @@ export const viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
+            <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'Organization',
+              name: 'GoRentals',
+              alternateName: 'GoRentls',
+              url: 'https://www.gorentls.com',
+              logo: 'https://www.gorentls.com/logo.png',
+              description:
+                "India's trusted peer-to-peer rental marketplace for cameras, bikes, cars, tools and more.",
+              foundingDate: '2026',
+              areaServed: 'IN',
+              contactPoint: {
+                '@type': 'ContactPoint',
+                email: 'support@gorentls.com',
+                contactType: 'customer support',
+                availableLanguage: ['English', 'Telugu', 'Hindi'],
+              },
+              sameAs: ['https://www.gorentls.com'],
+            }),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'WebSite',
+              name: 'GoRentals',
+              url: 'https://www.gorentls.com',
+              potentialAction: {
+                '@type': 'SearchAction',
+                target: {
+                  '@type': 'EntryPoint',
+                  urlTemplate: 'https://www.gorentls.com/search?q={search_term_string}',
+                },
+                'query-input': 'required name=search_term_string',
+              },
+            }),
+          }}
+        />
+      </head>
       <body className={`${inter.variable} ${manrope.variable} font-sans min-h-screen bg-background text-foreground flex flex-col antialiased`}>
         <ThemeProvider>
           <PwaRegister />
