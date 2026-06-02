@@ -32,6 +32,11 @@ export function ListingCard({ listing, item }: ListingCardProps) {
   // Safe extraction of the daily rate
   const dailyRate = activeListing.price_per_day ?? activeListing.pricePerDay ?? 0;
 
+  // Resolve dynamic rating values from database fields
+  const ratingCount = Number(activeListing.rating_count || 0);
+  const totalRatings = Number(activeListing.total_ratings || 0);
+  const averageRating = ratingCount > 0 ? (totalRatings / ratingCount).toFixed(1) : null;
+
   return (
     <article 
       className="group relative flex flex-col overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-lowest)] transition-all duration-300 hover:scale-[1.01] hover:border-indigo-500/40 hover:shadow-xl dark:bg-[var(--surface-lowest)]"
@@ -55,9 +60,18 @@ export function ListingCard({ listing, item }: ListingCardProps) {
       {/* Content Metadata Area */}
       <div className="flex flex-1 flex-col p-5 space-y-3">
         <div className="space-y-1">
-          <span className="inline-block text-[10px] font-black tracking-widest text-indigo-400 uppercase">
-            {activeListing.category || 'General Asset'}
-          </span>
+          <div className="flex items-center justify-between">
+            <span className="inline-block text-[10px] font-black tracking-widest text-indigo-400 uppercase">
+              {activeListing.category || 'General Asset'}
+            </span>
+            {averageRating && (
+              <div className="flex items-center gap-1 text-xs font-bold text-[var(--trust-gold)]">
+                <span className="text-amber-500">★</span>
+                <span>{averageRating}</span>
+                <span className="text-[var(--text-tertiary)] font-normal text-[10px]">({ratingCount})</span>
+              </div>
+            )}
+          </div>
           <h3 className="text-lg font-bold leading-snug tracking-tight text-[var(--text-primary)] line-clamp-1">
             {activeListing.title || 'Untitled Rental'}
           </h3>
@@ -74,7 +88,7 @@ export function ListingCard({ listing, item }: ListingCardProps) {
             className="flex min-h-[44px] w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold tracking-tight text-white transition-colors duration-200 hover:bg-indigo-500 active:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-base)]"
             aria-label={`View details configuration for ${activeListing.title}`}
           >
-            Inspect Specifications
+            View Details
           </Link>
         </div>
       </div>

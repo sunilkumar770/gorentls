@@ -73,6 +73,10 @@ export default function ListingDetailClient({
   const [showProtection, setShowProtection] = useState(false);
   const [isLiked, setIsLiked] = useState(false);
 
+  const ratingCount = Number(listing.rating_count || 0);
+  const totalRatings = Number(listing.total_ratings || 0);
+  const averageRating = ratingCount > 0 ? (totalRatings / ratingCount).toFixed(1) : null;
+
   const images = listing.listing_images && listing.listing_images.length > 0 
     ? listing.listing_images.map(img => img.image_url) 
     : ['https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=900&q=85']; // Fallback
@@ -237,11 +241,17 @@ export default function ListingDetailClient({
                   {listing.category}
                 </span>
                 
-                <div className="flex items-center gap-1.5 px-3 py-1 bg-surface-subtle rounded-full text-text-primary">
-                  <Star className="w-4 h-4 fill-trust-gold text-trust-gold" />
-                  <span className="font-bold">{(listing.stores as any)?.store_rating ? (listing.stores as any).store_rating.toFixed(1) : '5.0'}</span>
-                  <span className="text-text-muted font-normal">(12 Reviews)</span>
-                </div>
+                {averageRating ? (
+                  <div className="flex items-center gap-1.5 px-3 py-1 bg-surface-subtle rounded-full text-text-primary">
+                    <Star className="w-4 h-4 fill-trust-gold text-trust-gold" />
+                    <span className="font-bold">{averageRating}</span>
+                    <span className="text-text-muted font-normal">({ratingCount} {ratingCount === 1 ? 'Review' : 'Reviews'})</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 px-3 py-1 bg-surface-subtle rounded-full text-text-secondary text-xs">
+                    <span>New Listing</span>
+                  </div>
+                )}
 
                 {listing.is_available === false && (
                   <span className="px-3 py-1 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-full">
@@ -285,10 +295,17 @@ export default function ListingDetailClient({
 
               {/* Trust Badging Line */}
               <div className="flex flex-wrap gap-3 py-5 border-y border-border-subtle/40">
-                <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-primary">
-                  <ShieldCheck className="w-4 h-4 text-trust-gold fill-trust-gold/15" />
-                  <span>Verified Elite Listing</span>
-                </div>
+                {listing.owner?.kycStatus === 'APPROVED' ? (
+                  <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-primary">
+                    <ShieldCheck className="w-4 h-4 text-trust-gold fill-trust-gold/15" />
+                    <span>KYC Verified Owner</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-secondary">
+                    <ShieldCheck className="w-4 h-4 text-text-muted" />
+                    <span>KYC Verification Pending</span>
+                  </div>
+                )}
                 <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-primary">
                   <ShieldCheck className="w-4 h-4 text-brand-primary fill-brand-primary/10" />
                   <span>Damage Protection Available</span>
@@ -322,14 +339,20 @@ export default function ListingDetailClient({
                   <h3 className="text-body-lg font-bold text-text-primary leading-tight">
                     {listing.stores?.store_name || 'Verified Owner'}
                   </h3>
-                  <span className="inline-flex self-center items-center gap-1 px-3 py-1 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 text-[10px] font-extrabold rounded-full uppercase tracking-wider">
-                    Elite Provider
+                  <span className={`inline-flex self-center items-center gap-1 px-3 py-1 text-[10px] font-extrabold rounded-full uppercase tracking-wider ${
+                    listing.owner?.kycStatus === 'APPROVED' 
+                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400' 
+                      : 'bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400'
+                  }`}>
+                    {listing.owner?.kycStatus === 'APPROVED' ? 'KYC Verified' : 'KYC Pending'}
                   </span>
                 </div>
                 <div className="text-caption font-semibold text-black dark:text-slate-400 mt-1">
-                  🛡️ Typically responds within an hour • 4.9 <Star className="w-3 h-3 fill-trust-gold text-trust-gold inline align-middle mb-0.5" />
+                  🛡️ Typically responds within an hour
                 </div>
-                <p className="text-xs text-black dark:text-slate-400 mt-0.5">Trusted member since 2024 · Verified KYC</p>
+                <p className="text-xs text-black dark:text-slate-400 mt-0.5">
+                  Trusted member · {listing.owner?.kycStatus === 'APPROVED' ? 'KYC Verified' : 'KYC Verification Pending'}
+                </p>
               </div>
 
               {/* Mobile Actions Container */}
@@ -569,8 +592,8 @@ export default function ListingDetailClient({
 
                 <div className="flex justify-center items-center gap-4 mt-2 pt-4 border-t border-border-subtle/40 text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider">
                   <div className="flex items-center gap-1">
-                    <ShieldCheck className="w-4 h-4 text-trust-gold" />
-                    <span>KYC Verified</span>
+                    <ShieldCheck className={`w-4 h-4 ${listing.owner?.kycStatus === 'APPROVED' ? 'text-trust-gold' : 'text-text-muted'}`} />
+                    <span>{listing.owner?.kycStatus === 'APPROVED' ? 'KYC Verified' : 'KYC Pending'}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <ShieldCheck className="w-4 h-4 text-trust-gold" />
