@@ -88,12 +88,17 @@ export default async function HomePage() {
           __html: JSON.stringify({
             '@context': 'https://schema.org',
             '@type': 'Organization',
-            name: 'GoRentals',
+            name: 'GoRentls',
             url: 'https://www.gorentls.com',
             logo: 'https://www.gorentls.com/logo.png',
             description:
-              'India\u0027s peer-to-peer rental marketplace with secure escrow payments and KYC-verified owner profiles.',
-            sameAs: [],
+              'India\'s premier secure peer-to-peer rental marketplace network.',
+            address: {
+              '@type': 'PostalAddress',
+              addressLocality: 'Hyderabad',
+              addressRegion: 'Telangana',
+              addressCountry: 'IN'
+            },
             contactPoint: {
               '@type': 'ContactPoint',
               contactType: 'customer support',
@@ -108,7 +113,7 @@ export default async function HomePage() {
           __html: JSON.stringify({
             '@context': 'https://schema.org',
             '@type': 'WebSite',
-            name: 'GoRentals',
+            name: 'GoRentls',
             url: 'https://www.gorentls.com',
             potentialAction: {
               '@type': 'SearchAction',
