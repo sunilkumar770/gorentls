@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { LogoMark } from '@/components/ui/Logo';
-import FooterGuard from './FooterGuard';
 
 const FOOTER_LINKS = {
   Discover: [
@@ -24,7 +23,13 @@ const FOOTER_LINKS = {
   ],
 };
 
-function FooterContent() {
+/**
+ * Pure Server Component - no 'use client', no hooks.
+ * Renders footer HTML in the initial HTML stream to prevent CLS.
+ * Auth pages that need to hide the footer should use their own layout
+ * without including <Footer /> rather than using client-side route checks.
+ */
+export function Footer() {
   return (
     <footer className="bg-surface-subtle border-t border-border-subtle">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
@@ -70,16 +75,6 @@ function FooterContent() {
         </div>
       </div>
     </footer>
-  );
-}
-
-// Server Component - renders footer HTML on server to eliminate CLS
-// Exported as both named and default for compatibility
-export function Footer() {
-  return (
-    <FooterGuard>
-      <FooterContent />
-    </FooterGuard>
   );
 }
 
