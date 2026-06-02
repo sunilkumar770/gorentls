@@ -73,11 +73,14 @@ function FooterContent() {
   );
 }
 
-// Server Component - renders footer HTML on server to prevent CLS
-export default function Footer() {
+// Server Component - renders footer HTML on server to eliminate CLS
+// Exported as both named and default for compatibility
+export function Footer() {
   return (
     <FooterGuard>
       <FooterContent />
     </FooterGuard>
   );
 }
+
+export default Footer;
