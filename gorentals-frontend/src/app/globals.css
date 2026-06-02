@@ -101,6 +101,8 @@
   --color-primary:         var(--brand-primary);
   --color-primary-light:   var(--brand-selected);
   --color-border:          var(--border-subtle);
+  --color-muted:           var(--surface-subtle);
+  --color-muted-foreground: var(--text-muted);
 
   /* Layout tokens — used by bg-background / text-foreground utilities in body/layouts */
   --color-background:      var(--surface-base);
