@@ -13,43 +13,42 @@ const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope' });
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.gorentls.com'),
   title: {
-    default: 'GoRentals - India\'s Peer-to-Peer Rental Marketplace',
-    template: '%s | GoRentals',
+    default: 'GoRentls | Premium Peer-to-Peer Rental Marketplace India',
+    template: '%s | GoRentls',
   },
   description:
-    'Rent high-quality cars, bikes, cameras, and event gear from verified local owners on GoRentals. India\'s trusted peer-to-peer rental marketplace with secure escrow payments and zero deposits. Available exclusively in India (Hyderabad, Bangalore, Mumbai, Delhi & more).',
+    'India\'s trusted P2P rental platform. Rent cars, bikes, and professional gear safely from verified locals in Hyderabad and across India. Low fees, strict KYC checks, and escrow payment protection.',
   keywords: [
     'gorentls',
-    'gorentls.com',
-    'GoRentals India',
-    'GoRentals Hyderabad',
-    'peer to peer rental India',
-    'rent cars Bangalore',
-    'rent bikes Hyderabad',
-    'camera rentals Delhi',
-    'event gear rentals India',
-    'rentals in India',
+    'gorentls india',
+    'peer to peer rental hyderabad',
+    'p2p vehicle rental india',
+    'rent equipment online india',
   ],
   icons: {
     icon: '/favicon.ico',
     shortcut: '/favicon.ico',
     apple: '/icon.png',
   },
+  other: {
+    'geo.region': 'IN-TG',
+    'geo.placename': 'Hyderabad',
+  },
   openGraph: {
     type: 'website',
     locale: 'en_IN',
-    siteName: 'GoRentals',
-    title: 'GoRentals - India\'s Peer-to-Peer Rental Marketplace',
+    siteName: 'GoRentls',
+    title: 'GoRentls | Premium Peer-to-Peer Rental Marketplace India',
     description:
-      'Rent high-quality gear from verified local owners. Secure escrow payments, zero security deposits. Exclusive to India.',
+      'India\'s trusted P2P rental platform. Rent cars, bikes, and professional gear safely from verified locals in Hyderabad and across India.',
     url: 'https://www.gorentls.com',
-    images: [{ url: '/logo.png', width: 512, height: 512, alt: 'GoRentals Logo' }],
+    images: [{ url: '/logo.png', width: 512, height: 512, alt: 'GoRentls Logo' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'GoRentals - India\'s Peer-to-Peer Rental Marketplace',
+    title: 'GoRentls | Premium Peer-to-Peer Rental Marketplace India',
     description:
-      'Rent high-quality gear from verified local owners. Secure escrow payments, zero security deposits. Exclusive to India.',
+      'India\'s trusted P2P rental platform. Rent cars, bikes, and professional gear safely from verified locals in Hyderabad and across India.',
     images: ['/logo.png'],
   },
   robots: {
