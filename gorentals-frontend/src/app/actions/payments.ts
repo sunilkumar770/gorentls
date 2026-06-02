@@ -251,61 +251,25 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
       amountVal = Number(booking.security_deposit) || 0;
     }
 
-    // 5. Record payment in Database
-    const paymentRecord = {
-      booking_id: data.bookingId,
-      amount: amountVal,
-      payment_type: data.paymentKind,
-      kind: data.paymentKind,
-      razorpay_order_id: data.razorpayOrderId,
-      razorpay_payment_id: data.razorpayPaymentId,
-      status: 'CAPTURED',
-      payment_method: 'razorpay',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
-    };
-
-    const { error: payInsertErr } = await supabaseAdmin
-      .from('payments')
-      .insert(paymentRecord);
-
-    if (payInsertErr) {
-      console.error('[payments] Direct payment insert failed:', payInsertErr);
-      return { error: `Failed to record payment in database: ${payInsertErr.message}` };
-    }
-
-    // 6. Update booking state in Database (Guarded Transition)
+    // 5. Update booking and payment state atomically via Postgres RPC
     const targetEscrow = (data.paymentKind === 'ADVANCE') ? 'ADVANCE_HELD' : 'FULL_HELD';
+    const targetStatus = (booking.status === 'PENDING_PAYMENT') ? 'PENDING' : booking.status;
 
-    if (booking.payment_status === 'PENDING' || booking.payment_status === 'PROCESSING') {
-      const targetStatus = (booking.status === 'PENDING_PAYMENT') ? 'PENDING' : booking.status;
+    const { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc('confirm_payment_and_booking', {
+      p_booking_id: data.bookingId,
+      p_payment_id: data.razorpayPaymentId,
+      p_razorpay_order_id: data.razorpayOrderId,
+      p_amount: amountVal,
+      p_payment_kind: data.paymentKind,
+      p_escrow_status: targetEscrow,
+      p_payment_status: 'CAPTURED',
+      p_status: targetStatus,
+      p_booking_status: targetStatus
+    });
 
-      const bookingUpdates: any = {
-        razorpay_payment_id: data.razorpayPaymentId,
-        payment_status: 'CAPTURED',
-        escrow_status: targetEscrow,
-        status: targetStatus,
-        booking_status: targetStatus,
-        updated_at: new Date().toISOString()
-      };
-
-      if (data.paymentKind === 'ADVANCE') {
-        bookingUpdates.advance_amount = amountVal;
-      } else if (data.paymentKind === 'FINAL') {
-        bookingUpdates.remaining_amount = amountVal;
-      }
-
-      const { error: bookingUpdateErr } = await supabaseAdmin
-        .from('bookings')
-        .update(bookingUpdates)
-        .eq('id', data.bookingId);
-
-      if (bookingUpdateErr) {
-        console.error('[payments] Direct booking update failed:', bookingUpdateErr);
-        return { error: `Failed to update booking status in database: ${bookingUpdateErr.message}` };
-      }
-    } else {
-      console.warn(`[payments] Booking payment_status is '${booking.payment_status}', skipping state transition update.`);
+    if (rpcErr) {
+      console.error('[payments] Atomic confirm RPC failed:', rpcErr);
+      return { error: `Failed to confirm payment atomically: ${rpcErr.message}` };
     }
 
     const result = {

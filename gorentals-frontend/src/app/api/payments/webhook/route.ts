@@ -147,77 +147,26 @@ export async function POST(req: Request) {
           return Response.json({ error: 'Target booking instance mismatch' }, { status: 422 });
         }
 
-        // Record payment in Supabase
-        const { error: payInsertErr } = await supabaseAdmin
-          .from('payments')
-          .insert({
-            booking_id: bookingId,
-            amount: amountINR,
-            payment_type: paymentKind,
-            kind: paymentKind,
-            razorpay_order_id: rpOrderId,
-            razorpay_payment_id: rpPaymentId,
-            status: 'CAPTURED',
-            payment_method: 'razorpay',
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-          });
-
-        if (payInsertErr) {
-          console.error('[webhook] Failed to insert payment record:', payInsertErr);
-          throw payInsertErr;
-        }
-
-        // Update booking state
+        // Update booking, payment, and ledger state atomically via Postgres RPC
         const currentStatus = booking.status || booking.booking_status;
         const targetStatus = currentStatus === 'PENDING_PAYMENT' ? 'PENDING' : currentStatus;
         const targetEscrow = paymentKind === 'ADVANCE' ? 'ADVANCE_HELD' : 'FULL_HELD';
 
-        const bookingUpdates: any = {
-          razorpay_payment_id: rpPaymentId,
-          payment_status: 'CAPTURED',
-          escrow_status: targetEscrow,
-          status: targetStatus,
-          booking_status: targetStatus,
-          updated_at: new Date().toISOString()
-        };
+        const { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc('confirm_payment_and_booking', {
+          p_booking_id: bookingId,
+          p_payment_id: rpPaymentId,
+          p_razorpay_order_id: rpOrderId,
+          p_amount: amountINR,
+          p_payment_kind: paymentKind,
+          p_escrow_status: targetEscrow,
+          p_payment_status: 'CAPTURED',
+          p_status: targetStatus,
+          p_booking_status: targetStatus
+        });
 
-        if (paymentKind === 'ADVANCE') {
-          bookingUpdates.advance_amount = amountINR;
-        } else if (paymentKind === 'FINAL') {
-          bookingUpdates.remaining_amount = amountINR;
-        }
-
-        const { error: bookingUpdateErr } = await supabaseAdmin
-          .from('bookings')
-          .update(bookingUpdates)
-          .eq('id', bookingId);
-
-        if (bookingUpdateErr) {
-          console.error('[webhook] Failed to update booking state:', bookingUpdateErr);
-          throw bookingUpdateErr;
-        }
-
-        // Record double-entry internal ledger row
-        const ledgerAccount = paymentKind === 'SECURITY_DEPOSIT' ? 'SECURITY_DEPOSIT' : 'RENTER_ESCROW';
-        const ledgerDesc = paymentKind === 'SECURITY_DEPOSIT' ? 'Security deposit captured' 
-                         : (paymentKind === 'FINAL' ? 'Final payment captured — item in use' 
-                         : 'Advance payment captured');
-
-        const { error: ledgerErr } = await supabaseAdmin
-          .from('ledger_transactions')
-          .insert({
-            booking_id: bookingId,
-            account: ledgerAccount,
-            amount: amountINR,
-            description: ledgerDesc,
-            reference_id: rpPaymentId,
-            created_at: new Date().toISOString()
-          });
-
-        if (ledgerErr) {
-          console.error('[webhook] Failed to post ledger transaction:', ledgerErr);
-          throw ledgerErr;
+        if (rpcErr) {
+          console.error('[webhook] Failed to execute atomic confirm RPC:', rpcErr);
+          throw rpcErr;
         }
 
         console.info(`[webhook] Successfully processed payment.captured for booking ${bookingId}`);
