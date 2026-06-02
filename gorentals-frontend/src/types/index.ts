@@ -98,6 +98,8 @@ export interface Listing {
     store_city: string;
     verification_status: string;
   };
+  total_ratings?: number;
+  rating_count?: number;
   blocked_dates?: { start_date: string; end_date: string; reason: string }[];
 }
 

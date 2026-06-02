@@ -8,39 +8,52 @@ interface ErrorBoundaryProps {
   reset: () => void;
 }
 
-// Module-level state to persist retry attempts and timing across component remounts
-let globalRetryCount = 0;
-let lastRetryTimestamp = 0;
+// Module-level state to persist retry attempts and timing keyed by pathname across component remounts
+const pathRetryCounts = new Map<string, number>();
+const pathLastRetryTimestamps = new Map<string, number>();
+
+function getPathKey(): string {
+  if (typeof window !== 'undefined') {
+    return window.location.pathname;
+  }
+  return 'ssr-fallback';
+}
 
 export default function GlobalErrorBoundary({ error, reset }: ErrorBoundaryProps) {
-  const [retryCount, setRetryCount] = useState<number>(globalRetryCount);
+  const pathKey = getPathKey();
+  const [retryCount, setRetryCount] = useState<number>(pathRetryCounts.get(pathKey) || 0);
   const [isRetrying, setIsRetrying] = useState<boolean>(false);
   const MAX_RETRY_LIMIT = 3;
 
   useEffect(() => {
+    const currentPathKey = getPathKey();
     // Log exception vectors securely to production monitoring logs
-    console.error(`[SYSTEM RENDERING FAULT] Capture digest: ${error.digest || 'Unspecified'}. Error message: ${error.message}`);
+    console.error(`[SYSTEM RENDERING FAULT] Path: ${currentPathKey}. Capture digest: ${error.digest || 'Unspecified'}. Error message: ${error.message}`);
 
     const now = Date.now();
-    // If the last attempt was more than 15s ago, reset retry limits
-    if (now - lastRetryTimestamp > 15000) {
-      globalRetryCount = 0;
+    const lastRetry = pathLastRetryTimestamps.get(currentPathKey) || 0;
+    
+    // If the last attempt was more than 15s ago, reset retry limits for this path
+    if (now - lastRetry > 15000) {
+      pathRetryCounts.set(currentPathKey, 0);
       setRetryCount(0);
     }
-    lastRetryTimestamp = now;
+    pathLastRetryTimestamps.set(currentPathKey, now);
 
-    if (globalRetryCount >= MAX_RETRY_LIMIT) {
-      console.warn('[BOUNDARY INTERCEPT] Maximum layout compilation retries reached. Automatic loops terminated.');
+    const currentCount = pathRetryCounts.get(currentPathKey) || 0;
+    if (currentCount >= MAX_RETRY_LIMIT) {
+      console.warn(`[BOUNDARY INTERCEPT] Maximum layout compilation retries reached for path ${currentPathKey}. Automatic loops terminated.`);
       return;
     }
 
     setIsRetrying(true);
     // Calculate strict exponential backoff interval math: 1s, 2s, 4s delays
-    const backoffDelay = Math.pow(2, globalRetryCount) * 1000;
+    const backoffDelay = Math.pow(2, currentCount) * 1000;
 
     const retryTimer = setTimeout(() => {
-      globalRetryCount += 1;
-      setRetryCount(globalRetryCount);
+      const nextCount = currentCount + 1;
+      pathRetryCounts.set(currentPathKey, nextCount);
+      setRetryCount(nextCount);
       startTransition(() => {
         setIsRetrying(false);
         reset(); // Attempt dynamic functional recovery loop trigger

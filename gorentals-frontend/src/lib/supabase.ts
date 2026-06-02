@@ -52,11 +52,18 @@ export const getSupabaseServerClient = (token: string) => {
 };
 
 
-// Add a module-level Map to prevent duplicate channel creation
-const activeChannels = new Map<string, ReturnType<typeof supabase.channel>>()
+interface ChannelRegistryEntry {
+  channel: ReturnType<typeof supabase.channel>
+  refCount: number
+  listeners: Set<(message: Record<string, unknown>) => void>
+}
+
+// Map to manage active channels, reference counts, and callbacks per channelKey
+const activeChannels = new Map<string, ChannelRegistryEntry>()
 
 /**
  * Subscribes to real-time changes for a specific conversation.
+ * Manages channel sharing via reference counting to avoid duplicate sockets and premature teardowns.
  * 
  * @param conversationId The UUID of the conversation
  * @param onMessage Callback function for new messages
@@ -69,38 +76,70 @@ export function subscribeToConversation(
   if (!supabaseUrl || !supabaseKey) return () => {}
 
   const channelKey = `conversation:${conversationId}`
+  let entry = activeChannels.get(channelKey)
 
-  // Prevent duplicate subscriptions for the same conversation
-  if (activeChannels.has(channelKey)) {
-    console.warn(`[Realtime] Channel ${channelKey} already active, skipping duplicate.`)
-    return () => {}
+  if (entry) {
+    // Increment reference count and add callback
+    entry.refCount++
+    entry.listeners.add(onMessage)
+  } else {
+    // Instantiate new shared channel with a set of callbacks
+    const listeners = new Set<(message: Record<string, unknown>) => void>()
+    listeners.add(onMessage)
+
+    const channel = supabase
+      .channel(channelKey)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload: any) => {
+          const currentEntry = activeChannels.get(channelKey)
+          if (currentEntry) {
+            currentEntry.listeners.forEach((listener) => {
+              try {
+                listener(payload.new)
+              } catch (err) {
+                console.error('[Realtime] Listener callback error:', err)
+              }
+            })
+          }
+        }
+      )
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR') {
+          console.error(`[Realtime] Channel ${channelKey} error, tearing down registration.`)
+          const errEntry = activeChannels.get(channelKey)
+          if (errEntry) {
+            activeChannels.delete(channelKey)
+            supabase.removeChannel(errEntry.channel)
+          }
+        }
+      })
+
+    entry = {
+      channel,
+      refCount: 1,
+      listeners
+    }
+    activeChannels.set(channelKey, entry)
   }
 
-  const channel = supabase
-    .channel(channelKey)
-    .on(
-      'postgres_changes',
-      {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'messages',
-        filter: `conversation_id=eq.${conversationId}`,
-      },
-      (payload: any) => {
-        onMessage(payload.new)
-      }
-    )
-    .subscribe((status) => {
-      if (status === 'CHANNEL_ERROR') {
-        console.error(`[Realtime] Channel ${channelKey} error, removing.`)
-        activeChannels.delete(channelKey)
-      }
-    })
-
-  activeChannels.set(channelKey, channel)
-
+  // Return scoped unsubscribe handler
   return () => {
-    supabase.removeChannel(channel)
-    activeChannels.delete(channelKey)
+    const currentEntry = activeChannels.get(channelKey)
+    if (!currentEntry) return
+
+    currentEntry.refCount--
+    currentEntry.listeners.delete(onMessage)
+
+    if (currentEntry.refCount <= 0) {
+      supabase.removeChannel(currentEntry.channel)
+      activeChannels.delete(channelKey)
+    }
   }
 }

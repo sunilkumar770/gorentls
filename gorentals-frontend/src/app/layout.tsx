@@ -12,6 +12,7 @@ const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope' });
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.gorentls.com'),
+  manifest: '/manifest.json',
   title: {
     default: 'GoRentls | Premium Peer-to-Peer Rental Marketplace India',
     template: '%s | GoRentls',

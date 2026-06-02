@@ -67,6 +67,8 @@ function mapListingResponse(data: any): Listing {
             verification_status: 'verified',
           }
         : undefined,
+      total_ratings:    Number(data.totalRatings) || 0,
+      rating_count:     Number(data.ratingCount) || 0,
       blocked_dates: data.blocked_dates || [],
     };
   }
@@ -111,6 +113,8 @@ function mapListingResponse(data: any): Listing {
           verification_status: 'verified',
         }
       : undefined,
+    total_ratings:    Number(data.total_ratings) || 0,
+    rating_count:     Number(data.rating_count) || 0,
     blocked_dates: data.blocked_dates || [],
   };
 }
