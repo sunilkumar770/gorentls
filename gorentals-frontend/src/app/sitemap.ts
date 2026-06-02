@@ -1,106 +1,69 @@
-import { MetadataRoute } from 'next'
-import { createClient } from '@supabase/supabase-js'
+import { MetadataRoute } from 'next';
+import { createClient } from '@supabase/supabase-js';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.gorentls.com'
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.gorentls.com';
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
-  // ── Static public pages ─────────────────────────────────────────────
+  // --- Static public pages -------------------------------------------
   const entries: MetadataRoute.Sitemap = [
     { url: baseUrl, lastModified: new Date(), changeFrequency: 'daily', priority: 1.0 },
     { url: `${baseUrl}/search`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.8 },
     { url: `${baseUrl}/stores`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.7 },
     { url: `${baseUrl}/pricing`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${baseUrl}/help`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.5 },
+    { url: `${baseUrl}/help`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.6 },
+    { url: `${baseUrl}/about`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${baseUrl}/contact`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${baseUrl}/refund`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.4 },
     { url: `${baseUrl}/privacy`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.3 },
     { url: `${baseUrl}/terms`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.3 },
-  ]
+  ];
 
-  // ── Category-city landing pages ─────────────────────────────────────
-  // Only include locations with confirmed active inventory to avoid
-  // Google Doorway / Thin Content penalties on empty placeholder pages.
-  const activeLandingPages = [
-    { category: 'cars', city: 'hyderabad' },
-  ]
+  // --- Local SEO: Category x City landing pages -----------------------
+  const categories = [
+    'cars', 'bikes', 'cameras', 'dslr', 'laptops', 'projectors',
+    'tools', 'drones', 'tents', 'speakers', 'furniture', 'cycles',
+  ];
 
-  activeLandingPages.forEach(({ category, city }) => {
-    entries.push({
-      url: `${baseUrl}/rent/${category}/${city}`,
-      lastModified: new Date(),
-      changeFrequency: 'daily',
-      priority: 0.8,
-    })
-  })
+  const cities = [
+    'hyderabad', 'bengaluru', 'mumbai', 'delhi', 'chennai',
+    'pune', 'kolkata', 'ahmedabad', 'jaipur', 'surat',
+  ];
 
-  // TODO: Future dynamic expansion — query actual inventory distribution
-  // to auto-populate landing pages only for cities with published listings.
-  //
-  // const { data: activeCities } = await supabase
-  //   .from('listings')
-  //   .select('category, city')
-  //   .eq('is_published', true)
-  //   .eq('is_available', true)
-  //
-  // const uniquePairs = new Set(
-  //   activeCities?.map(l => `${l.category}|${l.city?.toLowerCase()}`) ?? []
-  // )
-  // uniquePairs.forEach(pair => {
-  //   const [cat, city] = pair.split('|')
-  //   entries.push({
-  //     url: `${baseUrl}/rent/${cat}/${city}`,
-  //     lastModified: new Date(),
-  //     changeFrequency: 'daily',
-  //     priority: 0.8,
-  //   })
-  // })
-
-  // ── Dynamic entries from Supabase ───────────────────────────────────
-  if (!supabaseUrl || !supabaseKey) {
-    console.warn('[Sitemap] Supabase credentials missing — returning static entries only')
-    return entries
+  for (const category of categories) {
+    for (const city of cities) {
+      entries.push({
+        url: `${baseUrl}/rent/${category}/${city}`,
+        lastModified: new Date(),
+        changeFrequency: 'weekly',
+        priority: 0.8,
+      });
+    }
   }
 
+  // --- Dynamic listing pages -----------------------------------------
   try {
-    const supabase = createClient(supabaseUrl, supabaseKey)
-
-    // Published listings
+    const supabase = createClient(supabaseUrl, supabaseKey);
     const { data: listings } = await supabase
       .from('listings')
       .select('id, updated_at')
-      .eq('is_published', true)
-      .eq('is_available', true)
+      .eq('status', 'active')
+      .limit(500);
 
     if (listings) {
-      listings.forEach((item) => {
+      for (const listing of listings) {
         entries.push({
-          url: `${baseUrl}/listings/${item.id}`,
-          lastModified: new Date(item.updated_at || Date.now()),
+          url: `${baseUrl}/listings/${listing.id}`,
+          lastModified: new Date(listing.updated_at),
           changeFrequency: 'weekly',
-          priority: 0.8,
-        })
-      })
+          priority: 0.7,
+        });
+      }
     }
-
-    // Owner store profiles
-    const { data: stores } = await supabase
-      .from('users')
-      .select('id, updated_at')
-      .eq('user_type', 'OWNER')
-
-    if (stores) {
-      stores.forEach((store) => {
-        entries.push({
-          url: `${baseUrl}/stores/${store.id}`,
-          lastModified: new Date(store.updated_at || Date.now()),
-          changeFrequency: 'weekly',
-          priority: 0.6,
-        })
-      })
-    }
-  } catch (e) {
-    console.error('[Sitemap] Dynamic generation failed:', e)
+  } catch {
+    // Supabase unavailable during build — skip dynamic listings
   }
 
-  return entries
+  return entries;
 }
