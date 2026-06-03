@@ -43,7 +43,7 @@ export default function UpgradeOwnerCard() {
 
         {/* Body */}
         <p className="text-[var(--text-muted)] text-sm leading-relaxed mb-6 px-2">
-          Listing items on GoRentals requires an **Owner account**. 
+          Listing items on GoRentls requires an **Owner account**. 
           Your current account is registered as a **Renter** and cannot be upgraded directly.
           <br /><br />
           Clicking below will safely log you out of your current session so you can register a dedicated Owner account.

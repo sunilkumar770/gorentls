@@ -10,6 +10,7 @@ import { getListing } from '@/services/listings';
 import type { Listing } from '@/types';
 import { formatCurrency } from '@/lib/utils';
 import { PageContainer } from '@/components/layout/PageContainer';
+import { PRICING_CONFIG } from '@/lib/pricing';
 
 const SHIPPING_OPTIONS = [
   { id: 'standard', name: 'Self Pickup', time: 'Pickup from store', price: 0 },
@@ -98,7 +99,7 @@ function BookContent() {
   const price = listing.price_per_day || 0;
   const subtotal = days * price;
   const shippingPrice = SHIPPING_OPTIONS.find(s => s.id === shipping)?.price || 0;
-  const serviceFee = Math.round(subtotal * 0.1);
+  const serviceFee = Math.round(subtotal * PRICING_CONFIG.PLATFORM_FEE_RATE);
   const total = subtotal + shippingPrice + serviceFee;
 
   const thumbnail = listing.listing_images?.[0]?.image_url || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400&q=80';
@@ -238,15 +239,22 @@ function BookContent() {
                     <span className="text-text-primary">{shippingPrice === 0 ? 'FREE' : formatCurrency(shippingPrice)}</span>
                   </div>
                   <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider pb-4 border-b border-border-subtle/40">
-                    <span>Service fee (10%)</span>
+                    <span>Service fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
                     <span className="text-text-primary">{formatCurrency(serviceFee)}</span>
                   </div>
                   <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider pb-4">
                     <span>Duration</span>
                     <span className="text-brand-primary font-black">{days} day{days > 1 ? 's' : ''}</span>
                   </div>
+
+                  {/* Mobile-only clean text summary row */}
+                  <div className="flex justify-between items-center pt-5 border-t border-border-subtle/40 lg:hidden">
+                    <span className="text-text-secondary font-bold text-xs uppercase tracking-wider">Total Amount</span>
+                    <span className="text-xl font-black text-text-primary">{formatCurrency(total)}</span>
+                  </div>
                   
-                  <div className="pt-8 mt-4 bg-brand-primary -mx-8 px-8 py-8 rounded-b-[2.5rem] text-white">
+                  {/* Desktop-only premium action banner */}
+                  <div className="hidden lg:block pt-8 mt-4 bg-brand-primary -mx-8 px-8 py-8 rounded-b-[2.5rem] text-white">
                     <div className="flex justify-between items-center gap-4">
                       <div>
                         <p className="text-[9px] font-black uppercase tracking-[0.2em] mb-1 opacity-80">Total Amount</p>
@@ -270,7 +278,7 @@ function BookContent() {
                   <ShieldCheck className="w-6 h-6" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-text-primary text-sm tracking-tight">GoRentals Escrow Protected</h4>
+                  <h4 className="font-bold text-text-primary text-sm tracking-tight">GoRentls Escrow Protected</h4>
                   <p className="text-xs text-text-secondary leading-relaxed mt-1 font-medium">
                     Your funds are secured in escrow and only released to the owner after successful gear receipt. 100% money-back guarantee.
                   </p>

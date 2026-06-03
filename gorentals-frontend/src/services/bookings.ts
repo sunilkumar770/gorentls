@@ -3,6 +3,7 @@
 
 import { supabase } from '@/lib/supabase';
 import type { Booking, BookingStatus, PaymentStatus } from '@/types';
+import { PRICING_CONFIG } from '@/lib/pricing';
 
 export interface CreateBookingRequest {
   listingId:       string;
@@ -106,7 +107,7 @@ export async function createBooking(data: CreateBookingRequest): Promise<Booking
     escrow_status: 'PENDING',
     advance_amount: 0,
     remaining_amount: 0,
-    platform_fee: Math.round(data.rentalAmount * 0.1), // 10% fee
+    platform_fee: Math.round(data.rentalAmount * PRICING_CONFIG.PLATFORM_FEE_RATE),
     gst_amount: 0,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
@@ -338,8 +339,8 @@ Duration: ${booking.totalDays} days (${booking.startDate} to ${booking.endDate})
 
 Rental Amount: ₹${booking.rentalAmount}
 Security Deposit: ₹${booking.securityDeposit}
-GST (18%): ₹${booking.gstAmount || 0}
-Platform Fee (5%): ₹${booking.platformFee || 0}
+GST (${(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%): ₹${booking.gstAmount || 0}
+Platform Fee (${(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%): ₹${booking.platformFee || 0}
 --------------------------------------------------
 TOTAL PAID: ₹${booking.totalAmount}
 --------------------------------------------------

@@ -56,7 +56,7 @@ export function SubscribeClient({ user }: SubscribeClientProps) {
         key: razorpayKey,
         amount: order.amount,
         currency: order.currency ?? 'INR',
-        name: 'GoRentals Premium',
+        name: 'GoRentls Premium',
         description: `Upgrade to ${planType === 'RENTER_PREMIUM' ? 'Renter Premium' : 'Owner Pro'}`,
         order_id: order.id,
         modal: {
@@ -134,7 +134,7 @@ export function SubscribeClient({ user }: SubscribeClientProps) {
       {/* Title */}
       <div className="text-center space-y-4 mb-12 animate-in fade-in slide-in-from-top-4 duration-300">
         <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-100/80 text-amber-800 dark:bg-amber-950/30 dark:text-amber-400 text-xs font-semibold uppercase tracking-wider border border-amber-200/30">
-          👑 GoRentals Premium
+          👑 GoRentls Premium
         </div>
         <Typography variant="h1" className="font-manrope text-3xl md:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white">
           Supercharge Your Experience

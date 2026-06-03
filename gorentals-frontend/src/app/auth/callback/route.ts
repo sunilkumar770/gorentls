@@ -60,7 +60,7 @@ export async function GET(request: Request) {
             googleUser.user_metadata?.full_name ||
             googleUser.user_metadata?.name ||
             googleUser.email?.split('@')[0] ||
-            'GoRentals User'
+            'GoRentls User'
 
           try {
             const { syncGoogleUser } = await import('@/app/actions/auth')

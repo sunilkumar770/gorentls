@@ -31,7 +31,7 @@ export function TrustBand() {
             Built for peace of mind
           </h2>
           <p className="text-white/60 font-medium max-w-xl mx-auto text-body-md">
-            GoRentals is the most secure peer-to-peer rental marketplace in India.
+            GoRentls is the most secure peer-to-peer rental marketplace in India.
           </p>
         </div>
 

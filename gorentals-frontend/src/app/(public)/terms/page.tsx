@@ -1,18 +1,18 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Terms of Service — GoRentals',
-  description: 'Read the GoRentals Terms of Service governing your use of our peer-to-peer rental marketplace.',
+  title: 'Terms of Service — GoRentls',
+  description: 'Read the GoRentls Terms of Service governing your use of our peer-to-peer rental marketplace.',
 };
 
 const SECTIONS = [
   {
     title: '1. Acceptance of Terms',
-    body: 'By accessing or using GoRentals, you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use our platform.',
+    body: 'By accessing or using GoRentls, you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use our platform.',
   },
   {
     title: '2. Description of Service',
-    body: 'GoRentals is a peer-to-peer rental marketplace that connects owners of equipment and goods with renters. We are not a party to the rental transaction itself — we provide the platform and escrow services only.',
+    body: 'GoRentls is a peer-to-peer rental marketplace that connects owners of equipment and goods with renters. We are not a party to the rental transaction itself — we provide the platform and escrow services only.',
   },
   {
     title: '3. User Accounts',
@@ -36,7 +36,7 @@ const SECTIONS = [
   },
   {
     title: '8. Limitation of Liability',
-    body: 'GoRentals is not liable for any indirect, incidental, or consequential damages arising from the use of our platform. Our liability is limited to the total fees paid by you in the 12 months preceding the claim.',
+    body: 'GoRentls is not liable for any indirect, incidental, or consequential damages arising from the use of our platform. Our liability is limited to the total fees paid by you in the 12 months preceding the claim.',
   },
   {
     title: '9. Governing Law',
@@ -44,7 +44,7 @@ const SECTIONS = [
   },
   {
     title: '10. Contact',
-    body: 'For questions about these Terms, contact legal@gorentals.in.',
+    body: 'For questions about these Terms, contact legal@gorentls.com.',
   },
 ];
 

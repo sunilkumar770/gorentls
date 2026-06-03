@@ -50,7 +50,7 @@ export default function SubscribePage() {
         key: razorpayKey,
         amount: order.amount,
         currency: order.currency ?? 'INR',
-        name: 'GoRentals Premium',
+        name: 'GoRentls Premium',
         description: `Subscription to ${planType}`,
         order_id: order.id,
         handler: async function (response: any) {
@@ -100,7 +100,7 @@ export default function SubscribePage() {
             animate={{ opacity: 1, y: 0 }}
             className="text-4xl md:text-5xl font-extrabold text-[#251913] tracking-tight"
           >
-            Upgrade your GoRentals Experience
+            Upgrade your GoRentls Experience
           </motion.h1>
           <motion.p 
             initial={{ opacity: 0, y: 20 }}

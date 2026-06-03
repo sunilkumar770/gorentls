@@ -14,7 +14,7 @@ const TIERS = [
       'Unlimited listings',
       'KYC-verified profile badge',
       'Direct messaging with renters',
-      'GoRentals booking protection',
+      'GoRentls booking protection',
       'Basic listing analytics',
     ],
     cta: 'Start listing free',
@@ -62,7 +62,7 @@ const FAQS = [
   },
   {
     q: 'Can I set my own prices?',
-    a: 'Yes. You set the daily rate, security deposit amount, and minimum rental duration. GoRentals does not override your pricing.',
+    a: 'Yes. You set the daily rate, security deposit amount, and minimum rental duration. GoRentls does not override your pricing.',
   },
   {
     q: 'What if a renter cancels?',
@@ -323,7 +323,7 @@ export default function PricingPage() {
               End-to-end payment protection
             </p>
             <p className="text-sm text-emerald-800/70 dark:text-emerald-400/70 leading-relaxed max-w-xl">
-              Rental payments are held securely by GoRentals until the return is confirmed by both parties. 
+              Rental payments are held securely by GoRentls until the return is confirmed by both parties. 
               Your gear is never rented without verified payment, and our 5% fee is only deducted from your net payout.
             </p>
           </div>
@@ -355,7 +355,7 @@ export default function PricingPage() {
               Ready to start earning?
             </h2>
             <p className="text-indigo-100 mb-10 max-w-md mx-auto text-lg">
-              Join thousands of owners on GoRentals and turn your unused gear into regular income.
+              Join thousands of owners on GoRentls and turn your unused gear into regular income.
             </p>
             <Link
               href={getCtaDetails('/signup?role=OWNER', 'Start listing free').href}

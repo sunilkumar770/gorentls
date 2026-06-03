@@ -18,7 +18,9 @@ export type TrustBadgeVariant =
   | "fast-return"
   | "insured"
   | "top-rated"
-  | "new";
+  | "new"
+  | "pending"
+  | "premium";
 
 interface TrustBadgeProps {
   variant: TrustBadgeVariant;
@@ -85,6 +87,20 @@ const badgeConfig: Record<
     bgColor: "bg-amber-50/60 dark:bg-amber-950/20",
     borderColor: "border-amber-100/80 dark:border-amber-900/30",
   },
+  pending: {
+    label: "Pending Verification",
+    icon: Clock,
+    color: "text-amber-600 dark:text-amber-500",
+    bgColor: "bg-amber-50/40 dark:bg-amber-950/10",
+    borderColor: "border-amber-200/50 dark:border-amber-900/20",
+  },
+  premium: {
+    label: "Premium Verified",
+    icon: Sparkles,
+    color: "text-amber-700 dark:text-amber-400 font-extrabold",
+    bgColor: "bg-gradient-to-r from-amber-50 to-orange-50/80 dark:from-amber-950/20 dark:to-orange-950/20",
+    borderColor: "border-amber-200 dark:border-amber-800/40",
+  },
 };
 
 export default function TrustBadge({ variant, size = "md", className }: TrustBadgeProps) {
@@ -118,4 +134,17 @@ export default function TrustBadge({ variant, size = "md", className }: TrustBad
       {config.label}
     </span>
   );
+}
+
+export function getOwnerTrustVariant(
+  kycStatus: string | undefined,
+  subscriptionStatus?: string | undefined
+): TrustBadgeVariant {
+  if (kycStatus === 'APPROVED') {
+    if (subscriptionStatus === 'ACTIVE') {
+      return 'premium';
+    }
+    return 'verified';
+  }
+  return 'pending';
 }

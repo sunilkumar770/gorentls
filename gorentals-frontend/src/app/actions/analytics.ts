@@ -57,10 +57,10 @@ export async function getCustomRangeAnalytics(ownerId: string, fromDate: string,
   if (!user) {
     throw new Error('Unauthorized: User not logged in');
   }
-  if (user.role !== 'OWNER' && user.role !== 'ADMIN') {
+  if (user.role !== 'OWNER' && user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
     throw new Error('Unauthorized: Insufficient permissions');
   }
-  if (user.role !== 'ADMIN' && user.id !== ownerId) {
+  if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN' && user.id !== ownerId) {
     throw new Error('Unauthorized: Owner mismatch');
   }
 
@@ -167,10 +167,10 @@ export async function getOwnerAnalytics(ownerId: string): Promise<OwnerAnalytics
   if (!user) {
     throw new Error('Unauthorized: User not logged in');
   }
-  if (user.role !== 'OWNER' && user.role !== 'ADMIN') {
+  if (user.role !== 'OWNER' && user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
     throw new Error('Unauthorized: Insufficient permissions');
   }
-  if (user.role !== 'ADMIN' && user.id !== ownerId) {
+  if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN' && user.id !== ownerId) {
     throw new Error('Unauthorized: Owner mismatch');
   }
 

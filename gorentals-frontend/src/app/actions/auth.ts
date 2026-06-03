@@ -18,7 +18,7 @@ export async function syncGoogleUser(googleUser: { id: string, email: string, fu
     throw new Error('Supabase environment variables missing');
   }
 
-  const fullName = googleUser.full_name || googleUser.email.split('@')[0] || 'GoRentals User';
+  const fullName = googleUser.full_name || googleUser.email.split('@')[0] || 'GoRentls User';
 
   // 1. Upsert public.users
   const { error: userError } = await adminAuthClient.from('users').upsert({

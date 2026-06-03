@@ -54,6 +54,15 @@ export async function verifyUserKYCAction(userId: string) {
 
       if (profileErr) throw profileErr;
 
+      // Update business_owners table if it exists for this user (safely no-op if not)
+      await supabaseAdmin
+        .from('business_owners')
+        .update({
+          is_verified: true,
+          updated_at: new Date().toISOString()
+        })
+        .eq('user_id', userId);
+
       const { error: notifErr } = await supabaseAdmin
         .from('notifications')
         .insert({
@@ -105,6 +114,15 @@ export async function rejectUserKYCAction(userId: string, reason: string) {
       .eq('user_id', userId);
 
     if (profileErr) throw profileErr;
+
+    // Update business_owners table if it exists for this user (safely no-op if not)
+    await supabaseAdmin
+      .from('business_owners')
+      .update({
+        is_verified: false,
+        updated_at: new Date().toISOString()
+      })
+      .eq('user_id', userId);
 
     // 3. If no store application was updated (renter user), insert notification manually
     if (!kycData || kycData.length === 0) {

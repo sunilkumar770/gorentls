@@ -3,32 +3,25 @@ import { LogoMark } from '@/components/ui/Logo';
 
 const FOOTER_LINKS = {
   Discover: [
-    { href: '/search', label: 'Browse all items' },
-    { href: '/stores', label: 'Owner stores' },
+    { href: '/search',  label: 'Browse All Items' },
+    { href: '/stores',  label: 'Owner Stores'      },
   ],
-  Rent: [
-    { href: '/rent/cars', label: 'Cars' },
-    { href: '/rent/bikes', label: 'Bikes' },
-    { href: '/rent/electronics', label: 'Electronics' },
-    { href: '/rent/furniture', label: 'Furniture' },
+  Company: [
+    { href: '/about',    label: 'About Us'    },
+    { href: '/contact',  label: 'Contact Us'  },
+    { href: '/trust',    label: 'Trust Center'},
+  ],
+  Policies: [
+    { href: '/terms',              label: 'Terms of Service' },
+    { href: '/privacy',            label: 'Privacy Policy'   },
+    { href: '/refund',             label: 'Refund Policy'    },
+    { href: '/owner-verification',  label: 'Owner Verification'},
   ],
   Support: [
-    { href: '/about', label: 'About Us' },
-    { href: '/contact', label: 'Contact' },
-    { href: '/refund', label: 'Refund Policy' },
-  ],
-  Legal: [
-    { href: '/terms', label: 'Terms of Service' },
-    { href: '/privacy', label: 'Privacy Policy' },
+    { href: '/help',    label: 'Help Center' },
   ],
 };
 
-/**
- * Pure Server Component - no 'use client', no hooks.
- * Renders footer HTML in the initial HTML stream to prevent CLS.
- * Auth pages that need to hide the footer should use their own layout
- * without including <Footer /> rather than using client-side route checks.
- */
 export function Footer() {
   return (
     <footer className="bg-surface-subtle border-t border-border-subtle">
@@ -36,8 +29,11 @@ export function Footer() {
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-12">
           {/* Brand column */}
           <div className="space-y-5 md:col-span-1">
-            <Link href="/" aria-label="GoRentals home">
+            <Link href="/" aria-label="GoRentls home" className="flex items-center gap-2 group">
               <LogoMark />
+              <span className="font-display text-xl font-bold text-text-primary tracking-tight">
+                GoRentls
+              </span>
             </Link>
             <p className="text-sm text-text-secondary leading-relaxed">
               The peer-to-peer rental marketplace. Own less, experience more.
@@ -68,10 +64,16 @@ export function Footer() {
 
         {/* Bottom bar */}
         <div className="pt-8 mt-12 border-t border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-text-muted">
-            &copy; {new Date().getFullYear()} GoRentals. All rights reserved.
+          <p className="text-xs text-text-muted font-medium">
+            © {new Date().getFullYear()} GoRentls · Hyderabad, India
           </p>
-          <p className="text-xs text-text-muted">Made with ❤️ in India</p>
+          <div className="flex items-center gap-4 text-xs text-text-muted font-medium">
+            <Link href="/privacy" className="hover:text-text-secondary transition-colors">Privacy</Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/terms"   className="hover:text-text-secondary transition-colors">Terms</Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/sitemap.xml" className="hover:text-text-secondary transition-colors">Sitemap</Link>
+          </div>
         </div>
       </div>
     </footer>
