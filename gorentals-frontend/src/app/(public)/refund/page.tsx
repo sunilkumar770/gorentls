@@ -4,6 +4,7 @@ import { HelpCircle, RefreshCcw, ShieldCheck, Clock } from 'lucide-react';
 export const metadata = {
   title: 'Refund & Cancellation Policy — GoRentls',
   description: 'Understand GoRentls policy on refunds, security deposit release timelines, booking cancellations, and dispute resolutions.',
+  alternates: { canonical: 'https://www.gorentls.com/refund' },
 };
 
 const SECTIONS = [

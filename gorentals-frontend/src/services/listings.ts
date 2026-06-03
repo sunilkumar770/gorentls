@@ -148,8 +148,10 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
         query = query.in('category', ['cars', 'car', 'vehicles', 'Vehicles']);
       } else if (cat === 'bikes') {
         query = query.in('category', ['bikes', 'bike', 'vehicles', 'Vehicles']);
-      } else if (cat === 'events') {
+      } else if (cat === 'events' || cat === 'event-equipment') {
         query = query.in('category', ['events', 'event', 'parties & events', 'Parties & Events', 'outdoors', 'Outdoors']);
+      } else if (cat === 'electronics') {
+        query = query.in('category', ['electronics', 'Electronics', 'laptops', 'dslr', 'projectors', 'drones', 'speakers']);
       } else {
         query = query.eq('category', filters.category);
       }

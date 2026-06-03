@@ -81,52 +81,6 @@ export default async function HomePage() {
 
   return (
     <main className="min-h-screen bg-surface-base">
-      {/* ── Structured Data: Organization + WebSite ────────────── */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'Organization',
-            name: 'GoRentls',
-            url: 'https://www.gorentls.com',
-            logo: 'https://www.gorentls.com/logo.png',
-            description:
-              'India\'s premier secure peer-to-peer rental marketplace network.',
-            address: {
-              '@type': 'PostalAddress',
-              addressLocality: 'Hyderabad',
-              addressRegion: 'Telangana',
-              addressCountry: 'IN'
-            },
-            contactPoint: {
-              '@type': 'ContactPoint',
-              contactType: 'customer support',
-              email: 'support@gorentls.com',
-            },
-          }),
-        }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'WebSite',
-            name: 'GoRentls',
-            url: 'https://www.gorentls.com',
-            potentialAction: {
-              '@type': 'SearchAction',
-              target: {
-                '@type': 'EntryPoint',
-                urlTemplate:
-                  'https://www.gorentls.com/search?q={search_term_string}',
-              },
-              'query-input': 'required name=search_term_string',
-            },
-          }),
-        }}
-      />
       <HeroSection />
       <div className="space-y-4">
         <CategoryGrid />

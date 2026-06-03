@@ -1,9 +1,13 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
-import { getListings } from '@/services/listings';
+import { getListings as fetchListings } from '@/services/listings';
 import { ListingGrid } from '@/app/(public)/components/ListingGrid';
 import { CITIES, CATEGORIES } from '@/constants';
 import { MapPin, ShieldCheck, Star, HelpCircle, AlertCircle, Info, Compass } from 'lucide-react';
+import { cache } from 'react';
+
+// Wrap listings service query in React cache to deduplicate database queries
+const getListings = cache(fetchListings);
 
 interface Props {
   params: Promise<{
@@ -34,6 +38,15 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
   const title = `Verified ${cat} Rentals in ${city} | GoRentls`;
   const description = `Rent high-quality ${cat.toLowerCase()} in ${city} from KYC-verified local owners. Secure escrow payments, zero security deposits, and 24/7 client protection.`;
 
+  // Fetch listings context to evaluate tiered indexability
+  const listings = await getListings({
+    category: category.toLowerCase(),
+    city: city,
+  });
+
+  const isCoreCity = ['hyderabad', 'bengaluru', 'mumbai', 'delhi'].includes(cityRaw.toLowerCase());
+  const shouldNoIndex = listings.length === 0 && !isCoreCity;
+
   return {
     title,
     description,
@@ -45,6 +58,7 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
       description,
       url: `/rent/${category.toLowerCase()}/${cityRaw.toLowerCase()}`,
     },
+    ...(shouldNoIndex ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -227,7 +241,7 @@ export default async function LocalLandingPage({ params }: Props) {
     };
   });
 
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://gorentls.com';
+  const baseUrl = 'https://www.gorentls.com';
   const canonicalUrl = `${baseUrl}/rent/${catValue}/${cityRawLower}`;
 
   // ── JSON-LD Schemas ───────────────────────────────────────────
@@ -245,7 +259,7 @@ export default async function LocalLandingPage({ params }: Props) {
         "@type": "ListItem",
         "position": 2,
         "name": catLabel,
-        "item": `${baseUrl}/search?category=${catValue}`,
+        "item": `${baseUrl}/rent/${catValue}`,
       },
       {
         "@type": "ListItem",
@@ -260,7 +274,7 @@ export default async function LocalLandingPage({ params }: Props) {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
     "name": `GoRentls Hyderabad — Peer-to-Peer ${catLabel} Rentals`,
-    "image": listings[0]?.images?.[0] || `${baseUrl}/logo-mark.png`,
+    "image": listings[0]?.images?.[0] || `${baseUrl}/logo.png`,
     "@id": `${canonicalUrl}#localbusiness`,
     "url": canonicalUrl,
     "telephone": "+914040000000",
@@ -296,11 +310,39 @@ export default async function LocalLandingPage({ params }: Props) {
   // Retrieve custom copy if city is Hyderabad, else fallback to dynamic text
   const seoData = cityRawLower === 'hyderabad' ? HYPAD_COPY_RESOLVER(catValue) : null;
 
+  // Generate dynamic FAQPage schema from custom SEO Copy
+  const faqSchema = seoData?.faqs ? {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": seoData.faqs.map(faq => ({
+      "@type": "Question",
+      "name": faq.q,
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": faq.a
+      }
+    }))
+  } : null;
+
+  // Generate dynamic ItemList schema representing listing items
+  const itemListSchema = listings.length > 0 ? {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    "itemListElement": listings.map((item, idx) => ({
+      "@type": "ListItem",
+      "position": idx + 1,
+      "url": `${baseUrl}/listings/${item.id}`,
+      "name": item.title
+    }))
+  } : null;
+
   function HYPAD_COPY_RESOLVER(category: string) {
-    if (category === 'events' || category === 'parties' || category === 'parties & events') {
+    const cat = category.toLowerCase();
+    if (cat === 'events' || cat === 'parties' || cat === 'parties & events' || cat === 'event-equipment') {
       return HYDERABAD_COPY.events;
     }
-    return HYDERABAD_COPY[category] || HYDERABAD_COPY.electronics; // fallback
+    // Only return defined copy to prevent irrelevant fallbacks
+    return HYDERABAD_COPY[cat] || null;
   }
 
   return (
@@ -315,13 +357,25 @@ export default async function LocalLandingPage({ params }: Props) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessSchema) }}
         />
       )}
+      {faqSchema && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+        />
+      )}
+      {itemListSchema && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListSchema) }}
+        />
+      )}
 
       {/* Breadcrumb Header */}
       <div className="bg-[var(--bg-card)] py-4 px-4 sm:px-6 lg:px-8 border-b border-[var(--border)]">
         <div className="max-w-7xl mx-auto flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
           <Link href="/" className="hover:text-[var(--primary)] transition-colors">Home</Link>
           <span>/</span>
-          <Link href={`/search?category=${catValue}`} className="hover:text-[var(--primary)] transition-colors">{catLabel}</Link>
+          <Link href={`/rent/${catValue}`} className="hover:text-[var(--primary)] transition-colors">{catLabel}</Link>
           <span>/</span>
           <span className="text-[var(--text)] font-bold">{city}</span>
         </div>
