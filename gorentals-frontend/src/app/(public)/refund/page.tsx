@@ -1,89 +1,87 @@
-import type { Metadata } from 'next';
+import Link from 'next/link';
+import { HelpCircle, RefreshCcw, ShieldCheck, Clock } from 'lucide-react';
 
-export const metadata: Metadata = {
-  title: 'Refund & Cancellation Policy — GoRentals',
-  description:
-    'Understand the GoRentals refund and cancellation policy. Learn how our escrow-based payment system protects both renters and owners on every transaction.',
-  alternates: { canonical: 'https://www.gorentls.com/refund' },
-  openGraph: {
-    title: 'Refund & Cancellation Policy — GoRentals',
-    description: 'GoRentals refund and cancellation policy for all rental transactions.',
-    url: 'https://www.gorentls.com/refund',
-  },
+export const metadata = {
+  title: 'Refund & Cancellation Policy — GoRentls',
+  description: 'Understand GoRentls policy on refunds, security deposit release timelines, booking cancellations, and dispute resolutions.',
 };
 
-const sections = [
+const SECTIONS = [
   {
-    title: '1. Escrow Payment Model',
-    body: 'All payments on GoRentals are held in escrow. Your payment is only released to the owner after the rental is successfully completed. If a rental is cancelled before pickup, the escrow is reversed to your original payment method.',
+    icon: Clock,
+    title: '1. Booking Cancellations',
+    content: 'Renters can cancel any booking request for a full refund at any time before the owner confirms the booking. Once a booking is confirmed by the owner, a full refund of the base rental amount and security deposit is eligible only if the cancellation occurs at least 24 hours prior to the scheduled rental start time. Cancellations within 24 hours of the start time may be subject to a cancellation fee of 50% of the base rental amount.',
   },
   {
-    title: '2. Renter Cancellations',
-    body: 'If you cancel more than 48 hours before the rental start time, you receive a full refund minus payment gateway fees (typically 2-3%). If you cancel within 48 hours, a cancellation fee of up to 20% of the rental amount may apply. No-shows are not eligible for refunds.',
+    icon: RefreshCcw,
+    title: '2. Security Deposit Returns',
+    content: 'Security deposits are held in a secure escrow system during the rental period. The deposit is automatically scheduled for release back to the renter within 48 hours of the owner confirming the safe return of the item in its original condition. If any damage or issue is reported, the release is paused pending dispute resolution.',
   },
   {
-    title: '3. Owner Cancellations',
-    body: 'If an owner cancels a confirmed booking, the renter receives a full refund including all fees. Owners who repeatedly cancel confirmed bookings may have their listings suspended.',
+    icon: ShieldCheck,
+    title: '3. Dispute Mediation & Processing',
+    content: 'In the event of a dispute regarding damages or late returns, GoRentls Support will mediate between the owner and renter. Both parties must submit photo or video evidence within 24 hours of the rental end date. Dispute investigations are completed, and final refund decisions are executed, within 3 business days of receiving all evidence.',
   },
   {
-    title: '4. Dispute Resolution',
-    body: 'If there is a dispute between a renter and an owner (e.g., item not as described, damage claims), GoRentals will hold the escrow payment and investigate within 5 business days. Our team will review evidence submitted by both parties and issue a fair resolution.',
-  },
-  {
-    title: '5. Damage Claims',
-    body: 'If an item is damaged during the rental period, the owner must report it within 24 hours of the item being returned. GoRentals will mediate using photos, communication logs, and KYC records. Damage deductions are taken from the renter\'s security deposit where applicable.',
-  },
-  {
-    title: '6. Refund Processing Time',
-    body: 'Approved refunds are processed within 5–7 business days. The actual credit to your bank account or UPI depends on your payment provider and may take an additional 2–3 business days.',
-  },
-  {
-    title: '7. Contact for Refund Queries',
-    body: 'For any refund or cancellation queries, contact us at support@gorentls.com with your Booking ID. We will respond within 24 business hours.',
+    icon: HelpCircle,
+    title: '4. Bank Settlement Timelines',
+    content: 'Once a refund is approved and processed by GoRentls, the funds are routed via Razorpay to the original payment source. Refunded amounts typically appear in the user bank account or credit card statement within 5–7 business days, depending on the issuing bank.',
   },
 ];
 
 export default function RefundPage() {
   return (
-    <main className="min-h-screen bg-white dark:bg-gray-950">
-      {/* Hero */}
-      <section className="bg-gradient-to-br from-indigo-600 to-blue-700 text-white py-20 px-6 text-center">
-        <p className="text-sm font-semibold uppercase tracking-widest mb-3 text-indigo-200">
-          Legal
-        </p>
-        <h1 className="text-4xl md:text-5xl font-extrabold mb-4">
-          Refund &amp; <span className="text-yellow-300">Cancellation</span> Policy
-        </h1>
-        <p className="max-w-xl mx-auto text-lg text-indigo-100">
-          Last updated: June 2, 2026
-        </p>
-      </section>
+    <div className="min-h-screen bg-[var(--bg)] pt-10 pb-24">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        {/* Header */}
+        <div className="mb-12 pb-8 border-b border-[var(--border)] text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--primary)] mb-3">Policies</p>
+          <h1 className="text-4xl md:text-5xl font-display font-bold tracking-tight text-[var(--text)] leading-tight mb-4">
+            Refund & <span className="text-[var(--primary)]">Cancellation</span>
+          </h1>
+          <p className="text-[var(--text-muted)] text-base font-medium max-w-lg mx-auto">
+            Fair guidelines to protect both renters and equipment owners.
+          </p>
+        </div>
 
-      {/* Policy Sections */}
-      <section className="max-w-3xl mx-auto px-6 py-16 space-y-10">
-        {sections.map((s) => (
-          <div key={s.title}>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">{s.title}</h2>
-            <p className="text-gray-600 dark:text-gray-300 leading-relaxed">{s.body}</p>
-          </div>
-        ))}
-      </section>
+        {/* Content list */}
+        <div className="space-y-6">
+          {SECTIONS.map((section, idx) => {
+            const Icon = section.icon;
+            return (
+              <div key={idx} className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] shadow-card p-6 md:p-8 flex gap-5 items-start">
+                <div className="w-10 h-10 rounded-[var(--r-md)] bg-[var(--primary-light)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                  <Icon className="w-5 h-5" />
+                </div>
+                <div className="space-y-2">
+                  <h2 className="text-lg font-display font-bold text-[var(--text)]">{section.title}</h2>
+                  <p className="text-[var(--text-muted)] leading-relaxed text-sm">{section.content}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
 
-      {/* Contact CTA */}
-      <section className="bg-gray-50 dark:bg-gray-900 py-12 px-6 text-center">
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">
-          Need help with a refund?
-        </h2>
-        <p className="text-gray-500 dark:text-gray-400 mb-6">
-          Our support team is here to help you resolve any payment or cancellation issue.
-        </p>
-        <a
-          href="/contact"
-          className="inline-block bg-indigo-600 text-white font-semibold px-8 py-3 rounded-full hover:bg-indigo-700 transition"
-        >
-          Contact Support
-        </a>
-      </section>
-    </main>
+        {/* Support email notice */}
+        <div className="mt-8 bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] p-6 text-center text-sm">
+          <p className="text-[var(--text-muted)]">
+            Questions about a specific refund or booking dispute? Contact our billing desk at{' '}
+            <a href="mailto:support@gorentls.com" className="text-[var(--primary)] font-semibold hover:underline">
+              support@gorentls.com
+            </a>{' '}
+            including your Booking ID.
+          </p>
+        </div>
+
+        <div className="mt-8 flex flex-col sm:flex-row gap-4 items-center justify-between text-sm">
+          <Link href="/terms" className="text-[var(--primary)] font-semibold hover:underline">
+            Read Terms of Service →
+          </Link>
+          <Link href="/help" className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors">
+            Have questions? Visit Help Center
+          </Link>
+        </div>
+      </div>
+    </div>
   );
 }
