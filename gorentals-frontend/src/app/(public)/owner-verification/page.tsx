@@ -1,0 +1,117 @@
+import Link from 'next/link';
+import { CheckSquare, UploadCloud, ShieldAlert, Award } from 'lucide-react';
+
+export const metadata = {
+  title: 'Owner Verification Checklist — GoRentls',
+  description: 'Learn about the required documents and steps to get your owner profile verified and list your equipment on GoRentls.',
+};
+
+const DOCUMENTS = [
+  {
+    title: 'Government Identity Proof',
+    desc: 'Individual owners must upload a clean, legible scan of their Aadhaar Card (front and back) or PAN Card. This name must match your bank account name exactly.',
+  },
+  {
+    title: 'Business Registration (If Applicable)',
+    desc: 'If listing under a company or commercial shop name, you must upload your GST registration certificate or Udyam registration details.',
+  },
+  {
+    title: 'Bank Details & Address Verification',
+    desc: 'Cancel cheque or bank passbook print displaying your name, account number, and IFSC code. Proof of local address (utility bill or rental agreement) in Hyderabad.',
+  },
+];
+
+const STEPS = [
+  { title: '1. Register Owner Account', desc: 'Choose "List Equipment" during signup or switch roles in your profile.' },
+  { title: '2. Upload KYC Docs', desc: 'Go to your Dashboard > KYC tab to securely submit your identity documents.' },
+  { title: '3. Fast Staff Audit', desc: 'Our trust team verifies your details. Review is completed in 12-24 hours.' },
+  { title: '4. Start Deploying Assets', desc: 'Once approved, list your bikes, cameras, cars, or event gear immediately!' },
+];
+
+export default function OwnerVerificationPage() {
+  return (
+    <div className="min-h-screen bg-[var(--bg)] pt-10 pb-24">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        {/* Header */}
+        <div className="mb-12 pb-8 border-b border-[var(--border)] text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--primary)] mb-3">Onboarding</p>
+          <h1 className="text-4xl md:text-5xl font-display font-bold tracking-tight text-[var(--text)] leading-tight mb-4">
+            Owner <span className="text-[var(--primary)]">Verification</span>
+          </h1>
+          <p className="text-[var(--text-muted)] text-base font-medium max-w-lg mx-auto">
+            Get verified, build renter trust, and begin earning on GoRentls safely.
+          </p>
+        </div>
+
+        {/* Verification Levels Explainer */}
+        <div className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] shadow-card p-8 md:p-10 mb-8 flex flex-col md:flex-row items-center gap-6">
+          <div className="w-16 h-16 rounded-full bg-[var(--primary-light)] flex items-center justify-center text-[var(--primary)] shrink-0">
+            <Award className="w-8 h-8" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-xl font-display font-bold text-[var(--text)]">Why Get Verified?</h2>
+            <p className="text-[var(--text-muted)] text-sm leading-relaxed">
+              Renters selectively choose verified profiles to avoid disputes. Verified owners receive a <strong>Verified Owner</strong> badge, get highlighted placement in local search results, and enjoy zero platform fees on their first three completed bookings.
+            </p>
+          </div>
+        </div>
+
+        {/* Required Documents Grid */}
+        <div className="space-y-6 mb-12">
+          <h2 className="text-xl font-display font-bold text-[var(--text)] mb-4 flex items-center gap-2">
+            <CheckSquare className="w-5 h-5 text-[var(--primary)]" />
+            Required KYC Documents
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {DOCUMENTS.map((doc, idx) => (
+              <div key={idx} className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] shadow-card p-6 space-y-3">
+                <div className="w-8 h-8 rounded-full bg-[var(--primary-light)] text-[var(--primary)] flex items-center justify-center font-bold text-sm">
+                  {idx + 1}
+                </div>
+                <h3 className="text-sm font-display font-bold text-[var(--text)] leading-snug">{doc.title}</h3>
+                <p className="text-[var(--text-muted)] text-xs leading-relaxed">{doc.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Onboarding steps list */}
+        <div className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] shadow-card p-8 md:p-10 mb-12">
+          <h2 className="text-xl font-display font-bold text-[var(--text)] mb-6 flex items-center gap-2">
+            <UploadCloud className="w-5 h-5 text-[var(--primary)]" />
+            Verification Process Steps
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+            {STEPS.map((step, idx) => (
+              <div key={idx} className="space-y-2">
+                <h3 className="text-sm font-bold text-[var(--primary)]">{step.title}</h3>
+                <p className="text-[var(--text-muted)] text-xs leading-relaxed">{step.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Security Warning */}
+        <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/30 rounded-[var(--r-xl)] p-6 flex gap-4 items-start">
+          <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <h4 className="text-sm font-bold text-amber-800 dark:text-amber-400">Sensitive Information Security</h4>
+            <p className="text-amber-700 dark:text-amber-500/80 text-xs leading-relaxed">
+              We encrypt all uploaded document files at rest. Documents are reviewed manually by trained verification operators and are never shared with renters or public third parties.
+            </p>
+          </div>
+        </div>
+
+        {/* Footer links */}
+        <div className="mt-12 flex flex-col sm:flex-row gap-4 items-center justify-between text-sm">
+          <Link href="/trust" className="text-[var(--primary)] font-semibold hover:underline">
+            Visit Trust & Safety Center →
+          </Link>
+          <Link href="/help" className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors">
+            Have questions? Visit Help Center
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
