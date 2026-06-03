@@ -7,8 +7,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const PRICING_CONFIG = {
-  GST_RATE:          0.18,  // 18% GST on base rental
-  PLATFORM_FEE_RATE: 0.05,  // 5% platform fee on base rental (Phase 1)
+  GST_RATE:          0.00,  // 0% GST (Phase 1)
+  PLATFORM_FEE_RATE: 0.05,  // 5% platform fee on base rental
   OWNER_COMMISSION:  0.00,  // 0% owner commission (Phase 1)
 } as const;
 
@@ -92,8 +92,8 @@ export function calcQuotePhase1(
 
   const breakdown: PriceBreakdownLine[] = [
     { label: 'Rental amount',     amount: base },
-    { label: 'GST (18%)',         amount: gst },
-    { label: 'Platform fee (5%)', amount: platformFee },
+    { label: `GST (${(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%)`,         amount: gst },
+    { label: `Platform fee (${(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)`, amount: platformFee },
     ...(dep > 0
       ? [{ label: 'Security deposit', amount: dep, isNote: '(refundable)' }]
       : []),
