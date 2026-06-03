@@ -23,7 +23,7 @@ export function LogoMark({ className, size = 32 }: { className?: string; size?: 
     >
       <Image
         src="/logo.png"
-        alt="GoRentals Brand Logo"
+        alt="GoRentls Brand Logo"
         width={size}
         height={size}
         sizes={`${size}px`}
@@ -48,7 +48,7 @@ export function Logo({ size = 'md', className, hideText = false, textClassName }
             textClassName
           )}
         >
-          GoRentals
+          GoRentls
         </span>
       )}
     </div>

@@ -101,7 +101,7 @@ function PaymentSuccessContent() {
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2 font-bold text-xl text-[#0f172a]">
             <div className="w-8 h-8 bg-[#4f46e5] rounded-lg flex items-center justify-center text-white text-xs font-black shadow-sm">G</div>
-            GoRentals
+            GoRentls
           </Link>
           <Link href="/dashboard/bookings" className="text-sm font-medium text-[#64748b] hover:text-[#4f46e5] transition-colors">
             My Bookings
@@ -186,7 +186,7 @@ function PaymentSuccessContent() {
             {/* Security Footnote */}
             <div className="mt-12 pt-8 border-t border-border flex items-center justify-center gap-3 text-[#94a3b8] text-xs font-medium uppercase tracking-wider">
               <Shield className="w-4 h-4" />
-              Secured Escrow Payment · GoRentals Trust & Safety
+              Secured Escrow Payment · GoRentls Trust & Safety
             </div>
           </div>
         </div>

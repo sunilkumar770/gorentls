@@ -5,7 +5,7 @@
 // Used in: item detail preview, checkout page, booking history detail.
 
 import { Info } from 'lucide-react';
-import { formatINR } from '@/lib/pricing';
+import { formatINR, PRICING_CONFIG } from '@/lib/pricing';
 
 export interface BreakdownItem {
   label:    string;
@@ -83,8 +83,8 @@ export function PriceBreakdown({
                         border border-red-100 px-3 py-2.5">
           <Info className="w-3.5 h-3.5 text-red-600 flex-shrink-0 mt-0.5" />
           <p className="text-xs text-red-700 leading-relaxed">
-            No hidden charges. Price includes 18% GST and 5% platform fee.
-            Payment gateway fees are absorbed by GoRentals.
+            No hidden charges. Price includes {(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}% GST and {(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}% platform fee.
+            Payment gateway fees are absorbed by GoRentls.
           </p>
         </div>
       )}

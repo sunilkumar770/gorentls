@@ -43,7 +43,7 @@ export function ListingGrid({ listings, emptyStateDescription }: { listings: Lis
         <EmptyState
           icon="✨"
           title="Your community is just getting started"
-          description={emptyStateDescription ?? "GoRentals is growing fast in Hyderabad. We are expanding to bring peer-to-peer equipment rentals to Hyderabad."}
+          description={emptyStateDescription ?? "GoRentls is growing fast in Hyderabad. We are expanding to bring peer-to-peer equipment rentals to Hyderabad."}
           size="lg"
         />
       ) : (

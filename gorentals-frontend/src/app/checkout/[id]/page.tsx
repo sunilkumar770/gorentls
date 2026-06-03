@@ -5,6 +5,7 @@ import { getSupabaseServerClient } from '@/lib/supabase';
 import { CheckoutFormRenderer } from './CheckoutFormRenderer';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
+import { getSafePaymentConfig } from '@/config/payments';
 
 export const preferredRegion = 'bom1'; // Pin execution directly adjacent to our database in Mumbai
 export const maxDuration = 15;
@@ -40,6 +41,8 @@ export default async function CheckoutPaymentPage({ params }: PageProps) {
     redirect(`/payment/success?bookingId=${bookingId}`);
   }
 
+  const paymentConfig = getSafePaymentConfig();
+
   return (
     <div className="min-h-screen bg-subtle pb-24 dark:bg-slate-950">
       {/* Navigation Header */}
@@ -64,7 +67,7 @@ export default async function CheckoutPaymentPage({ params }: PageProps) {
               <span className="text-sm font-semibold text-muted-foreground animate-pulse">Streaming secure payment channel...</span>
             </div>
           }>
-            <CheckoutFormRenderer bookingData={booking} listingData={booking.listings} />
+            <CheckoutFormRenderer bookingData={booking} listingData={booking.listings} paymentConfig={paymentConfig} />
           </Suspense>
         </div>
       </div>

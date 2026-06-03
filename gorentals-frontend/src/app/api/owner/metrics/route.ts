@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import { getOwnerAnalytics } from '@/app/actions/analytics';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
+import { PRICING_CONFIG } from '@/lib/pricing';
 
 function getSupabaseAdminClient() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -31,7 +32,7 @@ export async function GET() {
     const totalListings = analytics.listingIds.length;
     const activeRentalsCount = analytics.allTime.confirmedBookings; // Confirmed/in-use/returned active bookings count
     const grossEarnings = analytics.allTime.totalRevenue;
-    const platformFeesCollected = Math.round(grossEarnings * 0.10);
+    const platformFeesCollected = Math.round(grossEarnings * PRICING_CONFIG.PLATFORM_FEE_RATE);
 
     return Response.json({
       success: true,

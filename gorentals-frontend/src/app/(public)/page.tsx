@@ -69,7 +69,7 @@ async function getPublishedListings(): Promise<Listing[]> {
       location: item.location || undefined,
       category: item.category || undefined,
       owner: ownerData ? {
-        fullName: ownerData.full_name || 'GoRentals User',
+        fullName: ownerData.full_name || 'GoRentls User',
         isVerified: false,
       } : undefined
     }

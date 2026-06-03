@@ -6,6 +6,7 @@ import { ChatProvider } from '@/context/ChatContext';
 import './globals.css';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { PwaRegister } from '@/components/providers/PwaRegister';
+import { AnalyticsTracker } from '@/components/providers/AnalyticsTracker';
 
 const inter   = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope' });
@@ -123,6 +124,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className={`${inter.variable} ${manrope.variable} font-sans min-h-screen bg-background text-foreground flex flex-col antialiased`}>
         <ThemeProvider>
           <PwaRegister />
+          <AnalyticsTracker />
           <AuthProvider initialUser={null}>
             <ChatProvider>
               {/* Global Mode Banner */}

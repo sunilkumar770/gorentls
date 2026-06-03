@@ -13,4 +13,4 @@ export const CITIES = [
   'Chennai', 'Pune', 'Kolkata', 'Ahmedabad',
 ] as const;
 
-export const SERVICE_FEE_PERCENTAGE = 0.10; // 10%
+export const SERVICE_FEE_PERCENTAGE = 0.05; // 5%

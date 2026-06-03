@@ -19,6 +19,7 @@ const TYPE_CONFIG: Record<string, { Icon: React.ElementType; colour: string; bg:
   PAYMENT_CONFIRMED: { Icon: CreditCard,  colour: '#4f46e5', bg: '#e0e7ff' },
   PAYMENT_RECEIVED:  { Icon: Wallet,      colour: '#2563eb', bg: '#dbeafe' },
   PAYMENT_FAILED:    { Icon: AlertCircle, colour: '#0F766E', bg: '#CCFBF1' },
+  KYC_UPDATE:        { Icon: ShieldCheck, colour: '#059669', bg: '#ecfdf5' },
   DEFAULT:           { Icon: Bell,        colour: '#6b7280', bg: '#f3f4f6' },
 };
 

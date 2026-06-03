@@ -12,6 +12,7 @@ import { toast } from 'react-hot-toast';
 import { getListing, updateListing } from '@/services/listings';
 import type { Listing } from '@/types';
 import { CATEGORIES } from '@/constants';
+import { PRICING_CONFIG } from '@/lib/pricing';
 
 const CONDITIONS = ['New', 'Like New', 'Good', 'Fair'];
 
@@ -267,7 +268,7 @@ export default function EditListingPage() {
           {form.pricePerDay > 0 && (
             <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 text-sm text-muted-foreground">
               <span className="font-semibold text-foreground">Earnings estimate: </span>
-              ₹{(form.pricePerDay * 0.9).toLocaleString('en-IN')}/day after 10% platform fee
+              ₹{(form.pricePerDay * (1 - PRICING_CONFIG.OWNER_COMMISSION)).toLocaleString('en-IN')}/day after {(PRICING_CONFIG.OWNER_COMMISSION * 100).toFixed(0)}% owner commission
             </div>
           )}
         </Card>

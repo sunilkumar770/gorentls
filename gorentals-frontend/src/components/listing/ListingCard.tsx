@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { MapPin, Camera, Gamepad2, Wrench, Tent, Music, Package, ArrowRight, Star, Bike, Laptop, Car } from 'lucide-react';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { getListing, getAvailability } from '@/services/listings';
+import TrustBadge, { getOwnerTrustVariant } from '@/components/trust/TrustBadge';
 
 // ── Category icon map ─────────────────────
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
@@ -139,19 +140,26 @@ export function ListingCard({ listing }: { listing: Listing }) {
                 <span className="text-[9px] font-bold text-[#0F766E]">{ownerInitial}</span>
               </div>
               <span className="text-xs text-[#9b9b93] font-medium line-clamp-1">{ownerName}</span>
-              {listing.owner?.kycStatus === 'APPROVED' && (
-                <VerifiedBadge size="sm" />
-              )}
+              <TrustBadge variant={getOwnerTrustVariant(listing.owner?.kycStatus, undefined)} size="sm" />
             </div>
           )}
 
           {/* Rating row — "New listing" when no reviews */}
-          <div className="flex items-center gap-1">
-            <Star className="w-3 h-3 text-amber-400 fill-amber-400 flex-shrink-0" />
-            <span className="text-[11px] font-medium text-[#9b9b93]">
-              New listing
-            </span>
-          </div>
+          {listing.rating_count && listing.rating_count > 0 ? (
+            <div className="flex items-center gap-1">
+              <Star className="w-3 h-3 text-amber-400 fill-amber-400 flex-shrink-0" />
+              <span className="text-[11px] font-bold text-[#1a1a18]">
+                {((listing.total_ratings || 0) / listing.rating_count).toFixed(1)}
+              </span>
+              <span className="text-[11px] font-medium text-[#9b9b93]">
+                ({listing.rating_count})
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1 text-[#9b9b93]">
+              <span className="text-[11px] font-semibold">New listing</span>
+            </div>
+          )}
 
           {/* Price row */}
           <div className="flex items-baseline justify-between pt-2 border-t border-[#0F766E]/8 mt-1">

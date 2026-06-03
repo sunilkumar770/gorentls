@@ -113,6 +113,7 @@ DROP POLICY IF EXISTS admin_update_payouts ON public.payouts;
 DROP POLICY IF EXISTS admin_delete_payouts ON public.payouts;
 
 -- Owner KYC Applications Table
+DROP POLICY IF EXISTS admin_select_kyc ON public.owner_kyc_applications;
 DROP POLICY IF EXISTS admin_read_kyc ON public.owner_kyc_applications;
 DROP POLICY IF EXISTS admin_update_kyc ON public.owner_kyc_applications;
 
