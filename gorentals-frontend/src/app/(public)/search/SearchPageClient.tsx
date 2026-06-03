@@ -99,10 +99,21 @@ function SearchListingCard({ listing, isAvailable = true }: { listing: Listing; 
             <h3 className="text-sm font-semibold text-[var(--text-primary)] truncate pr-3 group-hover:text-indigo-500 dark:group-hover:text-indigo-400 transition-colors">
               {listing.title}
             </h3>
-            <div className="flex items-center gap-1 shrink-0">
-              <Star className="w-3.5 h-3.5 text-[var(--text-primary)]" fill="currentColor" />
-              <span className="text-xs font-medium text-[var(--text-primary)]">4.9</span>
-            </div>
+            {listing.rating_count && listing.rating_count > 0 && listing.total_ratings ? (
+              <div className="flex items-center gap-1 shrink-0">
+                <Star className="w-3.5 h-3.5 text-[var(--trust-gold)] fill-[var(--trust-gold)]" />
+                <span className="text-xs font-bold text-[var(--text-primary)]">
+                  {(listing.total_ratings / listing.rating_count).toFixed(1)}
+                </span>
+                <span className="text-[10px] text-[var(--text-secondary)]">
+                  ({listing.rating_count})
+                </span>
+              </div>
+            ) : listing.created_at && (Date.now() - new Date(listing.created_at).getTime()) < 30 * 24 * 60 * 60 * 1000 ? (
+              <span className="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold rounded uppercase tracking-wider shrink-0">
+                New
+              </span>
+            ) : null}
           </div>
           <p className="text-sm text-[var(--text-secondary)] truncate flex items-center gap-1">
             <MapPin className="w-3 h-3 shrink-0" />
