@@ -6,6 +6,7 @@ import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { getSupabaseServerClient } from '@/lib/supabase';
+import { PAYMENTS_CONFIG } from '@/config/payments';
 
 function getSupabaseAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -112,21 +113,81 @@ export async function createOrderAction(data: CreateOrderInput) {
 
     // Convert to paise ( subunits )
     const amountInPaise = Math.round(amountVal * 100);
-
-    // 2. Fetch Razorpay order directly
-    const { keyId, keySecret } = getRazorpayKeys();
-    const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
-    
-    // Enforce unique receipt ID under 40 characters
     const receiptId = `rcpt_${booking.id.replace(/-/g, '').substring(0, 15)}_${data.paymentKind.substring(0, 8)}`.toLowerCase();
 
-    const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: authHeader,
-      },
-      body: JSON.stringify({
+    // ── Payment Gate Gating Logic ────────────────────────────────────
+    if (PAYMENTS_CONFIG.PAYMENTS_ENABLED) {
+      // 2. Fetch Razorpay order directly
+      const { keyId, keySecret } = getRazorpayKeys();
+      const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
+      
+      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: authHeader,
+        },
+        body: JSON.stringify({
+          amount: amountInPaise,
+          currency: 'INR',
+          receipt: receiptId,
+          notes: {
+            bookingId: booking.id,
+            userId: user.id,
+            paymentKind: data.paymentKind,
+            booking_id: booking.id,
+            payment_kind: data.paymentKind,
+            direct_execution: 'true'
+          }
+        })
+      });
+
+      if (!rzpRes.ok) {
+        const rzpErrText = await rzpRes.text();
+        console.error('[payments] Direct Razorpay order creation failed:', rzpErrText);
+        return { error: `Failed to create payment order via gateway: ${rzpErrText}` };
+      }
+
+      const rzpOrder = await rzpRes.json();
+
+      // 3. Update the booking's razorpay_order_id in Supabase
+      const supabaseAdmin = getSupabaseAdminClient();
+      const { error: updateErr } = await supabaseAdmin
+        .from('bookings')
+        .update({
+          razorpay_order_id: rzpOrder.id
+        })
+        .eq('id', booking.id);
+
+      if (updateErr) {
+        console.error('[payments] Failed to update razorpay_order_id in bookings:', updateErr);
+      }
+
+      return {
+        id: rzpOrder.id,
+        amount: rzpOrder.amount,
+        currency: rzpOrder.currency,
+        receipt: rzpOrder.receipt,
+        notes: rzpOrder.notes,
+      };
+    } else if (PAYMENTS_CONFIG.SANDBOX_MODE) {
+      // ── Sandbox Mode Adapter ───────────────────────────────────────
+      const mockOrderId = `mock_order_${crypto.randomBytes(8).toString('hex')}`;
+      
+      const supabaseAdmin = getSupabaseAdminClient();
+      const { error: updateErr } = await supabaseAdmin
+        .from('bookings')
+        .update({
+          razorpay_order_id: mockOrderId
+        })
+        .eq('id', booking.id);
+
+      if (updateErr) {
+        console.error('[payments] Failed to update mock order id in bookings:', updateErr);
+      }
+
+      return {
+        id: mockOrderId,
         amount: amountInPaise,
         currency: 'INR',
         receipt: receiptId,
@@ -134,41 +195,13 @@ export async function createOrderAction(data: CreateOrderInput) {
           bookingId: booking.id,
           userId: user.id,
           paymentKind: data.paymentKind,
-          booking_id: booking.id,
-          payment_kind: data.paymentKind,
-          direct_execution: 'true'
+          sandbox: 'true'
         }
-      })
-    });
-
-    if (!rzpRes.ok) {
-      const rzpErrText = await rzpRes.text();
-      console.error('[payments] Direct Razorpay order creation failed:', rzpErrText);
-      return { error: `Failed to create payment order via gateway: ${rzpErrText}` };
+      };
+    } else {
+      // Fails closed if neither Payments nor Sandbox is enabled
+      return { error: 'PAYMENTS_LOCKED', message: 'Payment rails are locked. Production payment channels must clear compliance gates first.' };
     }
-
-    const rzpOrder = await rzpRes.json();
-
-    // 3. Update the booking's razorpay_order_id in Supabase
-    const supabaseAdmin = getSupabaseAdminClient();
-    const { error: updateErr } = await supabaseAdmin
-      .from('bookings')
-      .update({
-        razorpay_order_id: rzpOrder.id
-      })
-      .eq('id', booking.id);
-
-    if (updateErr) {
-      console.error('[payments] Failed to update razorpay_order_id in bookings:', updateErr);
-    }
-
-    return {
-      id: rzpOrder.id,
-      amount: rzpOrder.amount,
-      currency: rzpOrder.currency,
-      receipt: rzpOrder.receipt,
-      notes: rzpOrder.notes,
-    };
   } catch (err: any) {
     return { error: 'ERROR', message: err.message || 'Payment order creation failed' };
   }
@@ -193,19 +226,23 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
       return { error: 'No authentication token found' };
     }
 
-    // 1. Verify signature with timing-safe comparison
-    const text = `${data.razorpayOrderId}|${data.razorpayPaymentId}`;
-    const { keySecret } = getRazorpayKeys();
-    const generatedSignature = crypto
-      .createHmac('sha256', keySecret)
-      .update(text)
-      .digest('hex');
+    // ── Timing-Safe Signature Verification on Production Paths ─────
+    if (PAYMENTS_CONFIG.PAYMENTS_ENABLED) {
+      const text = `${data.razorpayOrderId}|${data.razorpayPaymentId}`;
+      const { keySecret } = getRazorpayKeys();
+      const generatedSignature = crypto
+        .createHmac('sha256', keySecret)
+        .update(text)
+        .digest('hex');
 
-    const expectedSig = Buffer.from(generatedSignature, 'hex');
-    const receivedSig = Buffer.from(data.razorpaySignature, 'hex');
-    if (expectedSig.length !== receivedSig.length || !crypto.timingSafeEqual(expectedSig, receivedSig)) {
-      console.error('[payments] Signature verification failed.');
-      return { error: 'Payment signature verification failed. Do not retry — contact support.' };
+      const expectedSig = Buffer.from(generatedSignature, 'hex');
+      const receivedSig = Buffer.from(data.razorpaySignature, 'hex');
+      if (expectedSig.length !== receivedSig.length || !crypto.timingSafeEqual(expectedSig, receivedSig)) {
+        console.error('[payments] Signature verification failed.');
+        return { error: 'Payment signature verification failed. Do not retry — contact support.' };
+      }
+    } else if (!PAYMENTS_CONFIG.SANDBOX_MODE) {
+      return { error: 'PAYMENTS_LOCKED', message: 'Payment rails are locked.' };
     }
 
     const supabaseAdmin = getSupabaseAdminClient();
@@ -251,25 +288,61 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
       amountVal = Number(booking.security_deposit) || 0;
     }
 
-    // 5. Update booking and payment state atomically via Postgres RPC
+    // 5. Record payment in Database
+    const paymentRecord = {
+      booking_id: data.bookingId,
+      amount: amountVal,
+      payment_type: data.paymentKind,
+      kind: data.paymentKind,
+      razorpay_order_id: data.razorpayOrderId,
+      razorpay_payment_id: data.razorpayPaymentId,
+      status: 'CAPTURED',
+      payment_method: PAYMENTS_CONFIG.PAYMENTS_ENABLED ? 'razorpay' : 'sandbox_simulation',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
+
+    const { error: payInsertErr } = await supabaseAdmin
+      .from('payments')
+      .insert(paymentRecord);
+
+    if (payInsertErr) {
+      console.error('[payments] Direct payment insert failed:', payInsertErr);
+      return { error: `Failed to record payment in database: ${payInsertErr.message}` };
+    }
+
+    // 6. Update booking state in Database (Guarded Transition)
     const targetEscrow = (data.paymentKind === 'ADVANCE') ? 'ADVANCE_HELD' : 'FULL_HELD';
-    const targetStatus = (booking.status === 'PENDING_PAYMENT') ? 'PENDING' : booking.status;
 
-    const { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc('confirm_payment_and_booking', {
-      p_booking_id: data.bookingId,
-      p_payment_id: data.razorpayPaymentId,
-      p_razorpay_order_id: data.razorpayOrderId,
-      p_amount: amountVal,
-      p_payment_kind: data.paymentKind,
-      p_escrow_status: targetEscrow,
-      p_payment_status: 'CAPTURED',
-      p_status: targetStatus,
-      p_booking_status: targetStatus
-    });
+    if (booking.payment_status === 'PENDING' || booking.payment_status === 'PROCESSING') {
+      const targetStatus = (booking.status === 'PENDING_PAYMENT') ? 'PENDING' : booking.status;
 
-    if (rpcErr) {
-      console.error('[payments] Atomic confirm RPC failed:', rpcErr);
-      return { error: `Failed to confirm payment atomically: ${rpcErr.message}` };
+      const bookingUpdates: any = {
+        razorpay_payment_id: data.razorpayPaymentId,
+        payment_status: 'CAPTURED',
+        escrow_status: targetEscrow,
+        status: targetStatus,
+        booking_status: targetStatus,
+        updated_at: new Date().toISOString()
+      };
+
+      if (data.paymentKind === 'ADVANCE') {
+        bookingUpdates.advance_amount = amountVal;
+      } else if (data.paymentKind === 'FINAL') {
+        bookingUpdates.remaining_amount = amountVal;
+      }
+
+      const { error: bookingUpdateErr } = await supabaseAdmin
+        .from('bookings')
+        .update(bookingUpdates)
+        .eq('id', data.bookingId);
+
+      if (bookingUpdateErr) {
+        console.error('[payments] Direct booking update failed:', bookingUpdateErr);
+        return { error: `Failed to update booking status in database: ${bookingUpdateErr.message}` };
+      }
+    } else {
+      console.warn(`[payments] Booking payment_status is '${booking.payment_status}', skipping state transition update.`);
     }
 
     const result = {

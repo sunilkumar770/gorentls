@@ -7,6 +7,12 @@ interface RazorpayCheckoutProps {
   bookingId: string;
   paymentKind: 'ADVANCE' | 'FINAL' | 'SECURITY_DEPOSIT';
   amountToPay: number;
+  paymentConfig: {
+    isPaymentsEnabled: boolean;
+    isSandboxMode: boolean;
+    isProductionEnabled: boolean;
+    modeLabel: string;
+  };
   onSuccess?: () => void;
   onError?: (error: string) => void;
   className?: string;
@@ -16,6 +22,7 @@ export function RazorpayCheckout({
   bookingId,
   paymentKind,
   amountToPay,
+  paymentConfig,
   onSuccess,
   onError,
   className = '',
@@ -42,84 +49,113 @@ export function RazorpayCheckout({
     setIsProcessing(true);
 
     try {
-      // ── Step 1: Load Razorpay SDK ─────────────────────────
-      const sdkLoaded = await loadRazorpayScript();
-      if (!sdkLoaded) {
-        throw new Error(
-          'Payment gateway failed to load. Check your internet connection and try again.'
-        );
-      }
+      // ── Payments Enabled Path (Production / Beta) ─────────────────
+      if (paymentConfig.isPaymentsEnabled) {
+        // ── Step 1: Load Razorpay SDK ─────────────────────────
+        const sdkLoaded = await loadRazorpayScript();
+        if (!sdkLoaded) {
+          throw new Error(
+            'Payment gateway failed to load. Check your internet connection and try again.'
+          );
+        }
 
-      // ── Step 2: Validate Razorpay Key ─────────────────────
-      // CRITICAL: If this env var is missing, Razorpay silently rejects
-      // the payment with no user-visible error. We surface it immediately.
-      const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-      if (!razorpayKey || razorpayKey.trim() === '' || razorpayKey === 'rzp_test_YOUR_KEY_ID_HERE') {
-        throw new Error(
-          'Payment system is not configured. Please contact support. (Error: missing payment key)'
-        );
-      }
+        // ── Step 2: Validate Razorpay Key ─────────────────────
+        const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+        if (!razorpayKey || razorpayKey.trim() === '' || razorpayKey === 'rzp_test_YOUR_KEY_ID_HERE') {
+          throw new Error(
+            'Payment system is not configured. Please contact support. (Error: missing payment key)'
+          );
+        }
 
-      // ── Step 3: Create order on backend ──────────────────
-      const order = await createOrderAction({ bookingId, paymentKind });
+        // ── Step 3: Create order on backend ──────────────────
+        const order = await createOrderAction({ bookingId, paymentKind });
+        if (order.error) {
+          throw new Error(order.message || order.error);
+        }
 
-      // ── Step 4: Open Razorpay modal ───────────────────────
-      const options = {
-        key: razorpayKey,
-        amount: order.amount,
-        currency: order.currency ?? 'INR',
-        name: 'GoRentals',
-        description: `Payment for Booking #${bookingId}`,
-        order_id: order.id,
-        modal: {
-          ondismiss: () => {
-            // User closed the modal without paying — reset state cleanly
-            setIsProcessing(false);
+        // ── Step 4: Open Razorpay modal ───────────────────────
+        const options = {
+          key: razorpayKey,
+          amount: order.amount,
+          currency: order.currency ?? 'INR',
+          name: 'GoRentls',
+          description: `Payment for Booking #${bookingId}`,
+          order_id: order.id,
+          modal: {
+            ondismiss: () => {
+              setIsProcessing(false);
+            },
           },
-        },
-        handler: async function (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) {
-          // ── Step 5: Confirm payment on backend ───────────
-          try {
-            await confirmPaymentAction({
-              bookingId,
-              paymentKind,
-              razorpayOrderId: response.razorpay_order_id,
-              razorpayPaymentId: response.razorpay_payment_id,
-              razorpaySignature: response.razorpay_signature,
-            });
-            if (onSuccess) onSuccess();
-          } catch (confirmError: unknown) {
-            const _err = confirmError as { message?: string };
-            if (onError) onError(_err.message ?? 'Payment confirmation failed');
-          } finally {
-            setIsProcessing(false);
-          }
-        },
-        prefill: { name: '', email: '', contact: '' },
-        theme: { color: '#0F766E' },
-        config: {
-          display: {
-            hide: [],
-            preferences: { show_default_blocks: true },
+          handler: async function (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) {
+            // ── Step 5: Confirm payment on backend ───────────
+            try {
+              const res = await confirmPaymentAction({
+                bookingId,
+                paymentKind,
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature,
+              });
+              if (res.error) {
+                throw new Error(res.message || res.error);
+              }
+              if (onSuccess) onSuccess();
+            } catch (confirmError: any) {
+              if (onError) onError(confirmError.message ?? 'Payment confirmation failed');
+            } finally {
+              setIsProcessing(false);
+            }
           },
-        },
-      };
+          prefill: { name: '', email: '', contact: '' },
+          theme: { color: '#0F766E' },
+          config: {
+            display: {
+              hide: [],
+              preferences: { show_default_blocks: true },
+            },
+          },
+        };
 
-      const paymentObject = new (window as { Razorpay: new (options: unknown) => { on: (event: string, handler: (response: { error: { description?: string } }) => void) => void; open: () => void } }).Razorpay(options);
+        const paymentObject = new (window as { Razorpay: new (options: unknown) => { on: (event: string, handler: (response: { error: { description?: string } }) => void) => void; open: () => void } }).Razorpay(options);
 
-      paymentObject.on('payment.failed', function (response: { error: { description?: string } }) {
-        if (onError) onError(response.error.description ?? 'Payment failed');
+        paymentObject.on('payment.failed', function (response: { error: { description?: string } }) {
+          if (onError) onError(response.error.description ?? 'Payment failed');
+          setIsProcessing(false);
+        });
+
+        paymentObject.open();
+      } else if (paymentConfig.isSandboxMode) {
+        // ── Sandbox Mode Adapter Path (Mock simulation) ────────────────
+        // 1. Create order on backend (returns a mock order ID)
+        const order = await createOrderAction({ bookingId, paymentKind });
+        if (order.error) {
+          throw new Error(order.message || order.error);
+        }
+
+        // 2. Simulate network delay for a secure transaction feel
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+
+        // 3. Confirm mock payment on backend
+        const response = await confirmPaymentAction({
+          bookingId,
+          paymentKind,
+          razorpayOrderId: order.id!,
+          razorpayPaymentId: `mock_pay_${Math.random().toString(36).substring(2, 10)}`,
+          razorpaySignature: 'mock_sandbox_sig',
+        });
+
+        if (response.error) {
+          throw new Error(response.message || response.error);
+        }
+
+        if (onSuccess) onSuccess();
         setIsProcessing(false);
-      });
-
-      paymentObject.open();
-      // NOTE: do NOT set isProcessing=false here.
-      // State resets in: handler (success), modal.ondismiss (cancel),
-      // payment.failed (failure). All paths covered.
-
-    } catch (err: unknown) {
-      const _err = err as { message?: string };
-      if (onError) onError(_err.message ?? 'Payment initiation failed');
+      } else {
+        // ── Payments Disabled & Sandbox Disabled: Fails Closed ────────
+        throw new Error('Payment rails are locked. Production checkout is currently disabled.');
+      }
+    } catch (err: any) {
+      if (onError) onError(err.message ?? 'Payment initiation failed');
       setIsProcessing(false);
     }
   };
@@ -151,13 +187,12 @@ export function RazorpayCheckout({
         )}
       </button>
 
-      {/* Test mode warning — visible only in development */}
-      {process.env.NODE_ENV === 'development' &&
-        razorpayKey?.startsWith('rzp_test') && (
-          <p className="mt-2 text-xs text-amber-600">
-            Test Mode: Use Razorpay test card 4111 1111 1111 1111
-          </p>
-        )}
+      {/* Mode warning — visible in Sandbox/Development */}
+      {(!paymentConfig.isPaymentsEnabled || (process.env.NODE_ENV === 'development' && razorpayKey?.startsWith('rzp_test'))) && (
+        <p className="mt-2 text-xs text-indigo-500 font-bold">
+          {paymentConfig.isPaymentsEnabled ? 'Test Mode Enabled' : 'Sandbox Booking (No real money transaction)'}
+        </p>
+      )}
     </div>
   );
 }
