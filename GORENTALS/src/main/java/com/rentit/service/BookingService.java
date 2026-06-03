@@ -39,6 +39,7 @@ public class BookingService {
     private final BookingLifecycleManager lifecycleManager;
     private final RefundOutboxRepository refundOutboxRepository;
     private final PaymentOutboxRepository paymentOutboxRepository;
+    private final CancellationLogRepository cancellationLogRepository;
 
     // ─────────────────────────────────────────────────────────────────────────
     // CREATE
@@ -413,6 +414,15 @@ public class BookingService {
         
         if (newStatus == BookingStatus.CANCELLED) {
             processCancellationEscrowRefund(booking, isRenter);
+            
+            // Log cancellation details securely
+            CancellationLog cancellationLog = CancellationLog.builder()
+                .bookingId(booking.getId())
+                .cancelledBy(caller.getId())
+                .reason("Booking cancelled by " + (isRenter ? "renter" : "owner"))
+                .penaltyAmount(BigDecimal.ZERO)
+                .build();
+            cancellationLogRepository.save(cancellationLog);
         }
 
         Booking saved = bookingRepository.save(booking);
