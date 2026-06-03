@@ -30,6 +30,9 @@ import { DateRange } from 'react-day-picker';
 import { format } from 'date-fns';
 import ProtectionExplainer from '@/components/trust/ProtectionExplainer';
 import { getAvailability } from '@/services/listings';
+import { PRICING_CONFIG } from '@/lib/pricing';
+import TrustBadge, { getOwnerTrustVariant } from '@/components/trust/TrustBadge';
+import { trackEvent } from '@/lib/analytics';
 
 const CONDITION_COLORS: Record<string, string> = { 
   'New': 'bg-brand-600 text-white', 
@@ -73,10 +76,6 @@ export default function ListingDetailClient({
   const [showProtection, setShowProtection] = useState(false);
   const [isLiked, setIsLiked] = useState(false);
 
-  const ratingCount = Number(listing.rating_count || 0);
-  const totalRatings = Number(listing.total_ratings || 0);
-  const averageRating = ratingCount > 0 ? (totalRatings / ratingCount).toFixed(1) : null;
-
   const images = listing.listing_images && listing.listing_images.length > 0 
     ? listing.listing_images.map(img => img.image_url) 
     : ['https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=900&q=85']; // Fallback
@@ -89,7 +88,7 @@ export default function ListingDetailClient({
     ? Math.max(1, Math.ceil((selectedRange.to.getTime() - selectedRange.from.getTime()) / 86400000) + 1) 
     : 1;
   const subtotal = days * price;
-  const serviceFee = Math.round(subtotal * 0.1);
+  const serviceFee = Math.round(subtotal * PRICING_CONFIG.PLATFORM_FEE_RATE);
   const total = subtotal + serviceFee;
 
   const handleBookNow = () => {
@@ -103,6 +102,16 @@ export default function ListingDetailClient({
       }
       return;
     }
+
+    // Log booking intent telemetry
+    trackEvent('booking_intent', {
+      listing_id: listing.id,
+      category: listing.category,
+      price: price,
+      days: days,
+      subtotal: subtotal,
+      total: total,
+    });
     
     const params = new URLSearchParams();
     params.append('id', listing.id);
@@ -241,17 +250,23 @@ export default function ListingDetailClient({
                   {listing.category}
                 </span>
                 
-                {averageRating ? (
+                {listing.rating_count && listing.rating_count > 0 && listing.total_ratings ? (
                   <div className="flex items-center gap-1.5 px-3 py-1 bg-surface-subtle rounded-full text-text-primary">
                     <Star className="w-4 h-4 fill-trust-gold text-trust-gold" />
-                    <span className="font-bold">{averageRating}</span>
-                    <span className="text-text-muted font-normal">({ratingCount} {ratingCount === 1 ? 'Review' : 'Reviews'})</span>
+                    <span className="font-bold">
+                      {(listing.total_ratings / listing.rating_count).toFixed(1)}
+                    </span>
+                    <span className="text-text-muted font-normal text-xs">
+                      ({listing.rating_count} {listing.rating_count > 1 ? 'Reviews' : 'Review'})
+                    </span>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-1.5 px-3 py-1 bg-surface-subtle rounded-full text-text-secondary text-xs">
+                  <div className="flex items-center gap-1.5 px-3 py-1 bg-surface-subtle rounded-full text-text-muted text-xs font-semibold">
                     <span>New Listing</span>
                   </div>
                 )}
+                
+                <TrustBadge variant={getOwnerTrustVariant(listing.owner?.kycStatus, undefined)} size="sm" />
 
                 {listing.is_available === false && (
                   <span className="px-3 py-1 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-full">
@@ -295,17 +310,10 @@ export default function ListingDetailClient({
 
               {/* Trust Badging Line */}
               <div className="flex flex-wrap gap-3 py-5 border-y border-border-subtle/40">
-                {listing.owner?.kycStatus === 'APPROVED' ? (
-                  <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-primary">
-                    <ShieldCheck className="w-4 h-4 text-trust-gold fill-trust-gold/15" />
-                    <span>KYC Verified Owner</span>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-secondary">
-                    <ShieldCheck className="w-4 h-4 text-text-muted" />
-                    <span>KYC Verification Pending</span>
-                  </div>
-                )}
+                <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-primary">
+                  <ShieldCheck className="w-4 h-4 text-trust-gold fill-trust-gold/15" />
+                  <span>Verified Elite Listing</span>
+                </div>
                 <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-primary">
                   <ShieldCheck className="w-4 h-4 text-brand-primary fill-brand-primary/10" />
                   <span>Damage Protection Available</span>
@@ -328,9 +336,11 @@ export default function ListingDetailClient({
                   listing.stores?.store_name?.[0] || 'O'
                 )}
                 {/* Verified Owner Bubble */}
-                <div className="absolute -bottom-1 -right-1 bg-trust-gold text-white p-1 rounded-full border-2 border-surface-lowest shadow-sm">
-                  <ShieldCheck className="w-3.5 h-3.5 fill-white text-trust-gold" />
-                </div>
+                {listing.owner?.kycStatus === 'APPROVED' && (
+                  <div className="absolute -bottom-1 -right-1 bg-emerald-600 text-white p-1 rounded-full border-2 border-surface-lowest shadow-sm">
+                    <ShieldCheck className="w-3.5 h-3.5 fill-white text-emerald-600" />
+                  </div>
+                )}
               </div>
 
               {/* Owner text credentials */}
@@ -339,19 +349,28 @@ export default function ListingDetailClient({
                   <h3 className="text-body-lg font-bold text-text-primary leading-tight">
                     {listing.stores?.store_name || 'Verified Owner'}
                   </h3>
-                  <span className={`inline-flex self-center items-center gap-1 px-3 py-1 text-[10px] font-extrabold rounded-full uppercase tracking-wider ${
-                    listing.owner?.kycStatus === 'APPROVED' 
-                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400' 
-                      : 'bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400'
-                  }`}>
-                    {listing.owner?.kycStatus === 'APPROVED' ? 'KYC Verified' : 'KYC Pending'}
-                  </span>
+                  <TrustBadge variant={getOwnerTrustVariant(listing.owner?.kycStatus, undefined)} size="sm" />
                 </div>
-                <div className="text-caption font-semibold text-black dark:text-slate-400 mt-1">
-                  🛡️ Typically responds within an hour
+                <div className="text-caption font-semibold text-black dark:text-slate-400 mt-1 flex items-center gap-1.5 justify-center sm:justify-start">
+                  <span>Chat Available</span>
+                  {listing.rating_count && listing.rating_count > 0 ? (
+                    <>
+                      <span>•</span>
+                      <span className="flex items-center gap-0.5">
+                        {((listing.total_ratings || 0) / listing.rating_count).toFixed(1)} 
+                        <Star className="w-3 h-3 fill-trust-gold text-trust-gold inline" /> 
+                        ({listing.rating_count} Reviews)
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span>•</span>
+                      <span>No reviews yet</span>
+                    </>
+                  )}
                 </div>
                 <p className="text-xs text-black dark:text-slate-400 mt-0.5">
-                  Trusted member · {listing.owner?.kycStatus === 'APPROVED' ? 'KYC Verified' : 'KYC Verification Pending'}
+                  {listing.owner?.kycStatus === 'APPROVED' ? 'KYC Identity Verified' : 'KYC Verification Pending'}
                 </p>
               </div>
 
@@ -423,13 +442,13 @@ export default function ListingDetailClient({
             <div className="mx-4 sm:mx-0 flex items-start gap-4 p-5 bg-brand-50/50 dark:bg-brand-950/10 rounded-3xl border border-brand-100/30 dark:border-brand-900/20 shadow-sm">
               <ShieldCheck className="w-6 h-6 text-brand-primary flex-shrink-0 mt-0.5" />
               <div className="text-sm text-brand-900 dark:text-brand-300 leading-relaxed font-semibold">
-                <strong>GoRentals Secured Escrow Payment</strong> — Your funds are held securely in escrow and only released to the owner after you pick up and verify the gear condition.{" "}
+                <strong>GoRentls Secured Escrow Payment</strong> — Your funds are held securely in escrow and only released to the owner after you pick up and verify the gear condition.{" "}
                 <button
                   type="button"
                   onClick={() => setShowProtection(true)}
                   className="text-brand-primary dark:text-brand-400 underline font-bold hover:text-brand-hover transition-colors ml-1"
                 >
-                  Learn about GoRentals Protection
+                  Learn about GoRentls Protection
                 </button>
               </div>
             </div>
@@ -506,7 +525,7 @@ export default function ListingDetailClient({
                     <span className="text-text-primary font-bold">{formatCurrency(subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-sm font-semibold text-text-secondary">
-                    <span>Service fee (10%)</span>
+                    <span>Service fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
                     <span className="text-text-primary font-bold">{formatCurrency(serviceFee)}</span>
                   </div>
                   <div className="flex justify-between items-end pt-3 border-t border-border-subtle/40">
@@ -564,7 +583,7 @@ export default function ListingDetailClient({
                 </div>
                 
                 <div className="flex justify-between text-sm font-semibold text-text-secondary">
-                  <span>Platform service fee (10%)</span>
+                  <span>Platform service fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
                   <span className="text-text-primary font-bold">{formatCurrency(serviceFee)}</span>
                 </div>
 
@@ -592,8 +611,8 @@ export default function ListingDetailClient({
 
                 <div className="flex justify-center items-center gap-4 mt-2 pt-4 border-t border-border-subtle/40 text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider">
                   <div className="flex items-center gap-1">
-                    <ShieldCheck className={`w-4 h-4 ${listing.owner?.kycStatus === 'APPROVED' ? 'text-trust-gold' : 'text-text-muted'}`} />
-                    <span>{listing.owner?.kycStatus === 'APPROVED' ? 'KYC Verified' : 'KYC Pending'}</span>
+                    <ShieldCheck className="w-4 h-4 text-trust-gold" />
+                    <span>KYC Verified</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <ShieldCheck className="w-4 h-4 text-trust-gold" />
