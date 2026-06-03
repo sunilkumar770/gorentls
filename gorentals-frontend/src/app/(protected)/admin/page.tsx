@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
 import {
   Shield, Users, Package, TrendingUp,
   Building2, BookOpen, RefreshCw, ClipboardList,
-  CreditCard, Coins, Banknote, ShieldCheck
+  CreditCard, Coins, Banknote, ShieldCheck, ArrowLeft
 } from 'lucide-react';
 import {
   adminService,
@@ -138,6 +138,13 @@ function AdminDashboard() {
       {/* Header */}
       <div className="flex items-center justify-between pt-4">
         <div className="flex items-center gap-4">
+          <button
+            onClick={() => router.push('/')}
+            aria-label="Back to home"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e0c0b1]/30 bg-[#251913]/5 text-[#8c7164] hover:text-[#251913] hover:bg-[#251913]/10 transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
           <div className="w-12 h-12 bg-[#251913] rounded-2xl flex items-center justify-center shadow-ambient">
             <Shield size={24} className="text-[#f97316]" />
           </div>
