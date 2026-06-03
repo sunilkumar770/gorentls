@@ -140,6 +140,24 @@ public class RateLimitingIntegrationTest {
     @MockBean
     private UserSettingsRepository userSettingsRepository;
 
+    @MockBean
+    private ReviewService reviewService;
+
+    @MockBean
+    private TrustScoreService trustScoreService;
+
+    @MockBean
+    private CancellationLogService cancellationLogService;
+
+    @MockBean
+    private ReviewRepository reviewRepository;
+
+    @MockBean
+    private TrustScoreRepository trustScoreRepository;
+
+    @MockBean
+    private CancellationLogRepository cancellationLogRepository;
+
     @Test
     public void testAuthenticationRateLimitingReturns429() throws Exception {
         // Make 5 requests to /api/auth/login (limit is 5 per 15 min)
