@@ -133,7 +133,7 @@ export default function ResetPasswordPage() {
           <div className="w-10 h-10 bg-white/20 rounded-2xl flex items-center justify-center transition-transform hover:scale-105">
             <LogoMark size={24} className="brightness-0 invert" />
           </div>
-          <span className="text-2xl font-bold text-white tracking-tight">GoRentals</span>
+          <span className="text-2xl font-bold text-white tracking-tight">GoRentls</span>
         </Link>
 
         {/* Centre Brand Information */}
@@ -188,7 +188,7 @@ export default function ResetPasswordPage() {
         {/* Mobile branding */}
         <Link href="/" className="flex items-center gap-2.5 mb-10 lg:hidden">
           <LogoMark size={32} />
-          <span className="text-xl font-bold text-text-primary">GoRentals</span>
+          <span className="text-xl font-bold text-text-primary">GoRentls</span>
         </Link>
 
         <div className="max-w-md w-full relative z-10 transition-all duration-500 ease-in-out">
@@ -232,7 +232,7 @@ export default function ResetPasswordPage() {
               <div className="mb-8">
                 <h1 className="text-3xl font-bold text-text-primary mb-2 tracking-tight">Create new password</h1>
                 <p className="text-text-secondary leading-relaxed">
-                  Provide a new, strong password to guard your GoRentals operational profile.
+                  Provide a new, strong password to guard your GoRentls operational profile.
                 </p>
               </div>
 

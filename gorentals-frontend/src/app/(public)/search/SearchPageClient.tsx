@@ -199,7 +199,7 @@ function SearchPageContent() {
     const parts: string[] = [];
     if (submitted) parts.push(`"${submitted}"`);
     if (category) parts.push(category.charAt(0).toUpperCase() + category.slice(1));
-    document.title = parts.length > 0 ? `${parts.join(' · ')} | Browse | GoRentals` : 'Browse Gear | GoRentals';
+    document.title = parts.length > 0 ? `${parts.join(' · ')} | Browse | GoRentls` : 'Browse Gear | GoRentls';
   }, [submitted, category]);
 
   const handleSearch = (e: React.FormEvent) => { e.preventDefault(); setSubmitted(query); };

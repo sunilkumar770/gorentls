@@ -18,7 +18,7 @@ export default async function OwnerDashboardPage() {
   const user = await getCurrentUserFull();
 
   if (!user) redirect('/login?clear=true&from=/owner');
-  if (user.role !== 'OWNER' && user.role !== 'ADMIN') redirect('/dashboard');
+  if (user.role !== 'OWNER' && user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') redirect('/dashboard');
 
   return (
     <PageContainer className="py-8 space-y-10">

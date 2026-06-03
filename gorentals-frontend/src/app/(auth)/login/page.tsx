@@ -131,7 +131,7 @@ function LoginForm() {
           <div className="mb-10">
             <div className="flex items-center gap-2 mb-2">
               <LogoMark size={36} />
-              <span className="text-2xl font-bold text-[#0b1c30] tracking-tight">GoRentals</span>
+              <span className="text-2xl font-bold text-[#0b1c30] tracking-tight">GoRentls</span>
             </div>
             <p className="text-sm text-[#464555] flex items-center gap-1.5 mt-1">
               <Lock className="w-4 h-4" />

@@ -101,6 +101,8 @@ export interface Listing {
   total_ratings?: number;
   rating_count?: number;
   blocked_dates?: { start_date: string; end_date: string; reason: string }[];
+  total_ratings?: number;
+  rating_count?: number;
 }
 
 // ── Search filters ────────────────────────────────────────────

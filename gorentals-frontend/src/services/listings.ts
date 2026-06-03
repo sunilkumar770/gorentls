@@ -70,6 +70,8 @@ function mapListingResponse(data: any): Listing {
       total_ratings:    Number(data.totalRatings) || 0,
       rating_count:     Number(data.ratingCount) || 0,
       blocked_dates: data.blocked_dates || [],
+      total_ratings: Number(data.totalRatings || data.total_ratings) || 0,
+      rating_count: Number(data.ratingCount || data.rating_count) || 0,
     };
   }
 
@@ -116,6 +118,8 @@ function mapListingResponse(data: any): Listing {
     total_ratings:    Number(data.total_ratings) || 0,
     rating_count:     Number(data.rating_count) || 0,
     blocked_dates: data.blocked_dates || [],
+    total_ratings: Number(data.total_ratings) || 0,
+    rating_count: Number(data.rating_count) || 0,
   };
 }
 

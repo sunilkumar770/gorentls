@@ -20,15 +20,15 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const listing = await getListing(id);
   if (!listing) {
     return {
-      title: 'Item Not Found | GoRentals',
+      title: 'Item Not Found | GoRentls',
       description: 'The requested rental item could not be found.',
     };
   }
 
-  const title = `Rent ${listing.title} | GoRentals`;
+  const title = `Rent ${listing.title} | GoRentls`;
   const description = listing.description 
     ? listing.description.slice(0, 155) + (listing.description.length > 155 ? '...' : '')
-    : `Rent ${listing.title} from verified local owners on GoRentals. Fast, secure, and zero security deposit options.`;
+    : `Rent ${listing.title} from verified local owners on GoRentls. Fast, secure, and zero security deposit options.`;
 
   const images = listing.listing_images?.length > 0 
     ? [listing.listing_images[0].image_url] 
@@ -66,7 +66,7 @@ export default async function ListingDetailPage({ params }: Props) {
     "@type": "Product",
     "name": listing.title,
     "image": images,
-    "description": listing.description || `Rent ${listing.title} from verified local owners on GoRentals.`,
+    "description": listing.description || `Rent ${listing.title} from verified local owners on GoRentls.`,
     "offers": {
       "@type": "Offer",
       "price": listing.price_per_day,
