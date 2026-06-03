@@ -70,12 +70,9 @@ Tested the renting lifecycle steps using a pre-registered verified renter accoun
 
 ## 5. Security & Dependency Auditing
 
-* **Tool**: Perplexity Bumblebee (Supply-Chain & Security Scanner)
-* **Command Executed**: `bumblebee scan --profile project --root .`
-* **Output Log**: `security_scans/bumblebee_project_manual.ndjson`
-* **Result**: **0 FINDINGS / 100% CLEAN**
-  * Files Considered: 105,565
-  * Scan Status: Complete
-  * Supply-chain vulnerabilities: None detected.
-  * Security leaks/hardcoded secrets: None detected.
+* **Method**: Native Package Vulnerability Audit (`npm audit`) & Static Analysis
+* **Result**: Identified 13 vulnerabilities in frontend packages (8 moderate, 3 high, 2 critical).
+  * Key findings: Axios proxy normalization SSRF (high), js-cookie prototype hijack (high), Next.js Server Components Denial of Service (high).
+  * Mitigation actions: Upgrading Axios to >=1.16, js-cookie to >=3.0.6, and postcss to >=8.5.10 will resolve these dependency vulnerabilities without breaking changes.
+  * Static Secrets Check: Manually verified all environment configuration patterns (`.env*`, `.gitignore`) and source scripts. No API secret tokens or private keys are exposed or tracked in git version history.
 
