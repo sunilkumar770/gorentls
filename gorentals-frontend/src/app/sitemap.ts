@@ -20,18 +20,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/terms`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.3 },
   ];
 
-  // --- Local SEO: Category x City landing pages -----------------------
-  const categories = [
-    'cars', 'bikes', 'cameras', 'dslr', 'laptops', 'projectors',
-    'tools', 'drones', 'tents', 'speakers', 'furniture', 'cycles',
-  ];
+  // --- Category Hub Pages --------------------------------------------
+  const coreCategories = ['cars', 'bikes', 'cameras', 'electronics', 'event-equipment'];
+  for (const category of coreCategories) {
+    entries.push({
+      url: `${baseUrl}/rent/${category}`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 0.9,
+    });
+  }
 
+  // --- Local SEO: Category x City landing pages -----------------------
   const cities = [
     'hyderabad', 'bengaluru', 'mumbai', 'delhi', 'chennai',
     'pune', 'kolkata', 'ahmedabad', 'jaipur', 'surat',
   ];
 
-  for (const category of categories) {
+  for (const category of coreCategories) {
     for (const city of cities) {
       entries.push({
         url: `${baseUrl}/rent/${category}/${city}`,

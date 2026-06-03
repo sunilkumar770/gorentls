@@ -4,6 +4,7 @@ import { Shield, Sparkles, MapPin, Users } from 'lucide-react';
 export const metadata = {
   title: 'About Us — GoRentls',
   description: 'GoRentls is a peer-to-peer rental marketplace based in Hyderabad, India. Own less, experience more by renting verified gear locally.',
+  alternates: { canonical: 'https://www.gorentls.com/about' },
 };
 
 export default function AboutPage() {

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/Input';
 export const metadata = {
   title: 'Contact Us — GoRentls',
   description: 'Reach out to the GoRentls support team for any queries, disputes, or feedback regarding listings and rentals in Hyderabad.',
+  alternates: { canonical: 'https://www.gorentls.com/contact' },
 };
 
 export default function ContactPage() {

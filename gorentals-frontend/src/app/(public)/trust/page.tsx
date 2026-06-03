@@ -4,6 +4,7 @@ import { ShieldCheck, UserCheck, CreditCard, HelpCircle } from 'lucide-react';
 export const metadata = {
   title: 'Trust & Safety Center — GoRentls',
   description: 'Learn about our verification procedures, secure payment escrow systems, and how GoRentls keeps peer-to-peer rentals safe in Hyderabad.',
+  alternates: { canonical: 'https://www.gorentls.com/trust' },
 };
 
 const PILLARS = [

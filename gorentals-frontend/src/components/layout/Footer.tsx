@@ -5,6 +5,11 @@ const FOOTER_LINKS = {
   Discover: [
     { href: '/search',  label: 'Browse All Items' },
     { href: '/stores',  label: 'Owner Stores'      },
+    { href: '/rent/cars', label: 'Car Rentals' },
+    { href: '/rent/bikes', label: 'Bike Rentals' },
+    { href: '/rent/cameras', label: 'Camera Rentals' },
+    { href: '/rent/electronics', label: 'Electronics Rentals' },
+    { href: '/rent/event-equipment', label: 'Event Equipment' },
   ],
   Company: [
     { href: '/about',    label: 'About Us'    },
@@ -21,6 +26,18 @@ const FOOTER_LINKS = {
     { href: '/help',    label: 'Help Center' },
   ],
 };
+
+const TOP_CITIES_RENTALS = [
+  { href: '/rent/cars/hyderabad', label: 'Cars in Hyderabad' },
+  { href: '/rent/bikes/hyderabad', label: 'Bikes in Hyderabad' },
+  { href: '/rent/cameras/hyderabad', label: 'Cameras in Hyderabad' },
+  { href: '/rent/cars/bengaluru', label: 'Cars in Bengaluru' },
+  { href: '/rent/bikes/bengaluru', label: 'Bikes in Bengaluru' },
+  { href: '/rent/cameras/bengaluru', label: 'Cameras in Bengaluru' },
+  { href: '/rent/cars/mumbai', label: 'Cars in Mumbai' },
+  { href: '/rent/bikes/mumbai', label: 'Bikes in Mumbai' },
+  { href: '/rent/cameras/mumbai', label: 'Cameras in Mumbai' },
+];
 
 export function Footer() {
   return (
@@ -62,8 +79,26 @@ export function Footer() {
           ))}
         </div>
 
+        {/* Top Cities Links Matrix (Crawl Path Integration) */}
+        <div className="pt-8 mt-12 border-t border-border-subtle">
+          <h4 className="text-xs font-bold text-text-muted uppercase tracking-widest mb-4">
+            Popular Local Rentals
+          </h4>
+          <div className="flex flex-wrap gap-x-6 gap-y-2.5">
+            {TOP_CITIES_RENTALS.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="text-xs text-text-secondary hover:text-brand-600 transition-colors font-medium"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+
         {/* Bottom bar */}
-        <div className="pt-8 mt-12 border-t border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="pt-8 mt-8 border-t border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-text-muted font-medium">
             © {new Date().getFullYear()} GoRentls · Hyderabad, India
           </p>

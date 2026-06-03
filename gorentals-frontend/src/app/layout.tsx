@@ -27,6 +27,9 @@ export const metadata: Metadata = {
     'p2p vehicle rental india',
     'rent equipment online india',
   ],
+  alternates: {
+    canonical: 'https://www.gorentls.com',
+  },
   icons: {
     icon: '/favicon.ico',
     shortcut: '/favicon.ico',
@@ -91,6 +94,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 "India's trusted peer-to-peer rental marketplace for cameras, bikes, cars, tools and more.",
               foundingDate: '2026',
               areaServed: 'IN',
+              address: {
+                '@type': 'PostalAddress',
+                addressLocality: 'Hyderabad',
+                addressRegion: 'Telangana',
+                addressCountry: 'IN',
+              },
               contactPoint: {
                 '@type': 'ContactPoint',
                 email: 'support@gorentls.com',
