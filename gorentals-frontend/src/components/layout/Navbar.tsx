@@ -58,7 +58,9 @@ export function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <Logo textClassName="hidden sm:block" />
+          <Link href="/" className="min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="GoRentls Home">
+            <Logo textClassName="hidden sm:block" />
+          </Link>
 
           {/* Navigation links */}
           <div className="hidden md:flex items-center gap-1">
@@ -171,12 +173,12 @@ export function Navbar() {
                   </div>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <Link href="/login" className="px-4 py-2 text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors">
+                    <Link href="/login" className="px-4 py-3 min-h-[44px] flex items-center text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors">
                       Sign in
                     </Link>
                     <Link 
                       href="/signup" 
-                      className="bg-brand-600 hover:bg-brand-700 active:bg-brand-700 text-text-inverse text-sm font-semibold px-5 py-2.5 rounded-full transition-all duration-100 ease-in-out transform active:scale-[0.98] shadow-lg shadow-brand-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-500 focus-visible:ring-offset-surface-base"
+                      className="bg-brand-600 hover:bg-brand-700 active:bg-brand-700 text-text-inverse text-sm font-semibold px-5 py-3 min-h-[44px] flex items-center rounded-full transition-all duration-100 ease-in-out transform active:scale-[0.98] shadow-lg shadow-brand-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-500 focus-visible:ring-offset-surface-base"
                     >
                       Get Started
                     </Link>
@@ -187,7 +189,7 @@ export function Navbar() {
 
             {/* Mobile Menu Toggle */}
             <button 
-              className="md:hidden p-2 text-text-secondary hover:bg-surface-subtle rounded-xl transition-colors"
+              className="md:hidden p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-text-secondary hover:bg-surface-subtle rounded-xl transition-colors"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label="Toggle mobile menu"
             >

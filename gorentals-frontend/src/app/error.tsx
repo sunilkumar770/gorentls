@@ -30,6 +30,20 @@ export default function GlobalErrorBoundary({ error, reset }: ErrorBoundaryProps
     // Log exception vectors securely to production monitoring logs
     console.error(`[SYSTEM RENDERING FAULT] Path: ${currentPathKey}. Capture digest: ${error.digest || 'Unspecified'}. Error message: ${error.message}`);
 
+    // POST error telemetry to monitoring backend controller
+    fetch('/api/errors', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        message: error.message,
+        url: currentPathKey,
+        digest: error.digest || 'unspecified',
+        stack: error.stack || '',
+      }),
+    }).catch(e => console.warn('[Error Tracker] Failed to send error telemetry:', e.message));
+
     const now = Date.now();
     const lastRetry = pathLastRetryTimestamps.get(currentPathKey) || 0;
     
