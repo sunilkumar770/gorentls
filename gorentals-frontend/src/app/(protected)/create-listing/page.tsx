@@ -18,6 +18,7 @@ import { PageContainer } from "@/components/layout/PageContainer";
 import { KYCStatusBadge } from "@/components/owner/KYCStatusBadge";
 import { Button } from "@/components/ui/Button";
 import Link from "next/link";
+import { trackEvent } from "@/lib/analytics";
 
 // ─── STEP INDICATOR ────────────────────────────────────────────
 function StepIcon({ stepId, current }: { stepId: number; current: number }) {
@@ -233,6 +234,13 @@ export default function CreateListingWizard() {
         listing_images: imageUrls.map((url, idx) => ({ id: `temp-${idx}`, image_url: url })),
         is_available: true,
         is_published: isKycApproved,
+      });
+
+      trackEvent('listing_creation', {
+        category: form.category,
+        price: Number(form.pricePerDay),
+        city: form.city,
+        is_published: isKycApproved
       });
 
       if (!isKycApproved) {

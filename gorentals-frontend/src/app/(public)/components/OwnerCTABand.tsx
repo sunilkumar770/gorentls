@@ -19,7 +19,7 @@ export function OwnerCTABand() {
               <span className="text-[#a5b4fc]">passive income</span>
             </h2>
             <p className="text-white/80 text-body-md leading-relaxed">
-              List your cameras, drones, tools, or vehicles on GoRentals.
+              List your cameras, drones, tools, or vehicles on GoRentls.
               Reach thousands of renters in Hyderabad — earn while you sleep.
             </p>
           </div>

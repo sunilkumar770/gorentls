@@ -47,7 +47,7 @@ export async function getLightweightUser(): Promise<Profile | null> {
     if (headerUserId && headerUserRole) {
       const profile: Profile = {
         id:              headerUserId,
-        fullName:        'GoRentals User',
+        fullName:        'GoRentls User',
         email:           '',
         phone:           '',
         role:            headerUserRole,
@@ -80,7 +80,7 @@ export async function getLightweightUser(): Promise<Profile | null> {
 
     const profile: Profile = {
       id:              payload.sub,
-      fullName:        payload.fullName || 'GoRentals User',
+      fullName:        payload.fullName || 'GoRentls User',
       email:           payload.email || '',
       phone:           '',
       role:            userType,
@@ -141,7 +141,7 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
         kycStatus: 'PENDING',
         isActive: true,
         isVerified: false,
-        fullName: 'GoRentals User',
+        fullName: 'GoRentls User',
         profilePicture: '',
         avatarUrl: '',
         createdAt: new Date().toISOString(),
@@ -173,7 +173,7 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
         console.warn('[getCurrentUser] User profile not found in database (or RLS blocked):', payload.sub);
         const fallbackProfile: Profile = {
           id:              payload.sub,
-          fullName:        payload.fullName || 'GoRentals User',
+          fullName:        payload.fullName || 'GoRentls User',
           email:           payload.email || '',
           phone:           '',
           role:            payload.role as UserRole,
@@ -202,7 +202,7 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
     if (!userData) {
       const fallbackProfile: Profile = {
           id:              payload.sub,
-          fullName:        payload.fullName || 'GoRentals User',
+          fullName:        payload.fullName || 'GoRentls User',
           email:           payload.email || '',
           phone:           '',
           role:            payload.role as UserRole,
@@ -231,7 +231,7 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
 
     const profile: Profile = {
       id:              String(userData.id),
-      fullName:        userData.full_name || 'GoRentals User',
+      fullName:        userData.full_name || 'GoRentls User',
       email:           userData.email || '',
       phone:           userData.phone || '',
       role:            userType,
@@ -333,7 +333,7 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
 
     const profile: Profile = {
       id:              String(userData.id),
-      fullName:        userData.full_name || 'GoRentals User',
+      fullName:        userData.full_name || 'GoRentls User',
       email:           userData.email || '',
       phone:           userData.phone || '',
       role:            userType,

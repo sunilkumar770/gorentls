@@ -12,7 +12,7 @@ const FAQ_SECTIONS = [
     color: 'var(--primary)',
     bg: 'rgba(1, 105, 111, 0.1)',
     faqs: [
-      { q: 'What is GoRentals?', a: 'GoRentals is a peer-to-peer rental marketplace where you can rent professional-grade gear, equipment, and electronics from KYC-verified owners near you in Hyderabad and other major cities.' },
+      { q: 'What is GoRentls?', a: 'GoRentls is a peer-to-peer rental marketplace where you can rent professional-grade gear, equipment, and electronics from KYC-verified owners near you in Hyderabad and other major cities.' },
       { q: 'How do I rent an item?', a: 'Browse the directory, select your item, choose your rental dates, and click "Reserve." The owner will confirm your booking within 24 hours.' },
       { q: 'How do I list my items?', a: 'Create an account and select "List Equipment" during signup — or upgrade from your dashboard. Use the "Deploy Asset" button to list items for rent.' },
       { q: 'How long can I rent for?', a: 'Rental durations are flexible — from 1 day to several months, depending on availability set by the owner.' },
@@ -25,7 +25,7 @@ const FAQ_SECTIONS = [
     bg: 'rgba(1, 105, 111, 0.08)',
     faqs: [
       { q: 'How does payment work?', a: 'We use Razorpay for secure payments. You pay the rental cost upfront, and the security deposit is held in escrow until you return the item in good condition.' },
-      { q: 'What is the platform fee?', a: 'GoRentals charges a 10% platform fee on the total rental cost. This covers our escrow protection and support services.' },
+      { q: 'What is the platform fee?', a: 'GoRentls charges a 5% platform fee on the total rental cost. This covers our escrow protection and support services.' },
       { q: 'When do I get the security deposit back?', a: 'Your security deposit is released within 48 hours after the owner confirms the item was returned undamaged.' },
       { q: 'Can I cancel a booking?', a: 'Yes — pending bookings can be cancelled from your dashboard before owner confirmation. Policies may vary for already-confirmed bookings.' },
     ],
@@ -48,7 +48,7 @@ const FAQ_SECTIONS = [
     bg: 'rgba(1, 105, 111, 0.06)',
     faqs: [
       { q: 'How do I become an owner?', a: 'Choose "List Equipment" when signing up, or switch roles from your dashboard settings after completing KYC verification.' },
-      { q: 'How do I contact support?', a: 'Email us at support@gorentals.in. We respond within 4 hours during business hours (9am–6pm IST, Monday–Saturday).' },
+      { q: 'How do I contact support?', a: 'Email us at support@gorentls.com. We respond within 4 hours during business hours (9am–6pm IST, Monday–Saturday).' },
       { q: 'Is my data secure?', a: 'Yes. We use industry-standard encryption and never store payment card details. See our Privacy Policy for full details.' },
     ],
   },
@@ -116,7 +116,7 @@ export default function HelpPage() {
             Help <span className="text-[var(--primary)]">Center</span>
           </h1>
           <p className="text-lg text-[var(--text-muted)] font-medium max-w-lg mx-auto mb-10">
-            Everything you need to know about renting and listing on GoRentals.
+            Everything you need to know about renting and listing on GoRentls.
           </p>
           {/* Search */}
           <div className="relative max-w-md mx-auto">

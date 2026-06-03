@@ -1,8 +1,8 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Privacy Policy — GoRentals',
-  description: 'Learn how GoRentals collects, uses, and protects your personal information.',
+  title: 'Privacy Policy — GoRentls',
+  description: 'Learn how GoRentls collects, uses, and protects your personal information.',
 };
 
 const SECTIONS = [
@@ -28,11 +28,11 @@ const SECTIONS = [
   },
   {
     title: '6. Your Rights',
-    body: 'You may access, update, or delete your personal information at any time by contacting us at privacy@gorentals.in. You may also request a copy of the data we hold about you.',
+    body: 'You may access, update, or delete your personal information at any time by contacting us at privacy@gorentls.com. You may also request a copy of the data we hold about you.',
   },
   {
     title: '7. Contact Us',
-    body: 'If you have any questions about this Privacy Policy, please contact us at privacy@gorentals.in or write to GoRentals, Hyderabad, Telangana, India.',
+    body: 'If you have any questions about this Privacy Policy, please contact us at privacy@gorentls.com or write to GoRentls, Hyderabad, Telangana, India.',
   },
 ];
 

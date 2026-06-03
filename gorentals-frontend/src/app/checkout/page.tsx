@@ -25,6 +25,7 @@ import { getListing } from '@/services/listings';
 import { createBooking } from '@/services/bookings';
 import type { Listing } from '@/types';
 import { formatCurrency } from '@/lib/utils';
+import { PRICING_CONFIG } from '@/lib/pricing';
 import { toast } from 'react-hot-toast';
 import { createOrderAction, confirmPaymentAction } from '@/app/actions/payments';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -138,7 +139,7 @@ function CheckoutContent() {
   }
 
   const rentalCost   = (listing.price_per_day || 0) * days;
-  const platformFee  = Math.round(rentalCost * 0.1);
+  const platformFee  = Math.round(rentalCost * PRICING_CONFIG.PLATFORM_FEE_RATE);
   const deposit      = listing.security_deposit || 0;
   const totalToday   = rentalCost + platformFee + deposit;
 
@@ -214,7 +215,7 @@ function CheckoutContent() {
         key: razorpayKey,
         amount: order.amount,
         currency: order.currency ?? 'INR',
-        name: 'GoRentals Escrow',
+        name: 'GoRentls Escrow',
         description: `Advance Payment for Booking #${booking.id}`,
         order_id: order.id,
         modal: {
@@ -284,7 +285,7 @@ function CheckoutContent() {
           contact: user?.phone || '',
         },
         theme: {
-          color: '#3525CD', // GoRentals premium deep indigo
+          color: '#3525CD', // GoRentls premium deep indigo
         },
         config: {
           display: {
@@ -345,7 +346,7 @@ function CheckoutContent() {
           <div className="lg:col-span-7 space-y-8">
             <div className="space-y-1">
               <h1 className="text-3xl font-black text-text-primary tracking-tight md:text-4xl">Review & Reserve</h1>
-              <p className="text-sm font-semibold text-text-secondary">Secured by GoRentals Trusted Escrow System.</p>
+              <p className="text-sm font-semibold text-text-secondary">Secured by GoRentls Trusted Escrow System.</p>
             </div>
 
             {/* Item Card */}
@@ -461,7 +462,7 @@ function CheckoutContent() {
                     <span className="text-text-primary">{formatCurrency(rentalCost)}</span>
                   </div>
                   <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">
-                    <span>Service Fee (10%)</span>
+                    <span>Service Fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
                     <span className="text-text-primary">{formatCurrency(platformFee)}</span>
                   </div>
                   <div className="flex justify-between text-brand-primary font-black text-xs uppercase tracking-wider bg-brand-selected/60 p-4 rounded-xl border border-brand-selected-border/30 shadow-inner">

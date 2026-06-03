@@ -53,7 +53,7 @@ export default function ProtectionExplainer({ isOpen, onClose }: ProtectionExpla
             <div className="inline-flex w-14 h-14 bg-indigo-50 dark:bg-indigo-950/40 rounded-2xl items-center justify-center text-indigo-600 mb-2">
               <ShieldCheck className="w-8 h-8" />
             </div>
-            <h2 className="text-2xl font-black text-text tracking-tight">RentIt Protection Plan</h2>
+            <h2 className="text-2xl font-black text-text tracking-tight">GoRentls Protection Plan</h2>
             <p className="text-sm text-muted">Your safety, trust, and peace of mind are our absolute priorities.</p>
           </div>
 
@@ -66,7 +66,7 @@ export default function ProtectionExplainer({ isOpen, onClose }: ProtectionExpla
               <div className="space-y-1">
                 <h3 className="font-bold text-text text-sm">Secured Escrow Payments</h3>
                 <p className="text-xs text-muted leading-relaxed">
-                  Renter funds are held safely by RentIt. The daily payout is only released to the owner after you pick up and verify the gear condition.
+                  Renter funds are held safely by GoRentls. The daily payout is only released to the owner after you pick up and verify the gear condition.
                 </p>
               </div>
             </div>
@@ -77,7 +77,7 @@ export default function ProtectionExplainer({ isOpen, onClose }: ProtectionExpla
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div className="space-y-1">
-                <h3 className="font-bold text-text text-sm">RentIt Damage Shield</h3>
+                <h3 className="font-bold text-text text-sm">GoRentls Damage Shield</h3>
                 <p className="text-xs text-muted leading-relaxed">
                   Rent with confidence. Renter is protected against minor accidental scratches and operational issues up to ₹5,000.
                 </p>
@@ -92,7 +92,7 @@ export default function ProtectionExplainer({ isOpen, onClose }: ProtectionExpla
               <div className="space-y-1">
                 <h3 className="font-bold text-text text-sm">100% KYC Approved Owners</h3>
                 <p className="text-xs text-muted leading-relaxed">
-                  Every owner listing gear on GoRentals has completed thorough identity verification and bank confirmation to prevent fraud.
+                  Every owner listing gear on GoRentls has completed thorough identity verification and bank confirmation to prevent fraud.
                 </p>
               </div>
             </div>

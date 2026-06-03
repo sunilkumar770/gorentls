@@ -71,7 +71,7 @@ export function AuthProvider({
           const profile = {
             id: parsedClaims.sub,
             email: parsedClaims.email || '',
-            fullName: parsedClaims.fullName || 'GoRentals User',
+            fullName: parsedClaims.fullName || 'GoRentls User',
             role: cleanRole,
             userType: cleanRole
           };
@@ -129,7 +129,7 @@ export function AuthProvider({
             const profile = {
               id: claims.sub,
               email: claims.email || '',
-              fullName: claims.fullName || 'GoRentals User',
+              fullName: claims.fullName || 'GoRentls User',
               role: cleanRole,
               userType: cleanRole
             };
@@ -191,7 +191,7 @@ export function AuthProvider({
           const profile = {
             id: claims.sub,
             email: claims.email || '',
-            fullName: claims.fullName || 'GoRentals User',
+            fullName: claims.fullName || 'GoRentls User',
             role: cleanRole,
             userType: cleanRole
           };

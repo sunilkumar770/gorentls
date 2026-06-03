@@ -17,7 +17,7 @@ export default function ProtectedLoading() {
           Establishing Secure Session
         </h3>
         <p className="text-xs font-semibold text-text-secondary">
-          GoRentals Security Vault
+          GoRentls Security Vault
         </p>
       </div>
 

@@ -223,7 +223,7 @@ export default function ForgotPasswordPage() {
           <div className="w-10 h-10 bg-white/20 rounded-2xl flex items-center justify-center transition-transform hover:scale-105">
             <LogoMark size={24} className="brightness-0 invert" />
           </div>
-          <span className="text-2xl font-bold text-white tracking-tight">GoRentals</span>
+          <span className="text-2xl font-bold text-white tracking-tight">GoRentls</span>
         </Link>
 
         {/* Centre Brand Information */}
@@ -279,7 +279,7 @@ export default function ForgotPasswordPage() {
         {/* Mobile branding */}
         <Link href="/" className="flex items-center gap-2.5 mb-10 lg:hidden">
           <LogoMark size={32} />
-          <span className="text-xl font-bold text-text-primary">GoRentals</span>
+          <span className="text-xl font-bold text-text-primary">GoRentls</span>
         </Link>
 
         <div className="max-w-md w-full relative z-10 transition-all duration-500 ease-in-out">

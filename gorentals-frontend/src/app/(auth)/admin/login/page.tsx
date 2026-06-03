@@ -44,7 +44,7 @@ export default function AdminLoginPage() {
         {/* Security badge */}
         <div className="flex items-center justify-center gap-2 mb-8">
           <LogoMark size={36} />
-          <span className="text-xl font-display font-bold text-white tracking-tight">GoRentals</span>
+          <span className="text-xl font-display font-bold text-white tracking-tight">GoRentls</span>
         </div>
 
         <div className="bg-[#1a1d22] rounded-[var(--r-xl)] border border-white/10 shadow-2xl p-8">
@@ -66,7 +66,7 @@ export default function AdminLoginPage() {
                 required
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                placeholder="admin@gorentals.com"
+                placeholder="admin@gorentls.com"
                 leftIcon={<Mail className="w-4 h-4" />}
                 className="bg-card/5 border-white/10 text-white focus:ring-amber-500/50"
               />
