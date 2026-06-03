@@ -1,0 +1,164 @@
+import { getSupabaseServerClient } from '@/lib/supabase';
+import { createClient } from '@supabase/supabase-js';
+
+export type EnvMode = 'sandbox' | 'restricted_beta' | 'production_locked' | 'production_enabled';
+
+export interface ComplianceGateConfig {
+  company_registered: boolean;
+  marketplace_settlement_provider_approved: boolean;
+  kyc_provider_connected: boolean;
+  legal_tripartite_agreement_signed: boolean;
+  gst_tds_pipeline_ready: boolean;
+  insurance_or_liability_policy_ready: boolean;
+}
+
+export interface FeatureFlagsConfig {
+  payments_enabled: boolean;
+  sandbox_enabled: boolean;
+  settlements_enabled: boolean;
+  deposits_enabled: boolean;
+  kyc_enabled: boolean;
+  disputes_enabled: boolean;
+}
+
+function getSupabaseAdminClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseKey) {
+    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot verify compliance gates.');
+  }
+  return createClient(supabaseUrl, supabaseKey);
+}
+
+/**
+ * Compliance Gate Service
+ * Gathers system approvals and feature flags to ensure fail-closed payment state behavior.
+ */
+export class ComplianceGateService {
+  
+  /**
+   * Fetches active compliance gate configs.
+   * If DB fetch fails, returns a default all-false object (fails closed).
+   */
+  static async getComplianceGates(): Promise<ComplianceGateConfig> {
+    try {
+      const supabaseAdmin = getSupabaseAdminClient();
+      const { data, error } = await supabaseAdmin
+        .from('compliance_gates')
+        .select('*')
+        .eq('id', 'GLOBAL_CONFIG')
+        .maybeSingle();
+
+      if (error || !data) {
+        console.error('[ComplianceGateService] Failed to fetch gates, falling back to fail-closed configuration:', error);
+        return this.getDefaultClosedGates();
+      }
+
+      return {
+        company_registered: !!data.company_registered,
+        marketplace_settlement_provider_approved: !!data.marketplace_settlement_provider_approved,
+        kyc_provider_connected: !!data.kyc_provider_connected,
+        legal_tripartite_agreement_signed: !!data.legal_tripartite_agreement_signed,
+        gst_tds_pipeline_ready: !!data.gst_tds_pipeline_ready,
+        insurance_or_liability_policy_ready: !!data.insurance_or_liability_policy_ready,
+      };
+    } catch (e) {
+      console.error('[ComplianceGateService] Exception fetching gates, failing closed:', e);
+      return this.getDefaultClosedGates();
+    }
+  }
+
+  /**
+   * Fetches current global feature flags.
+   * If DB fetch fails, returns sandbox-only configuration.
+   */
+  static async getFeatureFlags(): Promise<FeatureFlagsConfig> {
+    try {
+      const supabaseAdmin = getSupabaseAdminClient();
+      const { data, error } = await supabaseAdmin
+        .from('feature_flags')
+        .select('*')
+        .eq('id', 'GLOBAL_FLAGS')
+        .maybeSingle();
+
+      if (error || !data) {
+        console.error('[ComplianceGateService] Failed to fetch feature flags, using safe fallback:', error);
+        return this.getDefaultFallbackFlags();
+      }
+
+      return {
+        payments_enabled: !!data.payments_enabled,
+        sandbox_enabled: !!data.sandbox_enabled,
+        settlements_enabled: !!data.settlements_enabled,
+        deposits_enabled: !!data.deposits_enabled,
+        kyc_enabled: !!data.kyc_enabled,
+        disputes_enabled: !!data.disputes_enabled,
+      };
+    } catch (e) {
+      console.error('[ComplianceGateService] Exception fetching flags, using safe fallback:', e);
+      return this.getDefaultFallbackFlags();
+    }
+  }
+
+  /**
+   * Resolves the environment mode based on DB gates, flags, and node env.
+   */
+  static async getActiveMode(): Promise<EnvMode> {
+    const gates = await this.getComplianceGates();
+    const flags = await this.getFeatureFlags();
+    const isNodeProd = process.env.NODE_ENV === 'production';
+
+    // 1. Evaluate compliance rule engine
+    const canFinalizeProductionPayment = 
+      gates.company_registered &&
+      gates.marketplace_settlement_provider_approved &&
+      gates.kyc_provider_connected &&
+      gates.legal_tripartite_agreement_signed &&
+      gates.gst_tds_pipeline_ready &&
+      gates.insurance_or_liability_policy_ready;
+
+    // 2. Resolve Environment Mode
+    if (isNodeProd) {
+      if (!canFinalizeProductionPayment) {
+        return 'production_locked';
+      }
+      if (flags.payments_enabled && !flags.sandbox_enabled) {
+        return 'production_enabled';
+      }
+      return 'restricted_beta';
+    }
+
+    // Default local environment behavior
+    return 'sandbox';
+  }
+
+  /**
+   * Core rule engine: Fail-Closed checker for production routes.
+   */
+  static async verifyProductionReady(): Promise<boolean> {
+    const mode = await this.getActiveMode();
+    return mode === 'production_enabled';
+  }
+
+  private static getDefaultClosedGates(): ComplianceGateConfig {
+    return {
+      company_registered: false,
+      marketplace_settlement_provider_approved: false,
+      kyc_provider_connected: false,
+      legal_tripartite_agreement_signed: false,
+      gst_tds_pipeline_ready: false,
+      insurance_or_liability_policy_ready: false,
+    };
+  }
+
+  private static getDefaultFallbackFlags(): FeatureFlagsConfig {
+    return {
+      payments_enabled: false,
+      sandbox_enabled: true,
+      settlements_enabled: false,
+      deposits_enabled: false,
+      kyc_enabled: false,
+      disputes_enabled: false,
+    };
+  }
+}

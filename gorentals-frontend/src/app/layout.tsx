@@ -68,10 +68,14 @@ export const viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+import { ComplianceGateService } from '@/services/compliance';
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const activeMode = await ComplianceGateService.getActiveMode();
+
   return (
     <html lang="en" suppressHydrationWarning>
-            <head>
+      <head>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -121,6 +125,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <PwaRegister />
           <AuthProvider initialUser={null}>
             <ChatProvider>
+              {/* Global Mode Banner */}
+              {activeMode === 'sandbox' && (
+                <div className="bg-amber-500 text-slate-950 text-center py-2 px-4 font-bold text-xs uppercase tracking-wider select-none z-50">
+                  🚧 System Sandbox Simulation Mode Active
+                </div>
+              )}
+              {activeMode === 'restricted_beta' && (
+                <div className="bg-blue-600 text-white text-center py-2 px-4 font-bold text-xs uppercase tracking-wider select-none z-50">
+                  🔒 Restricted Beta Mode Active
+                </div>
+              )}
+              {activeMode === 'production_locked' && (
+                <div className="bg-rose-600 text-white text-center py-2 px-4 font-bold text-xs uppercase tracking-wider select-none z-50">
+                  ⚠️ Production Checkout Locked (Compliance Gated)
+                </div>
+              )}
               {children}
               <Toaster
                 position="top-center"
