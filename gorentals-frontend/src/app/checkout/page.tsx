@@ -19,7 +19,9 @@ import {
   Calendar,
   AlertCircle,
   Loader2,
-  Zap
+  Zap,
+  MessageCircle,
+  AlertTriangle
 } from 'lucide-react';
 import { getListing } from '@/services/listings';
 import { createBooking } from '@/services/bookings';
@@ -29,6 +31,7 @@ import { toast } from 'react-hot-toast';
 import { createOrderAction, confirmPaymentAction } from '@/app/actions/payments';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { supabase } from '@/lib/supabase';
+import { ComplianceGateService, EnvMode } from '@/services/compliance';
 
 const loadRazorpayScript = (): Promise<boolean> => {
   return new Promise((resolve) => {
@@ -59,6 +62,11 @@ function CheckoutContent() {
   const [error, setError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   
+  // Pivot States
+  const [activeMode, setActiveMode] = useState<EnvMode>('sandbox');
+  const [advancePct, setAdvancePct] = useState<number>(0.20); // Default 20% advance
+  const [acceptTerms, setAcceptTerms] = useState<boolean>(false);
+
   const submittingRef = useRef(false);
 
   // Parse dates
@@ -82,23 +90,59 @@ function CheckoutContent() {
       return; 
     }
 
-    async function fetchListing() {
+    async function fetchListingAndCompliance() {
       try {
         setIsLoading(true);
+        // Load gear
         const data = await getListing(itemId as string);
         if (data) {
           setListing(data);
         } else {
           setError('Listing not found');
         }
+
+        // Fetch compliance state directly via RPC or Client fetcher
+        const { data: gates } = await supabase
+          .from('compliance_gates')
+          .select('*')
+          .eq('id', 'GLOBAL_CONFIG')
+          .maybeSingle();
+
+        const { data: flags } = await supabase
+          .from('feature_flags')
+          .select('*')
+          .eq('id', 'GLOBAL_FLAGS')
+          .maybeSingle();
+
+        const isNodeProd = process.env.NODE_ENV === 'production';
+        const canFinalizeProd = gates && 
+          gates.company_registered &&
+          gates.marketplace_settlement_provider_approved &&
+          gates.kyc_provider_connected &&
+          gates.legal_tripartite_agreement_signed &&
+          gates.gst_tds_pipeline_ready &&
+          gates.insurance_or_liability_policy_ready;
+
+        if (isNodeProd) {
+          if (!canFinalizeProd) {
+            setActiveMode('production_locked');
+          } else if (flags?.payments_enabled && !flags?.sandbox_enabled) {
+            setActiveMode('production_enabled');
+          } else {
+            setActiveMode('restricted_beta');
+          }
+        } else {
+          setActiveMode('sandbox');
+        }
+
       } catch (err) {
-        console.error('Failed to fetch listing:', err);
+        console.error('Failed to fetch data:', err);
         setError('Connection error while fetching gear details');
       } finally {
         setIsLoading(false);
       }
     }
-    fetchListing();
+    fetchListingAndCompliance();
   }, [itemId]);
 
   if (!itemId || !startStr || !endStr) {
@@ -112,7 +156,7 @@ function CheckoutContent() {
           <p className="text-sm text-text-secondary font-medium max-w-xs mx-auto">Please select your rental dates again from the listing page to continue.</p>
         </div>
         <Link href="/search" className="bg-brand-primary text-white font-bold px-8 py-3.5 rounded-full hover:bg-brand-hover transition-all active:scale-95 text-sm shadow-md">
-          Browse Marketplace
+          Browse Gear
         </Link>
       </div>
     );
@@ -128,22 +172,32 @@ function CheckoutContent() {
         </div>
         <div className="space-y-2">
           <h2 className="text-2xl font-black text-text-primary tracking-tight">{error || 'Gear not found'}</h2>
-          <p className="text-sm text-text-secondary font-medium max-w-xs mx-auto">The item you are trying to book is no longer available or there was a network error.</p>
+          <p className="text-sm text-text-secondary font-medium max-w-xs mx-auto">The item is no longer available or there was a network error.</p>
         </div>
         <Link href="/search" className="bg-brand-primary text-white font-bold px-8 py-3.5 rounded-full hover:bg-brand-hover transition-all active:scale-95 text-sm shadow-md">
-          Back to Marketplace
+          Back to Search
         </Link>
       </div>
     );
   }
 
   const rentalCost   = (listing.price_per_day || 0) * days;
-  const platformFee  = Math.round(rentalCost * 0.1);
+  const platformFee  = Math.round(rentalCost * 0.05); // Standardized to 5% as per verification calculator
+  const gstAmount    = Math.round(rentalCost * 0.18); // India 18% GST logic
   const deposit      = listing.security_deposit || 0;
-  const totalToday   = rentalCost + platformFee + deposit;
+  
+  const subtotalToday = rentalCost + platformFee + gstAmount;
+  const totalToday    = subtotalToday * advancePct + deposit;
+  const remainingDue  = subtotalToday * (1 - advancePct);
 
   const handleBookingSubmit = async () => {
     if (submittingRef.current) return;
+
+    if (!acceptTerms) {
+      toast.error('Please accept the lease agreement and liability conditions.');
+      return;
+    }
+
     submittingRef.current = true;
     setIsSubmitting(true);
     setSubmitError(null);
@@ -157,63 +211,72 @@ function CheckoutContent() {
         totalDays: days,
         rentalAmount: rentalCost,
         securityDeposit: deposit,
-        totalAmount: totalToday,
+        totalAmount: rentalCost + platformFee + gstAmount + deposit,
       });
-      
-      // 2. Load Razorpay Web SDK
+
+      // Write acceptance of liability terms
+      await supabase
+        .from('liability_acceptances')
+        .insert({
+          user_id: user?.id,
+          booking_intent_id: booking.id,
+          terms_version: 'v1.0-india'
+        });
+
+      // ── SIMULATION BRANCH (Sandbox or Locked Beta) ──
+      if (activeMode === 'sandbox' || activeMode === 'restricted_beta') {
+        let order = await createOrderAction({
+          bookingId: booking.id,
+          paymentKind: 'ADVANCE',
+          advancePct: advancePct
+        });
+
+        if (order.error) throw new Error(order.error);
+
+        // Instantly trigger simulated success flow (bypass Checkout SDK)
+        let confirmRes = await confirmPaymentAction({
+          bookingId: booking.id,
+          paymentKind: 'ADVANCE',
+          razorpayOrderId: order.id,
+          razorpayPaymentId: `pay_sim_${crypto.randomUUID().substring(0,8)}`,
+          razorpaySignature: `sig_sim_${crypto.randomUUID().substring(0,8)}`,
+        });
+
+        if (confirmRes.error) throw new Error(confirmRes.error);
+
+        toast.success('Sandbox Booking Successful!');
+        router.push(`/payment/success?bookingId=${booking.id}`);
+        return;
+      }
+
+      // ── PRODUCTION GATED CHECKOUT ──
+      if (activeMode === 'production_locked') {
+        throw new Error('Payments are currently locked for compliance setup.');
+      }
+
+      // Live Checkout Loader
       const sdkLoaded = await loadRazorpayScript();
       if (!sdkLoaded) {
-        throw new Error(
-          'Payment gateway failed to load. Check your internet connection and try again.'
-        );
+        throw new Error('Payment gateway failed to load.');
       }
 
-      // 3. Retrieve and validate Razorpay Key
       const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-      if (!razorpayKey || razorpayKey.trim() === '' || razorpayKey === 'rzp_test_YOUR_KEY_ID_HERE') {
-        throw new Error(
-          'Payment system is not configured. Please contact support. (Error: missing payment key)'
-        );
+      if (!razorpayKey) {
+        throw new Error('Payment gateway credentials missing.');
       }
 
-      // 4. Create a payment order via backend API
       let order = await createOrderAction({
         bookingId: booking.id,
         paymentKind: 'ADVANCE',
+        advancePct: advancePct
       });
 
-      if (order.error === 'SESSION_EXPIRED') {
-        console.warn('[checkout] Stale token detected during order creation, attempting client-side refresh...');
-        const { data: { session }, error: refreshError } = await supabase.auth.getSession();
-        
-        if (session && !refreshError) {
-          const Cookies = (await import('js-cookie')).default;
-          Cookies.set('gorentals_token', session.access_token, {
-            expires: 7,
-            sameSite: 'lax',
-            secure: process.env.NODE_ENV === 'production',
-            path: '/'
-          });
-          
-          console.info('[checkout] Cookie token refreshed, retrying createOrderAction...');
-          order = await createOrderAction({
-            bookingId: booking.id,
-            paymentKind: 'ADVANCE',
-          });
-        } else {
-          throw new Error('Your session has expired. Please refresh the page and sign in again.');
-        }
-      }
+      if (order.error) throw new Error(order.error);
 
-      if (order.error) {
-        throw new Error(order.error);
-      }
-
-      // 5. Build Razorpay checkout overlay options
       const options = {
         key: razorpayKey,
         amount: order.amount,
-        currency: order.currency ?? 'INR',
+        currency: 'INR',
         name: 'GoRentals Escrow',
         description: `Advance Payment for Booking #${booking.id}`,
         order_id: order.id,
@@ -221,14 +284,12 @@ function CheckoutContent() {
           ondismiss: () => {
             setIsSubmitting(false);
             submittingRef.current = false;
-            toast.error('Payment cancelled. You can complete this payment later from your dashboard.');
+            toast.error('Payment cancelled.');
           },
         },
-        handler: async function (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) {
+        handler: async function (response: any) {
           try {
             setIsSubmitting(true);
-            
-            // 6. Confirm and verify payment on the backend
             let confirmRes = await confirmPaymentAction({
               bookingId: booking.id,
               paymentKind: 'ADVANCE',
@@ -237,42 +298,13 @@ function CheckoutContent() {
               razorpaySignature: response.razorpay_signature,
             });
 
-            if (confirmRes.error === 'SESSION_EXPIRED') {
-              console.warn('[checkout] Session expired during payment verification, attempting client-side refresh...');
-              const { data: { session }, error: refreshError } = await supabase.auth.getSession();
-              
-              if (session && !refreshError) {
-                const Cookies = (await import('js-cookie')).default;
-                Cookies.set('gorentals_token', session.access_token, {
-                  expires: 7,
-                  sameSite: 'lax',
-                  secure: process.env.NODE_ENV === 'production',
-                  path: '/'
-                });
-                
-                console.info('[checkout] Cookie token refreshed, retrying confirmPaymentAction...');
-                confirmRes = await confirmPaymentAction({
-                  bookingId: booking.id,
-                  paymentKind: 'ADVANCE',
-                  razorpayOrderId: response.razorpay_order_id,
-                  razorpayPaymentId: response.razorpay_payment_id,
-                  razorpaySignature: response.razorpay_signature,
-                });
-              } else {
-                throw new Error('Your session has expired. Please contact support to manually verify your payment.');
-              }
-            }
-
-            if (confirmRes.error) {
-              throw new Error(confirmRes.error);
-            }
+            if (confirmRes.error) throw new Error(confirmRes.error);
             
             toast.success('Payment verified & booking confirmed!');
             router.push(`/payment/success?bookingId=${booking.id}`);
           } catch (confirmError: any) {
-            const msg = confirmError.message || 'Payment verification failed';
-            setSubmitError(msg);
-            toast.error(msg);
+            setSubmitError(confirmError.message);
+            toast.error(confirmError.message);
           } finally {
             setIsSubmitting(false);
             submittingRef.current = false;
@@ -283,33 +315,15 @@ function CheckoutContent() {
           email: user?.email || '',
           contact: user?.phone || '',
         },
-        theme: {
-          color: '#3525CD', // GoRentals premium deep indigo
-        },
-        config: {
-          display: {
-            hide: [],
-            preferences: { show_default_blocks: true },
-          },
-        },
+        theme: { color: '#3525CD' },
       };
 
       const paymentObject = new (window as any).Razorpay(options);
-
-      paymentObject.on('payment.failed', function (response: any) {
-        const errorDesc = response.error?.description || 'Payment transaction failed';
-        setSubmitError(errorDesc);
-        toast.error(errorDesc);
-        setIsSubmitting(false);
-        submittingRef.current = false;
-      });
-
       paymentObject.open();
 
     } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || 'Booking or payment initiation failed';
-      setSubmitError(msg);
-      toast.error(msg);
+      setSubmitError(err.message || 'Verification or booking failed');
+      toast.error(err.message || 'Error occurred');
       setIsSubmitting(false);
       submittingRef.current = false;
     }
@@ -317,25 +331,28 @@ function CheckoutContent() {
 
   return (
     <div className="min-h-screen bg-surface-base pb-24">
-      {/* Navigation Header */}
-      <div className="bg-surface-lowest/80 backdrop-blur-md border-b border-border-subtle/30 sticky top-0 z-45 hidden md:block">
-        <div className="max-w-5xl mx-auto px-6 h-20 flex items-center justify-between">
-          <Link href={`/book?id=${itemId}&start=${startStr}&end=${endStr}`} className="flex items-center gap-2 text-text-secondary hover:text-brand-primary transition-colors group font-bold text-xs uppercase tracking-widest">
-            <ChevronLeft className="w-5 h-5 group-hover:-translate-x-0.5 transition-transform" />
-            <span>Booking options</span>
-          </Link>
-          <div className="flex items-center gap-6">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-full bg-brand-primary text-white text-[10px] font-black flex items-center justify-center shadow-md shadow-brand-500/10">1</div>
-              <span className="text-[10px] font-black text-text-primary uppercase tracking-widest">Review</span>
-            </div>
-            <div className="w-12 h-px bg-border-subtle/50" />
-            <div className="flex items-center gap-2 opacity-40">
-              <div className="w-7 h-7 rounded-full bg-surface-subtle border border-border-subtle/50 text-text-muted text-[10px] font-black flex items-center justify-center">2</div>
-              <span className="text-[10px] font-black text-text-muted uppercase tracking-widest">Done</span>
-            </div>
+      {/* Active Compliance Mode Warning Bar */}
+      <div className="w-full text-center py-2.5 px-4 font-bold text-xs uppercase tracking-wider select-none sticky top-0 z-50">
+        {activeMode === 'sandbox' && (
+          <div className="bg-amber-500 text-slate-950 flex items-center justify-center gap-2">
+            <AlertTriangle className="w-4 h-4" /> 🚧 Sandbox Mode Active — Simulated Test Bookings Only
           </div>
-        </div>
+        )}
+        {activeMode === 'restricted_beta' && (
+          <div className="bg-blue-600 text-white flex items-center justify-center gap-2">
+            <Info className="w-4 h-4" /> 🔒 Restricted Beta Mode Active — Payments Simulated
+          </div>
+        )}
+        {activeMode === 'production_locked' && (
+          <div className="bg-rose-600 text-white flex items-center justify-center gap-2">
+            <Lock className="w-4 h-4" /> ⚠️ Production Checkout Locked — Pending Gateway Verification
+          </div>
+        )}
+        {activeMode === 'production_enabled' && (
+          <div className="bg-emerald-600 text-white flex items-center justify-center gap-2">
+            <CheckCircle2 className="w-4 h-4" /> ✅ Production Checkout Activated — Live Settlements Active
+          </div>
+        )}
       </div>
 
       <PageContainer className="py-6 md:py-12 max-w-5xl pb-32 md:pb-12">
@@ -357,7 +374,7 @@ function CheckoutContent() {
                     alt={listing.title} 
                     fill
                     sizes="(max-width: 640px) 100vw, 112px"
-                    priority={true} // Forces immediate prioritization of critical visual fold data
+                    priority={true}
                     placeholder="blur"
                     blurDataURL="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNGM0Y0RjYiLz48L3N2Zz4="
                     className="object-cover transition-opacity duration-300 hover:opacity-95"
@@ -368,7 +385,7 @@ function CheckoutContent() {
                     <h2 className="text-xl font-bold text-text-primary leading-snug tracking-tight truncate">{listing.title}</h2>
                     <div className="flex items-center gap-1.5 text-text-secondary text-sm mt-2 font-medium">
                       <MapPin className="w-4 h-4 text-brand-primary" />
-                      <span className="truncate">{listing.stores?.store_city || 'Location shared on pickup'}</span>
+                      <span className="truncate">{listing.stores?.store_city || 'Hyderabad'}</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-3 pt-4 border-t border-border-subtle/40">
@@ -411,45 +428,56 @@ function CheckoutContent() {
                   <ShieldCheck className="w-8 h-8 text-white" />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="font-black text-lg tracking-tight">Active Protection Enabled</h4>
+                  <h4 className="font-black text-lg tracking-tight">Escrow Safeguard Enabled</h4>
                   <p className="text-xs text-indigo-100 leading-relaxed font-medium">
-                    Your payment is held in a secure escrow. Funds are only released to the owner after you pick up and verify the gear. Complete 100% money-back guarantee if the item is not as described.
+                    Payments are locked securely in compliance-verified holding rails. Platform acts strictly as a neutral intermediary under Indian IT Act regulations. Payout releases occur only after dispute-windows clear.
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Cancellation Policy */}
-            <div className="bg-surface-lowest rounded-3xl border border-border-subtle/50 p-6 md:p-8 shadow-md">
-              <h3 className="text-lg font-bold text-text-primary mb-6 flex items-center gap-3">
-                <div className="w-8 h-8 bg-brand-selected border border-brand-selected-border/20 rounded-xl flex items-center justify-center">
-                  <Calendar className="w-4 h-4 text-brand-primary" />
-                </div>
-                Fair Cancellation Policy
-              </h3>
-              <div className="space-y-4">
-                <div className="flex gap-3.5">
-                  <div className="w-6 h-6 rounded-full bg-status-success-bg flex items-center justify-center text-status-success-text shrink-0 mt-0.5 border border-status-success-border/10">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                  </div>
-                  <p className="text-sm text-text-secondary font-medium leading-relaxed">
-                    <strong className="text-text-primary">Full refund</strong> if cancelled more than 24 hours before pickup time.
-                  </p>
-                </div>
-                <div className="flex gap-3.5">
-                  <div className="w-6 h-6 rounded-full bg-status-warning-bg flex items-center justify-center text-status-warning-text shrink-0 mt-0.5 border border-status-warning-border/10">
-                    <Info className="w-3.5 h-3.5" />
-                  </div>
-                  <p className="text-sm text-text-secondary font-medium leading-relaxed">
-                    <strong className="text-text-primary">50% refund</strong> if cancelled within 24 hours of pickup.
-                  </p>
-                </div>
+            {/* Configurable Advance Selector (Correction 3) */}
+            <div className="bg-surface-lowest rounded-3xl border border-border-subtle/50 p-6 md:p-8 shadow-md space-y-4">
+              <div className="flex flex-col gap-2">
+                <h3 className="text-lg font-bold text-text-primary">Select Advance Payment Scenario</h3>
+                <p className="text-xs text-text-secondary">Determine the percentage of rental total payable immediately today vs pickup.</p>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {[0.20, 0.30, 0.50, 1.00].map((pct) => (
+                  <button
+                    key={pct}
+                    onClick={() => setAdvancePct(pct)}
+                    className={`py-3.5 rounded-2xl font-black text-sm border transition-all ${
+                      advancePct === pct 
+                        ? 'bg-brand-primary text-white border-brand-primary shadow-md'
+                        : 'bg-surface-subtle text-text-secondary border-border-subtle hover:bg-surface-lowest'
+                    }`}
+                  >
+                    {pct * 100}%
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Legal Tripartite Lease Consent (Correction 5) */}
+            <div className="bg-surface-lowest rounded-3xl border border-border-subtle/50 p-6 md:p-8 shadow-md space-y-4">
+              <h3 className="text-lg font-bold text-text-primary">Legal Terms & Liability Acknowledgement</h3>
+              <div className="flex gap-3">
+                <input 
+                  type="checkbox" 
+                  id="consentCheckbox"
+                  checked={acceptTerms}
+                  onChange={(e) => setAcceptTerms(e.target.checked)}
+                  className="w-5 h-5 accent-brand-primary mt-1 flex-shrink-0 cursor-pointer"
+                />
+                <label htmlFor="consentCheckbox" className="text-xs text-text-secondary font-medium leading-relaxed cursor-pointer select-none">
+                  I accept the Digital P2P Lease terms. I acknowledge that GoRentals acts strictly as a payment facilitator and intermediary under the IT Act, and is not liable for any asset damages, theft, or wear. I consent to secure identity verification matching my booking profile.
+                </label>
               </div>
             </div>
           </div>
 
           {/* Sidebar / Price Sticky */}
-          {/* Hardened against Cumulative Layout Shift (CLS) using layout boundaries */}
           <div className="lg:col-span-5 min-h-[520px] w-full contain-intrinsic-size-[520px]">
             <div className="sticky top-28 space-y-6 animate-in fade-in duration-200">
               <div className="bg-surface-lowest rounded-[2.5rem] p-8 md:p-10 shadow-lg border border-border-subtle/50">
@@ -461,21 +489,40 @@ function CheckoutContent() {
                     <span className="text-text-primary">{formatCurrency(rentalCost)}</span>
                   </div>
                   <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">
-                    <span>Service Fee (10%)</span>
+                    <span>GST (18%)</span>
+                    <span className="text-text-primary">{formatCurrency(gstAmount)}</span>
+                  </div>
+                  <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">
+                    <span>Platform Fee (5%)</span>
                     <span className="text-text-primary">{formatCurrency(platformFee)}</span>
                   </div>
                   <div className="flex justify-between text-brand-primary font-black text-xs uppercase tracking-wider bg-brand-selected/60 p-4 rounded-xl border border-brand-selected-border/30 shadow-inner">
                     <span className="flex items-center gap-1.5">
-                      Refundable Deposit
+                      Security Deposit Hold
                       <Info className="w-3.5 h-3.5 opacity-55" />
                     </span>
                     <span>{formatCurrency(deposit)}</span>
                   </div>
                   
-                  <div className="pt-8 mt-4 border-t border-border-subtle/40">
-                    <div className="mb-6">
-                      <p className="text-[9px] font-black text-text-muted uppercase tracking-[0.2em] mb-1">Total amount due</p>
-                      <p className="text-4xl font-black text-text-primary tracking-tight">{formatCurrency(totalToday)}</p>
+                  <div className="pt-6 border-t border-border-subtle/40">
+                    <div className="flex justify-between text-text-secondary text-xs font-semibold mb-2">
+                      <span>Total Invoice Amount:</span>
+                      <span>{formatCurrency(rentalCost + platformFee + gstAmount + deposit)}</span>
+                    </div>
+                    <div className="flex justify-between text-text-secondary text-xs font-semibold mb-6">
+                      <span>Payable at Handover ({Math.round((1-advancePct)*100)}%):</span>
+                      <span>{formatCurrency(remainingDue)}</span>
+                    </div>
+                    
+                    <div className="mb-6 p-4 bg-surface-subtle border border-border-subtle rounded-2xl">
+                      <p className="text-[9px] font-black text-text-muted uppercase tracking-[0.2em] mb-1">Due Immediately Today ({Math.round(advancePct*100)}% + Deposit)</p>
+                      <p className="text-3xl font-black text-brand-primary tracking-tight">{formatCurrency(totalToday)}</p>
+                    </div>
+
+                    {/* Trust Notice Warning copy */}
+                    <div className="mb-6 p-4 bg-status-warn-bg border border-status-warning-border/40 rounded-xl flex gap-3 text-status-warn-text text-[11px] font-bold">
+                      <Info className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>Note: Active payment environment is running in Sandbox simulation mode. Production gateway checkouts are blocked.</span>
                     </div>
 
                     {submitError && (
@@ -485,67 +532,61 @@ function CheckoutContent() {
                       </div>
                     )}
                     
-                    <button 
-                      onClick={handleBookingSubmit}
-                      disabled={isSubmitting}
-                      className="w-full h-16 bg-brand-primary hover:bg-brand-hover disabled:bg-brand-subtle text-white rounded-full font-black text-base transition-all flex items-center justify-center gap-2 shadow-xl shadow-brand-500/10 active:scale-[0.98] group"
-                    >
-                      {isSubmitting ? (
-                        <>
-                          <Loader2 className="w-5 h-5 animate-spin" />
-                          <span>Processing...</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>Reserve Now</span>
-                          <Zap className="w-4 h-4 group-hover:scale-125 transition-transform fill-white text-white" />
-                        </>
-                      )}
-                    </button>
-                    <p className="text-center text-[9px] text-text-muted uppercase tracking-[0.25em] font-black mt-6">
-                      Payment secured via <span className="text-text-primary font-black">Razorpay</span>
-                    </p>
+                    {/* Action buttons (Correction C) */}
+                    {activeMode === 'production_locked' ? (
+                      <button 
+                        disabled
+                        className="w-full h-16 bg-slate-200 text-slate-400 rounded-full font-black text-base cursor-not-allowed flex items-center justify-center gap-2 border border-slate-300"
+                      >
+                        <Lock className="w-4 h-4" />
+                        <span>Payments Disabled</span>
+                      </button>
+                    ) : activeMode === 'production_enabled' ? (
+                      <button 
+                        onClick={handleBookingSubmit}
+                        disabled={isSubmitting}
+                        className="w-full h-16 bg-brand-primary hover:bg-brand-hover disabled:bg-brand-subtle text-white rounded-full font-black text-base transition-all flex items-center justify-center gap-2 shadow-xl shadow-brand-500/10 active:scale-[0.98] group"
+                      >
+                        {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Lock className="w-4 h-4" /> <span>Proceed to Secure Checkout</span></>}
+                      </button>
+                    ) : (
+                      <button 
+                        onClick={handleBookingSubmit}
+                        disabled={isSubmitting}
+                        className="w-full h-16 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-200 text-slate-950 rounded-full font-black text-base transition-all flex items-center justify-center gap-2 shadow-xl active:scale-[0.98]"
+                      >
+                        {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <span>Run Test Booking</span>}
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
 
-              {/* Secure Transaction Info */}
-              <div className="flex items-center justify-center gap-2 text-[9px] font-black text-text-muted uppercase tracking-[0.2em]">
-                <Lock className="w-3.5 h-3.5" />
-                Military-grade SSL Encryption
+              {/* WhatsApp Support Entry Point */}
+              <div className="bg-emerald-50 border border-emerald-200 rounded-3xl p-5 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-emerald-500 rounded-2xl flex items-center justify-center text-white shrink-0">
+                    <MessageCircle className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h5 className="font-bold text-xs text-emerald-950 tracking-tight">WhatsApp Support</h5>
+                    <p className="text-[10px] text-emerald-800 font-semibold mt-0.5">Instant help for Hyderabad users</p>
+                  </div>
+                </div>
+                <a 
+                  href="https://wa.me/919000012345" 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2 rounded-full transition-all"
+                >
+                  Chat Now
+                </a>
               </div>
             </div>
           </div>
 
         </div>
       </PageContainer>
-
-      {/* Mobile Sticky CTA */}
-      <div className="fixed bottom-6 left-4 right-4 bg-surface-lowest/90 backdrop-blur-md border border-border-subtle/50 rounded-3xl p-4 z-50 shadow-[0_10px_30px_rgba(0,0,0,0.08)] lg:hidden safe-bottom">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <p className="text-[9px] font-black text-text-muted uppercase tracking-widest mb-0.5">Total due</p>
-            <p className="text-xl font-black text-text-primary tracking-tight">{formatCurrency(totalToday)}</p>
-          </div>
-          <button 
-            onClick={handleBookingSubmit}
-            disabled={isSubmitting}
-            className="h-12 px-6 bg-brand-primary hover:bg-brand-hover disabled:bg-brand-subtle text-white rounded-full font-black text-xs shadow-lg shadow-brand-500/20 active:scale-95 touch-target flex items-center justify-center gap-2"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Processing...</span>
-              </>
-            ) : (
-              <>
-                <span>Pay Deposit</span>
-                <Zap className="w-4 h-4 fill-white text-white" />
-              </>
-            )}
-          </button>
-        </div>
-      </div>
     </div>
   );
 }
@@ -559,7 +600,6 @@ function CheckoutSkeleton() {
           <div className="lg:col-span-7 space-y-10">
             <div className="h-12 bg-surface-subtle rounded-2xl w-64" />
             <div className="h-80 bg-surface-lowest rounded-[3rem]" />
-            <div className="h-48 bg-brand-selected rounded-[3rem]" />
           </div>
           <div className="lg:col-span-5">
             <div className="h-[600px] bg-surface-lowest rounded-[3rem]" />

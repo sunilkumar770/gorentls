@@ -44,6 +44,6 @@ export async function confirmPayment(
   return {
     status: result.data.status,
     bookingId: result.data.bookingId,
-    escrowStatus: result.data.escrowStatus,
+    escrowStatus: result.data.escrowStatus || '',
   };
 }
