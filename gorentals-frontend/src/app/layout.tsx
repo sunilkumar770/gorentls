@@ -147,11 +147,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   🔒 Restricted Beta Mode Active
                 </div>
               )}
-              {activeMode === 'production_locked' && (
-                <div className="bg-rose-600 text-white text-center py-2 px-4 font-bold text-xs uppercase tracking-wider select-none z-50">
-                  ⚠️ Production Checkout Locked (Compliance Gated)
-                </div>
-              )}
               {children}
               <Toaster
                 position="top-center"

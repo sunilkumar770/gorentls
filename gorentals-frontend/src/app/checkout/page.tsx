@@ -352,11 +352,6 @@ function CheckoutContent() {
             <Info className="w-4 h-4" /> 🔒 Restricted Beta Mode Active — Payments Simulated
           </div>
         )}
-        {activeMode === 'production_locked' && (
-          <div className="bg-rose-600 text-white flex items-center justify-center gap-2">
-            <Lock className="w-4 h-4" /> ⚠️ Production Checkout Locked — Pending Gateway Verification
-          </div>
-        )}
         {activeMode === 'production_enabled' && (
           <div className="bg-emerald-600 text-white flex items-center justify-center gap-2">
             <CheckCircle2 className="w-4 h-4" /> ✅ Production Checkout Activated — Live Settlements Active
@@ -529,10 +524,12 @@ function CheckoutContent() {
                     </div>
 
                     {/* Trust Notice Warning copy */}
-                    <div className="mb-6 p-4 bg-status-warn-bg border border-status-warning-border/40 rounded-xl flex gap-3 text-status-warn-text text-[11px] font-bold">
-                      <Info className="w-4 h-4 shrink-0 mt-0.5" />
-                      <span>Note: Active payment environment is running in Sandbox simulation mode. Production gateway checkouts are blocked.</span>
-                    </div>
+                    {activeMode !== 'production_enabled' && (
+                      <div className="mb-6 p-4 bg-status-warn-bg border border-status-warning-border/40 rounded-xl flex gap-3 text-status-warn-text text-[11px] font-bold">
+                        <Info className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>Note: Active payment environment is running in Sandbox simulation mode. Production gateway checkouts are blocked.</span>
+                      </div>
+                    )}
 
                     {submitError && (
                       <div className="mb-6 p-4 bg-status-danger-bg border border-status-error-border rounded-xl flex gap-3 text-status-danger-text text-xs font-bold animate-in fade-in slide-in-from-top-2">
