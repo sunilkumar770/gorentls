@@ -33,6 +33,7 @@ import { getAvailability } from '@/services/listings';
 import { PRICING_CONFIG } from '@/lib/pricing';
 import TrustBadge, { getOwnerTrustVariant } from '@/components/trust/TrustBadge';
 import { trackEvent } from '@/lib/analytics';
+import ListingReviewsFeed from '@/components/listing/ListingReviewsFeed';
 
 const CONDITION_COLORS: Record<string, string> = { 
   'New': 'bg-brand-600 text-white', 
@@ -459,6 +460,11 @@ export default function ListingDetailClient({
               <div className="prose prose-slate max-w-none text-black dark:text-slate-300 leading-relaxed whitespace-pre-wrap text-sm sm:text-base font-medium">
                 {listing.description || 'No description provided by the owner.'}
               </div>
+            </div>
+
+            {/* Reviews Section */}
+            <div className="mx-4 sm:mx-0">
+              <ListingReviewsFeed listingId={listing.id} />
             </div>
 
             {/* Rental Terms List Card */}

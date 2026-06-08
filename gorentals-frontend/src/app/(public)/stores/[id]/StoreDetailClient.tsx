@@ -8,6 +8,8 @@ import { MapPin, ShieldCheck, Package, Loader2, ArrowLeft, Star, CheckCircle2 } 
 import { getListingsByOwner } from '@/services/listings';
 import type { Listing } from '@/types';
 import { formatCurrency } from '@/lib/utils';
+import { supabase } from '@/lib/supabase';
+import { getOwnerReviews, getOwnerTrustScore } from '@/services/reviews';
 
 /** Derive store profile from the owner's listings */
 function deriveStoreProfile(listings: Listing[], ownerId: string) {
@@ -29,6 +31,8 @@ export default function StoreDetailPage() {
   const [allListings, setAllListings] = useState<Listing[]>([]);
   const [loading, setLoading]         = useState(true);
   const [error, setError]             = useState<string | null>(null);
+  const [trustScore, setTrustScore]   = useState<any>(null);
+  const [ownerReviews, setOwnerReviews] = useState<any[]>([]);
 
   useEffect(() => {
     if (!id) return;
@@ -37,6 +41,53 @@ export default function StoreDetailPage() {
       .then(data => setAllListings(data))
       .catch(() => setError('Failed to load store data.'))
       .finally(() => setLoading(false));
+  }, [id]);
+
+  useEffect(() => {
+    if (!id) return;
+    
+    const loadReputationData = async () => {
+      try {
+        const [scoreData, reviewsData] = await Promise.all([
+          getOwnerTrustScore(id),
+          getOwnerReviews(id)
+        ]);
+        setTrustScore(scoreData);
+        setOwnerReviews(reviewsData.filter(r => r.moderationStatus === 'APPROVED'));
+      } catch (err) {
+        console.warn('[StoreDetail] Error loading reputation data:', err);
+      }
+    };
+    
+    loadReputationData();
+
+    const scoreChannel = supabase
+      .channel(`owner-score-${id}`)
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'trust_scores',
+        filter: `user_id=eq.${id}`
+      }, () => {
+        loadReputationData();
+      })
+      .subscribe();
+
+    const reviewChannel = supabase
+      .channel(`owner-reviews-${id}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'reviews'
+      }, () => {
+        loadReputationData();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(scoreChannel);
+      supabase.removeChannel(reviewChannel);
+    };
   }, [id]);
 
   if (loading) {
@@ -131,7 +182,11 @@ export default function StoreDetailPage() {
                   <div className="text-center">
                     <div className="flex items-center justify-center gap-0.5">
                       <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                      <p className="text-2xl font-black text-text-primary">4.8</p>
+                      <p className="text-2xl font-black text-text-primary">
+                        {trustScore?.averageRating !== null && trustScore?.averageRating !== undefined
+                          ? Number(trustScore.averageRating).toFixed(1)
+                          : '5.0'}
+                      </p>
                     </div>
                     <p className="text-xs text-text-muted font-medium">Rating</p>
                   </div>
@@ -209,6 +264,49 @@ export default function StoreDetailPage() {
                 </div>
               )}
             </div>
+
+            {/* Owner Reviews Section */}
+            <div className="bg-surface-base border border-border-subtle rounded-3xl p-8 space-y-6">
+              <div>
+                <h2 className="text-xl font-bold text-text-primary dark:text-white">Customer Reviews</h2>
+                <p className="text-xs text-text-muted dark:text-slate-400 mt-0.5">Feedback from users who rented from this store.</p>
+              </div>
+
+              {ownerReviews.length === 0 ? (
+                <div className="py-8 text-center text-text-muted dark:text-slate-500 text-sm font-medium">
+                  No reviews submitted for this owner yet.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {ownerReviews.map((rev) => (
+                    <div key={rev.id} className="p-5 bg-surface-subtle dark:bg-slate-800/40 rounded-2xl border border-border-subtle/10 dark:border-slate-800/20 space-y-2">
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-text-primary dark:text-white text-sm">{rev.reviewerName}</span>
+                          <span className="text-[10px] bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold border border-emerald-100 dark:border-emerald-900/10 flex items-center gap-1">
+                            <ShieldCheck className="h-3.5 w-3.5 shrink-0" /> Verified Renter
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-0.5">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <Star
+                              key={star}
+                              className={`h-3.5 w-3.5 ${
+                                star <= rev.rating ? 'fill-trust-gold text-trust-gold' : 'text-border-subtle dark:text-slate-700'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <p className="text-sm font-medium text-text-secondary dark:text-slate-300 leading-relaxed">{rev.reviewText}</p>
+                      <span className="block text-[10px] text-text-muted dark:text-slate-500 mt-1">
+                        {new Date(rev.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* ── Right: Sidebar ─────────────────── */}
@@ -238,8 +336,20 @@ export default function StoreDetailPage() {
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-text-secondary">Avg rating</span>
-                    <span className="font-semibold text-text-primary">4.8 ★</span>
+                    <span className="font-semibold text-text-primary">
+                      {trustScore?.averageRating !== null && trustScore?.averageRating !== undefined
+                        ? `${Number(trustScore.averageRating).toFixed(1)} ★`
+                        : '5.0 ★'}
+                    </span>
                   </div>
+                  {trustScore?.reputationScore !== null && trustScore?.reputationScore !== undefined && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-text-secondary">Reputation Score</span>
+                      <span className="font-semibold text-text-primary">
+                        {Math.round(Number(trustScore.reputationScore))} Pts
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-sm">
                     <span className="text-text-secondary">Location</span>
                     <span className="font-semibold text-text-primary">{store.city}</span>

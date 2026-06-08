@@ -32,6 +32,8 @@ import {
   triggerReceiptDownload,
 } from '@/services/bookings'
 import { getConversations, startConversation } from '@/services/messages'
+import { supabase } from '@/lib/supabase'
+import ReviewSubmissionModal from '@/components/booking/ReviewSubmissionModal'
 
 const STATUS_LABELS: Record<string, string> = {
   PENDING_PAYMENT: 'Payment Pending',
@@ -63,6 +65,8 @@ export default function BookingDetailPage() {
   const [booking, setBooking] = useState<any>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isActionLoading, setIsActionLoading] = useState(false)
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false)
+  const [hasReviewed, setHasReviewed] = useState(false)
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -75,6 +79,19 @@ export default function BookingDetailPage() {
       setIsLoading(true)
       const data = await getBooking(id)
       setBooking(data)
+      
+      if (data && user) {
+        const { data: rev, error: revErr } = await supabase
+          .from('reviews')
+          .select('id')
+          .eq('booking_id', data.id)
+          .eq('reviewer_id', user.id)
+          .maybeSingle()
+        
+        if (!revErr && rev) {
+          setHasReviewed(true)
+        }
+      }
     } catch (err: any) {
       console.error(err)
       toast.error(err.response?.data?.message || 'Failed to load booking details')
@@ -359,14 +376,29 @@ export default function BookingDetailPage() {
                 )}
 
                 {booking.status === 'COMPLETED' && (
-                   <Button 
-                     variant="secondary" 
-                     onClick={handleDownloadReceipt}
-                     className="w-full bg-white text-indigo-600 hover:bg-indigo-50 border-none h-12 rounded-2xl font-bold flex items-center gap-2"
-                   >
-                     <Download className="w-4 h-4" />
-                     Download Receipt
-                   </Button>
+                  <div className="space-y-3 w-full">
+                    <Button 
+                      variant="secondary" 
+                      onClick={handleDownloadReceipt}
+                      className="w-full bg-white text-indigo-600 hover:bg-indigo-50 border-none h-12 rounded-2xl font-bold flex items-center justify-center gap-2"
+                    >
+                      <Download className="w-4 h-4" />
+                      Download Receipt
+                    </Button>
+                    {!hasReviewed ? (
+                      <Button
+                        variant="primary"
+                        onClick={() => setIsReviewModalOpen(true)}
+                        className="w-full bg-emerald-500 hover:bg-emerald-600 text-white border-none h-12 rounded-2xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/10"
+                      >
+                        ★ Leave a Review
+                      </Button>
+                    ) : (
+                      <div className="p-3 bg-white/10 rounded-2xl border border-white/20 text-center text-[10px] font-extrabold text-indigo-100 uppercase tracking-widest">
+                        ✓ Review Submitted
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 {/* Info for Terminal States */}
@@ -398,6 +430,13 @@ export default function BookingDetailPage() {
           </Card>
         </div>
       </div>
+      <ReviewSubmissionModal
+        isOpen={isReviewModalOpen}
+        onClose={() => setIsReviewModalOpen(false)}
+        bookingId={booking.id}
+        listingTitle={booking.listing?.title ?? 'Equipment'}
+        onSuccess={() => setHasReviewed(true)}
+      />
     </div>
   )
 }

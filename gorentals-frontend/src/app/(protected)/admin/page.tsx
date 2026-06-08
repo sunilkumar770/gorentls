@@ -7,7 +7,8 @@ import dynamic from 'next/dynamic';
 import {
   Shield, Users, Package, TrendingUp,
   Building2, BookOpen, RefreshCw, ClipboardList,
-  CreditCard, Coins, Banknote, ShieldCheck, ArrowLeft
+  CreditCard, Coins, Banknote, ShieldCheck, ArrowLeft,
+  Star
 } from 'lucide-react';
 import {
   adminService,
@@ -18,12 +19,16 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader } from './components/shared';
 import { Suspense } from 'react';
 
-type Tab = 'overview' | 'users' | 'owners' | 'listings' | 'bookings' | 'payouts' | 'ledger' | 'payout-accounts' | 'audit' | 'kyc' | 'kyc-stores';
+type Tab = 'overview' | 'users' | 'owners' | 'listings' | 'bookings' | 'payouts' | 'ledger' | 'payout-accounts' | 'audit' | 'kyc' | 'kyc-stores' | 'reviews';
 
 // ─── Dynamic Tab Imports to minimize main JS bundle overhead ───
 
 const OverviewTab = dynamic(() => import('./components/OverviewTab'), {
   loading: () => <Loader label="overview stats" />,
+  ssr: false,
+});
+const ReviewsTab = dynamic(() => import('./components/ReviewsTab'), {
+  loading: () => <Loader label="reviews moderation portal" />,
   ssr: false,
 });
 const UsersTab = dynamic(() => import('./components/UsersTab'), {
@@ -80,7 +85,7 @@ function AdminDashboard() {
   // Sync tab state with query parameter if present
   useEffect(() => {
     const queryTab = searchParams.get('tab') as Tab;
-    if (queryTab && ['overview', 'users', 'owners', 'kyc', 'kyc-stores', 'listings', 'bookings', 'payouts', 'ledger', 'payout-accounts', 'audit'].includes(queryTab)) {
+    if (queryTab && ['overview', 'users', 'owners', 'kyc', 'kyc-stores', 'listings', 'bookings', 'payouts', 'ledger', 'payout-accounts', 'audit', 'reviews'].includes(queryTab)) {
       setActiveTab(queryTab);
     }
   }, [searchParams]);
@@ -126,6 +131,7 @@ function AdminDashboard() {
     { id: 'kyc-stores',      label: 'Store KYC',       icon: <Building2 size={15} /> },
     { id: 'listings',        label: 'Listings',        icon: <Package size={15} /> },
     { id: 'bookings',        label: 'Bookings',        icon: <BookOpen size={15} /> },
+    { id: 'reviews',         label: 'Reviews',         icon: <Star size={15} /> },
     { id: 'payouts',         label: 'Payouts Log',     icon: <Banknote size={15} /> },
     { id: 'ledger',          label: 'Ledger Audit',    icon: <Coins size={15} /> },
     { id: 'payout-accounts', label: 'Payout Accs',     icon: <CreditCard size={15} /> },
@@ -194,6 +200,7 @@ function AdminDashboard() {
         {activeTab === 'kyc-stores'      && <StoreKYCTab />}
         {activeTab === 'listings'        && <ListingsTab />}
         {activeTab === 'bookings'        && <BookingsTab />}
+        {activeTab === 'reviews'         && <ReviewsTab />}
         {activeTab === 'payouts'         && <PayoutsTab payoutTrigger={payoutTrigger} onPayoutAltered={handlePayoutAltered} />}
         {activeTab === 'ledger'          && <LedgerTab payoutTrigger={payoutTrigger} />}
         {activeTab === 'payout-accounts' && <PayoutAccountsTab onPayoutAltered={handlePayoutAltered} />}
