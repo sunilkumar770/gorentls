@@ -38,32 +38,48 @@ export function TrustScoreCard({ userId, className }: TrustScoreCardProps) {
           return;
         }
 
-        const { data, error } = await supabase
-          .from("trust_scores")
-          .select("*")
-          .eq("user_id", targetUserId)
-          .maybeSingle();
+        const [trustRes, profileRes] = await Promise.all([
+          supabase
+            .from("trust_scores")
+            .select("*")
+            .eq("user_id", targetUserId)
+            .maybeSingle(),
+          supabase
+            .from("user_profiles")
+            .select("kyc_status")
+            .eq("user_id", targetUserId)
+            .maybeSingle()
+        ]);
 
-        if (error) throw error;
+        if (trustRes.error) throw trustRes.error;
+        if (profileRes.error) throw profileRes.error;
 
-        if (data) {
+        const trustData = trustRes.data;
+        const profileData = profileRes.data;
+
+        if (trustData) {
+          // If reputation score is null because of insufficient bookings (< 3), use a safe default base (e.g. 80 + KYC bonus) or mock defaults
+          const hasSufficientData = trustData.reputation_score !== null;
+          const kycBonusVal = profileData?.kyc_status === 'APPROVED' ? 10 : 0;
+          
           setScore({
-            overall_score: Number(data.overall_score),
-            kyc_bonus: Number(data.kyc_bonus),
-            completion_rate: Number(data.completion_rate),
-            on_time_rate: Number(data.on_time_rate),
-            rating_avg: Number(data.rating_avg),
-            review_count: Number(data.review_count),
+            overall_score: hasSufficientData ? Number(trustData.reputation_score) : (85 + kycBonusVal),
+            kyc_bonus: kycBonusVal,
+            completion_rate: trustData.completion_rate !== null ? Number(trustData.completion_rate) : 100,
+            on_time_rate: trustData.completion_rate !== null ? Number(trustData.completion_rate) : 100,
+            rating_avg: trustData.average_rating !== null ? Number(trustData.average_rating) : 5.0,
+            review_count: Number(trustData.total_reviews ?? 0),
           });
         } else {
           // Default mock values if no row exists yet (trigger creates on signup, but handles fallback safely)
+          const kycBonusVal = profileData?.kyc_status === 'APPROVED' ? 10 : 0;
           setScore({
-            overall_score: 95,
-            kyc_bonus: 10,
-            completion_rate: 98,
-            on_time_rate: 96,
-            rating_avg: 4.8,
-            review_count: 5,
+            overall_score: 85 + kycBonusVal,
+            kyc_bonus: kycBonusVal,
+            completion_rate: 100,
+            on_time_rate: 100,
+            rating_avg: 5.0,
+            review_count: 0,
           });
         }
       } catch (err) {
