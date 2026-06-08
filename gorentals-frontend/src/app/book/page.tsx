@@ -14,7 +14,6 @@ import { PRICING_CONFIG } from '@/lib/pricing';
 
 const SHIPPING_OPTIONS = [
   { id: 'standard', name: 'Self Pickup', time: 'Pickup from store', price: 0 },
-  { id: 'express', name: 'Express Delivery', time: 'Within 4 hours', price: 200 },
 ];
 
 function BookContent() {
