@@ -18,10 +18,12 @@ import { useNotifications } from "@/hooks/useNotifications";
 
 export function BottomNav({
   unreadMessages,
-  unreadNotifications
+  unreadNotifications,
+  userRole
 }: {
   unreadMessages?: number;
   unreadNotifications?: number;
+  userRole?: string;
 } = {}) {
   const pathname = usePathname();
   const { totalUnread: chatUnread } = useChat();
@@ -31,7 +33,8 @@ export function BottomNav({
   const totalUnreadMessages = unreadMessages !== undefined ? unreadMessages : chatUnread;
   const totalUnreadNotifications = unreadNotifications !== undefined ? unreadNotifications : notificationsUnread;
 
-  const isOwner = user?.role === "OWNER" || user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
+  const effectiveRole = userRole || user?.role;
+  const isOwner = effectiveRole === "OWNER" || effectiveRole === "ADMIN" || effectiveRole === "SUPER_ADMIN";
 
   // Role-aware nav items
   const navItems = isOwner

@@ -5,7 +5,7 @@ import { useChat } from '@/context/ChatContext'
 import { useNotifications } from '@/hooks/useNotifications'
 import { usePathname } from 'next/navigation'
 import { useState, useRef, useEffect } from 'react'
-import { Menu, X, Bell } from 'lucide-react'
+import { Menu, X, Bell, MessageSquare } from 'lucide-react'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { Logo } from '@/components/ui/Logo'
 
@@ -80,8 +80,12 @@ export function Navbar() {
                 {user ? (
                   <div className="flex items-center gap-2 sm:gap-4">
                     {/* Notifications Bell */}
-                    <Link href="/notifications" className="relative p-2 text-text-secondary hover:text-brand-500 transition-colors">
-                      <Bell size={22} />
+                    <Link 
+                      href="/notifications" 
+                      className="relative p-2 text-text-secondary hover:text-brand-500 transition-colors"
+                      aria-label="Notifications"
+                    >
+                      <Bell className="w-5.5 h-5.5" />
                       {notificationUnread > 0 && (
                         <span className="absolute top-1 right-1 w-4 h-4 bg-status-error-text text-white text-[10px] font-bold rounded-full flex items-center justify-center">
                           {notificationUnread > 9 ? '9+' : notificationUnread}
@@ -90,8 +94,12 @@ export function Navbar() {
                     </Link>
 
                     {/* Inbox Link */}
-                    <Link href="/dashboard/messages" className="relative p-2 text-text-secondary hover:text-brand-500 transition-colors">
-                      <span className="text-xl">💬</span>
+                    <Link 
+                      href="/dashboard/messages" 
+                      className="relative p-2 text-text-secondary hover:text-brand-500 transition-colors"
+                      aria-label="Messages"
+                    >
+                      <MessageSquare className="w-5.5 h-5.5" />
                       {chatUnread > 0 && (
                         <span className="absolute top-1 right-1 w-4 h-4 bg-status-error-text text-white text-[10px] font-bold rounded-full flex items-center justify-center">
                           {chatUnread > 9 ? '9+' : chatUnread}

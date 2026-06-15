@@ -26,14 +26,14 @@ export default async function DashboardLayout({
         />
       </div>
       {/* Mobile top bar */}
-      <MobileTopBar />
+      <MobileTopBar isAuthenticated={!!user} />
       
       <main className="flex-1 pb-20 md:pb-0 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 md:pt-8 pt-4">
         {children}
       </main>
       
       {/* Mobile bottom nav */}
-      <BottomNav />
+      <BottomNav userRole={user.role} />
     </div>
   )
 }

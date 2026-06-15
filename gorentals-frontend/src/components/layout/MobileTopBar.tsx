@@ -11,9 +11,10 @@ interface MobileTopBarProps {
   title?: string;
   showBack?: boolean;
   rightAction?: React.ReactNode;
+  isAuthenticated?: boolean;
 }
 
-export function MobileTopBar({ title: propTitle, showBack: propShowBack, rightAction }: MobileTopBarProps) {
+export function MobileTopBar({ title: propTitle, showBack: propShowBack, rightAction, isAuthenticated }: MobileTopBarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuth();
@@ -64,7 +65,7 @@ export function MobileTopBar({ title: propTitle, showBack: propShowBack, rightAc
         </h1>
 
         <div className="flex w-12 shrink-0 items-center justify-end z-10">
-          {rightAction || (user && (
+          {rightAction || ((isAuthenticated !== undefined ? isAuthenticated : !!user) && (
             <Link
               href="/notifications"
               className="relative p-2 -mr-2 text-text-secondary hover:text-brand-500 transition-colors"
