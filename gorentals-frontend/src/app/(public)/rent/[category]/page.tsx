@@ -65,13 +65,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (!config) {
     return {
-      title: 'Category Not Found | GoRentls',
+      title: 'Category Not Found',
       description: 'The requested category does not exist.',
       robots: { index: false, follow: false }
     };
   }
 
-  const title = `Premium P2P ${config.label} Rentals Online | GoRentls`;
+  const title = `Premium P2P ${config.label} Rentals Online`;
   const description = config.desc;
 
   return {

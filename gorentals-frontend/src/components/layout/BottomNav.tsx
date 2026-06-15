@@ -60,7 +60,7 @@ export function BottomNav({
         {navItems.map((item) => {
           const isActive =
             item.href === "/" || item.href === "/dashboard" || item.href === "/owner"
-              ? pathname === item.href
+              ? pathname === item.href || (item.href === "/dashboard" && pathname.startsWith("/dashboard/bookings"))
               : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
           return (
@@ -68,7 +68,7 @@ export function BottomNav({
               key={item.href}
               href={item.href}
               className={cn(
-                "relative flex flex-col items-center justify-center gap-0.5 rounded-full px-3 py-1 text-[10px] font-semibold transition-all min-h-[44px] min-w-[50px] active:scale-[0.98] duration-100 ease-in-out transform",
+                "relative flex flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1 text-[9px] font-semibold transition-all min-h-[44px] min-w-[48px] active:scale-[0.98] duration-100 ease-in-out transform",
                 isActive
                   ? "text-brand-600 dark:text-brand-400 bg-brand-selected border border-brand-selected-border/30"
                   : "text-text-tertiary hover:text-text-primary hover:bg-surface-subtle"
@@ -78,7 +78,7 @@ export function BottomNav({
               <div className="relative">
                 <item.icon
                   className={cn(
-                    "h-5 w-5 transition-transform duration-200",
+                    "h-[18px] w-[18px] transition-transform duration-200",
                     isActive ? "scale-110 fill-current text-brand-600 dark:text-brand-400" : ""
                   )}
                 />

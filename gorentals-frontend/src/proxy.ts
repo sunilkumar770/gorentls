@@ -166,14 +166,23 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/dashboard',
     '/dashboard/:path*',
+    '/checkout',
     '/checkout/:path*',
+    '/owner',
     '/owner/:path*',
+    '/create-listing',
     '/create-listing/:path*',
+    '/profile',
     '/profile/:path*',
+    '/wishlist',
     '/wishlist/:path*',
+    '/my-rentals',
     '/my-rentals/:path*',
+    '/notifications',
     '/notifications/:path*',
+    '/admin',
     '/admin/:path*',
   ],
 };

@@ -23,15 +23,15 @@ export function MobileTopBar({ title: propTitle, showBack: propShowBack, rightAc
   // Dynamically resolve title if not passed
   const getPageTitleFromPath = (path: string) => {
     if (path.startsWith('/owner/listings')) return 'My Listings';
-    if (path.startsWith('/owner/bookings')) return 'My Bookings';
+    if (path.startsWith('/owner/bookings')) return 'Bookings';
     if (path.startsWith('/owner/kyc')) return 'KYC Verification';
     if (path.startsWith('/owner/drafts')) return 'Drafts';
-    if (path.startsWith('/owner')) return 'Owner Dashboard';
-    if (path.startsWith('/dashboard/bookings')) return 'My Bookings';
+    if (path.startsWith('/owner')) return 'Dashboard';
+    if (path.startsWith('/dashboard/bookings')) return 'Bookings';
     if (path.startsWith('/dashboard/messages')) return 'Messages';
-    if (path.startsWith('/dashboard/profile')) return 'Profile Settings';
-    if (path.startsWith('/dashboard')) return 'Dashboard';
-    if (path.startsWith('/notifications')) return 'Notifications';
+    if (path.startsWith('/dashboard/profile')) return 'Profile';
+    if (path.startsWith('/dashboard')) return 'Home';
+    if (path.startsWith('/notifications')) return 'Alerts';
     return '';
   };
 
@@ -41,13 +41,31 @@ export function MobileTopBar({ title: propTitle, showBack: propShowBack, rightAc
   const isRootPage = pathname === '/owner' || pathname === '/dashboard';
   const showBack = propShowBack !== undefined ? propShowBack : !isRootPage;
 
+  const handleBack = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      if (document.referrer && document.referrer.includes(window.location.host)) {
+        router.back();
+        return;
+      }
+    }
+    
+    // Fallback to safe parent routing
+    if (pathname.startsWith('/owner/')) {
+      router.push('/owner');
+    } else if (pathname.startsWith('/dashboard/')) {
+      router.push('/dashboard');
+    } else {
+      router.push('/dashboard');
+    }
+  };
+
   return (
     <header className="sticky top-0 z-40 bg-background/95 backdrop-blur border-b border-border-subtle md:hidden">
       <div className="flex items-center justify-between h-14 px-4 relative">
         <div className="flex w-12 shrink-0 items-center z-10">
           {showBack ? (
             <button
-              onClick={() => router.back()}
+              onClick={handleBack}
               className="p-2 -ml-2 text-text-secondary hover:text-text-primary hover:bg-surface-subtle rounded-full transition-all active:scale-90"
               aria-label="Back"
             >

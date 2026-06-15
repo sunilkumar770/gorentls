@@ -20,12 +20,12 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const listing = await getListing(id);
   if (!listing) {
     return {
-      title: 'Item Not Found | GoRentls',
+      title: 'Item Not Found',
       description: 'The requested rental item could not be found.',
     };
   }
 
-  const title = `Rent ${listing.title} | GoRentls`;
+  const title = `Rent ${listing.title}`;
   const description = listing.description 
     ? listing.description.slice(0, 155) + (listing.description.length > 155 ? '...' : '')
     : `Rent ${listing.title} from verified local owners on GoRentls. Fast, secure, and zero security deposit options.`;

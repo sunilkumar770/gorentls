@@ -155,16 +155,17 @@ function MetricDisplayCard({
         </div>
       </div>
       
-      {trend && (
+      {trend ? (
         <div className="flex items-center gap-1 mt-2 text-xs border-t border-border-subtle/20 pt-2">
           <span className={trend.isPositive ? "text-green-600 font-bold" : "text-red-600 font-bold"}>
             {trend.isPositive ? '↑' : '↓'} {trend.value}
           </span>
           <span className="text-text-tertiary text-[10px] font-medium">{trend.label}</span>
         </div>
-      )}
-      {!trend && value !== '₹0' && value !== 0 && (
-        <p className="text-[10px] text-text-tertiary font-medium border-t border-border-subtle/20 pt-2 mt-2">No change data</p>
+      ) : (
+        <div className="flex items-center gap-1 mt-2 text-xs border-t border-border-subtle/20 pt-2">
+          <span className="text-text-tertiary text-[10px] font-medium">No change data yet</span>
+        </div>
       )}
     </div>
   );

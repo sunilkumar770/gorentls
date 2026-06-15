@@ -42,9 +42,14 @@ export function ListingGrid({ listings, emptyStateDescription }: { listings: Lis
       {listings.length === 0 ? (
         <EmptyState
           icon="✨"
-          title="Your community is just getting started"
-          description={emptyStateDescription ?? "GoRentls is growing fast in Hyderabad. We are expanding to bring peer-to-peer equipment rentals to Hyderabad."}
+          title="Earn passive income with your gear"
+          description={emptyStateDescription ?? "Be the first to list cameras, vehicles, or equipment on GoRentls in Hyderabad and earn secure payouts."}
           size="lg"
+          cta={{
+            label: "List Your Equipment",
+            href: "/create-listing",
+            variant: "primary"
+          }}
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">

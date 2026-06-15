@@ -320,6 +320,33 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
       .single();
 
     if (userErr || !userData) {
+      if (userErr?.code === 'PGRST116') {
+        console.warn('[getCurrentUserFull] User profile not found in database (or RLS blocked):', payload.sub);
+        const fallbackProfile: Profile = {
+          id:              payload.sub,
+          fullName:        payload.fullName || 'GoRentls User',
+          email:           payload.email || '',
+          phone:           '',
+          role:            payload.role as UserRole,
+          userType:        payload.role as UserRole,
+          kycStatus:       'PENDING',
+          isActive:        true,
+          isVerified:      false,
+          profilePicture:  '',
+          avatarUrl:       '',
+          address:         '',
+          city:            '',
+          state:           '',
+          pincode:         '',
+          createdAt:       new Date().toISOString(),
+          updatedAt:       new Date().toISOString(),
+          subscriptionStatus: 'NONE',
+          autoApproveBookings: false,
+        };
+        userFullCache.set(token, { profile: fallbackProfile, timestamp: now });
+        return fallbackProfile;
+      }
+
       if (userErr?.message?.includes('profile data storage cluster is temporarily recovering')) {
         throw new Error('Our profile data storage cluster is temporarily recovering. Your active login state is untouched.');
       }

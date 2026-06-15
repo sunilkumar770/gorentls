@@ -53,6 +53,15 @@ const nextConfig: NextConfig = {
     ],
   },
   output: 'standalone',
+  async redirects() {
+    return [
+      {
+        source: '/listings',
+        destination: '/search',
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

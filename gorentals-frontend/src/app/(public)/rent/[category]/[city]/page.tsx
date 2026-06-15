@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
   const cat = CATEGORIES.find(c => c.value === category.toLowerCase())?.label || category;
   const city = cityRaw.charAt(0).toUpperCase() + cityRaw.slice(1);
 
-  const title = `Verified ${cat} Rentals in ${city} | GoRentls`;
+  const title = `Verified ${cat} Rentals in ${city}`;
   const description = `Rent high-quality ${cat.toLowerCase()} in ${city} from KYC-verified local owners. Secure escrow payments, zero security deposits, and 24/7 client protection.`;
 
   // Fetch listings context to evaluate tiered indexability
@@ -397,7 +397,7 @@ export default async function LocalLandingPage({ params }: Props) {
       {/* Listings Grid */}
       <ListingGrid
         listings={listings}
-        emptyStateDescription={`GoRentls is growing fast in ${city}. We are expanding to bring peer-to-peer equipment rentals to ${city}.`}
+        emptyStateDescription={`Be the first to list ${catLabel.toLowerCase()} on GoRentls in ${city} and earn secure payouts.`}
       />
 
       {/* Deep Localized SEO Content: Render only for Hyderabad */}
