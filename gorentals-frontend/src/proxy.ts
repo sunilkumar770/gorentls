@@ -147,7 +147,7 @@ export async function proxy(request: NextRequest) {
     }
 
     // RBAC check for owner route
-    const isOwnerPath = pathname.startsWith('/owner') || pathname.startsWith('/create-listing');
+    const isOwnerPath = pathname.startsWith('/owner');
     if (isOwnerPath && !['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
       console.error(`[Proxy] Access denied for owner path ${pathname}: Role is ${role}`);
       const dashUrl = request.nextUrl.clone();

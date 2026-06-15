@@ -10,14 +10,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: 'Store Details — Owner Profile & Listings',
     description:
-      'View this verified rental store owner\'s profile, available listings, and rental policies on GoRentals.',
+      'View this verified rental store owner\'s profile, available listings, and rental policies on GoRentls.',
     alternates: {
       canonical: `/stores/${id}`,
     },
     openGraph: {
       title: 'Store Details — Owner Profile & Listings',
       description:
-        'View this verified rental store owner\'s profile, available listings, and rental policies on GoRentals.',
+        'View this verified rental store owner\'s profile, available listings, and rental policies on GoRentls.',
       url: `/stores/${id}`,
     },
   };

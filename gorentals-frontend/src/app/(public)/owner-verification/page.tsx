@@ -24,7 +24,7 @@ const DOCUMENTS = [
 
 const STEPS = [
   { title: '1. Register Owner Account', desc: 'Choose "List Equipment" during signup or switch roles in your profile.' },
-  { title: '2. Upload KYC Docs', desc: 'Go to your Dashboard > KYC tab to securely submit your identity documents.' },
+  { title: '2. Upload KYC Docs', desc: 'Go to your Dashboard > Profile > Verification & Documents to securely submit your identity documents.' },
   { title: '3. Fast Staff Audit', desc: 'Our trust team verifies your details. Review is completed in 12-24 hours.' },
   { title: '4. Start Deploying Assets', desc: 'Once approved, list your bikes, cameras, cars, or event gear immediately!' },
 ];

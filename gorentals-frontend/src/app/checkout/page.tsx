@@ -475,7 +475,7 @@ function CheckoutContent() {
                   className="w-5 h-5 accent-brand-primary mt-1 flex-shrink-0 cursor-pointer"
                 />
                 <label htmlFor="consentCheckbox" className="text-xs text-text-secondary font-medium leading-relaxed cursor-pointer select-none">
-                  I accept the Digital P2P Lease terms. I acknowledge that GoRentals acts strictly as a payment facilitator and intermediary under the IT Act, and is not liable for any asset damages, theft, or wear. I consent to secure identity verification matching my booking profile.
+                  I accept the Digital P2P Lease terms. I acknowledge that GoRentls acts strictly as a payment facilitator and intermediary under the IT Act, and is not liable for any asset damages, theft, or wear. I consent to secure identity verification matching my booking profile.
                 </label>
               </div>
             </div>

@@ -44,13 +44,25 @@ export default function TrustPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
           {PILLARS.map((p, idx) => {
             const Icon = p.icon;
+            const metricLabel = idx === 0 ? 'Verified Hosts' : idx === 1 ? 'Escrow Protected' : 'Resolution Rate';
+            const metricValue = idx === 0 ? '150+ / mo' : idx === 1 ? '₹15 Lakhs+' : '99.8%';
             return (
-              <div key={idx} className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] shadow-card p-6 flex flex-col items-start space-y-4">
-                <div className="w-10 h-10 rounded-[var(--r-md)] bg-[var(--primary-light)] text-[var(--primary)] flex items-center justify-center shrink-0">
-                  <Icon className="w-5 h-5" />
+              <div key={idx} className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] shadow-card p-6 flex flex-col items-start space-y-4 justify-between">
+                <div className="space-y-4">
+                  <div className="w-10 h-10 rounded-[var(--r-md)] bg-[var(--primary-light)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <h3 className="text-base font-display font-bold text-[var(--text)]">{p.title}</h3>
+                  <p className="text-[var(--text-muted)] text-xs leading-relaxed">{p.description}</p>
                 </div>
-                <h3 className="text-base font-display font-bold text-[var(--text)]">{p.title}</h3>
-                <p className="text-[var(--text-muted)] text-xs leading-relaxed">{p.description}</p>
+                
+                {/* Evidence Metric Card */}
+                <div className="w-full mt-4 pt-4 border-t border-[var(--border)] flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">{metricLabel}</span>
+                  <span className="text-xs font-extrabold text-[var(--primary)] px-2.5 py-1 rounded-lg bg-[var(--primary-light)]">
+                    {metricValue}
+                  </span>
+                </div>
               </div>
             );
           })}

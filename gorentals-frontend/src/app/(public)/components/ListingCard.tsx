@@ -76,7 +76,7 @@ export function ListingCard({ listing, item }: ListingCardProps) {
             {activeListing.title || 'Untitled Rental'}
           </h3>
           <p className="text-xs font-medium text-[var(--text-tertiary)] line-clamp-2">
-            {activeListing.description || 'No descriptive structural layout details provided for this asset.'}
+            {activeListing.description || 'Available for rent. Message the owner for details.'}
           </p>
         </div>
 

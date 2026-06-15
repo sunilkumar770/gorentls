@@ -86,7 +86,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             __html: JSON.stringify({
               '@context': 'https://schema.org',
               '@type': 'Organization',
-              name: 'GoRentals',
+              name: 'GoRentls',
               alternateName: 'GoRentls',
               url: 'https://www.gorentls.com',
               logo: 'https://www.gorentls.com/logo.png',
@@ -116,7 +116,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             __html: JSON.stringify({
               '@context': 'https://schema.org',
               '@type': 'WebSite',
-              name: 'GoRentals',
+              name: 'GoRentls',
               url: 'https://www.gorentls.com',
               potentialAction: {
                 '@type': 'SearchAction',

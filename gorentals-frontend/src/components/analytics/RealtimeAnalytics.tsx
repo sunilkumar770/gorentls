@@ -417,7 +417,7 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
         >
           <div className="flex justify-between items-start">
             <Typography variant="label" className="text-text-tertiary font-bold text-[10px] uppercase tracking-wider">
-              Store Engagement
+              Store Engagement ({timeframe === 'live' ? 'Live' : timeframe === 'today' ? 'Today' : timeframe === '7d' ? 'Last 7 Days' : timeframe === '30d' ? 'Last 30 Days' : 'Custom Range'})
             </Typography>
             <div className={`p-2 rounded-xl ${activeTab === 'metrics' ? 'bg-brand-50 dark:bg-brand-950/30 text-brand-primary' : 'bg-surface-base dark:bg-slate-800 text-text-secondary'}`}>
               <BarChart3 className="w-4 h-4" />

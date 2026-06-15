@@ -346,7 +346,7 @@ TOTAL PAID: ₹${booking.totalAmount}
 --------------------------------------------------
 Status: ${booking.status}
 Payment Status: ${booking.paymentStatus}
-Thank you for renting with GoRentals!
+Thank you for renting with GoRentls!
 `;
   return new Blob([invoiceText], { type: 'text/plain' });
 }

@@ -81,7 +81,7 @@ export default function ReviewSubmissionModal({
             Rate {listingTitle}
           </h3>
           <p className="text-xs text-text-secondary dark:text-slate-400">
-            Your review helps owners improve and keeps the GoRentals community safe.
+            Your review helps owners improve and keeps the GoRentls community safe.
           </p>
         </div>
 

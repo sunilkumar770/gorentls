@@ -2,10 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Search, MessageSquare, User } from "lucide-react";
+import { 
+  LayoutDashboard, 
+  Package, 
+  CalendarCheck, 
+  MessageCircle, 
+  Bell, 
+  User, 
+  Search 
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useChat } from "@/context/ChatContext";
 import { useAuth } from "@/hooks/useAuth";
+import { useNotifications } from "@/hooks/useNotifications";
 
 export function BottomNav({
   unreadMessages,
@@ -17,37 +26,33 @@ export function BottomNav({
   const pathname = usePathname();
   const { totalUnread: chatUnread } = useChat();
   const { user } = useAuth();
+  const { unreadCount: notificationsUnread } = useNotifications(user?.id);
 
-  const totalUnread = unreadMessages !== undefined ? unreadMessages : chatUnread;
+  const totalUnreadMessages = unreadMessages !== undefined ? unreadMessages : chatUnread;
+  const totalUnreadNotifications = unreadNotifications !== undefined ? unreadNotifications : notificationsUnread;
 
-  const isOwner = user?.role === "OWNER";
+  const isOwner = user?.role === "OWNER" || user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
 
-  // Role-aware nav items — all routes verified to exist
-  const navItems = [
-    {
-      href: isOwner ? "/owner" : "/dashboard",
-      label: "Overview",
-      icon: Home,
-    },
-    {
-      href: "/search",
-      label: "Search",
-      icon: Search,
-    },
-    {
-      href: "/dashboard/messages",
-      label: "Inbox",
-      icon: MessageSquare,
-    },
-    {
-      href: "/dashboard/profile",
-      label: "Profile",
-      icon: User,
-    },
-  ];
+  // Role-aware nav items
+  const navItems = isOwner
+    ? [
+        { href: "/owner", label: "Overview", icon: LayoutDashboard },
+        { href: "/owner/listings", label: "Listings", icon: Package },
+        { href: "/owner/bookings", label: "Bookings", icon: CalendarCheck },
+        { href: "/dashboard/messages", label: "Inbox", icon: MessageCircle, badge: totalUnreadMessages },
+        { href: "/notifications", label: "Alerts", icon: Bell, badge: totalUnreadNotifications },
+        { href: "/dashboard/profile", label: "Profile", icon: User },
+      ]
+    : [
+        { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+        { href: "/search", label: "Search", icon: Search },
+        { href: "/dashboard/messages", label: "Inbox", icon: MessageCircle, badge: totalUnreadMessages },
+        { href: "/notifications", label: "Alerts", icon: Bell, badge: totalUnreadNotifications },
+        { href: "/dashboard/profile", label: "Profile", icon: User },
+      ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border-subtle bg-surface-base/95 backdrop-blur-md md:hidden shadow-lg">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border-subtle bg-surface-base/95 backdrop-blur-md md:hidden shadow-lg pb-safe">
       <div className="flex h-16 items-center justify-around px-2">
         {navItems.map((item) => {
           const isActive =
@@ -60,25 +65,27 @@ export function BottomNav({
               key={item.href}
               href={item.href}
               className={cn(
-                "relative flex flex-col items-center justify-center gap-0.5 rounded-full px-5 py-1.5 text-[10px] font-semibold transition-all min-h-[44px] min-w-[52px] active:scale-[0.98] duration-100 ease-in-out transform",
+                "relative flex flex-col items-center justify-center gap-0.5 rounded-full px-3 py-1 text-[10px] font-semibold transition-all min-h-[44px] min-w-[50px] active:scale-[0.98] duration-100 ease-in-out transform",
                 isActive
                   ? "text-brand-600 dark:text-brand-400 bg-brand-selected border border-brand-selected-border/30"
                   : "text-text-tertiary hover:text-text-primary hover:bg-surface-subtle"
               )}
-              aria-label={item.label}
+              aria-label={item.badge && item.badge > 0 ? `${item.label}, ${item.badge} unread` : item.label}
             >
-              <item.icon
-                className={cn(
-                  "h-5 w-5 transition-transform duration-200",
-                  isActive ? "scale-110 fill-current text-brand-600 dark:text-brand-400" : ""
+              <div className="relative">
+                <item.icon
+                  className={cn(
+                    "h-5 w-5 transition-transform duration-200",
+                    isActive ? "scale-110 fill-current text-brand-600 dark:text-brand-400" : ""
+                  )}
+                />
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span className="absolute -top-1.5 -right-2 bg-destructive text-white text-[9px] font-bold rounded-full min-w-[15px] h-4 flex items-center justify-center px-1 ring-2 ring-surface-base animate-in zoom-in-50 duration-200">
+                    {item.badge > 9 ? "9+" : item.badge}
+                  </span>
                 )}
-              />
-              {item.label === "Inbox" && totalUnread > 0 && (
-                <span className="absolute top-1 right-2 h-4 w-4 rounded-full bg-status-error-text text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-surface-base">
-                  {totalUnread > 9 ? "9+" : totalUnread}
-                </span>
-              )}
-              <span className={cn(isActive ? "text-brand-600 dark:text-brand-400" : "")}>
+              </div>
+              <span className={cn(isActive ? "text-brand-600 dark:text-brand-400 font-bold" : "")}>
                 {item.label}
               </span>
             </Link>
@@ -90,3 +97,4 @@ export function BottomNav({
     </nav>
   );
 }
+

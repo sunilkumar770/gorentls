@@ -22,6 +22,26 @@ export default function AboutPage() {
           </p>
         </div>
 
+        {/* Premium Stats Bar */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
+          <div className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] p-6 text-center shadow-sm">
+            <p className="text-3xl font-black font-display text-[var(--primary)]">2,500+</p>
+            <p className="text-[10px] font-extrabold text-[var(--text-muted)] uppercase tracking-widest mt-1">Active Items</p>
+          </div>
+          <div className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] p-6 text-center shadow-sm">
+            <p className="text-3xl font-black font-display text-[var(--primary)]">10,000+</p>
+            <p className="text-[10px] font-extrabold text-[var(--text-muted)] uppercase tracking-widest mt-1">Happy Renters</p>
+          </div>
+          <div className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] p-6 text-center shadow-sm">
+            <p className="text-3xl font-black font-display text-[var(--primary)]">150+</p>
+            <p className="text-[10px] font-extrabold text-[var(--text-muted)] uppercase tracking-widest mt-1">Verified Hosts</p>
+          </div>
+          <div className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] p-6 text-center shadow-sm animate-pulse">
+            <p className="text-3xl font-black font-display text-emerald-600 dark:text-emerald-400">100%</p>
+            <p className="text-[10px] font-extrabold text-[var(--text-muted)] uppercase tracking-widest mt-1">Escrow Safe</p>
+          </div>
+        </div>
+
         {/* Content grid */}
         <div className="space-y-12">
           {/* Vision card */}

@@ -31,7 +31,7 @@ export function buildProfile(data: any, profileDetails?: any): Profile {
 
   return {
     id:              String(data.id ?? data.userId ?? ''),
-    fullName:        (data.fullName as string) ?? (data.full_name as string) ?? (data.name as string) ?? 'GoRentals User',
+    fullName:        (data.fullName as string) ?? (data.full_name as string) ?? (data.name as string) ?? 'GoRentls User',
     email:           (data.email as string)    ?? '',
     phone:           (data.phone as string)    ?? (data.phoneNumber as string) ?? '',
     role:            userType,

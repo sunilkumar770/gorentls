@@ -8,7 +8,7 @@ import { catalogClient } from '@/lib/server-catalog'
 
 // ── SEO: Homepage Metadata ────────────────────────────────────────────
 export const metadata: Metadata = {
-  title: 'GoRentals India - Rent Cars, Bikes, Cameras & Event Gear',
+  title: 'GoRentls India - Rent Cars, Bikes, Cameras & Event Gear',
   description:
     'India\'s premier peer-to-peer rental marketplace, available exclusively in India. Rent verified cars, bikes, cameras, and event equipment from trusted local owners. Secure escrow, zero deposits.',
   alternates: { canonical: 'https://www.gorentls.com' },

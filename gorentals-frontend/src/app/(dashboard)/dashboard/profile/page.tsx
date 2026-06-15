@@ -13,11 +13,11 @@ import { toast } from 'react-hot-toast'
 import type { Profile } from '@/types'
 
 import { useRouter } from 'next/navigation'
-import { Loader2, ShieldCheck, Mail, Phone, Calendar, User, MapPin, CheckCircle2 } from 'lucide-react'
+import { Loader2, ShieldCheck, Mail, Phone, Calendar, User, MapPin, CheckCircle2, LogOut } from 'lucide-react'
 
 export default function ProfilePage() {
   const router = useRouter()
-  const { user, updateUser, isLoading: authLoading } = useAuth()
+  const { user, updateUser, logout, isLoading: authLoading } = useAuth()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
@@ -182,6 +182,39 @@ export default function ProfilePage() {
               <StatusItem label="Escrow Trust Standard" status={profile?.kycStatus === 'APPROVED'} />
             </div>
           </Card>
+
+          <Card variant="default" className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 space-y-5 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
+            <Typography variant="h4" className="text-text-primary font-bold tracking-tight">Verification & Documents</Typography>
+            <div className="space-y-4 pt-1">
+              <div className="flex justify-between items-center text-sm py-0.5">
+                <span className="font-semibold text-text-secondary">KYC Status</span>
+                <span className="font-bold">
+                  {profile?.kycStatus === 'APPROVED' && <span className="text-emerald-600 dark:text-emerald-400">VERIFIED ✓</span>}
+                  {profile?.kycStatus === 'PENDING' && <span className="text-amber-600 dark:text-amber-400 font-bold">PENDING</span>}
+                  {profile?.kycStatus === 'REJECTED' && <span className="text-rose-600 dark:text-rose-400">ACTION REQUIRED</span>}
+                  {profile?.kycStatus === 'NOT_SUBMITTED' && <span className="text-slate-500">UNVERIFIED</span>}
+                </span>
+              </div>
+              
+              {profile?.kycStatus !== 'APPROVED' && (
+                <div className="pt-2 border-t border-border-subtle/20 mt-2">
+                  <p className="text-xs text-text-tertiary mb-3">
+                    {profile?.kycStatus === 'REJECTED' 
+                      ? 'Your previous verification failed. Please re-submit valid identity proof.'
+                      : 'Please upload identity proof (Aadhaar/PAN/Passport) to secure your account.'}
+                  </p>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => setIsKYCOpen(true)}
+                    className="w-full rounded-full border-brand-primary/20 text-brand-primary hover:bg-brand-primary/5 dark:text-brand-400 dark:border-brand-400/20 font-bold active:scale-95"
+                  >
+                    {profile?.kycStatus === 'REJECTED' ? 'Re-submit Documents' : 'Upload Documents'}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </Card>
         </div>
 
         {/* Profile Details Edit Form */}
@@ -292,6 +325,24 @@ export default function ProfilePage() {
               </div>
             </form>
           </Card>
+
+          <div className="lg:hidden bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)] mt-8">
+            <h3 className="text-sm font-bold text-text-primary mb-3">Session</h3>
+            <Button
+              variant="danger"
+              className="w-full rounded-full"
+              onClick={() => {
+                logout();
+                router.push('/');
+              }}
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              Sign Out
+            </Button>
+            <p className="text-xs text-text-tertiary mt-2 text-center">
+              You will be logged out of all devices.
+            </p>
+          </div>
         </div>
       </div>
 

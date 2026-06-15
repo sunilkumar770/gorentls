@@ -54,7 +54,7 @@ function mapListingResponse(data: any): Listing {
       owner: ownerData
         ? {
             id:        String(ownerData.id),
-            fullName:  ownerData.fullName ?? 'GoRentals User',
+            fullName:  ownerData.fullName ?? 'GoRentls User',
             email:     ownerData.email ?? '',
             kycStatus: ownerData.kycStatus ?? 'PENDING',
           }
@@ -62,7 +62,7 @@ function mapListingResponse(data: any): Listing {
       stores: ownerData
         ? {
             id:                  String(ownerData.id),
-            store_name:          ownerData.fullName ?? 'GoRentals Store',
+            store_name:          ownerData.fullName ?? 'GoRentls Store',
             store_city:          data.city ?? 'Hyderabad',
             verification_status: 'verified',
           }
@@ -100,7 +100,7 @@ function mapListingResponse(data: any): Listing {
     owner: ownerData
       ? {
           id:        String(ownerData.id),
-          fullName:  ownerData.full_name ?? 'GoRentals User',
+          fullName:  ownerData.full_name ?? 'GoRentls User',
           email:     ownerData.email ?? '',
           kycStatus: ownerData.kyc_status ?? profileDetails?.kyc_status ?? 'PENDING',
         }
@@ -108,7 +108,7 @@ function mapListingResponse(data: any): Listing {
     stores: ownerData
       ? {
           id:                  String(ownerData.id),
-          store_name:          ownerData.full_name ?? 'GoRentals Store',
+          store_name:          ownerData.full_name ?? 'GoRentls Store',
           store_city:          data.city ?? 'Hyderabad',
           verification_status: 'verified',
         }

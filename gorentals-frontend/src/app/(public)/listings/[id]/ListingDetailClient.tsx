@@ -34,6 +34,8 @@ import { PRICING_CONFIG } from '@/lib/pricing';
 import TrustBadge, { getOwnerTrustVariant } from '@/components/trust/TrustBadge';
 import { trackEvent } from '@/lib/analytics';
 import ListingReviewsFeed from '@/components/listing/ListingReviewsFeed';
+import { getListingReviews, ReviewResponse } from '@/services/reviews';
+import { supabase } from '@/lib/supabase';
 
 const CONDITION_COLORS: Record<string, string> = { 
   'New': 'bg-brand-600 text-white', 
@@ -72,6 +74,43 @@ export default function ListingDetailClient({
     };
   }, [listing.id]);
   
+  const [reviews, setReviews] = useState<ReviewResponse[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchReviews() {
+      try {
+        const data = await getListingReviews(listing.id);
+        setReviews(data.filter(r => r.moderationStatus === 'APPROVED'));
+      } catch (err) {
+        console.warn('Failed to fetch reviews:', err);
+      } finally {
+        setReviewsLoading(false);
+      }
+    }
+    fetchReviews();
+
+    const channel = supabase
+      .channel(`listing-reviews-client-${listing.id}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'reviews'
+      }, () => {
+        fetchReviews();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [listing.id]);
+
+  const reviewCount = reviews.length;
+  const averageRating = reviewCount > 0 
+    ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount
+    : 0;
+
   const [activeImg, setActiveImg] = useState(0);
   const [selectedRange, setSelectedRange] = useState<DateRange | undefined>();
   const [showProtection, setShowProtection] = useState(false);
@@ -143,14 +182,65 @@ export default function ListingDetailClient({
   return (
     <div className="min-h-screen bg-surface-base pb-32">
       {/* Breadcrumb - Premium Minimal */}
+      <script 
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              { 
+                "@type": "ListItem", 
+                "position": 1, 
+                "name": "GoRentls", 
+                "item": "https://www.gorentls.com/" 
+              },
+              { 
+                "@type": "ListItem", 
+                "position": 2, 
+                "name": listing.category || "Gear", 
+                "item": `https://www.gorentls.com/rent/${(listing.category || 'gear').toLowerCase()}` 
+              },
+              { 
+                "@type": "ListItem", 
+                "position": 3, 
+                "name": listing.city || "Hyderabad", 
+                "item": `https://www.gorentls.com/rent/${(listing.category || 'gear').toLowerCase()}/${(listing.city || 'Hyderabad').toLowerCase()}` 
+              },
+              { 
+                "@type": "ListItem", 
+                "position": 4, 
+                "name": listing.title, 
+                "item": `https://www.gorentls.com/listings/${listing.id}` 
+              }
+            ]
+          })
+        }}
+      />
       <div className="bg-surface-lowest py-4 px-4 sm:px-6 lg:px-8 border-b border-border-subtle/10 hidden md:block">
-        <div className="max-w-7xl mx-auto flex items-center gap-3 text-caption font-semibold uppercase tracking-wider text-black dark:text-slate-400">
-          <Link href="/" className="hover:text-brand-primary transition-colors">Home</Link>
-          <span className="text-text-muted/40">/</span>
-          <Link href="/search" className="hover:text-brand-primary transition-colors">Browse</Link>
-          <span className="text-text-muted/40">/</span>
-          <span className="text-text-primary truncate max-w-[250px] font-bold normal-case tracking-normal text-body-md">{listing.title}</span>
-        </div>
+        <nav aria-label="breadcrumb">
+          <ol className="max-w-7xl mx-auto flex items-center gap-3 text-caption font-semibold uppercase tracking-wider text-black dark:text-slate-400">
+            <li>
+              <Link href="/" className="hover:text-brand-primary transition-colors">GoRentls</Link>
+            </li>
+            <li className="text-text-muted/40" aria-hidden="true">/</li>
+            <li>
+              <Link href={`/rent/${listing.category?.toLowerCase()}`} className="hover:text-brand-primary transition-colors capitalize">
+                {listing.category}
+              </Link>
+            </li>
+            <li className="text-text-muted/40" aria-hidden="true">/</li>
+            <li>
+              <Link href={`/rent/${listing.category?.toLowerCase()}/${(listing.city || 'Hyderabad').toLowerCase()}`} className="hover:text-brand-primary transition-colors capitalize">
+                {listing.city || 'Hyderabad'}
+              </Link>
+            </li>
+            <li className="text-text-muted/40" aria-hidden="true">/</li>
+            <li className="text-text-primary truncate max-w-[250px] font-bold normal-case tracking-normal text-body-md" aria-current="page">
+              {listing.title}
+            </li>
+          </ol>
+        </nav>
       </div>
 
       <div className="max-w-7xl mx-auto px-0 sm:px-6 lg:px-8 py-0 md:py-10">
@@ -251,14 +341,14 @@ export default function ListingDetailClient({
                   {listing.category}
                 </span>
                 
-                {listing.rating_count && listing.rating_count > 0 && listing.total_ratings ? (
+                {reviewCount > 0 ? (
                   <div className="flex items-center gap-1.5 px-3 py-1 bg-surface-subtle rounded-full text-text-primary">
                     <Star className="w-4 h-4 fill-trust-gold text-trust-gold" />
                     <span className="font-bold">
-                      {(listing.total_ratings / listing.rating_count).toFixed(1)}
+                      {averageRating.toFixed(1)}
                     </span>
                     <span className="text-text-muted font-normal text-xs">
-                      ({listing.rating_count} {listing.rating_count > 1 ? 'Reviews' : 'Review'})
+                      ({reviewCount} {reviewCount > 1 ? 'Reviews' : 'Review'})
                     </span>
                   </div>
                 ) : (
@@ -354,13 +444,13 @@ export default function ListingDetailClient({
                 </div>
                 <div className="text-caption font-semibold text-black dark:text-slate-400 mt-1 flex items-center gap-1.5 justify-center sm:justify-start">
                   <span>Chat Available</span>
-                  {listing.rating_count && listing.rating_count > 0 ? (
+                  {reviewCount > 0 ? (
                     <>
                       <span>•</span>
                       <span className="flex items-center gap-0.5">
-                        {((listing.total_ratings || 0) / listing.rating_count).toFixed(1)} 
+                        {averageRating.toFixed(1)} 
                         <Star className="w-3 h-3 fill-trust-gold text-trust-gold inline" /> 
-                        ({listing.rating_count} Reviews)
+                        ({reviewCount} {reviewCount > 1 ? 'Reviews' : 'Review'})
                       </span>
                     </>
                   ) : (
@@ -464,7 +554,7 @@ export default function ListingDetailClient({
 
             {/* Reviews Section */}
             <div className="mx-4 sm:mx-0">
-              <ListingReviewsFeed listingId={listing.id} />
+              <ListingReviewsFeed listingId={listing.id} reviews={reviews} isLoading={reviewsLoading} />
             </div>
 
             {/* Rental Terms List Card */}
@@ -540,22 +630,25 @@ export default function ListingDetailClient({
                   </div>
                 </div>
 
-                <button
-                  onClick={handleBookNow}
-                  disabled={listing.is_available === false}
-                  className="w-full h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-base transition-all flex items-center justify-center gap-3 shadow-md shadow-brand-600/10 active:scale-95"
-                >
-                  <Zap className="w-5 h-5 fill-white" />
-                  {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates to Book' : 'Book Now'}
-                </button>
+                <div className="flex gap-3 pt-4">
+                  <button
+                    onClick={handleBookNow}
+                    disabled={listing.is_available === false}
+                    className="flex-1 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-600/10 active:scale-95"
+                  >
+                    <Zap className="w-4 h-4 fill-white" />
+                    {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates & Book' : 'Book Now'}
+                  </button>
 
-                <button
-                  onClick={handleChat}
-                  className="w-full py-2 text-brand-primary hover:text-brand-hover font-bold text-sm transition-colors flex items-center justify-center gap-2"
-                >
-                  <MessageSquare className="w-4 h-4" />
-                  Message Owner
-                </button>
+                  <button
+                    onClick={handleChat}
+                    className="h-14 px-5 border border-brand-primary/20 text-brand-primary hover:bg-brand-primary/5 rounded-full font-bold text-sm transition-colors flex items-center justify-center gap-2"
+                    aria-label="Message Owner"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    Message Owner
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -598,22 +691,25 @@ export default function ListingDetailClient({
                   <span className="text-2xl font-black text-brand-primary">{formatCurrency(total)}</span>
                 </div>
 
-                <button 
-                  onClick={handleBookNow}
-                  disabled={listing.is_available === false}
-                  className="w-full mt-4 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-md transition-all flex items-center justify-center gap-3 shadow-md shadow-brand-600/10 active:scale-98 group cursor-pointer"
-                >
-                  <Zap className="w-5 h-5 fill-white group-hover:scale-110 transition-transform" />
-                  Book Now
-                </button>
+                <div className="flex gap-3 mt-4">
+                  <button 
+                    onClick={handleBookNow}
+                    disabled={listing.is_available === false}
+                    className="flex-1 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-600/10 active:scale-98 group cursor-pointer"
+                  >
+                    <Zap className="w-4 h-4 fill-white group-hover:scale-110 transition-transform" />
+                    {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates & Book' : 'Book Now'}
+                  </button>
 
-                <button 
-                  onClick={handleChat}
-                  className="w-full py-2 text-brand-primary hover:text-brand-hover font-bold text-sm transition-colors flex items-center justify-center gap-2 group cursor-pointer"
-                >
-                  <MessageSquare className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                  Message Owner
-                </button>
+                  <button 
+                    onClick={handleChat}
+                    className="h-14 px-5 border border-brand-primary/20 text-brand-primary hover:bg-brand-primary/5 rounded-full font-bold text-sm transition-colors flex items-center justify-center gap-2 group cursor-pointer"
+                    aria-label="Message Owner"
+                  >
+                    <MessageSquare className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                    Message Owner
+                  </button>
+                </div>
 
                 <div className="flex justify-center items-center gap-4 mt-2 pt-4 border-t border-border-subtle/40 text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider">
                   <div className="flex items-center gap-1">
@@ -635,28 +731,23 @@ export default function ListingDetailClient({
       </div>
 
       {/* Mobile Sticky Booking Action Bar */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-surface-lowest border-t border-border-subtle/30 shadow-[0_-8px_30px_rgba(11,28,48,0.05)] lg:hidden z-40 flex items-center justify-between safe-bottom">
-        <div className="flex flex-col">
-          <div className="flex items-baseline gap-1">
-             <span className="text-xl font-extrabold text-text-primary">{formatCurrency(price)}</span>
-             <span className="text-text-secondary font-bold text-xs">/ day</span>
-          </div>
-          <button 
-            onClick={() => document.getElementById('booking-calendar-mobile')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} 
-            className="text-brand-primary text-xs font-bold hover:underline text-left mt-0.5"
-          >
-            {(!selectedRange?.from || !selectedRange?.to) ? 'Tap to select dates ↓' : `${days} days selected`}
-          </button>
-        </div>
-        
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border lg:hidden z-40 flex items-center gap-3 safe-bottom shadow-[0_-8px_30px_rgba(11,28,48,0.05)]">
         <button 
           onClick={(!selectedRange?.from || !selectedRange?.to)
             ? () => document.getElementById('booking-calendar-mobile')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
             : handleBookNow}
           disabled={listing.is_available === false}
-          className="h-12 px-8 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer"
+          className="flex-1 h-12 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
         >
-          {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates' : 'Book Now'}
+          <Zap className="h-4 w-4 fill-white" />
+          {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates & Book' : 'Book Now'}
+        </button>
+        <button 
+          onClick={handleChat}
+          className="h-12 w-12 border border-border bg-background hover:bg-surface-subtle text-text-primary rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
+          aria-label="Message Owner"
+        >
+          <MessageSquare className="h-5 w-5" />
         </button>
       </div>
 

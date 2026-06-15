@@ -1,8 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { ChevronLeft, Bell } from "lucide-react";
+import { Logo } from "@/components/ui/Logo";
+import { useAuth } from "@/hooks/useAuth";
+import { useNotifications } from "@/hooks/useNotifications";
 
 interface MobileTopBarProps {
   title?: string;
@@ -10,29 +13,74 @@ interface MobileTopBarProps {
   rightAction?: React.ReactNode;
 }
 
-export function MobileTopBar({ title, showBack = true, rightAction }: MobileTopBarProps) {
+export function MobileTopBar({ title: propTitle, showBack: propShowBack, rightAction }: MobileTopBarProps) {
+  const pathname = usePathname();
   const router = useRouter();
+  const { user } = useAuth();
+  const { unreadCount: notificationsUnread } = useNotifications(user?.id);
+
+  // Dynamically resolve title if not passed
+  const getPageTitleFromPath = (path: string) => {
+    if (path.startsWith('/owner/listings')) return 'My Listings';
+    if (path.startsWith('/owner/bookings')) return 'My Bookings';
+    if (path.startsWith('/owner/kyc')) return 'KYC Verification';
+    if (path.startsWith('/owner/drafts')) return 'Drafts';
+    if (path.startsWith('/owner')) return 'Owner Dashboard';
+    if (path.startsWith('/dashboard/bookings')) return 'My Bookings';
+    if (path.startsWith('/dashboard/messages')) return 'Messages';
+    if (path.startsWith('/dashboard/profile')) return 'Profile Settings';
+    if (path.startsWith('/dashboard')) return 'Dashboard';
+    if (path.startsWith('/notifications')) return 'Notifications';
+    return '';
+  };
+
+  const title = propTitle || getPageTitleFromPath(pathname);
+
+  // Only show back button on sub-pages (not /owner, /dashboard root routes)
+  const isRootPage = pathname === '/owner' || pathname === '/dashboard';
+  const showBack = propShowBack !== undefined ? propShowBack : !isRootPage;
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center border-b bg-background/95 px-4 backdrop-blur md:hidden">
-      <div className="flex w-12 shrink-0 items-center">
-        {showBack && (
-          <Button
-            variant="ghost"
-            onClick={() => router.back()}
-            aria-label="Go back"
-            className="h-10 w-10 p-0 hover:bg-transparent"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-        )}
-      </div>
-      <div className="flex-1 text-center">
-        {title && <h1 className="text-sm font-semibold">{title}</h1>}
-      </div>
-      <div className="flex w-12 shrink-0 items-center justify-end">
-        {rightAction}
+    <header className="sticky top-0 z-40 bg-background/95 backdrop-blur border-b border-border-subtle md:hidden">
+      <div className="flex items-center justify-between h-14 px-4 relative">
+        <div className="flex w-12 shrink-0 items-center z-10">
+          {showBack ? (
+            <button
+              onClick={() => router.back()}
+              className="p-2 -ml-2 text-text-secondary hover:text-text-primary hover:bg-surface-subtle rounded-full transition-all active:scale-90"
+              aria-label="Back"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+          ) : (
+            <Link href="/" aria-label="GoRentls Home" className="flex items-center">
+              <Logo hideText size="sm" />
+            </Link>
+          )}
+        </div>
+
+        <h1 className="text-sm font-bold truncate absolute left-1/2 -translate-x-1/2 max-w-[55%] text-text-primary">
+          {title}
+        </h1>
+
+        <div className="flex w-12 shrink-0 items-center justify-end z-10">
+          {rightAction || (user && (
+            <Link
+              href="/notifications"
+              className="relative p-2 -mr-2 text-text-secondary hover:text-brand-500 transition-colors"
+              aria-label="Notifications"
+            >
+              <Bell className="h-5 w-5" />
+              {notificationsUnread > 0 && (
+                <span className="absolute top-1 right-1 w-4 h-4 bg-destructive text-white text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-surface-base">
+                  {notificationsUnread > 9 ? "9+" : notificationsUnread}
+                </span>
+              )}
+            </Link>
+          ))}
+        </div>
       </div>
     </header>
   );
 }
+

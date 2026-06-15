@@ -1,6 +1,5 @@
 import { Phone, Mail, MapPin, MessageSquare } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
+import ContactForm from './ContactForm';
 
 export const metadata = {
   title: 'Contact Us — GoRentls',
@@ -42,10 +41,15 @@ export default function ContactPage() {
             <div className="w-10 h-10 rounded-[var(--r-md)] bg-[var(--primary-light)] flex items-center justify-center text-[var(--primary)] mb-4">
               <Phone className="w-5 h-5" />
             </div>
-            <h3 className="text-base font-display font-bold text-[var(--text)] mb-1">Call / WhatsApp</h3>
+            <h3 className="text-base font-display font-bold text-[var(--text)] mb-1">WhatsApp Support</h3>
             <p className="text-[var(--text-faint)] text-xs mb-3">Mon-Sat, 9am–6pm IST</p>
-            <a href="tel:+914040000000" className="text-sm font-semibold text-[var(--primary)] hover:underline">
-              +91 40 4000 0000
+            <a 
+              href="https://wa.me/919000000000?text=Hello%20GoRentls%20Support" 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              className="text-sm font-semibold text-[var(--primary)] hover:underline"
+            >
+              Chat on WhatsApp
             </a>
           </div>
 
@@ -70,28 +74,7 @@ export default function ContactPage() {
               <MessageSquare className="w-5 h-5 text-[var(--primary)]" />
               Send a Message
             </h3>
-            <form className="space-y-4" action="#" method="POST">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--text-muted)]">Full Name</label>
-                <Input type="text" placeholder="Your Name" required className="text-sm" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--text-muted)]">Email Address</label>
-                <Input type="email" placeholder="email@example.com" required className="text-sm" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--text-muted)]">Message</label>
-                <textarea 
-                  placeholder="Tell us what you need help with..." 
-                  required 
-                  rows={4}
-                  className="w-full bg-[var(--bg)] border border-[var(--border)] px-4 py-3 rounded-[var(--r-md)] text-[var(--text)] placeholder-[var(--text-faint)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-all text-sm resize-none"
-                />
-              </div>
-              <Button type="submit" className="w-full">
-                Submit Message
-              </Button>
-            </form>
+            <ContactForm />
           </div>
 
           {/* Map/Address detail */}

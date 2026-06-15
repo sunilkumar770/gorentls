@@ -288,13 +288,14 @@ function SearchPageContent() {
           <MobileSheet
             trigger={
               <button
-                aria-label="Open advanced parametric catalog filter configuration panel"
+                aria-label="Filters"
                 className={cn(
-                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400',
+                  'flex h-11 w-11 md:w-auto md:px-4 md:gap-2 shrink-0 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400',
                   activeFilterCount > 0 && 'bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-500 hover:text-white'
                 )}
               >
                 <SlidersHorizontal className="w-5 h-5" />
+                <span className="hidden md:inline text-xs font-bold uppercase tracking-wider">Filters</span>
                 {activeFilterCount > 0 && (
                   <span className="ml-1 text-xs font-bold">{activeFilterCount}</span>
                 )}

@@ -8,27 +8,38 @@ import { supabase } from '@/lib/supabase';
 
 interface ListingReviewsFeedProps {
   listingId: string;
+  reviews?: ReviewResponse[];
+  isLoading?: boolean;
 }
 
-export default function ListingReviewsFeed({ listingId }: ListingReviewsFeedProps) {
-  const [reviews, setReviews] = useState<ReviewResponse[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+export default function ListingReviewsFeed({ 
+  listingId,
+  reviews: propReviews,
+  isLoading: propIsLoading
+}: ListingReviewsFeedProps) {
+  const [localReviews, setLocalReviews] = useState<ReviewResponse[]>([]);
+  const [localIsLoading, setLocalIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  const reviews = propReviews !== undefined ? propReviews : localReviews;
+  const isLoading = propIsLoading !== undefined ? propIsLoading : localIsLoading;
+
   const fetchReviews = useCallback(async () => {
+    if (propReviews !== undefined) return;
     try {
       const data = await getListingReviews(listingId);
       // Filter for approved reviews in client for absolute safety
-      setReviews(data.filter(r => r.moderationStatus === 'APPROVED'));
+      setLocalReviews(data.filter(r => r.moderationStatus === 'APPROVED'));
     } catch (err: any) {
       console.error('[ListingReviewsFeed] Error fetching reviews:', err);
       setError('Failed to load reviews.');
     } finally {
-      setIsLoading(false);
+      setLocalIsLoading(false);
     }
-  }, [listingId]);
+  }, [listingId, propReviews]);
 
   useEffect(() => {
+    if (propReviews !== undefined) return;
     fetchReviews();
 
     // Enable realtime listening to refresh review feed instantly
@@ -46,7 +57,7 @@ export default function ListingReviewsFeed({ listingId }: ListingReviewsFeedProp
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [listingId, fetchReviews]);
+  }, [listingId, fetchReviews, propReviews]);
 
   if (isLoading) {
     return (
@@ -66,7 +77,7 @@ export default function ListingReviewsFeed({ listingId }: ListingReviewsFeedProp
           Ratings &amp; Reviews
         </h2>
         <p className="text-xs text-text-secondary dark:text-slate-400 mt-0.5">
-          Real feedback from verified transactions in the GoRentals community.
+          Real feedback from verified transactions in the GoRentls community.
         </p>
       </div>
 
