@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt'
 
 // Protected paths matching
 const PROTECTED_PATHS = [
@@ -46,68 +47,87 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  const isProtected = PROTECTED_PATHS.some(path => pathname.startsWith(path));
+  const isAdminPath = ADMIN_PATHS.some(path => pathname.startsWith(path));
 
-  if (!supabaseUrl || !supabaseKey) {
-    return response;
+  // 1. Check for gorentals_token cookie and verify cryptographically (prevents Supabase desync loops)
+  const token = request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value;
+  let userId: string | undefined = undefined;
+  let role: string | undefined = undefined;
+
+  if (token) {
+    try {
+      const payload = await verifyAndParseToken(token);
+      if (payload && !isTokenExpired(payload)) {
+        userId = payload.sub;
+        role = payload.role;
+      }
+    } catch (tokenErr) {
+      console.warn('[Proxy] Token validation failed:', tokenErr);
+    }
   }
 
-  // Create Supabase SSR client
-  const supabase = createServerClient(supabaseUrl, supabaseKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) =>
-          request.cookies.set(name, value)
-        );
-        response = NextResponse.next({
-          request: {
-            headers: request.headers,
+  // 2. If token is invalid or missing, fall back to Supabase session validation
+  if (!userId || !role) {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+    if (supabaseUrl && supabaseKey) {
+      // Create Supabase SSR client to see if standard Supabase cookies exist
+      const supabase = createServerClient(supabaseUrl, supabaseKey, {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
           },
-        });
-        cookiesToSet.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options)
-        );
-      },
-    },
-  });
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value }) =>
+              request.cookies.set(name, value)
+            );
+            response = NextResponse.next({
+              request: {
+                headers: request.headers,
+              },
+            });
+            cookiesToSet.forEach(({ name, value, options }) =>
+              response.cookies.set(name, value, options)
+            );
+          },
+        },
+      });
 
-  // Get user. This automatically refreshes the session if expired.
-  const { data: { user } } = await supabase.auth.getUser();
+      try {
+        const { data: { user: supabaseUser } } = await supabase.auth.getUser();
+        const { data: { session } } = await supabase.auth.getSession();
 
-  // Retrieve current session to sync the access token
-  const { data: { session } } = await supabase.auth.getSession();
+        if (supabaseUser && session?.access_token) {
+          // Synchronize token cookie
+          response.cookies.set('gorentals_token', session.access_token, {
+            path: '/',
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            domain: request.nextUrl.hostname.endsWith('gorentls.com') ? 'gorentls.com' : undefined,
+          });
+          userId = supabaseUser.id;
+          const rawRole = (supabaseUser?.user_metadata?.user_type || supabaseUser?.app_metadata?.user_type || supabaseUser?.role || 'RENTER') as string;
+          role = rawRole.replace(/^ROLE_/, '').toUpperCase();
+        }
+      } catch (sbErr) {
+        console.error('[Proxy] Supabase session check error:', sbErr);
+      }
+    }
+  }
 
-  // Synchronize access token to gorentals_token cookie for legacy server components/actions compatibility
-  if (session?.access_token) {
-    request.cookies.set('gorentals_token', session.access_token);
-    response = NextResponse.next({
-      request: {
-        headers: request.headers,
-      },
-    });
-    response.cookies.set('gorentals_token', session.access_token, {
-      path: '/',
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      domain: request.nextUrl.hostname.endsWith('gorentls.com') ? 'gorentls.com' : undefined,
-    });
-  } else {
-    // If session is missing but token cookie exists, clear it
+  // 3. Clear token cookie if session/token is confirmed invalid
+  if (!userId || !role) {
     if (request.cookies.has('gorentals_token')) {
       request.cookies.delete('gorentals_token');
       response.cookies.delete('gorentals_token');
     }
   }
 
-  const isProtected = PROTECTED_PATHS.some(path => pathname.startsWith(path));
-  const isAdminPath = ADMIN_PATHS.some(path => pathname.startsWith(path));
-
+  // 4. Enforce Access Guards and Inject Headers
   if (isProtected || isAdminPath) {
-    if (!user) {
+    if (!userId || !role) {
       // Redirect unauthenticated requests to login
       const url = request.nextUrl.clone();
       url.pathname = '/login';
@@ -128,11 +148,6 @@ export async function proxy(request: NextRequest) {
       });
       return redirectResponse;
     }
-
-    // Role extraction and sanitization
-    const rawRole = (user?.user_metadata?.user_type || user?.app_metadata?.user_type || user?.role || 'RENTER') as string;
-    const role = rawRole.replace(/^ROLE_/, '').toUpperCase();
-    const userId = user.id;
 
     // RBAC check for admin route
     const isSuperAdmin = role === 'SUPER_ADMIN';
@@ -157,8 +172,30 @@ export async function proxy(request: NextRequest) {
     }
 
     // Inject identity headers for downstream Server Components & Server Actions
-    response.headers.set('x-user-id', userId);
-    response.headers.set('x-user-role', role);
+    request.headers.set('x-user-id', userId);
+    request.headers.set('x-user-role', role);
+
+    const nextResponse = NextResponse.next({
+      request: {
+        headers: request.headers,
+      },
+    });
+
+    // Copy cookies from response to nextResponse
+    response.cookies.getAll().forEach(cookie => {
+      nextResponse.cookies.set(cookie.name, cookie.value, {
+        path: cookie.path,
+        domain: cookie.domain,
+        secure: cookie.secure,
+        sameSite: cookie.sameSite,
+        expires: cookie.expires,
+      });
+    });
+
+    nextResponse.headers.set('x-user-id', userId);
+    nextResponse.headers.set('x-user-role', role);
+
+    return nextResponse;
   }
 
   return response;
@@ -186,3 +223,5 @@ export const config = {
     '/admin/:path*',
   ],
 };
+
+export default proxy;

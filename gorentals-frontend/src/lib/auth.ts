@@ -37,7 +37,7 @@ function pruneCache(cacheMap: Map<string, CachedProfile>) {
  * Decodes and cryptographically verifies the session token using SUPABASE_JWT_SECRET.
  * Used by layouts and navbar checks to avoid heavy database join overhead.
  */
-export async function getLightweightUser(): Promise<Profile | null> {
+export const getLightweightUser = cache(async (): Promise<Profile | null> => {
   try {
     // 1. Attempt to read pre-resolved header injected by proxy
     const headersList = await headers();
@@ -107,7 +107,7 @@ export async function getLightweightUser(): Promise<Profile | null> {
     console.error('[getLightweightUser] local self-verification failed:', err);
     return null;
   }
-}
+});
 
 /**
  * HIGH-PERFORMANCE: Reads profile from RSC-cache or local verification.

@@ -40,16 +40,37 @@ export function DashboardNav({
   const { logout } = useAuth()
   const { totalUnread: chatUnread } = useChat()
   const totalUnread = unreadMessages !== undefined ? unreadMessages : chatUnread
-  let baseNav = user.role === 'OWNER' ? OWNER_NAV : RENTER_NAV;
+  const isOwner = user.role === 'OWNER' || ['ADMIN', 'SUPER_ADMIN'].includes(user.role || '');
+  
+  // Resolve baseNav dynamically based on current path prefix
+  let baseNav = RENTER_NAV;
+  if (isOwner) {
+    if (pathname.startsWith('/owner')) {
+      baseNav = OWNER_NAV;
+    } else {
+      baseNav = RENTER_NAV;
+    }
+  }
+
   if (['ADMIN', 'SUPER_ADMIN'].includes(user.role || '')) {
     baseNav = [
       { href: '/admin', label: 'Control Center', icon: '🛡️' },
       ...baseNav
     ];
   }
-  const nav = user.subscriptionStatus === 'ACTIVE'
+  
+  let nav = user.subscriptionStatus === 'ACTIVE'
     ? [...baseNav, { href: '/subscribe', label: 'Premium', icon: '👑' }]
     : [...baseNav, { href: '/subscribe', label: 'Go Premium', icon: '💎' }];
+
+  // Append View Switcher for Owners
+  if (isOwner) {
+    if (pathname.startsWith('/owner')) {
+      nav = [...nav, { href: '/dashboard', label: 'Switch to Renter', icon: '🔄' }];
+    } else {
+      nav = [...nav, { href: '/owner', label: 'Switch to Owner', icon: '🔄' }];
+    }
+  }
 
   return (
     <nav className="border-b border-border-subtle bg-surface-base sticky top-0 z-50">

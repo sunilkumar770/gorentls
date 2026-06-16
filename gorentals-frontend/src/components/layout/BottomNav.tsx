@@ -34,7 +34,9 @@ export function BottomNav({
   const totalUnreadNotifications = unreadNotifications !== undefined ? unreadNotifications : notificationsUnread;
 
   const effectiveRole = userRole || user?.role;
-  const isOwner = effectiveRole === "OWNER" || effectiveRole === "ADMIN" || effectiveRole === "SUPER_ADMIN";
+  const isOwnerUser = effectiveRole === "OWNER" || effectiveRole === "ADMIN" || effectiveRole === "SUPER_ADMIN";
+  const isOwnerPath = pathname.startsWith('/owner');
+  const isOwner = isOwnerUser && isOwnerPath;
 
   // Role-aware nav items
   const navItems = isOwner

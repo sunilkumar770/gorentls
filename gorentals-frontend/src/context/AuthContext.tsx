@@ -2,8 +2,9 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { verifyAndParseToken } from '@/utils/jwt';
+import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 import { setToken, clearToken } from '@/services/auth';
+import { getToken } from '@/lib/cookies';
 import { safeStorage } from '@/lib/safeStorage';
 import type { Profile } from '@/types';
 
@@ -50,18 +51,28 @@ export function AuthProvider({
     async function initAuthSessionPipeline() {
       try {
         const { data: { session }, error } = await supabase.auth.getSession();
-        if (error || !session) {
+        let supabaseToken = session?.access_token || null;
+
+        if (error || !supabaseToken) {
+          // Fall back to reading the cookie token to prevent localStorage clearing desync loops
+          const cookieToken = getToken();
+          if (cookieToken) {
+            const parsedClaims = await verifyAndParseToken(cookieToken);
+            if (parsedClaims && !isTokenExpired(parsedClaims)) {
+              supabaseToken = cookieToken;
+            }
+          }
+        }
+
+        if (!supabaseToken) {
           setUser(null);
           setTokenState(null);
           clearToken();
           return;
         }
 
-        const supabaseToken = session.access_token;
-        if (supabaseToken) {
-          setTokenState(supabaseToken);
-          setToken(supabaseToken);
-        }
+        setTokenState(supabaseToken);
+        setToken(supabaseToken);
 
         // Safe client parsing using our secure local verification engine
         const parsedClaims = await verifyAndParseToken(supabaseToken);

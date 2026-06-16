@@ -10,6 +10,7 @@ export function useNotifications(userId: string | undefined) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [channelId] = useState(() => Math.random().toString(36).slice(2));
   const channelRef = useRef<any>(null);
 
   // ── Query Supabase directly for unread count (Instant: ~10ms) ──
@@ -62,8 +63,8 @@ export function useNotifications(userId: string | undefined) {
   useEffect(() => {
     if (!userId) return;
 
-    // Use a stable, user-specific channel name to avoid reconnect loops on re-renders
-    const channelName = `notifications:${userId}:stable`;
+    // Use a unique channel name per hook instance to prevent simultaneous mount collisions (e.g. MobileTopBar and BottomNav)
+    const channelName = `notifications:${userId}:${channelId}`;
     const channel = supabase.channel(channelName);
     channelRef.current = channel;
 
@@ -131,7 +132,7 @@ export function useNotifications(userId: string | undefined) {
         channelRef.current = null;
       }
     };
-  }, [userId, fetchUnreadCountDirect]);
+  }, [userId, channelId, fetchUnreadCountDirect]);
 
   const markAllRead = useCallback(async () => {
     if (!userId) return;
