@@ -13,7 +13,7 @@ const SECTIONS = [
   },
   {
     title: '2. Description of Service',
-    body: 'GoRentls is a peer-to-peer rental marketplace that connects owners of equipment and goods with renters. We are not a party to the rental transaction itself — we provide the platform and escrow services only.',
+    body: 'GoRentls (operated by GoRentls Technologies Private Limited) is a peer-to-peer rental marketplace that connects owners of equipment and goods with renters. We are not a party to the rental transaction itself — we provide the platform and escrow services only.',
   },
   {
     title: '3. User Accounts',

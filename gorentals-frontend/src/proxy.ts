@@ -221,6 +221,8 @@ export const config = {
     '/notifications/:path*',
     '/admin',
     '/admin/:path*',
+    '/owner-dashboard',
+    '/owner-dashboard/:path*',
   ],
 };
 

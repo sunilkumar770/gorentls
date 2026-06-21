@@ -429,7 +429,12 @@ export async function updateListing(
 export async function deleteListing(listingId: string): Promise<void> {
   const { error } = await supabase
     .from('listings')
-    .delete()
+    .update({
+      is_published: false,
+      is_available: false,
+      status: 'DELETED',
+      deleted_at: new Date().toISOString()
+    })
     .eq('id', listingId);
   if (error) throw error;
 }

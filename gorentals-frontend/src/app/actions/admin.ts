@@ -231,7 +231,12 @@ export async function rejectListingAction(listingId: string) {
 
     const { error } = await supabaseAdmin
       .from('listings')
-      .delete()
+      .update({
+        is_published: false,
+        is_available: false,
+        status: 'REJECTED',
+        deleted_at: new Date().toISOString()
+      })
       .eq('id', listingId);
 
     if (error) throw error;
@@ -267,6 +272,33 @@ export async function deleteUserAction(userId: string) {
 
 export async function deleteListingAction(listingId: string) {
   return rejectListingAction(listingId);
+}
+
+export async function getKYCDocumentSignedUrlAction(filepath: string) {
+  try {
+    await assertAdmin();
+
+    const supabaseAdmin = getSupabaseAdminClient();
+    
+    let cleanPath = filepath;
+    if (cleanPath.includes('kyc-documents/')) {
+      cleanPath = cleanPath.substring(cleanPath.indexOf('kyc-documents/') + 'kyc-documents/'.length);
+    }
+    if (cleanPath.includes('?')) {
+      cleanPath = cleanPath.split('?')[0];
+    }
+
+    const { data, error } = await supabaseAdmin.storage
+      .from('kyc-documents')
+      .createSignedUrl(cleanPath, 3600);
+
+    if (error) throw error;
+
+    return { success: true, signedUrl: data.signedUrl };
+  } catch (err: any) {
+    console.error(`[adminActions] getKYCDocumentSignedUrl failed:`, err.message || err);
+    return { error: err.message || 'Failed to generate signed URL.' };
+  }
 }
 
 // ─── Phase 3: Administrative Financial Controls & Webhook Audit Logs ───

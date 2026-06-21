@@ -16,7 +16,7 @@ export default function OwnerBookingsPage() {
   const [processingId, setProcessingId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'pending' | 'upcoming' | 'past'>('pending')
 
-  const handleAction = async (bookingId: string, action: 'CONFIRMED' | 'CANCELLED') => {
+  const handleAction = async (bookingId: string, action: 'CONFIRMED' | 'CANCELLED' | 'IN_USE') => {
     setProcessingId(bookingId)
     try {
       const { data: booking, error: fetchErr } = await supabase
@@ -30,7 +30,7 @@ export default function OwnerBookingsPage() {
         return
       }
 
-      const nextStatus = action === 'CONFIRMED' ? 'CONFIRMED' : 'CANCELLED'
+      const nextStatus = action
       const { error: updateErr } = await supabase
         .from('bookings')
         .update({
@@ -50,16 +50,18 @@ export default function OwnerBookingsPage() {
         .from('notifications')
         .insert({
           user_id: booking.renter_id,
-          title: action === 'CONFIRMED' ? 'Booking Request Approved' : 'Booking Request Declined',
+          title: action === 'CONFIRMED' ? 'Booking Request Approved' : action === 'IN_USE' ? 'Booking Handover Complete' : 'Booking Request Declined',
           message: action === 'CONFIRMED' 
             ? `Your booking request for "${booking.listings?.title}" has been approved.` 
+            : action === 'IN_USE'
+            ? `Your rental for "${booking.listings?.title}" has started.`
             : `Your booking request for "${booking.listings?.title}" was declined.`,
           type: 'SYSTEM',
           is_read: false,
           created_at: new Date().toISOString()
         })
 
-      toast.success(action === 'CONFIRMED' ? 'Booking accepted!' : 'Booking declined')
+      toast.success(action === 'CONFIRMED' ? 'Booking accepted!' : action === 'IN_USE' ? 'Item marked as handed over!' : 'Booking declined')
       fetchBookings()
     } catch (err) {
       toast.error('Connection error')
@@ -265,6 +267,16 @@ export default function OwnerBookingsPage() {
                         Decline
                       </Button>
                     </>
+                  ) : booking.status === 'CONFIRMED' ? (
+                    <Button
+                      onClick={() => handleAction(booking.id, 'IN_USE')}
+                      loading={processingId === booking.id}
+                      variant="primary"
+                      size="sm"
+                      className="w-full sm:w-auto shadow-md shadow-indigo-500/10"
+                    >
+                      Mark Handed Over
+                    </Button>
                   ) : expired ? (
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/20 px-4 py-2.5 rounded-2xl border border-rose-100 dark:border-rose-900/30">
                       <AlertCircle className="w-4 h-4 shrink-0" />
@@ -273,7 +285,7 @@ export default function OwnerBookingsPage() {
                   ) : (
                     <button className="w-full sm:w-auto flex items-center justify-center gap-2 text-slate-400 dark:text-slate-600 text-xs font-bold px-6 py-3 rounded-2xl border border-slate-100 dark:border-slate-800 cursor-not-allowed">
                       {booking.status === 'CANCELLED' ? <X className="w-3 h-3" /> : <Calendar className="w-3 h-3" />}
-                      {booking.status === 'CANCELLED' ? 'Cancelled' : booking.status === 'COMPLETED' ? 'Completed' : 'View Details'}
+                      {booking.status === 'CANCELLED' ? 'Cancelled' : booking.status === 'COMPLETED' ? 'Completed' : booking.status === 'IN_USE' ? 'In Use' : booking.status === 'RETURNED' ? 'Returned' : 'View Details'}
                     </button>
                   )}
                 </div>

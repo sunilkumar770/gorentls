@@ -2,10 +2,19 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 
+export function getSafeRedirectPath(next: string | null): string {
+  if (!next) return '/dashboard';
+  // Must start with '/' but NOT with '//' (protocol-relative URL = external redirect)
+  // Must not contain ':' before first '/' (catches http:// etc.)
+  const isRelative = next.startsWith('/') && !next.startsWith('//') && !next.includes(':');
+  return isRelative ? next : '/dashboard';
+}
+
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
-  const next = searchParams.get('next') ?? '/dashboard'
+  const nextParam = searchParams.get('next')
+  const next = getSafeRedirectPath(nextParam)
 
   if (code) {
     const cookieStore = await cookies()
@@ -84,7 +93,7 @@ export async function GET(request: Request) {
         const isPasswordReset = next.includes('forgot-password')
         const redirectPath = (userRecord.user_type === 'OWNER' && !isPasswordReset) ? '/owner' : next
         
-        return NextResponse.redirect(`${origin}${redirectPath}`)
+        return NextResponse.redirect(new URL(redirectPath, origin))
       }
     } catch (err) {
       console.error('[auth/callback] OAuth exchange error:', err)

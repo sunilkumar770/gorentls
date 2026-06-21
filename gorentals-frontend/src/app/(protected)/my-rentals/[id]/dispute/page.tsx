@@ -8,6 +8,7 @@ import { PhotoEvidenceUploader } from "@/components/return/PhotoEvidenceUploader
 import { ArrowLeft, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { openDisputeAction } from "@/app/actions/escrow";
 
 export default function DisputeSubmissionPage() {
   const router = useRouter();
@@ -46,33 +47,18 @@ export default function DisputeSubmissionPage() {
     setIsSubmitting(true);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
-      // 1. Insert dispute claim
-      const { error: disputeError } = await supabase.from("disputes").insert({
-        booking_id: booking.id,
-        raised_by: user.id,
-        reason: reason,
+      await openDisputeAction({
+        bookingId: booking.id,
+        openedByRole: 'RENTER',
+        reasonCode: reason,
         description: description.trim(),
-        evidence_urls: photos,
-        status: "OPEN",
+        evidenceUrls: photos,
       });
 
-      if (disputeError) throw disputeError;
-
-      // 2. Update booking status to DISPUTED
-      const { error: bookingError } = await supabase
-        .from("bookings")
-        .update({ status: "DISPUTED" })
-        .eq("id", booking.id);
-
-      if (bookingError) throw bookingError;
-
       setIsSuccess(true);
-    } catch (err) {
+    } catch (err: any) {
       console.error("[DisputeSubmissionPage] Failed to raise dispute:", err);
-      alert("Failed to submit dispute claim. Please try again.");
+      alert(err.message || "Failed to submit dispute claim. Please try again.");
     } finally {
       setIsSubmitting(false);
     }

@@ -5,6 +5,7 @@ import { ListingGrid } from '@/app/(public)/components/ListingGrid';
 import { CITIES, CATEGORIES } from '@/constants';
 import { MapPin, ShieldCheck, Star, HelpCircle, AlertCircle, Info, Compass } from 'lucide-react';
 import { cache } from 'react';
+import { supabase } from '@/lib/supabase';
 
 // Wrap listings service query in React cache to deduplicate database queries
 const getListings = cache(fetchListings);
@@ -16,18 +17,48 @@ interface Props {
   }>;
 }
 
-// Generate static params for build-time ISR prerendering
+// Generate static params for build-time ISR prerendering - dynamically queried from database
 export async function generateStaticParams() {
-  const params = [];
-  for (const cat of CATEGORIES) {
-    for (const city of CITIES) {
-      params.push({
-        category: cat.value,
-        city: city.toLowerCase(),
-      });
+  try {
+    const { data, error } = await supabase
+      .from('listings')
+      .select('city, category')
+      .eq('is_published', true)
+      .eq('is_available', true);
+
+    if (error || !data || data.length === 0) {
+      // Safe fallback for build time
+      return [{ category: 'cars', city: 'hyderabad' }];
     }
+
+    const paramsMap = new Set<string>();
+    const params: { category: string; city: string }[] = [];
+
+    for (const item of data) {
+      if (!item.city || !item.category) continue;
+      const cityLower = item.city.toLowerCase();
+      const catLower = item.category.toLowerCase();
+      const key = `${catLower}:${cityLower}`;
+      
+      if (!paramsMap.has(key)) {
+        paramsMap.add(key);
+        params.push({
+          category: catLower,
+          city: cityLower,
+        });
+      }
+    }
+
+    // Default Hyderabad fallback if empty
+    if (!paramsMap.has('cars:hyderabad')) {
+      params.push({ category: 'cars', city: 'hyderabad' });
+    }
+
+    return params;
+  } catch (err) {
+    console.error('[rent/page] Error generating static params:', err);
+    return [{ category: 'cars', city: 'hyderabad' }];
   }
-  return params;
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ category: string; city: string }> }): Promise<Metadata> {

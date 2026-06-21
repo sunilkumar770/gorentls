@@ -11,6 +11,7 @@ import {
 import { adminService } from "@/services/admin";
 import { Button } from "@/components/ui/Button";
 import { supabase } from "@/lib/supabase";
+import { getKYCDocumentSignedUrlAction } from "@/app/actions/admin";
 
 interface KYCUser {
   id: string;
@@ -31,6 +32,31 @@ export default function AdminKYCPage() {
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [processing, setProcessing] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [signedUrl, setSignedUrl] = useState<string>("");
+  const [loadingSignedUrl, setLoadingSignedUrl] = useState(false);
+
+  useEffect(() => {
+    async function loadSignedUrl() {
+      if (!selectedUser || !selectedUser.kycDocumentUrl) {
+        setSignedUrl("");
+        return;
+      }
+      setLoadingSignedUrl(true);
+      try {
+        const res = await getKYCDocumentSignedUrlAction(selectedUser.kycDocumentUrl);
+        if (res.error) {
+          throw new Error(res.error);
+        }
+        setSignedUrl(res.signedUrl || selectedUser.kycDocumentUrl);
+      } catch (err) {
+        console.error("Failed to load signed URL for KYC document:", err);
+        setSignedUrl(selectedUser.kycDocumentUrl);
+      } finally {
+        setLoadingSignedUrl(false);
+      }
+    }
+    loadSignedUrl();
+  }, [selectedUser]);
 
   const pathname = usePathname();
   const router = useRouter();
@@ -238,33 +264,45 @@ export default function AdminKYCPage() {
                       <FileText className="w-4 h-4 text-[var(--primary)]" />
                       Verification Document
                     </h3>
-                    <a 
-                      href={selectedUser.kycDocumentUrl} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="text-xs font-bold text-[var(--primary)] flex items-center gap-1 hover:underline"
-                    >
-                      Open Full <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-                  <div className="relative group rounded-[var(--r-lg)] border border-[var(--border)] overflow-hidden aspect-[4/3] bg-gray-100">
-                    <img 
-                      src={selectedUser.kycDocumentUrl} 
-                      alt="KYC Document" 
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
-                      <button className="bg-card p-2 rounded-full shadow-lg transform hover:scale-110 transition-transform">
-                        <ZoomIn className="w-5 h-5 text-[var(--text)]" />
-                      </button>
+                    {loadingSignedUrl ? (
+                      <span className="text-xs text-[var(--text-faint)]">Generating secure preview...</span>
+                    ) : (
                       <a 
-                        href={selectedUser.kycDocumentUrl} 
-                        download 
-                        className="bg-card p-2 rounded-full shadow-lg transform hover:scale-110 transition-transform"
+                        href={signedUrl} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="text-xs font-bold text-[var(--primary)] flex items-center gap-1 hover:underline"
                       >
-                        <Download className="w-5 h-5 text-[var(--text)]" />
+                        Open Full <ExternalLink className="w-3 h-3" />
                       </a>
-                    </div>
+                    )}
+                  </div>
+                  <div className="relative group rounded-[var(--r-lg)] border border-[var(--border)] overflow-hidden aspect-[4/3] bg-gray-100 flex items-center justify-center">
+                    {loadingSignedUrl ? (
+                      <Loader2 className="w-8 h-8 animate-spin text-[var(--primary)]" />
+                    ) : signedUrl ? (
+                      <>
+                        <img 
+                          src={signedUrl} 
+                          alt="KYC Document" 
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
+                          <button className="bg-card p-2 rounded-full shadow-lg transform hover:scale-110 transition-transform">
+                            <ZoomIn className="w-5 h-5 text-[var(--text)]" />
+                          </button>
+                          <a 
+                            href={signedUrl} 
+                            download 
+                            className="bg-card p-2 rounded-full shadow-lg transform hover:scale-110 transition-transform"
+                          >
+                            <Download className="w-5 h-5 text-[var(--text)]" />
+                          </a>
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-sm text-[var(--text-faint)]">No document preview</span>
+                    )}
                   </div>
                 </div>
 

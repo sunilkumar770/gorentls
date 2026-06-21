@@ -1,23 +1,28 @@
 const TRUST_FEATURES = [
   {
     icon: '🔐',
-    title: 'KYC Verified',
-    desc: 'Every owner completes identity verification before their listings go live on our platform.',
+    title: 'Verified Owners',
+    desc: 'Every owner completes strict identity verification before listings are published.',
+  },
+  {
+    icon: '🏷️',
+    title: 'Transparent Pricing',
+    desc: 'No hidden fees. Platform fees and security deposits are displayed clearly upfront.',
   },
   {
     icon: '🔒',
-    title: 'Escrow Protection',
-    desc: 'Your payments are held securely in escrow and only released when the rental is confirmed.',
+    title: 'Booking Protection',
+    desc: 'Your payments are held securely and protected throughout the rental lifecycle.',
   },
   {
     icon: '⭐',
-    title: 'Verified Reviews',
-    desc: 'Real feedback from real transactions ensures a high-quality community experience.',
+    title: 'Review System',
+    desc: 'Real reviews from completed bookings build a trusted peer-to-peer community.',
   },
   {
-    icon: '💬',
-    title: 'Direct Messaging',
-    desc: 'Coordinate pickup, delivery, and questions directly with the owner before you book.',
+    icon: '🤝',
+    title: 'Support Team',
+    desc: 'Our dedicated team is ready to assist you with any questions or dispute claims.',
   },
 ]
 
@@ -36,7 +41,7 @@ export function TrustBand() {
         </div>
 
         {/* Trust cards grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
           {TRUST_FEATURES.map((f) => (
             <div
               key={f.title}

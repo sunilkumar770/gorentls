@@ -19,6 +19,13 @@ export interface FeatureFlagsConfig {
   deposits_enabled: boolean;
   kyc_enabled: boolean;
   disputes_enabled: boolean;
+  enable_multi_city: boolean;
+  enable_escrow: boolean;
+  enable_payouts: boolean;
+  enable_advanced_tax: boolean;
+  enable_ledger: boolean;
+  enable_insurance: boolean;
+  enable_delivery: boolean;
 }
 
 function getSupabaseAdminClient() {
@@ -93,6 +100,13 @@ export class ComplianceGateService {
         deposits_enabled: !!data.deposits_enabled,
         kyc_enabled: !!data.kyc_enabled,
         disputes_enabled: !!data.disputes_enabled,
+        enable_multi_city: !!data.enable_multi_city,
+        enable_escrow: !!data.enable_escrow,
+        enable_payouts: !!data.enable_payouts,
+        enable_advanced_tax: !!data.enable_advanced_tax,
+        enable_ledger: !!data.enable_ledger,
+        enable_insurance: !!data.enable_insurance,
+        enable_delivery: !!data.enable_delivery,
       };
     } catch (e) {
       console.error('[ComplianceGateService] Exception fetching flags, using safe fallback:', e);
@@ -159,6 +173,13 @@ export class ComplianceGateService {
       deposits_enabled: false,
       kyc_enabled: false,
       disputes_enabled: false,
+      enable_multi_city: false,
+      enable_escrow: false,
+      enable_payouts: false,
+      enable_advanced_tax: false,
+      enable_ledger: false,
+      enable_insurance: false,
+      enable_delivery: false,
     };
   }
 }

@@ -130,8 +130,14 @@ export async function POST(req: Request) {
           .eq('razorpay_payment_id', rpPaymentId)
           .maybeSingle();
 
-        if (existingPayment) {
-          console.info(`[webhook] Payment ${rpPaymentId} already processed, terminating gracefully.`);
+        const { data: existingLedger } = await supabaseAdmin
+          .from('ledger_transactions')
+          .select('id')
+          .eq('reference_id', rpPaymentId)
+          .maybeSingle();
+
+        if (existingPayment && existingLedger) {
+          console.info(`[webhook] Payment ${rpPaymentId} and ledger entries already processed, terminating gracefully.`);
           break;
         }
 
@@ -152,21 +158,45 @@ export async function POST(req: Request) {
         const targetStatus = currentStatus === 'PENDING_PAYMENT' ? 'PENDING' : currentStatus;
         const targetEscrow = paymentKind === 'ADVANCE' ? 'ADVANCE_HELD' : 'FULL_HELD';
 
-        const { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc('confirm_payment_and_booking', {
-          p_booking_id: bookingId,
-          p_payment_id: rpPaymentId,
-          p_razorpay_order_id: rpOrderId,
-          p_amount: amountINR,
-          p_payment_kind: paymentKind,
-          p_escrow_status: targetEscrow,
-          p_payment_status: 'CAPTURED',
-          p_status: targetStatus,
-          p_booking_status: targetStatus
-        });
+        if (!existingLedger) {
+          const { error: rpcErr } = await supabaseAdmin.rpc('confirm_payment_and_booking', {
+            p_booking_id: bookingId,
+            p_payment_id: rpPaymentId,
+            p_razorpay_order_id: rpOrderId,
+            p_amount: amountINR,
+            p_payment_kind: paymentKind,
+            p_escrow_status: targetEscrow,
+            p_payment_status: 'CAPTURED',
+            p_status: targetStatus,
+            p_booking_status: targetStatus
+          });
 
-        if (rpcErr) {
-          console.error('[webhook] Failed to execute atomic confirm RPC:', rpcErr);
-          throw rpcErr;
+          if (rpcErr) {
+            console.error('[webhook] Failed to execute atomic confirm RPC:', rpcErr);
+            return Response.json({ error: 'Ledger write failed' }, { status: 500 });
+          }
+        }
+
+        if (!existingPayment && existingLedger) {
+          const { error: payInsertErr } = await supabaseAdmin
+            .from('payments')
+            .insert({
+              booking_id: bookingId,
+              amount: amountINR,
+              payment_type: 'ONLINE',
+              kind: paymentKind,
+              razorpay_order_id: rpOrderId,
+              razorpay_payment_id: rpPaymentId,
+              status: 'CAPTURED',
+              payment_method: 'razorpay',
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString()
+            });
+
+          if (payInsertErr) {
+            console.error('[webhook] Failed to insert missing payment record:', payInsertErr);
+            return Response.json({ error: 'Payment insert failed' }, { status: 500 });
+          }
         }
 
         console.info(`[webhook] Successfully processed payment.captured for booking ${bookingId}`);

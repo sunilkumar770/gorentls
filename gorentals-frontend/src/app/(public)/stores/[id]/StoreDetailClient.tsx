@@ -181,12 +181,16 @@ export default function StoreDetailPage() {
                   </div>
                   <div className="text-center">
                     <div className="flex items-center justify-center gap-0.5">
-                      <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                      <p className="text-2xl font-black text-text-primary">
-                        {trustScore?.averageRating !== null && trustScore?.averageRating !== undefined
-                          ? Number(trustScore.averageRating).toFixed(1)
-                          : '5.0'}
-                      </p>
+                      {trustScore?.averageRating !== null && trustScore?.averageRating !== undefined ? (
+                        <>
+                          <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                          <p className="text-2xl font-black text-text-primary">
+                            {Number(trustScore.averageRating).toFixed(1)}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-lg font-black text-text-secondary">New</p>
+                      )}
                     </div>
                     <p className="text-xs text-text-muted font-medium">Rating</p>
                   </div>
@@ -328,7 +332,7 @@ export default function StoreDetailPage() {
 
               {/* Quick stats */}
               <div className="bg-surface-base border border-border-subtle rounded-3xl p-7 hover:shadow-[0_20px_40px_rgb(0,0,0,0.03)] transition-all">
-                <h3 className="font-bold text-text-primary mb-4">Quick Stats</h3>
+                <h3 className="font-bold text-text-primary mb-4">Trust &amp; Reputation</h3>
                 <div className="space-y-3">
                   <div className="flex justify-between text-sm">
                     <span className="text-text-secondary">Active listings</span>
@@ -339,24 +343,64 @@ export default function StoreDetailPage() {
                     <span className="font-semibold text-text-primary">
                       {trustScore?.averageRating !== null && trustScore?.averageRating !== undefined
                         ? `${Number(trustScore.averageRating).toFixed(1)} ★`
-                        : '5.0 ★'}
+                        : 'No Reviews Yet'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-text-secondary">Review count</span>
+                    <span className="font-semibold text-text-primary">
+                      {trustScore?.totalReviews ?? 0}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-text-secondary">Response rate</span>
+                    <span className="font-semibold text-text-primary">
+                      {trustScore?.responseRate !== null && trustScore?.responseRate !== undefined
+                        ? `${Math.round(trustScore.responseRate)}%`
+                        : 'New Verified Owner'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-text-secondary">Completion rate</span>
+                    <span className="font-semibold text-text-primary">
+                      {trustScore?.completionRate !== null && trustScore?.completionRate !== undefined
+                        ? `${Math.round(trustScore.completionRate)}%`
+                        : 'First Booking Pending'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-text-secondary">Cancellation rate</span>
+                    <span className="font-semibold text-text-primary text-rose-600">
+                      {trustScore?.cancellationRate !== null && trustScore?.cancellationRate !== undefined
+                        ? `${Math.round(trustScore.cancellationRate)}%`
+                        : '0%'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-text-secondary">Last booking</span>
+                    <span className="font-semibold text-text-primary">
+                      {trustScore?.lastBookingDate 
+                        ? new Date(trustScore.lastBookingDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+                        : 'Recently Joined'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-text-secondary">Verification level</span>
+                    <span className="font-semibold text-brand-600">
+                      {trustScore?.verificationLevel ?? 'LEVEL_1'}
                     </span>
                   </div>
                   {trustScore?.reputationScore !== null && trustScore?.reputationScore !== undefined && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-text-secondary">Reputation Score</span>
-                      <span className="font-semibold text-text-primary">
-                        {Math.round(Number(trustScore.reputationScore))} Pts
+                    <div className="flex justify-between text-sm pt-2 border-t border-border-subtle/50">
+                      <span className="text-text-secondary font-semibold">Reputation Score</span>
+                      <span className="font-bold text-emerald-600">
+                        {Math.round(Number(trustScore.reputationScore))} pts
                       </span>
                     </div>
                   )}
                   <div className="flex justify-between text-sm">
                     <span className="text-text-secondary">Location</span>
                     <span className="font-semibold text-text-primary">{store.city}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-text-secondary">Categories</span>
-                    <span className="font-semibold text-text-primary">{store.categories.length}</span>
                   </div>
                 </div>
               </div>

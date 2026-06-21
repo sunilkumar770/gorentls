@@ -20,6 +20,8 @@ const FOOTER_LINKS = {
     { href: '/terms',              label: 'Terms of Service' },
     { href: '/privacy',            label: 'Privacy Policy'   },
     { href: '/refund',             label: 'Refund Policy'    },
+    { href: '/damage-policy',      label: 'Damage Policy'    },
+    { href: '/dispute-policy',     label: 'Dispute Policy'   },
     { href: '/owner-verification',  label: 'Owner Verification'},
   ],
   Support: [
@@ -97,10 +99,17 @@ export function Footer() {
           </div>
         </div>
 
+        {/* Intermediary Legal Disclaimer */}
+        <div className="pt-8 mt-8 border-t border-border-subtle">
+          <p className="text-[10px] text-text-muted leading-relaxed max-w-5xl font-medium">
+            <strong>Intermediary Disclaimer:</strong> GoRentls is a technology platform. GoRentls is not the owner of listed items. Verification does not constitute: inspection, warranty, certification, endorsement, guarantee of item condition. Renters are advised to perform physical verification of items at handover.
+          </p>
+        </div>
+
         {/* Bottom bar */}
         <div className="pt-8 mt-8 border-t border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-text-muted font-medium">
-            © {new Date().getFullYear()} GoRentls · Hyderabad, India
+            © {new Date().getFullYear()} GoRentls Technologies Private Limited · Hyderabad, India
           </p>
           <div className="flex items-center gap-4 text-xs text-text-muted font-medium">
             <Link href="/privacy" className="hover:text-text-secondary transition-colors">Privacy</Link>

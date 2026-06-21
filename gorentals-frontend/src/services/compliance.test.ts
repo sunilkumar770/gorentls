@@ -97,6 +97,13 @@ describe('ComplianceGateService Unit Tests', () => {
       deposits_enabled: true,
       kyc_enabled: true,
       disputes_enabled: true,
+      enable_multi_city: false,
+      enable_escrow: false,
+      enable_payouts: false,
+      enable_advanced_tax: false,
+      enable_ledger: false,
+      enable_insurance: false,
+      enable_delivery: false,
     });
 
     const mode = await ComplianceGateService.getActiveMode();

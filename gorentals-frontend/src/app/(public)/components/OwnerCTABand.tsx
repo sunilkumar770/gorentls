@@ -26,15 +26,9 @@ export function OwnerCTABand() {
 
           {/* Right: stat card + CTA */}
           <div className="flex flex-col gap-5 w-full lg:w-auto shrink-0">
-            {/* Earnings stat card */}
-            <div className="bg-white/15 backdrop-blur-sm border border-white/20 rounded-2xl px-6 py-4 flex items-center gap-4">
-              <div className="w-10 h-10 bg-[#F59E0B] rounded-xl flex items-center justify-center shrink-0">
-                <TrendingUp className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <div className="text-white font-bold text-xl">₹15,000+</div>
-                <div className="text-white/70 text-xs font-medium">average monthly earnings</div>
-              </div>
+            {/* Earnings info tip */}
+            <div className="bg-white/15 backdrop-blur-sm border border-white/20 rounded-2xl px-6 py-4 text-white text-xs font-semibold max-w-xs">
+              💡 List for free, set your own daily rates, and control your calendar.
             </div>
 
             {/* CTA button */}

@@ -4,6 +4,8 @@
 import { supabase } from '@/lib/supabase';
 import type { Booking, BookingStatus, PaymentStatus } from '@/types';
 import { PRICING_CONFIG } from '@/lib/pricing';
+import { initiateRefundAction } from '@/app/actions/payments';
+
 
 export interface CreateBookingRequest {
   listingId:       string;
@@ -14,6 +16,10 @@ export interface CreateBookingRequest {
   securityDeposit: number;
   totalAmount:     number;
   message?:        string;
+  gstAmount?:      number;
+  platformFee?:    number;
+  advancePercentSnapshot?: number;
+  advance_percent_snapshot?: number;
 }
 
 function mapBookingResponse(data: any): Booking {
@@ -91,12 +97,44 @@ export async function createBooking(data: CreateBookingRequest): Promise<Booking
     throw new Error('These dates are already booked. Please choose different dates.');
   }
 
+  // Fetch listing details to resolve category, city, owner_id
+  const { data: listing, error: listingError } = await supabase
+    .from('listings')
+    .select('category, city, owner_id')
+    .eq('id', data.listingId)
+    .single();
+
+  if (listingError || !listing) {
+    throw new Error('Failed to find listing details for booking reservation.');
+  }
+
+  // Query advance rules from DB (resolves Category, City, Owner hierarchy)
+  const { data: advPercent, error: advPercentError } = await supabase
+    .rpc('get_advance_percent', {
+      p_category_name: listing.category || 'General',
+      p_city_name: listing.city || 'Hyderabad',
+      p_owner_id: listing.owner_id
+    });
+
+  const dbAdvancePercent = advPercent !== null && advPercentError === null ? Number(advPercent) : 20.00;
+  const passedAdvance = data.advancePercentSnapshot ?? data.advance_percent_snapshot;
+  
+  // If the user passed a fraction (e.g. 0.20), use it. If they passed a percentage (e.g. 20.00), convert it.
+  const selectedAdvanceDec = passedAdvance !== undefined 
+    ? (passedAdvance > 1.0 ? passedAdvance / 100 : passedAdvance) 
+    : (dbAdvancePercent / 100);
+
+  const advanceAmount = Math.round(data.rentalAmount * selectedAdvanceDec);
+  const remainingAmount = data.rentalAmount - advanceAmount;
+
   // Insert direct booking into database
   const insertData = {
     listing_id: data.listingId,
     renter_id: user.id,
     start_date: data.startDate,
     end_date: data.endDate,
+    starts_at: new Date(data.startDate + 'T00:00:00Z').toISOString(),
+    ends_at: new Date(data.endDate + 'T23:59:59Z').toISOString(),
     total_days: data.totalDays,
     rental_amount: data.rentalAmount,
     security_deposit: data.securityDeposit,
@@ -105,10 +143,12 @@ export async function createBooking(data: CreateBookingRequest): Promise<Booking
     payment_status: 'PENDING',
     booking_status: 'PENDING_PAYMENT',
     escrow_status: 'PENDING',
-    advance_amount: 0,
-    remaining_amount: 0,
-    platform_fee: Math.round(data.rentalAmount * PRICING_CONFIG.PLATFORM_FEE_RATE),
-    gst_amount: 0,
+    advance_amount: advanceAmount,
+    remaining_amount: remainingAmount,
+    platform_fee: data.platformFee ?? Math.round(data.rentalAmount * PRICING_CONFIG.PLATFORM_FEE_RATE),
+    gst_amount: data.gstAmount ?? 0,
+    cancellation_policy_snapshot: '50% penalty if cancelled within 24 hours of start',
+    advance_percent_snapshot: selectedAdvanceDec,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   };
@@ -254,6 +294,13 @@ export async function cancelBooking(bookingId: string): Promise<Booking> {
     .eq('booking_id', bookingId);
   if (bdError) console.warn('[bookings] Failed to release blocked dates:', bdError);
 
+  // Initiate gateway-level refund
+  try {
+    await initiateRefundAction(bookingId, 'CUSTOMER');
+  } catch (refErr) {
+    console.error('[bookings] Failed to initiate refund:', refErr);
+  }
+
   return mapBookingResponse(data);
 }
 
@@ -299,6 +346,13 @@ export async function rejectBooking(bookingId: string): Promise<Booking> {
     .delete()
     .eq('booking_id', bookingId);
   if (bdError) console.warn('[bookings] Failed to release blocked dates:', bdError);
+
+  // Initiate gateway-level refund
+  try {
+    await initiateRefundAction(bookingId, 'OWNER');
+  } catch (refErr) {
+    console.error('[bookings] Failed to initiate refund:', refErr);
+  }
 
   return mapBookingResponse(data);
 }

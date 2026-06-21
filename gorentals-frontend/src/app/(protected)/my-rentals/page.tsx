@@ -388,6 +388,16 @@ function BookingCard({ booking, status, onCancel, cancelling, onDownload, downlo
                 {cancelling ? 'Cancelling...' : 'Cancel Request'}
               </button>
             )}
+            {booking.status === 'IN_USE' && (
+              <Link href={`/my-rentals/${booking.id}/return`} className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow-sm transition-all">
+                Initiate Return
+              </Link>
+            )}
+            {(booking.status === 'CONFIRMED' || booking.status === 'IN_USE') && (
+              <Link href={`/my-rentals/${booking.id}/dispute`} className="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold rounded-xl shadow-sm transition-all">
+                Open Dispute
+              </Link>
+            )}
             <button 
               onClick={onChat}
               className="px-5 py-2.5 border border-slate-200 text-muted text-sm font-bold rounded-xl hover:bg-subtle transition-all"

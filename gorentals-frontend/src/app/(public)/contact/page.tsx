@@ -44,7 +44,7 @@ export default function ContactPage() {
             <h3 className="text-base font-display font-bold text-[var(--text)] mb-1">WhatsApp Support</h3>
             <p className="text-[var(--text-faint)] text-xs mb-3">Mon-Sat, 9am–6pm IST</p>
             <a 
-              href="https://wa.me/919000000000?text=Hello%20GoRentls%20Support" 
+              href="https://wa.me/919000012345?text=Hello%20GoRentls%20Support" 
               target="_blank" 
               rel="noopener noreferrer" 
               className="text-sm font-semibold text-[var(--primary)] hover:underline"
@@ -58,10 +58,12 @@ export default function ContactPage() {
             <div className="w-10 h-10 rounded-[var(--r-md)] bg-[var(--primary-light)] flex items-center justify-center text-[var(--primary)] mb-4">
               <MapPin className="w-5 h-5" />
             </div>
-            <h3 className="text-base font-display font-bold text-[var(--text)] mb-1">Office Address</h3>
-            <p className="text-[var(--text-faint)] text-xs mb-3">Hyderabad Headquarters</p>
-            <span className="text-sm font-semibold text-[var(--text)]">
-              Madhapur, Hyderabad, TS
+            <h3 className="text-base font-display font-bold text-[var(--text)] mb-1">Registered Office</h3>
+            <p className="text-[var(--text-faint)] text-xs mb-3">GoRentls Technologies Private Limited</p>
+            <span className="text-xs font-semibold text-[var(--text)] text-center leading-normal">
+              3rd Floor, Workafella, Hitec City,<br />
+              Madhapur, Hyderabad,<br />
+              Telangana, 500081, India
             </span>
           </div>
         </div>
@@ -85,9 +87,9 @@ export default function ContactPage() {
                 Our main office is located in the Hitec City tech cluster in Hyderabad. We handle developer operations, customer success, and disputes from this central workspace.
               </p>
               <div className="border border-[var(--border)] rounded-[var(--r-md)] p-4 bg-[var(--bg)] space-y-2">
-                <p className="text-xs font-bold text-[var(--primary)] uppercase tracking-wider">Mailing Address</p>
+                <p className="text-xs font-bold text-[var(--primary)] uppercase tracking-wider">Registered Mailing Address</p>
                 <p className="text-sm text-[var(--text)] font-semibold leading-normal">
-                  GoRentls HQ<br />
+                  GoRentls Technologies Private Limited<br />
                   3rd Floor, Workafella, Hitec City,<br />
                   Madhapur, Hyderabad,<br />
                   Telangana, 500081, India

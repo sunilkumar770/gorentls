@@ -66,6 +66,7 @@ function CheckoutContent() {
   // Pivot States
   const [activeMode, setActiveMode] = useState<EnvMode>('sandbox');
   const [advancePct, setAdvancePct] = useState<number>(0.20); // Default 20% advance
+  const [minAdvancePct, setMinAdvancePct] = useState<number>(0.20);
   const [acceptTerms, setAcceptTerms] = useState<boolean>(false);
 
   const submittingRef = useRef(false);
@@ -98,6 +99,14 @@ function CheckoutContent() {
         const data = await getListing(itemId as string);
         if (data) {
           setListing(data);
+          const { data: advanceRule } = await supabase.rpc('get_advance_percent', {
+            p_category_name: data.category,
+            p_city_name: data.city ?? null,
+            p_owner_id: data.owner_id ?? null
+          });
+          const minPct = advanceRule ? (Number(advanceRule) / 100) : 0.20;
+          setMinAdvancePct(minPct);
+          setAdvancePct(minPct);
         } else {
           setError('Listing not found');
         }
@@ -184,7 +193,7 @@ function CheckoutContent() {
 
   const rentalCost   = (listing.price_per_day || 0) * days;
   const platformFee  = Math.round(rentalCost * PRICING_CONFIG.PLATFORM_FEE_RATE); // Standardized to 5% as per verification calculator
-  const gstAmount    = Math.round(rentalCost * 0.18); // India 18% GST logic
+  const gstAmount    = Math.round(rentalCost * PRICING_CONFIG.GST_RATE);
   const deposit      = listing.security_deposit || 0;
   
   const subtotalToday = rentalCost + platformFee + gstAmount;
@@ -213,6 +222,9 @@ function CheckoutContent() {
         rentalAmount: rentalCost,
         securityDeposit: deposit,
         totalAmount: rentalCost + platformFee + gstAmount + deposit,
+        gstAmount: gstAmount,
+        platformFee: platformFee,
+        advancePercentSnapshot: minAdvancePct,
       });
 
       // Write acceptance of liability terms
@@ -447,7 +459,7 @@ function CheckoutContent() {
                 <p className="text-xs text-text-secondary">Determine the percentage of rental total payable immediately today vs pickup.</p>
               </div>
               <div className="grid grid-cols-4 gap-2">
-                {[0.20, 0.30, 0.50, 1.00].map((pct) => (
+                {[0.20, 0.30, 0.50, 1.00].filter((pct) => pct >= minAdvancePct).map((pct) => (
                   <button
                     key={pct}
                     onClick={() => setAdvancePct(pct)}
@@ -493,7 +505,7 @@ function CheckoutContent() {
                     <span className="text-text-primary">{formatCurrency(rentalCost)}</span>
                   </div>
                   <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">
-                    <span>GST (18%)</span>
+                    <span>GST ({(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%)</span>
                     <span className="text-text-primary">{formatCurrency(gstAmount)}</span>
                   </div>
                   <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">

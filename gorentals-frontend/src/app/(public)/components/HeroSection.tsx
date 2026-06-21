@@ -28,7 +28,7 @@ export function HeroSection() {
 
           <p className="text-body-lg text-[#0B1C30]/70 max-w-xl mb-10 leading-relaxed">
             Borrow professional gear, tools, and electronics from verified locals — with
-            escrow-protected payments and KYC-verified owners.
+            protected payments and KYC-verified owners.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3">

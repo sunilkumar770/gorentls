@@ -76,26 +76,34 @@ export async function verifyAndParseToken(token: string): Promise<UserJWT | null
   if (!token) return null;
   
   const jwtSecret = process.env.SUPABASE_JWT_SECRET;
-  if (!jwtSecret) {
-    console.warn('[SECURITY WARNING] SUPABASE_JWT_SECRET is not configured. Falling back to unverified token parsing for local dev.');
-    return parseToken(token);
-  }
-  
-  try {
-    // Decode header to inspect algorithm. Asymmetric tokens (e.g., ES256) cannot be verified symmetrically.
-    let alg = 'HS256';
-    try {
-      const header = jwtDecode<{ alg?: string }>(token, { header: true });
-      if (header?.alg) {
-        alg = header.alg;
-      }
-    } catch (e) {}
+  const isDev = process.env.NODE_ENV === 'development';
 
-    if (alg !== 'HS256') {
-      // Silently fall back to decoding; Supabase will verify the signature during DB operations.
+  if (!jwtSecret) {
+    if (isDev) {
+      console.warn('[DEV ONLY] SUPABASE_JWT_SECRET not set. Unverified decode for local testing.');
       return parseToken(token);
     }
+    throw new Error('SUPABASE_JWT_SECRET is not configured. Token verification is required in non-development environments.');
+  }
+  
+  // Decode header to inspect algorithm. Asymmetric tokens (e.g., ES256) cannot be verified symmetrically.
+  let alg = 'HS256';
+  try {
+    const header = jwtDecode<{ alg?: string }>(token, { header: true });
+    if (header?.alg) {
+      alg = header.alg;
+    }
+  } catch (e) {}
 
+  if (alg !== 'HS256') {
+    if (isDev) {
+      console.warn(`[DEV ONLY] Unsupported JWT algorithm: ${alg}. Falling back to unverified decode for local testing.`);
+      return parseToken(token);
+    }
+    throw new Error(`Unsupported JWT algorithm: ${alg}. Only HS256 is accepted.`);
+  }
+
+  try {
     const secret = new TextEncoder().encode(jwtSecret);
     // Cryptographically verify the token signature via HS256 to block arbitrary spoofing attempts
     const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] });

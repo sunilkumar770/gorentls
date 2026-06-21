@@ -139,6 +139,8 @@ export async function openDisputeAction(data: {
   const { error: bookingUpdateErr } = await supabaseAdmin
     .from('bookings')
     .update({
+      status: 'DISPUTED',
+      booking_status: 'DISPUTED',
       escrow_status: 'ON_HOLD',
       updated_at: new Date().toISOString()
     })
