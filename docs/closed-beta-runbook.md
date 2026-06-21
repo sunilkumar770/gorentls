@@ -13,7 +13,7 @@ The GoRentls Closed Beta allows a selected group of invite-only renters and stor
 
 * **Audience**: Engineering Leads, Marketplace Ops, QA Team, and Finance Admins.
 * **Scope**: Restrictive invite-only beta. Maximum 20 active listings and 10 verified store owners.
-* **Fallback trigger**: In case of runtime errors in ledger writes, Razorpay webhooks, or refund actions, toggle the `payments_enabled` feature flag to `false` in the database to lock all active gateways immediately.
+* **Fallback trigger**: In case of runtime errors in ledger writes, Razorpay webhooks, or refund actions, toggle the `NEXT_PUBLIC_PAYMENTS_ENABLED` environment variable to `false` and redeploy to lock all active checkout gateways immediately.
 
 ---
 
@@ -33,10 +33,10 @@ Verify the following variables are configured in the target environment:
 | `RAZORPAY_WEBHOOK_SECRET` | `webhook_test_...` | `webhook_live_...` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Staging Service Key | Production Service Key |
 
-### Compliance & Gate Feature Flags
-In `public.compliance_gates` or `public.feature_flags` table (managed via Supabase dashboard/admin actions):
-* `sandbox_enabled` = `false` (forces the backend to reject simulated/dummy order signatures).
-* `payments_enabled` = `true` (enables live gateway payment creation and verification).
+### Compliance & Gateway Environment Toggles
+Currently, gateway settings are managed via manual environment variable switches rather than dynamic database-level feature flags:
+* `RAZORPAY_LIVE_MODE` = `true` (forces live signature checks and locks out simulator payment confirmations).
+* `NEXT_PUBLIC_PAYMENTS_ENABLED` = `true` (enables live payment creation and routing).
 
 ### Verification Checklist
 - [ ] `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set for LIVE in the production-beta environment.
@@ -147,11 +147,11 @@ $$\sum (\text{credits}) - \sum (\text{debits}) = 0$$
 To prevent financial exposure during the closed beta, automated RazorpayX routing is **disabled**. All payouts will be handled through a manual verification and settlement process.
 
 ### Manual Payout Process
-1. **Balance Export**: Every Monday at 10:00 AM IST, the Finance Admin runs a query to export all bookings in `READY_FOR_PAYOUT` status with their corresponding `OWNER_ESCROW` amounts.
+1. **Balance Export**: Every Monday at 10:00 AM IST, the Finance Admin runs the manual payout query in the Appendix (see **SQL 4: Identify Bookings Ready for Manual Payout**) to export all bookings in `READY_FOR_PAYOUT` status with their corresponding `OWNER_ESCROW` net balances.
 2. **Identity Match**: Cross-reference the booking's `owner_id` with `owner_kyc_applications` to ensure the owner's status remains `APPROVED`.
 3. **Manual Settlement**: Transfer the net payout amount (rental amount + security deposit refund, minus platform fees and GST deductions) to the owner's registered bank account via IMPS/NEFT/UPI.
 4. **Database Record**:
-   - Insert an entry in `public.payouts` setting `status = 'SUCCESS'`, `rp_payout_id = 'manual_UTR_NUMBER'`, and recording the transaction details.
+   - Insert an entry in `public.payouts` setting `status = 'SUCCESS'`, `rp_payout_id = 'manual_UTR_NUMBER'` (storing the manual bank transaction reference), and recording the transaction details.
    - Post two balancing transactions to `public.ledger_transactions`:
      - Debit `OWNER_ESCROW` (decreases balance).
      - Credit `BANK_SETTLEMENT` (records platform outflow).
@@ -173,16 +173,20 @@ Proactive logging is mandatory to catch transaction failures immediately.
 * **API Calls**: Track all calls made to `/api/payments/webhook` and the outcomes of `confirmPaymentAction`.
 * **Database Triggers**: Log any errors raised by trigger functions during status transitions.
 
-### 7.2 Critical Alerts (Configure Slack or Email integration)
-* Trigger alert for any webhook invocation that returns a status code other than `2xx`.
-* Trigger alert for any row in `public.refund_outbox` with status `PENDING` for more than 10 minutes.
-* Trigger alert for any HTTP `4xx` or `5xx` response returned by Razorpay API calls.
-* Trigger alert for any unhandled database transaction rollback during payment capture.
+### 7.2 Critical Alerts & Thresholds
+* **Immediate Alerts (Zero Tolerance)**:
+  - Any payment webhook webhook signature/HMAC verification failure.
+  - Any webhook processing call that returns a non-2xx status code.
+  - Any HTTP `4xx` or `5xx` response returned by Razorpay API calls.
+* **Delayed Alerts**:
+  - Any row in `public.refund_outbox` with status `PENDING` for more than **30 minutes**.
+* **Accounting Audits**:
+  - Daily ledger integrity cron runs at **23:00 IST** to scan for ledger imbalances per booking, raising an immediate alert if any discrepancy is found.
 
 ### Verification Checklist
 - [ ] Set up basic logging (such as Vercel Log Drains or console streaming) for the production-beta project.
 - [ ] Verify that a mock payment failure successfully triggers an alert to the designated ops channel.
-- [ ] Run a daily integrity check query to detect ledger imbalances.
+- [ ] Run a daily integrity check query at 23:00 IST to detect ledger imbalances.
 
 ---
 
@@ -194,7 +198,7 @@ Follow these runbook checklists during beta operations:
 - [ ] Run a full end-to-end sandbox booking, refund, and dispute flow.
 - [ ] Confirm all database migrations are applied and active.
 - [ ] Double check that no hardcoded test keys exist in the codebase.
-- [ ] Toggle compliance flags to enable live payments in production environment settings.
+- [ ] Toggle environment variables to enable live payments (`NEXT_PUBLIC_PAYMENTS_ENABLED=true` and `RAZORPAY_LIVE_MODE=true`).
 
 ### 8.2 Onboarding a New Beta Store Owner
 - [ ] Audit the uploaded documents in the Admin KYC dashboard. Confirm Aadhaar and store documents are legible.
@@ -204,7 +208,7 @@ Follow these runbook checklists during beta operations:
 
 ### 8.3 Incident Playbook
 * **Systemic Payment Failures**:
-  - Immediately toggle the `payments_enabled` flag to `false` in the database compliance settings.
+  - Immediately toggle `NEXT_PUBLIC_PAYMENTS_ENABLED` to `false` and redeploy.
   - Return a graceful "Maintenance Mode: Payments Temporarily Disabled" alert to renters at checkout.
   - Leave browsing and messaging active.
 * **Webhook Processing Failures**:
@@ -214,7 +218,7 @@ Follow these runbook checklists during beta operations:
   - Manually trigger the refund via the Razorpay Merchant Dashboard.
   - Manually update `public.refund_outbox` status to `REFUNDED` and write the corresponding ledger reversal rows.
 * **Severe Financial Leak/Attack**:
-  - Switch the env variable live key back to test keys to instantly disable live card captures.
+  - Switch the env variable live key back to test keys (`RAZORPAY_LIVE_MODE=false`) to instantly disable live card captures.
   - Revoke Vercel deployments if necessary.
 
 ---
@@ -223,7 +227,7 @@ Follow these runbook checklists during beta operations:
 
 Before removing the "Beta" restrictions and allowing public onboarding, the following quantitative goals must be met:
 
-1. **Transaction Count**: Minimum of 50 successful live bookings processed end-to-end without ledger discrepancies.
+1. **Transaction Count**: Minimum of **30 completed live bookings** processed end-to-end without ledger discrepancies.
 2. **Refund Stability**: Zero unresolved `PENDING` states in the `refund_outbox` older than 24 hours.
 3. **Audit Compliance**: Zero ledger discrepancies or double-spending events.
 4. **System Stability**: 30 consecutive days of operational beta with zero critical payment gateway issues or unhandled service-level exceptions.
@@ -236,9 +240,13 @@ Before removing the "Beta" restrictions and allowing public onboarding, the foll
 Use these snippets to audit database consistency:
 
 ### SQL 1: Verify Ledger Balance per Booking
-For any booking, the sum of debits and credits across all accounts must balance to zero.
 
 ```sql
+-- PREREQUISITE: Ensure public.ledger_transactions.direction column exists 
+-- and all rows are fully populated before running this check.
+-- Run: SELECT COUNT(*) FROM public.ledger_transactions WHERE direction IS NULL;
+-- Expected: 0
+
 SELECT 
     booking_id,
     COALESCE(SUM(amount), 0) AS total_ledger_balance
@@ -286,3 +294,44 @@ WHERE
 ORDER BY 
     created_at DESC;
 ```
+
+### SQL 4: Identify Bookings Ready for Manual Payout
+Identifies bookings that have reached the completed stage, joining listing ownership details to retrieve the correct owner profile name and calculating the net balance in the owner's escrow account.
+
+```sql
+-- All bookings ready for manual payout
+SELECT
+  b.id AS booking_id,
+  l.owner_id,
+  u.full_name AS owner_name,
+  SUM(lt.amount) FILTER (WHERE lt.account = 'OWNER_ESCROW' AND lt.direction = 'CREDIT') -
+  SUM(lt.amount) FILTER (WHERE lt.account = 'OWNER_ESCROW' AND lt.direction = 'DEBIT') AS net_owner_escrow_paise
+FROM public.bookings b
+JOIN public.listings l ON l.id = b.listing_id
+JOIN public.ledger_transactions lt ON lt.booking_id = b.id
+JOIN public.users u ON u.id = l.owner_id
+WHERE b.escrow_status = 'READY_FOR_PAYOUT'
+GROUP BY b.id, l.owner_id, u.full_name
+HAVING (
+  SUM(lt.amount) FILTER (WHERE lt.account = 'OWNER_ESCROW' AND lt.direction = 'CREDIT') -
+  SUM(lt.amount) FILTER (WHERE lt.account = 'OWNER_ESCROW' AND lt.direction = 'DEBIT')
+) > 0;
+```
+
+---
+
+## 11. Beta Renter Communication Policy
+
+This section governs the expectations and guidelines communicated directly to the renters during the closed beta phase.
+
+### 11.1 Key Customer Commitments
+* **Refund Timelines**:
+  - Renters must be informed that refunds for cancelled bookings target **24–48 hours** for UPI/Net Banking settlements and **5–7 business days** for card-based refunds.
+* **Owner Payout Timeline**:
+  - Renters and owners must be notified that owner payouts are processed manually and will be credited to the store owners within **7 business days** of successful booking completion.
+* **Support Contact Escalation**:
+  - If a renter’s refund does not settle within the expected window, they must be instructed to reach out to the dedicated support channel (WhatsApp number defined in `NEXT_PUBLIC_SUPPORT_WHATSAPP` or the platform support email).
+
+### 11.2 Scripted Guidance for Ops
+* Ensure that the automatic transactional emails sent upon booking cancellation explicitly specify these timelines to prevent customer inquiry overhead.
+* Support teams should have manual access to the Razorpay Dashboard to check transaction refund logs before escalating to engineering.
