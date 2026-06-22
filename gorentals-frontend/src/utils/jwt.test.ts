@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { verifyAndParseToken } from './jwt';
+import * as jose from 'jose';
 
 // Helper mock tokens
 // Header: {"alg": "RS256", "typ": "JWT"} -> eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9
@@ -33,11 +34,39 @@ describe('verifyAndParseToken Security Hardening Tests', () => {
       );
     });
 
-    it('should throw an error for non-HS256 algorithms (e.g. RS256)', async () => {
+    it('should throw an error for non-HS256/ES256 algorithms (e.g. RS256)', async () => {
       process.env.SUPABASE_JWT_SECRET = 'test_secret_key_1234567890_test_secret_key_1234567890';
       await expect(verifyAndParseToken(rs256Token)).rejects.toThrow(
-        'Unsupported JWT algorithm: RS256. Only HS256 is accepted.'
+        'Unsupported JWT algorithm: RS256. Only HS256 and ES256 are accepted.'
       );
+    });
+
+    it('should successfully verify an ES256 token using a JWKS secret', async () => {
+      const { privateKey, publicKey } = await jose.generateKeyPair('ES256');
+      const jwk = await jose.exportJWK(publicKey);
+      jwk.kid = 'test-kid-123';
+      jwk.alg = 'ES256';
+      
+      const jwks = {
+        keys: [jwk]
+      };
+      
+      process.env.SUPABASE_JWT_SECRET = JSON.stringify(jwks);
+      
+      const token = await new jose.SignJWT({ 
+        sub: 'user_456', 
+        role: 'owner',
+        user_metadata: { full_name: 'Test Owner' }
+      })
+        .setProtectedHeader({ alg: 'ES256', kid: 'test-kid-123' })
+        .setExpirationTime('2h')
+        .sign(privateKey);
+        
+      const result = await verifyAndParseToken(token);
+      expect(result).not.toBeNull();
+      expect(result?.sub).toBe('user_456');
+      expect(result?.role).toBe('OWNER');
+      expect(result?.fullName).toBe('Test Owner');
     });
   });
 

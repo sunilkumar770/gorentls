@@ -1,5 +1,5 @@
 import { jwtDecode } from 'jwt-decode';
-import { jwtVerify } from 'jose';
+import { jwtVerify, importJWK } from 'jose';
 
 export interface UserJWT {
   sub: string;      // userId or email
@@ -86,27 +86,57 @@ export async function verifyAndParseToken(token: string): Promise<UserJWT | null
     throw new Error('SUPABASE_JWT_SECRET is not configured. Token verification is required in non-development environments.');
   }
   
-  // Decode header to inspect algorithm. Asymmetric tokens (e.g., ES256) cannot be verified symmetrically.
+  // Decode header to inspect algorithm and key ID
   let alg = 'HS256';
+  let kid: string | undefined;
   try {
-    const header = jwtDecode<{ alg?: string }>(token, { header: true });
+    const header = jwtDecode<{ alg?: string; kid?: string }>(token, { header: true });
     if (header?.alg) {
       alg = header.alg;
     }
+    if (header?.kid) {
+      kid = header.kid;
+    }
   } catch (e) {}
 
-  if (alg !== 'HS256') {
+  if (alg !== 'HS256' && alg !== 'ES256') {
     if (isDev) {
       console.warn(`[DEV ONLY] Unsupported JWT algorithm: ${alg}. Falling back to unverified decode for local testing.`);
       return parseToken(token);
     }
-    throw new Error(`Unsupported JWT algorithm: ${alg}. Only HS256 is accepted.`);
+    throw new Error(`Unsupported JWT algorithm: ${alg}. Only HS256 and ES256 are accepted.`);
   }
 
   try {
-    const secret = new TextEncoder().encode(jwtSecret);
-    // Cryptographically verify the token signature via HS256 to block arbitrary spoofing attempts
-    const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] });
+    let payload: any;
+    if (alg === 'ES256') {
+      // Parse the secret as a JWKS if it is configured as a JSON string
+      let jwk: any;
+      try {
+        const parsedSecret = JSON.parse(jwtSecret.trim());
+        if (parsedSecret.keys && Array.isArray(parsedSecret.keys)) {
+          // Find the matching key by kid, or fallback to the first key
+          jwk = parsedSecret.keys.find((k: any) => k.kid === kid) || parsedSecret.keys[0];
+        } else {
+          jwk = parsedSecret;
+        }
+      } catch (err) {
+        throw new Error('SUPABASE_JWT_SECRET is not a valid JWK/JWKS JSON string for ES256 verification.');
+      }
+
+      if (!jwk) {
+        throw new Error('No matching JWK found in JWKS for ES256 verification.');
+      }
+
+      const publicKey = await importJWK(jwk, 'ES256');
+      const verifyResult = await jwtVerify(token, publicKey, { algorithms: ['ES256'] });
+      payload = verifyResult.payload;
+    } else {
+      // HS256 Symmetric Verification
+      const secret = new TextEncoder().encode(jwtSecret);
+      const verifyResult = await jwtVerify(token, secret, { algorithms: ['HS256'] });
+      payload = verifyResult.payload;
+    }
     
     let rawType = '';
     if ((payload.user_metadata as any)?.user_type) {
