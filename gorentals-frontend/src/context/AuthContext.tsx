@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
+import { parseToken, isTokenExpired } from '@/utils/jwt';
 import { setToken, clearToken } from '@/services/auth';
 import { getToken } from '@/lib/cookies';
 import { safeStorage } from '@/lib/safeStorage';
@@ -57,7 +57,7 @@ export function AuthProvider({
           // Fall back to reading the cookie token to prevent localStorage clearing desync loops
           const cookieToken = getToken();
           if (cookieToken) {
-            const parsedClaims = await verifyAndParseToken(cookieToken);
+            const parsedClaims = parseToken(cookieToken);
             if (parsedClaims && !isTokenExpired(parsedClaims)) {
               supabaseToken = cookieToken;
             }
@@ -74,8 +74,8 @@ export function AuthProvider({
         setTokenState(supabaseToken);
         setToken(supabaseToken);
 
-        // Safe client parsing using our secure local verification engine
-        const parsedClaims = await verifyAndParseToken(supabaseToken);
+        // Safe client decoding without requiring private server-side JWT secrets
+        const parsedClaims = parseToken(supabaseToken);
         if (parsedClaims) {
           const resolvedRole = (parsedClaims.userType || parsedClaims.role || 'RENTER') as string;
           const cleanRole = resolvedRole.replace(/^ROLE_/, '').toUpperCase();
@@ -133,7 +133,7 @@ export function AuthProvider({
         setTokenState(newToken);
         setToken(newToken);
         try {
-          const claims = await verifyAndParseToken(newToken);
+          const claims = parseToken(newToken);
           if (claims) {
             const resolvedRole = (claims.userType || claims.role || 'RENTER') as string;
             const cleanRole = resolvedRole.replace(/^ROLE_/, '').toUpperCase();
@@ -195,7 +195,7 @@ export function AuthProvider({
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.access_token) {
-        const claims = await verifyAndParseToken(session.access_token);
+        const claims = parseToken(session.access_token);
         if (claims) {
           const resolvedRole = (claims.userType || claims.role || 'RENTER') as string;
           const cleanRole = resolvedRole.replace(/^ROLE_/, '').toUpperCase();
