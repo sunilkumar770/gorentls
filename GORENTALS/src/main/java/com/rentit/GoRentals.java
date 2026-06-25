@@ -24,7 +24,7 @@ public class GoRentals {
 				// Parse postgres://username:password@host:port/database
 				String cleanUrl = dbUrlStr.replace("postgres://", "").replace("postgresql://", "");
 				
-				int atSign = cleanUrl.indexOf("@");
+				int atSign = cleanUrl.lastIndexOf("@");
 				if (atSign != -1) {
 					String credentials = cleanUrl.substring(0, atSign);
 					String hostDb = cleanUrl.substring(atSign + 1);
@@ -36,6 +36,14 @@ public class GoRentals {
 						username = credentials.substring(0, colon);
 						password = credentials.substring(colon + 1);
 					}
+					
+					try {
+						username = java.net.URLDecoder.decode(username, java.nio.charset.StandardCharsets.UTF_8);
+						password = java.net.URLDecoder.decode(password, java.nio.charset.StandardCharsets.UTF_8);
+					} catch (Exception e) {
+						// fallback if decoding fails
+					}
+
 					
 					int slash = hostDb.indexOf("/");
 					String hostPort = hostDb;
