@@ -16,25 +16,6 @@ import java.util.List;
 @Profile("!test")
 public class ConfigurationValidator {
 
-    private static final List<String> REQUIRED_ENV_VARS = List.of(
-            "DB_URL",
-            "DB_USERNAME",
-            "DB_PASSWORD",
-            "JWT_SECRET",
-            "RAZORPAY_KEY_ID",
-            "RAZORPAY_KEY_SECRET",
-            "RAZORPAY_WEBHOOK_SECRET",
-            "FRONTEND_URL",
-            "APP_SERVER_URL",
-            "MAIL_HOST",
-            "MAIL_PORT",
-            "MAIL_USERNAME",
-            "MAIL_PASSWORD",
-            "CLOUDINARY_CLOUD_NAME",
-            "CLOUDINARY_API_KEY",
-            "CLOUDINARY_API_SECRET"
-    );
-
     private final Environment env;
 
     public ConfigurationValidator(Environment environment) {
@@ -45,10 +26,75 @@ public class ConfigurationValidator {
     public void validateConfiguration() {
         List<String> missingVars = new ArrayList<>();
 
-        for (String var : REQUIRED_ENV_VARS) {
+        // Check database configuration
+        String dbUrl = env.getProperty("DB_URL");
+        if (dbUrl == null || dbUrl.trim().isEmpty()) {
+            dbUrl = env.getProperty("spring.datasource.url");
+        }
+        if (dbUrl == null || dbUrl.trim().isEmpty()) {
+            missingVars.add("DB_URL / SPRING_DATASOURCE_URL");
+        }
+
+        String dbUser = env.getProperty("DB_USERNAME");
+        if (dbUser == null || dbUser.trim().isEmpty()) {
+            dbUser = env.getProperty("spring.datasource.username");
+        }
+        if (dbUser == null || dbUser.trim().isEmpty()) {
+            missingVars.add("DB_USERNAME / SPRING_DATASOURCE_USERNAME");
+        }
+
+        String dbPass = env.getProperty("DB_PASSWORD");
+        if (dbPass == null || dbPass.trim().isEmpty()) {
+            dbPass = env.getProperty("spring.datasource.password");
+        }
+        if (dbPass == null || dbPass.trim().isEmpty()) {
+            missingVars.add("DB_PASSWORD / SPRING_DATASOURCE_PASSWORD");
+        }
+
+        // Check JWT secret
+        String jwtSecret = env.getProperty("JWT_SECRET");
+        if (jwtSecret == null || jwtSecret.trim().isEmpty()) {
+            missingVars.add("JWT_SECRET");
+        }
+
+        // Check Razorpay keys
+        String razorpayKeyId = env.getProperty("RAZORPAY_KEY_ID");
+        if (razorpayKeyId == null || razorpayKeyId.trim().isEmpty()) {
+            missingVars.add("RAZORPAY_KEY_ID");
+        }
+        String razorpayKeySecret = env.getProperty("RAZORPAY_KEY_SECRET");
+        if (razorpayKeySecret == null || razorpayKeySecret.trim().isEmpty()) {
+            missingVars.add("RAZORPAY_KEY_SECRET");
+        }
+        String razorpayWebhookSecret = env.getProperty("RAZORPAY_WEBHOOK_SECRET");
+        if (razorpayWebhookSecret == null || razorpayWebhookSecret.trim().isEmpty()) {
+            missingVars.add("RAZORPAY_WEBHOOK_SECRET");
+        }
+
+        // For other integrations (Mail, Cloudinary, URLs), log warnings instead of failing startup
+        List<String> warningVars = new ArrayList<>();
+        List<String> optionalVars = List.of(
+                "FRONTEND_URL",
+                "APP_SERVER_URL",
+                "MAIL_HOST",
+                "MAIL_PORT",
+                "MAIL_USERNAME",
+                "MAIL_PASSWORD",
+                "CLOUDINARY_CLOUD_NAME",
+                "CLOUDINARY_API_KEY",
+                "CLOUDINARY_API_SECRET"
+        );
+        for (String var : optionalVars) {
             String value = env.getProperty(var);
             if (value == null || value.trim().isEmpty()) {
-                missingVars.add(var);
+                warningVars.add(var);
+            }
+        }
+
+        if (!warningVars.isEmpty()) {
+            System.out.println("⚠️ [GoRentals] Warnings - Missing optional environment variables (integrations may fail):");
+            for (String var : warningVars) {
+                System.out.println(" • " + var);
             }
         }
 
@@ -62,7 +108,6 @@ public class ConfigurationValidator {
         }
 
         // Hardening: Verify Razorpay key formats to prevent truncated keys from silent failures
-        String razorpayKeyId = env.getProperty("RAZORPAY_KEY_ID");
         if (razorpayKeyId != null && !razorpayKeyId.equals("rzp_test_demo")) {
             if (!razorpayKeyId.startsWith("rzp_test_") && !razorpayKeyId.startsWith("rzp_live_")) {
                 throw new IllegalStateException("❌ [GoRentals] RAZORPAY_KEY_ID must start with 'rzp_test_' or 'rzp_live_'");
@@ -72,7 +117,6 @@ public class ConfigurationValidator {
             }
         }
 
-        String razorpayKeySecret = env.getProperty("RAZORPAY_KEY_SECRET");
         if (razorpayKeySecret != null && razorpayKeyId != null && !razorpayKeyId.equals("rzp_test_demo")) {
             if (razorpayKeySecret.length() != 24) {
                 throw new IllegalStateException("❌ [GoRentals] RAZORPAY_KEY_SECRET must be exactly 24 characters long. Detected length: " + razorpayKeySecret.length());
