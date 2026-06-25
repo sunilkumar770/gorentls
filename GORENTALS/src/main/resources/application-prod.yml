@@ -5,3 +5,7 @@ cors:
   expose-headers: Authorization,X-Total-Count,X-Page,X-PageSize
   allow-credentials: true
   max-age: 7200
+
+server:
+  port: ${PORT:8080}
+
