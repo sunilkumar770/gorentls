@@ -60,5 +60,23 @@ public class ConfigurationValidator {
                     "Reference: GORENTALS/.env.example\n"
             );
         }
+
+        // Hardening: Verify Razorpay key formats to prevent truncated keys from silent failures
+        String razorpayKeyId = env.getProperty("RAZORPAY_KEY_ID");
+        if (razorpayKeyId != null && !razorpayKeyId.equals("rzp_test_demo")) {
+            if (!razorpayKeyId.startsWith("rzp_test_") && !razorpayKeyId.startsWith("rzp_live_")) {
+                throw new IllegalStateException("❌ [GoRentals] RAZORPAY_KEY_ID must start with 'rzp_test_' or 'rzp_live_'");
+            }
+            if (razorpayKeyId.length() != 23) {
+                throw new IllegalStateException("❌ [GoRentals] RAZORPAY_KEY_ID must be exactly 23 characters long. Detected: " + razorpayKeyId + " (Length: " + razorpayKeyId.length() + ")");
+            }
+        }
+
+        String razorpayKeySecret = env.getProperty("RAZORPAY_KEY_SECRET");
+        if (razorpayKeySecret != null && razorpayKeyId != null && !razorpayKeyId.equals("rzp_test_demo")) {
+            if (razorpayKeySecret.length() != 24) {
+                throw new IllegalStateException("❌ [GoRentals] RAZORPAY_KEY_SECRET must be exactly 24 characters long. Detected length: " + razorpayKeySecret.length());
+            }
+        }
     }
 }
