@@ -6,7 +6,16 @@ cors:
   allow-credentials: true
   max-age: 7200
 
+# Disable Redis — no Redis instance available on Render free tier
+app:
+  redis:
+    enabled: false
+
 spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
   jpa:
     hibernate:
       ddl-auto: none
