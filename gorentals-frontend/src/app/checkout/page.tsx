@@ -53,7 +53,7 @@ const loadRazorpayScript = (): Promise<boolean> => {
 function CheckoutContent() {
   const params = useSearchParams();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, token: contextToken } = useAuth();
 
   const itemId   = params.get('item');
   const startStr = params.get('start');
@@ -101,8 +101,10 @@ function CheckoutContent() {
       try {
         setIsQuoteLoading(true);
         setQuoteError(null);
-        const token = getToken();
-        if (!token) return;
+        const token = getToken() || contextToken;
+        if (!token) {
+          throw new Error('Authentication token is missing. Please log in again.');
+        }
 
         const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api';
         const url = `${apiBaseUrl}/payments/quote?listingId=${itemId}&startDate=${startStr}&endDate=${endStr}&advancePct=${advancePct}`;
