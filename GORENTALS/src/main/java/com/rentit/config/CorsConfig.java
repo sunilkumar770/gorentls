@@ -48,7 +48,7 @@ public class CorsConfig {
 
         // Parse comma-separated allowed origins
         String[] origins = allowedOriginsString.split(",");
-        configuration.setAllowedOrigins(Arrays.asList(origins));
+        configuration.setAllowedOriginPatterns(Arrays.asList(origins));
 
         // Parse comma-separated allowed methods
         String[] methods = allowedMethodsString.split(",");

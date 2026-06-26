@@ -619,6 +619,13 @@ function CheckoutContent() {
                         <span>{submitError}</span>
                       </div>
                     )}
+
+                    {quoteError && (
+                      <div className="mb-6 p-4 bg-status-danger-bg border border-status-error-border rounded-xl flex gap-3 text-status-danger-text text-xs font-bold animate-in fade-in slide-in-from-top-2">
+                        <AlertCircle className="w-5 h-5 shrink-0" />
+                        <span>{quoteError}</span>
+                      </div>
+                    )}
                     
                     {/* Action buttons (Correction C) */}
                     {activeMode === 'production_locked' ? (
