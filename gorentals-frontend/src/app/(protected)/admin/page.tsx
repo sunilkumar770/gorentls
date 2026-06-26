@@ -19,12 +19,16 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader } from './components/shared';
 import { Suspense } from 'react';
 
-type Tab = 'overview' | 'users' | 'owners' | 'listings' | 'bookings' | 'payouts' | 'ledger' | 'payout-accounts' | 'audit' | 'kyc' | 'kyc-stores' | 'reviews';
+type Tab = 'overview' | 'users' | 'owners' | 'listings' | 'bookings' | 'payouts' | 'ledger' | 'payout-accounts' | 'audit' | 'kyc' | 'kyc-stores' | 'reviews' | 'reconciliation';
 
 // ─── Dynamic Tab Imports to minimize main JS bundle overhead ───
 
 const OverviewTab = dynamic(() => import('./components/OverviewTab'), {
   loading: () => <Loader label="overview stats" />,
+  ssr: false,
+});
+const ReconciliationTab = dynamic(() => import('./components/ReconciliationTab'), {
+  loading: () => <Loader label="reconciliation portal" />,
   ssr: false,
 });
 const ReviewsTab = dynamic(() => import('./components/ReviewsTab'), {
@@ -85,7 +89,7 @@ function AdminDashboard() {
   // Sync tab state with query parameter if present
   useEffect(() => {
     const queryTab = searchParams.get('tab') as Tab;
-    if (queryTab && ['overview', 'users', 'owners', 'kyc', 'kyc-stores', 'listings', 'bookings', 'payouts', 'ledger', 'payout-accounts', 'audit', 'reviews'].includes(queryTab)) {
+    if (queryTab && ['overview', 'users', 'owners', 'kyc', 'kyc-stores', 'listings', 'bookings', 'payouts', 'ledger', 'payout-accounts', 'audit', 'reviews', 'reconciliation'].includes(queryTab)) {
       setActiveTab(queryTab);
     }
   }, [searchParams]);
@@ -135,6 +139,7 @@ function AdminDashboard() {
     { id: 'payouts',         label: 'Payouts Log',     icon: <Banknote size={15} /> },
     { id: 'ledger',          label: 'Ledger Audit',    icon: <Coins size={15} /> },
     { id: 'payout-accounts', label: 'Payout Accs',     icon: <CreditCard size={15} /> },
+    { id: 'reconciliation',  label: 'Gateway Reconcile', icon: <RefreshCw size={15} /> },
     { id: 'audit',           label: 'Audit Log',       icon: <ClipboardList size={15} /> },
   ];
 
@@ -204,6 +209,7 @@ function AdminDashboard() {
         {activeTab === 'payouts'         && <PayoutsTab payoutTrigger={payoutTrigger} onPayoutAltered={handlePayoutAltered} />}
         {activeTab === 'ledger'          && <LedgerTab payoutTrigger={payoutTrigger} />}
         {activeTab === 'payout-accounts' && <PayoutAccountsTab onPayoutAltered={handlePayoutAltered} />}
+        {activeTab === 'reconciliation'  && <ReconciliationTab />}
         {activeTab === 'audit'           && <AuditLogTab />}
       </div>
 

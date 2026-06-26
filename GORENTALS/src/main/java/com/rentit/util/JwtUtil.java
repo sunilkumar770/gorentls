@@ -38,6 +38,10 @@ public class JwtUtil {
             logger.error("FATAL: JWT_SECRET is not set or using default value!");
             throw new IllegalStateException("JWT_SECRET env var is not set. Refusing to start.");
         }
+        if (secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            logger.error("FATAL: JWT_SECRET must be at least 256 bits (32 bytes) long!");
+            throw new IllegalStateException("JWT_SECRET is too short. It must be at least 32 bytes.");
+        }
     }
 
     /**

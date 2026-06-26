@@ -1,5 +1,6 @@
 package com.rentit.service;
 
+import com.rentit.model.LedgerTransaction;
 import com.rentit.repository.LedgerTransactionRepository;
 import com.rentit.security.AuditLog;
 import lombok.RequiredArgsConstructor;
@@ -41,26 +42,52 @@ public class LedgerReconciliationService {
     @Transactional(readOnly = true)
     @AuditLog(action = "MANUAL_LEDGER_RECONCILIATION")
     public void reconcileAll() {
+        // 1. Unbalanced Bookings
         List<UUID> unbalanced = ledgerRepo.findUnbalancedBookings();
-        
-        if (unbalanced.isEmpty()) {
-            log.info("Ledger reconciliation complete: All bookings are balanced.");
-            return;
+        if (!unbalanced.isEmpty()) {
+            log.error("CRITICAL: Found {} unbalanced bookings in the ledger!", unbalanced.size());
+            for (UUID bookingId : unbalanced) {
+                BigDecimal net = ledgerRepo.totalNetBalanceForBooking(bookingId);
+                log.error("Booking {} is unbalanced by ₹{}", bookingId, net);
+                notificationService.sendNotification(
+                    null,
+                    "Financial Inconsistency Detected",
+                    "Booking " + bookingId + " has an unbalanced ledger (net: ₹" + net + "). Immediate investigation required.",
+                    "FINANCIAL_DISCREPANCY"
+                );
+            }
+        } else {
+            log.info("Ledger reconciliation: All bookings are balanced.");
         }
 
-        log.error("CRITICAL: Found {} unbalanced bookings in the ledger!", unbalanced.size());
-        
-        for (UUID bookingId : unbalanced) {
-            BigDecimal net = ledgerRepo.totalNetBalanceForBooking(bookingId);
-            log.error("Booking {} is unbalanced by ₹{}", bookingId, net);
-            
-            // Alert system administrators
-            notificationService.sendNotification(
-                null, // System alert
-                "Financial Inconsistency Detected",
-                "Booking " + bookingId + " has an unbalanced ledger (net: ₹" + net + "). Immediate investigation required.",
-                "FINANCIAL_DISCREPANCY"
-            );
+        // 2. Transactions with Null Direction
+        List<LedgerTransaction> nullDirections = ledgerRepo.findTransactionsWithNullDirection();
+        if (!nullDirections.isEmpty()) {
+            log.error("CRITICAL: Found {} ledger transactions with null direction!", nullDirections.size());
+            for (LedgerTransaction tx : nullDirections) {
+                log.error("LedgerTransaction {} has null direction! Amount: ₹{}", tx.getId(), tx.getAmount());
+                notificationService.sendNotification(
+                    null,
+                    "Ledger Direction Missing",
+                    "Transaction " + tx.getId() + " has null direction. Immediate investigation required.",
+                    "FINANCIAL_DISCREPANCY"
+                );
+            }
+        }
+
+        // 3. Orphan Transactions (Null Booking ID)
+        List<LedgerTransaction> orphans = ledgerRepo.findOrphanTransactions();
+        if (!orphans.isEmpty()) {
+            log.error("CRITICAL: Found {} orphan ledger transactions (missing booking ID)!", orphans.size());
+            for (LedgerTransaction tx : orphans) {
+                log.error("LedgerTransaction {} is an orphan! Amount: ₹{}, Account: {}", tx.getId(), tx.getAmount(), tx.getAccount());
+                notificationService.sendNotification(
+                    null,
+                    "Orphan Ledger Posting",
+                    "Transaction " + tx.getId() + " has no associated booking ID. Immediate investigation required.",
+                    "FINANCIAL_DISCREPANCY"
+                );
+            }
         }
     }
 }

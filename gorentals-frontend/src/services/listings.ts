@@ -5,25 +5,6 @@
 import { supabase } from '@/lib/supabase';
 import type { Listing, SearchFilters } from '@/types';
 
-interface ListingBackendResponse {
-  id?: string | number;
-  owner?: { id?: string | number; fullName?: string; email?: string; kycStatus?: string };
-  title?: string;
-  description?: string;
-  category?: string;
-  type?: string;
-  pricePerDay?: number | string;
-  securityDeposit?: number | string;
-  isPublished?: boolean;
-  isAvailable?: boolean;
-  createdAt?: string;
-  images?: string[];
-  city?: string;
-  state?: string;
-  location?: string;
-  [key: string]: unknown;
-}
-
 function mapListingResponse(data: any): Listing {
   if (!data) return {} as Listing;
 
@@ -239,7 +220,7 @@ export async function getListing(id: string): Promise<Listing | null> {
   }
 }
 
-export async function getOwnerListings(_ownerId?: string): Promise<Listing[]> {
+export async function getOwnerListings(): Promise<Listing[]> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
@@ -284,20 +265,6 @@ export async function getListingsByOwner(ownerId: string): Promise<Listing[]> {
     console.error('[listings] getListingsByOwner failed:', err);
     return [];
   }
-}
-
-function mapListingToRequest(listing: any) {
-  return {
-    title:           listing.title,
-    description:     listing.description,
-    category:        listing.category,
-    type:            listing.subcategory ?? 'General',
-    pricePerDay:     listing.price_per_day,
-    securityDeposit: listing.security_deposit,
-    isAvailable:     listing.is_available,
-    isPublished:     listing.is_published,
-    images:          listing.listing_images?.map((i: any) => i.image_url) || [],
-  };
 }
 
 export async function createListing(

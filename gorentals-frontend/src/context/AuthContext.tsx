@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { parseToken, isTokenExpired } from '@/utils/jwt';
 import { setToken, clearToken } from '@/services/auth';
@@ -21,15 +22,6 @@ interface AuthContextType {
 export type AuthUser = Profile;
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
-if (typeof globalThis !== 'undefined') {
-  if (!(globalThis as any).__forensic_auth_context_list) {
-    (globalThis as any).__forensic_auth_context_list = [];
-  }
-  const forensicId = `AUTH_CTX_${(globalThis as any).__forensic_auth_context_list.length + 1}_${typeof window === 'undefined' ? 'SERVER' : 'CLIENT'}`;
-  (AuthContext as any).__forensic_id = forensicId;
-  (globalThis as any).__forensic_auth_context_list.push(AuthContext);
-  console.log(`[FORENSIC] AuthContext instantiated: id=${forensicId}, isServer=${typeof window === 'undefined'}, global_count=${(globalThis as any).__forensic_auth_context_list.length}`);
-}
 
 export function AuthProvider({ 
   children,
@@ -38,6 +30,7 @@ export function AuthProvider({
   children: React.ReactNode;
   initialUser?: any;
 }) {
+  const router = useRouter();
   const [user, setUser] = useState<any>(initialUser);
   const [token, setTokenState] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(!initialUser);
@@ -182,7 +175,7 @@ export function AuthProvider({
     }
     
     if (typeof window !== 'undefined') {
-      window.location.href = '/';
+      router.push('/');
     }
   };
 

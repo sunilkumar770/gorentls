@@ -219,6 +219,7 @@ public class Payout {
     public BigDecimal getTdsAmount() { return tdsAmount; }
     public BigDecimal getNetAmount() { return netAmount; }
     public PayoutStatus getStatus()  { return status; }
+    public void setStatus(PayoutStatus status) { this.status = status; this.updatedAt = Instant.now(); }
     public Instant getScheduledAt()  { return scheduledAt; }
     public Instant getExecutedAt()   { return executedAt; }
     public String getRpPayoutId()    { return rpPayoutId; }

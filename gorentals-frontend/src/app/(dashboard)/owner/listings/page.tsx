@@ -18,7 +18,7 @@ export default function OwnerListingsPage() {
 
   useEffect(() => {
     if (!authLoading && user) {
-      getOwnerListings(user.id).then(data => {
+      getOwnerListings().then(data => {
         setListings(data)
         setLoading(false)
       })

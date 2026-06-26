@@ -4,18 +4,43 @@ import { useState, FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Loader2, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Turnstile } from '@/components/ui/Turnstile';
 
 export default function ContactForm() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [turnstileToken, setTurnstileToken] = useState('');
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name || !email || !message) return;
 
     setStatus('loading');
+
+    // Turnstile Verification Check (Phase 5)
+    if (!turnstileToken && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
+      setStatus('error');
+      return;
+    }
+
+    if (turnstileToken) {
+      try {
+        const verifyRes = await fetch('/api/auth/verify-turnstile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: turnstileToken }),
+        });
+        if (!verifyRes.ok) {
+          setStatus('error');
+          return;
+        }
+      } catch (err) {
+        setStatus('error');
+        return;
+      }
+    }
     try {
       // Simulate API submission
       await new Promise((resolve) => setTimeout(resolve, 1200));
@@ -104,6 +129,9 @@ export default function ContactForm() {
           className="w-full bg-[var(--bg)] border border-[var(--border)] px-4 py-3 rounded-[var(--r-md)] text-[var(--text)] placeholder-[var(--text-faint)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-all text-sm resize-none disabled:opacity-50"
         />
       </div>
+
+      {/* Turnstile Verification Widget */}
+      <Turnstile onVerify={setTurnstileToken} />
 
       <Button type="submit" disabled={status === 'loading'} className="w-full flex items-center justify-center gap-2">
         {status === 'loading' && <Loader2 className="w-4 h-4 animate-spin" />}

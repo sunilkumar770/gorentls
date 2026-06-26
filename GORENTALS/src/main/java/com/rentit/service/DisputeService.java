@@ -3,10 +3,12 @@ package com.rentit.service;
 import com.rentit.exception.BusinessException;
 import com.rentit.model.Booking;
 import com.rentit.model.Dispute;
+import com.rentit.model.User;
 import com.rentit.model.enums.BookingStatus;
 import com.rentit.model.enums.DisputeStatus;
 import com.rentit.repository.BookingRepository;
 import com.rentit.repository.DisputeRepository;
+import com.rentit.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -47,19 +49,59 @@ public class DisputeService {
     private final BookingEscrowService       escrowService;
     private final RazorpayIntegrationService razorpay;
     private final AuditService               auditService;
+    private final UserRepository             userRepository;
+
+    @org.springframework.context.annotation.Lazy
+    @org.springframework.beans.factory.annotation.Autowired
+    private DisputeService self;
 
     public DisputeService(
         DisputeRepository          disputeRepo,
         BookingRepository          bookingRepo,
         BookingEscrowService       escrowService,
         RazorpayIntegrationService razorpay,
-        AuditService               auditService
+        AuditService               auditService,
+        UserRepository             userRepository
     ) {
         this.disputeRepo   = disputeRepo;
         this.bookingRepo   = bookingRepo;
         this.escrowService = escrowService;
         this.razorpay      = razorpay;
         this.auditService  = auditService;
+        this.userRepository = userRepository;
+    }
+
+    private void enforceDisputeAccess(Booking booking, UUID userId) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> BusinessException.notFound("User", userId));
+
+        if (user.getUserType() == User.UserType.ADMIN) {
+            return;
+        }
+
+        UUID renterId = booking.getRenter().getId();
+        UUID ownerId = booking.getListing().getOwner().getId();
+
+        if (!userId.equals(renterId) && !userId.equals(ownerId)) {
+            throw BusinessException.forbidden(
+                "Access denied: You are not authorized to access disputes for this booking"
+            );
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Dispute getDisputeSecure(UUID disputeId, UUID userId) {
+        Dispute dispute = fetchDispute(disputeId);
+        Booking booking = fetchBooking(dispute.getBookingId());
+        enforceDisputeAccess(booking, userId);
+        return dispute;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Dispute> getDisputesForBookingSecure(UUID bookingId, UUID userId) {
+        Booking booking = fetchBooking(bookingId);
+        enforceDisputeAccess(booking, userId);
+        return disputeRepo.findByBookingIdOrderByCreatedAtDesc(bookingId);
     }
 
     // ── Open dispute ──────────────────────────────────────────────────────────
@@ -97,6 +139,9 @@ public class DisputeService {
         // ── Fetch booking ──────────────────────────────────────────────────────
         Booking booking = bookingRepo.findById(bookingId)
             .orElseThrow(() -> BusinessException.notFound("Booking", bookingId));
+
+        // Enforce ownership validation
+        enforceDisputeAccess(booking, openedBy);
 
         // ── Eligibility: booking status ────────────────────────────────────────
         if (booking.getBookingStatus() != BookingStatus.RETURNED
@@ -199,7 +244,6 @@ public class DisputeService {
      * @param razorpayPaymentId  original Razorpay payment ID to refund against
      * @param refundAmountINR total amount to refund (advance + final + deposit)
      */
-    @Transactional
     public Dispute resolveRefund(
         UUID disputeId,
         UUID adminId,
@@ -207,19 +251,55 @@ public class DisputeService {
         String razorpayPaymentId,
         BigDecimal refundAmountINR
     ) {
-        Dispute dispute  = fetchActiveDispute(disputeId);
-        Booking booking  = fetchBooking(dispute.getBookingId());
+        Dispute dispute = self.prepareRefundResolution(disputeId);
+        Booking booking = self.fetchBooking(dispute.getBookingId());
 
-        if (refundAmountINR == null || refundAmountINR.compareTo(BigDecimal.ZERO) <= 0)
+        if (refundAmountINR == null || refundAmountINR.compareTo(BigDecimal.ZERO) <= 0) {
+            self.rollbackDisputeState(disputeId, DisputeStatus.UNDER_REVIEW);
             throw new BusinessException("Refund amount must be positive", "INVALID_REFUND_AMOUNT");
+        }
 
-        // Issue Razorpay refund — this calls the PG
-        String rpRefundId = razorpay.createRefund(
-            razorpayPaymentId,
-            refundAmountINR,
-            "dispute_resolution",
-            booking.getId()
-        );
+        // Issue Razorpay refund — this calls the PG (outside active transaction)
+        String rpRefundId;
+        try {
+            rpRefundId = razorpay.createRefund(
+                razorpayPaymentId,
+                refundAmountINR,
+                "dispute_resolution",
+                booking.getId()
+            );
+        } catch (Exception e) {
+            self.rollbackDisputeState(disputeId, DisputeStatus.UNDER_REVIEW);
+            throw e;
+        }
+
+        return self.completeRefundResolution(disputeId, adminId, notes, refundAmountINR, rpRefundId);
+    }
+
+    @Transactional
+    public Dispute prepareRefundResolution(UUID disputeId) {
+        Dispute dispute = fetchActiveDispute(disputeId);
+        dispute.setStatus(DisputeStatus.RESOLVED_REFUND);
+        return disputeRepo.save(dispute);
+    }
+
+    @Transactional
+    public void rollbackDisputeState(UUID disputeId, DisputeStatus previousStatus) {
+        Dispute dispute = fetchDispute(disputeId);
+        dispute.setStatus(previousStatus);
+        disputeRepo.save(dispute);
+    }
+
+    @Transactional
+    public Dispute completeRefundResolution(
+        UUID disputeId,
+        UUID adminId,
+        String notes,
+        BigDecimal refundAmountINR,
+        String rpRefundId
+    ) {
+        Dispute dispute = fetchDispute(disputeId);
+        Booking booking = fetchBooking(dispute.getBookingId());
 
         // Post ledger + cancel booking
         escrowService.processFullRefund(booking, refundAmountINR, notes, rpRefundId);
@@ -232,13 +312,13 @@ public class DisputeService {
             adminId,
             notes
         );
-        disputeRepo.save(dispute);
+        Dispute saved = disputeRepo.save(dispute);
 
         auditService.audit("DISPUTE_RESOLVE_REFUND", "DISPUTE", disputeId, 
             "Admin resolved dispute with REFUND of ₹" + refundAmountINR + ". Notes: " + notes);
         log.info("Dispute RESOLVED_REFUND: disputeId={} bookingId={} refund=₹{} admin={}",
             disputeId, booking.getId(), refundAmountINR, adminId);
-        return dispute;
+        return saved;
     }
 
     /**
@@ -290,7 +370,6 @@ public class DisputeService {
      * @param rpRefundId    refund ID from Razorpay (caller must pre-issue if renterAmount > 0)
      * @param ownerAnnualRunning  owner YTD for TDS
      */
-    @Transactional
     public Dispute resolveSplit(
         UUID disputeId,
         UUID adminId,
@@ -300,35 +379,67 @@ public class DisputeService {
         String razorpayPaymentId,
         BigDecimal ownerAnnualRunning
     ) {
-        Dispute dispute = fetchActiveDispute(disputeId);
-        Booking booking = fetchBooking(dispute.getBookingId());
+        Dispute dispute = self.prepareSplitResolution(disputeId);
+        Booking booking = self.fetchBooking(dispute.getBookingId());
 
-        if (ownerAmount == null) ownerAmount  = BigDecimal.ZERO;
-        if (renterAmount == null) renterAmount = BigDecimal.ZERO;
+        BigDecimal finalOwnerAmount  = ownerAmount == null ? BigDecimal.ZERO : ownerAmount;
+        BigDecimal finalRenterAmount = renterAmount == null ? BigDecimal.ZERO : renterAmount;
 
-        if (ownerAmount.compareTo(BigDecimal.ZERO) < 0
-            || renterAmount.compareTo(BigDecimal.ZERO) < 0) {
+        if (finalOwnerAmount.compareTo(BigDecimal.ZERO) < 0
+            || finalRenterAmount.compareTo(BigDecimal.ZERO) < 0) {
+            self.rollbackDisputeState(disputeId, DisputeStatus.UNDER_REVIEW);
             throw new BusinessException("Split amounts cannot be negative", "INVALID_SPLIT_AMOUNT");
         }
 
-        if (ownerAmount.compareTo(BigDecimal.ZERO) == 0
-            && renterAmount.compareTo(BigDecimal.ZERO) == 0) {
+        if (finalOwnerAmount.compareTo(BigDecimal.ZERO) == 0
+            && finalRenterAmount.compareTo(BigDecimal.ZERO) == 0) {
+            self.rollbackDisputeState(disputeId, DisputeStatus.UNDER_REVIEW);
             throw new BusinessException(
                 "At least one of owner amount or renter amount must be > 0",
                 "SPLIT_BOTH_ZERO"
             );
         }
 
-        // Issue Razorpay refund for renter's portion first (before ledger)
+        // Issue Razorpay refund for renter's portion first (outside active transaction)
         String rpRefundId = null;
-        if (renterAmount.compareTo(BigDecimal.ZERO) > 0) {
-            rpRefundId = razorpay.createRefund(
-                razorpayPaymentId,
-                renterAmount,
-                "dispute_split",
-                booking.getId()
-            );
+        if (finalRenterAmount.compareTo(BigDecimal.ZERO) > 0) {
+            try {
+                rpRefundId = razorpay.createRefund(
+                    razorpayPaymentId,
+                    finalRenterAmount,
+                    "dispute_split",
+                    booking.getId()
+                );
+            } catch (Exception e) {
+                self.rollbackDisputeState(disputeId, DisputeStatus.UNDER_REVIEW);
+                throw e;
+            }
         }
+
+        return self.completeSplitResolution(
+            disputeId, adminId, notes, finalOwnerAmount, finalRenterAmount, rpRefundId, ownerAnnualRunning
+        );
+    }
+
+    @Transactional
+    public Dispute prepareSplitResolution(UUID disputeId) {
+        Dispute dispute = fetchActiveDispute(disputeId);
+        dispute.setStatus(DisputeStatus.RESOLVED_SPLIT);
+        return disputeRepo.save(dispute);
+    }
+
+    @Transactional
+    public Dispute completeSplitResolution(
+        UUID disputeId,
+        UUID adminId,
+        String notes,
+        BigDecimal ownerAmount,
+        BigDecimal renterAmount,
+        String rpRefundId,
+        BigDecimal ownerAnnualRunning
+    ) {
+        Dispute dispute = fetchDispute(disputeId);
+        Booking booking = fetchBooking(dispute.getBookingId());
 
         // Post split to ledger and mark booking COMPLETED
         escrowService.processSplitResolution(
@@ -343,13 +454,13 @@ public class DisputeService {
             adminId,
             notes
         );
-        disputeRepo.save(dispute);
+        Dispute saved = disputeRepo.save(dispute);
 
         auditService.audit("DISPUTE_RESOLVE_SPLIT", "DISPUTE", disputeId, 
             "Admin resolved dispute with SPLIT: Owner=₹" + ownerAmount + ", Renter=₹" + renterAmount + ". Notes: " + notes);
         log.info("Dispute RESOLVED_SPLIT: disputeId={} owner=₹{} renter=₹{} admin={}",
             disputeId, ownerAmount, renterAmount, adminId);
-        return dispute;
+        return saved;
     }
 
     /**

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs";
 
 // ── Build-time environment validation ──────────────────────────────────────
 const REQUIRED_ENV_VARS = [
@@ -65,4 +66,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default (withSentryConfig as any)(nextConfig, {
+  silent: true,
+  org: "gorentals",
+  project: "frontend",
+}, {
+  widenClientSandbox: true,
+  tunnelRoute: "/monitoring",
+  hideSourceMaps: true,
+  disableLogger: true,
+});

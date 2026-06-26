@@ -78,7 +78,7 @@ export default function MyRentalsPage() {
         supabase.removeChannel(channel);
       };
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+   
   }, [user, authLoading]);
 
   const loadBookings = async () => {

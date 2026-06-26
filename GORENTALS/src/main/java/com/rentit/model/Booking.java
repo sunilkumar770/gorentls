@@ -119,12 +119,67 @@ public class Booking {
     @Column(name = "idempotency_key", unique = true)
     private String idempotencyKey;
 
+    @Column(name = "cancellation_policy_snapshot")
+    private String cancellationPolicySnapshot;
+
+    @Column(name = "advance_percent_snapshot")
+    private BigDecimal advancePercentSnapshot;
+
+    @Column(name = "quote_id")
+    private UUID quoteId;
+
+    @Column(name = "pricing_version")
+    private String pricingVersion;
+
+    @Column(name = "quote_expires_at")
+    private Instant quoteExpiresAt;
+
     public String getIdempotencyKey() {
         return idempotencyKey;
     }
 
     public void setIdempotencyKey(String idempotencyKey) {
         this.idempotencyKey = idempotencyKey;
+    }
+
+    public UUID getQuoteId() {
+        return quoteId;
+    }
+
+    public void setQuoteId(UUID quoteId) {
+        this.quoteId = quoteId;
+    }
+
+    public String getPricingVersion() {
+        return pricingVersion;
+    }
+
+    public void setPricingVersion(String pricingVersion) {
+        this.pricingVersion = pricingVersion;
+    }
+
+    public Instant getQuoteExpiresAt() {
+        return quoteExpiresAt;
+    }
+
+    public void setQuoteExpiresAt(Instant quoteExpiresAt) {
+        this.quoteExpiresAt = quoteExpiresAt;
+    }
+
+    public String getCancellationPolicySnapshot() {
+        return cancellationPolicySnapshot;
+    }
+
+    public void setCancellationPolicySnapshot(String cancellationPolicySnapshot) {
+        this.cancellationPolicySnapshot = cancellationPolicySnapshot;
+    }
+
+    public BigDecimal getAdvancePercentSnapshot() {
+        return advancePercentSnapshot;
+    }
+
+    public void setAdvancePercentSnapshot(BigDecimal advancePercentSnapshot) {
+        this.advancePercentSnapshot = advancePercentSnapshot;
     }
     
 

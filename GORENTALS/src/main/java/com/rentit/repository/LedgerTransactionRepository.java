@@ -123,6 +123,12 @@ public interface LedgerTransactionRepository extends JpaRepository<LedgerTransac
      */
     boolean existsByBookingId(UUID bookingId);
 
+    @Query("SELECT t FROM LedgerTransaction t WHERE t.direction IS NULL")
+    List<LedgerTransaction> findTransactionsWithNullDirection();
+
+    @Query("SELECT t FROM LedgerTransaction t WHERE t.bookingId IS NULL")
+    List<LedgerTransaction> findOrphanTransactions();
+
     // ── Test Helpers ──────────────────────────────────────────────────────────
     
     void deleteByBookingId(UUID bookingId);

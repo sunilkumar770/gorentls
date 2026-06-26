@@ -28,11 +28,13 @@ import { createBooking } from '@/services/bookings';
 import type { Listing } from '@/types';
 import { formatCurrency } from '@/lib/utils';
 import { PRICING_CONFIG } from '@/lib/pricing';
+import { trackEvent } from '@/lib/analytics';
 import { toast } from 'react-hot-toast';
 import { createOrderAction, confirmPaymentAction } from '@/app/actions/payments';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { supabase } from '@/lib/supabase';
 import { ComplianceGateService, EnvMode } from '@/services/compliance';
+import { getToken } from '@/lib/cookies';
 
 const loadRazorpayScript = (): Promise<boolean> => {
   return new Promise((resolve) => {
@@ -68,6 +70,9 @@ function CheckoutContent() {
   const [advancePct, setAdvancePct] = useState<number>(0.20); // Default 20% advance
   const [minAdvancePct, setMinAdvancePct] = useState<number>(0.20);
   const [acceptTerms, setAcceptTerms] = useState<boolean>(false);
+  const [quote, setQuote] = useState<any>(null);
+  const [isQuoteLoading, setIsQuoteLoading] = useState(true);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
 
   const submittingRef = useRef(false);
 
@@ -84,6 +89,59 @@ function CheckoutContent() {
       router.push(`/login?redirect=${returnUrl}`);
     }
   }, [user, isLoading, itemId, startStr, endStr, router]);
+
+  useEffect(() => {
+    if (!itemId || !startStr || !endStr || !user) {
+      return;
+    }
+
+    let active = true;
+
+    async function fetchBackendQuote() {
+      try {
+        setIsQuoteLoading(true);
+        setQuoteError(null);
+        const token = getToken();
+        if (!token) return;
+
+        const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api';
+        const url = `${apiBaseUrl}/payments/quote?listingId=${itemId}&startDate=${startStr}&endDate=${endStr}&advancePct=${advancePct}`;
+        
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(errText || 'Failed to fetch price quote from backend');
+        }
+
+        const data = await response.json();
+        if (active) {
+          setQuote(data);
+        }
+      } catch (err: any) {
+        console.error('[checkout] Quote fetch failed:', err);
+        if (active) {
+          setQuoteError(err.message || 'Failed to fetch quote from backend');
+        }
+      } finally {
+        if (active) {
+          setIsQuoteLoading(false);
+        }
+      }
+    }
+
+    fetchBackendQuote();
+
+    return () => {
+      active = false;
+    };
+  }, [itemId, startStr, endStr, advancePct, user]);
 
   useEffect(() => {
     if (!itemId) { 
@@ -191,14 +249,15 @@ function CheckoutContent() {
     );
   }
 
-  const rentalCost   = (listing.price_per_day || 0) * days;
-  const platformFee  = Math.round(rentalCost * PRICING_CONFIG.PLATFORM_FEE_RATE); // Standardized to 5% as per verification calculator
-  const gstAmount    = Math.round(rentalCost * PRICING_CONFIG.GST_RATE);
-  const deposit      = listing.security_deposit || 0;
+  const rentalCost   = quote ? Number(quote.base_rental) : ((listing.price_per_day || 0) * days);
+  const platformFee  = quote ? Number(quote.platform_fee) : Math.round(rentalCost * PRICING_CONFIG.PLATFORM_FEE_RATE);
+  const gstAmount    = quote ? Number(quote.gst) : Math.round(rentalCost * PRICING_CONFIG.GST_RATE);
+  const deposit      = quote ? Number(quote.deposit) : (listing.security_deposit || 0);
   
   const subtotalToday = rentalCost + platformFee + gstAmount;
-  const totalToday    = subtotalToday * advancePct + deposit;
-  const remainingDue  = subtotalToday * (1 - advancePct);
+  const totalToday    = quote ? Number(quote.advance_due) : (subtotalToday * advancePct + deposit);
+  const remainingDue  = quote ? Number(quote.remaining_due) : (subtotalToday * (1 - advancePct));
+  const totalInvoiceAmount = quote ? Number(quote.total_amount) : (rentalCost + platformFee + gstAmount + deposit);
 
   const handleBookingSubmit = async () => {
     if (submittingRef.current) return;
@@ -213,18 +272,23 @@ function CheckoutContent() {
     setSubmitError(null);
     
     try {
+      trackEvent('booking_started', {
+        listing_id: itemId,
+        amount: rentalCost,
+        days: days,
+        deposit: deposit,
+      });
+
+      if (!quote) {
+        throw new Error('Pricing quote is not ready yet. Please try again.');
+      }
+
       // 1. Create the booking reservation on the backend
       const booking = await createBooking({
         listingId: itemId,
         startDate: startStr,
         endDate: endStr,
-        totalDays: days,
-        rentalAmount: rentalCost,
-        securityDeposit: deposit,
-        totalAmount: rentalCost + platformFee + gstAmount + deposit,
-        gstAmount: gstAmount,
-        platformFee: platformFee,
-        advancePercentSnapshot: minAdvancePct,
+        quoteId: quote.quote_id,
       });
 
       // Write acceptance of liability terms
@@ -238,7 +302,7 @@ function CheckoutContent() {
 
       // ── SIMULATION BRANCH (Sandbox or Locked Beta) ──
       if (activeMode === 'sandbox' || activeMode === 'restricted_beta') {
-        let order = await createOrderAction({
+        const order = await createOrderAction({
           bookingId: booking.id,
           paymentKind: 'ADVANCE',
           advancePct: advancePct
@@ -247,17 +311,20 @@ function CheckoutContent() {
         if (order.error) throw new Error(order.error);
 
         // Instantly trigger simulated success flow (bypass Checkout SDK)
-        let confirmRes = await confirmPaymentAction({
+        const randomId = Math.random().toString(36).substring(2, 10);
+        const confirmRes = await confirmPaymentAction({
           bookingId: booking.id,
           paymentKind: 'ADVANCE',
           razorpayOrderId: order.id,
-          razorpayPaymentId: `pay_sim_${crypto.randomUUID().substring(0,8)}`,
-          razorpaySignature: `sig_sim_${crypto.randomUUID().substring(0,8)}`,
+          razorpayPaymentId: `pay_sim_${randomId}`,
+          razorpaySignature: `sig_sim_${randomId}`,
         });
 
         if (confirmRes.error) throw new Error(confirmRes.error);
 
         toast.success('Sandbox Booking Successful!');
+        trackEvent('payment_success', { bookingId: booking.id, amount: rentalCost, mode: 'sandbox' });
+        trackEvent('booking_completed', { bookingId: booking.id, amount: rentalCost, mode: 'sandbox' });
         router.push(`/payment/success?bookingId=${booking.id}`);
         return;
       }
@@ -278,7 +345,7 @@ function CheckoutContent() {
         throw new Error('Payment gateway credentials missing.');
       }
 
-      let order = await createOrderAction({
+      const order = await createOrderAction({
         bookingId: booking.id,
         paymentKind: 'ADVANCE',
         advancePct: advancePct
@@ -303,7 +370,7 @@ function CheckoutContent() {
         handler: async function (response: any) {
           try {
             setIsSubmitting(true);
-            let confirmRes = await confirmPaymentAction({
+            const confirmRes = await confirmPaymentAction({
               bookingId: booking.id,
               paymentKind: 'ADVANCE',
               razorpayOrderId: response.razorpay_order_id,
@@ -314,6 +381,8 @@ function CheckoutContent() {
             if (confirmRes.error) throw new Error(confirmRes.error);
             
             toast.success('Payment verified & booking confirmed!');
+            trackEvent('payment_success', { bookingId: booking.id, amount: rentalCost, mode: 'live' });
+            trackEvent('booking_completed', { bookingId: booking.id, amount: rentalCost, mode: 'live' });
             router.push(`/payment/success?bookingId=${booking.id}`);
           } catch (confirmError: any) {
             setSubmitError(confirmError.message);
@@ -344,6 +413,7 @@ function CheckoutContent() {
 
     } catch (err: any) {
       setSubmitError(err.message || 'Verification or booking failed');
+      trackEvent('payment_failure', { item_id: itemId, error: err.message || 'Verification or booking failed' });
       toast.error(err.message || 'Error occurred');
       setIsSubmitting(false);
       submittingRef.current = false;
@@ -523,7 +593,7 @@ function CheckoutContent() {
                   <div className="pt-6 border-t border-border-subtle/40">
                     <div className="flex justify-between text-text-secondary text-xs font-semibold mb-2">
                       <span>Total Invoice Amount:</span>
-                      <span>{formatCurrency(rentalCost + platformFee + gstAmount + deposit)}</span>
+                      <span>{formatCurrency(totalInvoiceAmount)}</span>
                     </div>
                     <div className="flex justify-between text-text-secondary text-xs font-semibold mb-6">
                       <span>Payable at Handover ({Math.round((1-advancePct)*100)}%):</span>
@@ -562,18 +632,33 @@ function CheckoutContent() {
                     ) : activeMode === 'production_enabled' ? (
                       <button 
                         onClick={handleBookingSubmit}
-                        disabled={isSubmitting}
+                        disabled={isSubmitting || isQuoteLoading}
                         className="w-full h-16 bg-brand-primary hover:bg-brand-hover disabled:bg-brand-subtle text-white rounded-full font-black text-base transition-all flex items-center justify-center gap-2 shadow-xl shadow-brand-500/10 active:scale-[0.98] group"
                       >
-                        {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Lock className="w-4 h-4" /> <span>Proceed to Secure Checkout</span></>}
+                        {isSubmitting ? (
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                        ) : isQuoteLoading ? (
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                        ) : (
+                          <>
+                            <Lock className="w-4 h-4" />
+                            <span>Proceed to Secure Checkout</span>
+                          </>
+                        )}
                       </button>
                     ) : (
                       <button 
                         onClick={handleBookingSubmit}
-                        disabled={isSubmitting}
+                        disabled={isSubmitting || isQuoteLoading}
                         className="w-full h-16 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-200 text-slate-950 rounded-full font-black text-base transition-all flex items-center justify-center gap-2 shadow-xl active:scale-[0.98]"
                       >
-                        {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <span>Run Test Booking</span>}
+                        {isSubmitting ? (
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                        ) : isQuoteLoading ? (
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                        ) : (
+                          <span>Run Test Booking</span>
+                        )}
                       </button>
                     )}
                   </div>

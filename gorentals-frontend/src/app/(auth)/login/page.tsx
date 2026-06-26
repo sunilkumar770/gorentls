@@ -9,6 +9,7 @@ import { Alert } from "@/components/ui/Alert"
 import { signIn, buildProfile } from "@/services/auth"
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton"
 import { LogoMark } from "@/components/ui/Logo"
+import { Turnstile } from "@/components/ui/Turnstile"
 
 function LoginForm() {
   const router = useRouter()
@@ -21,6 +22,7 @@ function LoginForm() {
   const [error, setError] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [redirecting, setRedirecting] = useState(false)
+  const [turnstileToken, setTurnstileToken] = useState("")
 
   const oauthError = params.get('error')
   const oauthErrorMessage = params.get('message') || "Google sign-in failed. Please try again or use email."
@@ -63,6 +65,32 @@ function LoginForm() {
     if (e) e.preventDefault()
     setError("")
     setIsLoading(true)
+
+    // Turnstile Verification Check (Phase 5)
+    if (!turnstileToken && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
+      setError("Please complete the security check.")
+      setIsLoading(false)
+      return;
+    }
+
+    if (turnstileToken) {
+      try {
+        const verifyRes = await fetch('/api/auth/verify-turnstile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: turnstileToken }),
+        });
+        if (!verifyRes.ok) {
+          setError("Security check failed. Please refresh and try again.")
+          setIsLoading(false)
+          return;
+        }
+      } catch (err) {
+        setError("Security verification service unavailable.")
+        setIsLoading(false)
+        return;
+      }
+    }
 
     try {
       const { data, error: apiError } = await signIn(email, password)
@@ -225,6 +253,9 @@ function LoginForm() {
                 </button>
               </div>
             </div>
+
+            {/* Turnstile Verification Widget */}
+            <Turnstile onVerify={setTurnstileToken} />
 
             {/* Submit */}
             <div className="pt-2">

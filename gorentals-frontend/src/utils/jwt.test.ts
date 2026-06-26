@@ -78,16 +78,16 @@ describe('verifyAndParseToken Security Hardening Tests', () => {
     it('should not throw and fallback to unverified decoding if SUPABASE_JWT_SECRET is missing', async () => {
       delete process.env.SUPABASE_JWT_SECRET;
       
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       const result = await verifyAndParseToken(hs256Token);
       
       expect(result).not.toBeNull();
       expect(result?.sub).toBe('user_123');
       expect(result?.role).toBe('ADMIN');
-      expect(warnSpy).toHaveBeenCalledWith(
-        expect.stringContaining('[DEV ONLY] SUPABASE_JWT_SECRET not set. Unverified decode for local testing.')
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('SUPABASE_JWT_SECRET is not set! Using unverified token decode for local development')
       );
-      warnSpy.mockRestore();
+      errorSpy.mockRestore();
     });
 
     it('should not throw and fallback to unverified decoding for non-HS256 algorithms', async () => {

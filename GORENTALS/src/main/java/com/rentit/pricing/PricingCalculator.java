@@ -29,7 +29,7 @@ public final class PricingCalculator {
 
     // ── Rate constants ────────────────────────────────────────────────────────
 
-    public static final BigDecimal GST_RATE          = new BigDecimal("0.18");
+    public static final BigDecimal GST_RATE          = new BigDecimal("0.00");
     public static final BigDecimal PLATFORM_FEE_RATE = new BigDecimal("0.05");
     public static final BigDecimal TDS_RATE          = new BigDecimal("0.001");   // 0.1%
     public static final BigDecimal TCS_RATE          = new BigDecimal("0.01");    // 1.0%

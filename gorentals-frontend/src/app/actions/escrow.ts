@@ -6,6 +6,8 @@ import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseServerClient } from '@/lib/supabase';
 
+const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api';
+
 function getSupabaseAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -73,6 +75,11 @@ export async function getEscrowSummary(bookingId: string) {
   };
 }
 
+async function getAuthToken() {
+  const cookieStore = await cookies();
+  return cookieStore.get('gorentals_token')?.value;
+}
+
 export async function openDisputeAction(data: {
   bookingId: string;
   openedByRole: 'RENTER' | 'OWNER';
@@ -80,136 +87,66 @@ export async function openDisputeAction(data: {
   description: string;
   evidenceUrls?: string[];
 }) {
-  const user = await getCurrentUser();
-  if (!user) throw new Error('Unauthorized');
+  try {
+    const token = await getAuthToken();
+    if (!token) throw new Error('Unauthorized');
 
-  const cookieStore = await cookies();
-  const token = cookieStore.get('gorentals_token')?.value;
-  if (!token) {
-    throw new Error('No authentication token found');
-  }
-
-  const supabaseAdmin = getSupabaseAdminClient();
-
-  // 1. Fetch current booking and verify transition guard
-  const { data: booking, error: bookingErr } = await supabaseAdmin
-    .from('bookings')
-    .select('id, escrow_status, renter_id')
-    .eq('id', data.bookingId)
-    .single();
-
-  if (bookingErr || !booking) {
-    throw new Error(`Booking not found: ${bookingErr?.message || 'invalid ID'}`);
-  }
-
-  // Confirm caller is the renter (user_id matches renter_id)
-  if (booking.renter_id !== user.id) {
-    throw new Error('Unauthorized: Only the renter of this booking can open a dispute');
-  }
-
-  // Only allow dispute if escrow_status is in: ['ADVANCE_HELD', 'FULL_HELD', 'SECURITY_HELD']
-  const allowedStates = ['ADVANCE_HELD', 'FULL_HELD', 'SECURITY_HELD'];
-  if (!allowedStates.includes(booking.escrow_status)) {
-    throw new Error(`Cannot open a dispute: Escrow status must be ADVANCE_HELD, FULL_HELD, or SECURITY_HELD. Current status is ${booking.escrow_status}`);
-  }
-
-  // 2. Insert direct dispute record
-  const { data: dispute, error: disputeErr } = await supabaseAdmin
-    .from('disputes')
-    .insert({
-      booking_id: data.bookingId,
-      opened_by: user.id,
-      opened_by_role: data.openedByRole,
-      reason_code: data.reasonCode,
-      description: data.description,
-      evidence_urls: data.evidenceUrls || [],
-      status: 'OPEN',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
-    })
-    .select()
-    .single();
-
-  if (disputeErr || !dispute) {
-    console.error('Failed to open dispute row in database:', disputeErr);
-    throw new Error(`Failed to record dispute: ${disputeErr?.message || 'Database error'}`);
-  }
-
-  // 3. Freeze Funds in bookings table
-  const { error: bookingUpdateErr } = await supabaseAdmin
-    .from('bookings')
-    .update({
-      status: 'DISPUTED',
-      booking_status: 'DISPUTED',
-      escrow_status: 'ON_HOLD',
-      updated_at: new Date().toISOString()
-    })
-    .eq('id', data.bookingId);
-
-  if (bookingUpdateErr) {
-    console.error('Failed to update booking escrow status to ON_HOLD:', bookingUpdateErr);
-  }
-
-  // 4. Log administrative audit log
-  await supabaseAdmin
-    .from('admin_audit_logs')
-    .insert({
-      admin_user_id: user.id,
-      admin_email: user.email,
-      action: 'OPEN_DISPUTE',
-      entity_type: 'DISPUTE',
-      entity_id: dispute.id,
-      description: `Dispute opened by ${data.openedByRole}. Booking escrow placed ON_HOLD. Dispute ID: ${dispute.id}`,
-      created_at: new Date().toISOString()
+    const response = await fetch(`${apiBaseUrl}/disputes`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        bookingId: data.bookingId,
+        openedByRole: data.openedByRole,
+        reasonCode: data.reasonCode,
+        description: data.description,
+        evidenceUrls: data.evidenceUrls || []
+      })
     });
 
-  revalidatePath(`/my-rentals`);
-  revalidatePath(`/owner/bookings`);
-  revalidatePath(`/checkout/${data.bookingId}`);
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(errText || 'Failed to open dispute');
+    }
 
-  return mapDisputeToSnakeCase(dispute);
+    const dispute = await response.json();
+    revalidatePath(`/my-rentals`);
+    revalidatePath(`/owner/bookings`);
+    revalidatePath(`/checkout/${data.bookingId}`);
+
+    return mapDisputeToSnakeCase(dispute);
+  } catch (err) {
+    console.error('openDisputeAction failed:', err);
+    throw err;
+  }
 }
 
 export async function getDisputesAction(bookingId: string) {
-  const user = await getCurrentUser();
-  if (!user) throw new Error('Unauthorized');
+  try {
+    const token = await getAuthToken();
+    if (!token) return [];
 
-  const cookieStore = await cookies();
-  const token = cookieStore.get('gorentals_token')?.value;
-  if (!token) {
-    throw new Error('No authentication token found');
+    const response = await fetch(`${apiBaseUrl}/disputes/booking/${bookingId}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      }
+    });
+
+    if (!response.ok) {
+      console.error('getDisputesAction failed:', await response.text());
+      return [];
+    }
+
+    const disputes = await response.json();
+    return (disputes || []).map(mapDisputeToSnakeCase);
+  } catch (err) {
+    console.error('getDisputesAction failed:', err);
+    return [];
   }
-
-  // Fetch booking to verify caller is renter or owner
-  const supabaseClient = getSupabaseServerClient(token);
-  const { data: booking, error: bookingErr } = await supabaseClient
-    .from('bookings')
-    .select('id, renter_id, listings(owner_id)')
-    .eq('id', bookingId)
-    .single();
-
-  if (bookingErr || !booking) {
-    throw new Error(`Booking not found: ${bookingErr?.message || 'invalid ID'}`);
-  }
-
-  const listingsObj: any = booking.listings;
-  const ownerId = Array.isArray(listingsObj) ? listingsObj[0]?.owner_id : listingsObj?.owner_id;
-
-  if (booking.renter_id !== user.id && ownerId !== user.id) {
-    throw new Error('Unauthorized: You are not authorized to view disputes for this booking');
-  }
-
-  const { data: disputes, error: disputesErr } = await supabaseClient
-    .from('disputes')
-    .select('*')
-    .eq('booking_id', bookingId);
-
-  if (disputesErr) {
-    console.error('getDisputesAction failed:', disputesErr);
-    throw new Error(`Failed to fetch disputes: ${disputesErr.message}`);
-  }
-
-  return (disputes || []).map(mapDisputeToSnakeCase);
 }
 
 

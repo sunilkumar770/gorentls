@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt'
+import { checkRateLimit } from '@/utils/rateLimiter'
 
 // Protected paths matching
 const PROTECTED_PATHS = [
@@ -16,12 +17,80 @@ const PROTECTED_PATHS = [
 
 const ADMIN_PATHS = ['/admin'];
 
-export async function proxy(request: NextRequest) {
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // Rate Limiting Check (Phase 4)
+  const rateLimitRoutes = [
+    '/login',
+    '/signup',
+    '/api/auth',
+    '/api/payments',
+    '/api/disputes',
+    '/api/webhooks',
+    '/contact',
+    '/otp'
+  ];
+  const shouldRateLimit = rateLimitRoutes.some(route => pathname.startsWith(route) || pathname === route);
+
+  if (shouldRateLimit) {
+    const ip = (request as any).ip || request.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
+    
+    // Attempt token extraction cryptographically for user-specific rate limiting
+    let tempUserId: string | undefined = undefined;
+    const token = request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value;
+    if (token) {
+      try {
+        const payload = await verifyAndParseToken(token);
+        if (payload && !isTokenExpired(payload)) {
+          tempUserId = payload.sub;
+        }
+      } catch {}
+    }
+
+    const rateResult = checkRateLimit(ip, tempUserId, pathname);
+    if (rateResult.isBlocked) {
+      const headers = {
+        'Retry-After': String(rateResult.retryAfterSeconds),
+        'X-RateLimit-Limit': String(rateResult.limit),
+        'X-RateLimit-Remaining': '0',
+      };
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json(
+          { error: 'Too many requests. Please try again later.' },
+          { status: 429, headers }
+        );
+      } else {
+        return new NextResponse(
+          `<!DOCTYPE html>
+<html>
+<head>
+  <title>Too Many Requests</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f1f5f9; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+    .card { background: #1e293b; padding: 2.5rem; border-radius: 1.5rem; border: 1px solid #334155; text-align: center; max-width: 400px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3); }
+    h1 { margin-top: 0; color: #f59e0b; font-size: 1.5rem; }
+    p { color: #94a3b8; font-size: 0.95rem; line-height: 1.5; }
+    .timer { font-weight: bold; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Too Many Requests</h1>
+    <p>You have made too many requests recently. Please wait <span class="timer">${rateResult.retryAfterSeconds} seconds</span> and try again.</p>
+  </div>
+</body>
+</html>`,
+          { status: 429, headers: { ...headers, 'Content-Type': 'text/html' } }
+        );
+      }
+    }
+  }
+
   // Strip incoming user-identity headers to prevent header spoofing attacks
   request.headers.delete('x-user-id');
   request.headers.delete('x-user-role');
 
-  const { pathname } = request.nextUrl;
 
   // Create an initial response
   let response = NextResponse.next({
@@ -223,7 +292,15 @@ export const config = {
     '/admin/:path*',
     '/owner-dashboard',
     '/owner-dashboard/:path*',
+    '/login',
+    '/signup',
+    '/contact',
+    '/otp',
+    '/api/auth/:path*',
+    '/api/payments/:path*',
+    '/api/disputes/:path*',
+    '/api/webhooks/:path*',
   ],
 };
 
-export default proxy;
+export default middleware;

@@ -10,6 +10,11 @@ import org.springframework.stereotype.Service;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import com.rentit.exception.BusinessException;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
@@ -116,9 +121,10 @@ public class RazorpayIntegrationService {
         String signature
     ) {
         // ── DEMO/MOCK MODE OR SMOKE TEST BYPASS ──────────────────────────────
-        if ((orderId != null && orderId.startsWith("order_mock_")) ||
+        if ((orderId != null && (orderId.startsWith("order_mock_") || orderId.startsWith("order_sim_"))) ||
             "dummy_sig_for_smoke_test".equals(signature) ||
-            (paymentId != null && paymentId.startsWith("pay_smoke_test_"))) {
+            (signature != null && signature.startsWith("sig_sim_")) ||
+            (paymentId != null && (paymentId.startsWith("pay_smoke_test_") || paymentId.startsWith("pay_sim_")))) {
             log.info("Payment signature verification (MOCK/SMOKE BYPASS): orderId={} paymentId={}", orderId, paymentId);
             return true;
         }
@@ -278,17 +284,51 @@ public class RazorpayIntegrationService {
         String narration,
         boolean isUpi
     ) {
+        if ("rzp_test_demo".equals(keyId)) {
+            String rpPayoutId = "pout_" + referenceId.replace("-", "").substring(0, 14);
+            log.info("RazorpayX payout initiated (MOCK): rpPayoutId={} faId={} amount=₹{} mode={}",
+                rpPayoutId, fundAccountId, amountINR, isUpi ? "UPI" : "IMPS");
+            return rpPayoutId;
+        }
+
         try {
             String mode = isUpi ? "UPI"
                 : (amountINR.compareTo(new BigDecimal("200000")) >= 0 ? "NEFT" : "IMPS");
+            long paise = toPaise(amountINR);
 
-            // Mock payout initiation since SDK doesn't support Payouts natively
-            String rpPayoutId = "pout_" + referenceId.replace("-", "").substring(0, 14);
+            RestTemplate restTemplate = new RestTemplate();
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("X-Payout-Idempotency", referenceId);
 
-            log.info("RazorpayX payout initiated (MOCK): rpPayoutId={} faId={} amount=₹{} mode={}",
-                rpPayoutId, fundAccountId, amountINR, mode);
-            return rpPayoutId;
+            String auth = keyId + ":" + keySecret;
+            String encodedAuth = java.util.Base64.getEncoder().encodeToString(auth.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            headers.set("Authorization", "Basic " + encodedAuth);
 
+            Map<String, Object> body = new HashMap<>();
+            body.put("account_number", razorpayXAccountNumber);
+            body.put("fund_account_id", fundAccountId);
+            body.put("amount", paise);
+            body.put("currency", "INR");
+            body.put("mode", mode);
+            body.put("purpose", "payout");
+            body.put("reference_id", referenceId);
+            body.put("narration", narration);
+
+            HttpEntity<Map<String, Object>> requestEntity = new HttpEntity<>(body, headers);
+            String url = "https://api.razorpay.com/v1/payouts";
+
+            log.info("Initiating real RazorpayX payout: url={} referenceId={} amount=₹{} mode={}",
+                url, referenceId, amountINR, mode);
+
+            ResponseEntity<Map> response = restTemplate.postForEntity(url, requestEntity, Map.class);
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                String payoutId = (String) response.getBody().get("id");
+                log.info("RazorpayX payout successful: payoutId={}", payoutId);
+                return payoutId;
+            } else {
+                throw new RuntimeException("Unexpected status: " + response.getStatusCode());
+            }
         } catch (Exception e) {
             log.error("RazorpayX payout failed: faId={} ref={} amount=₹{} error={}",
                 fundAccountId, referenceId, amountINR, e.getMessage());

@@ -132,7 +132,20 @@ export function trackPageView(url: string) {
  * Dispatch custom tracking events to GA4, Microsoft Clarity, and Meta Pixel.
  */
 export function trackEvent(
-  eventName: 'search' | 'signup' | 'listing_creation' | 'booking_intent' | 'contact_clicks',
+  eventName:
+    | 'search'
+    | 'signup'
+    | 'listing_creation'
+    | 'booking_intent'
+    | 'contact_clicks'
+    | 'listing_view'
+    | 'store_view'
+    | 'booking_started'
+    | 'booking_completed'
+    | 'payment_success'
+    | 'payment_failure'
+    | 'refund_initiated'
+    | 'refund_completed',
   params?: Record<string, any>
 ) {
   if (typeof window === 'undefined') return;
@@ -157,7 +170,14 @@ export function trackEvent(
         window.fbq('track', 'Search', params);
         break;
       case 'booking_intent':
+      case 'booking_started':
         window.fbq('track', 'InitiateCheckout', params);
+        break;
+      case 'listing_view':
+        window.fbq('track', 'ViewContent', params);
+        break;
+      case 'payment_success':
+        window.fbq('track', 'Purchase', params);
         break;
       default:
         window.fbq('trackCustom', eventName, params);

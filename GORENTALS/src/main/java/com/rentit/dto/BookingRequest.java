@@ -17,6 +17,7 @@ public class BookingRequest {
     private LocalDate endDate;
 
     private String idempotencyKey;
+    private UUID quoteId;
 
 	public UUID getListingId() {
 		return listingId;
@@ -48,5 +49,13 @@ public class BookingRequest {
 
     public void setIdempotencyKey(String idempotencyKey) {
         this.idempotencyKey = idempotencyKey;
+    }
+
+    public UUID getQuoteId() {
+        return quoteId;
+    }
+
+    public void setQuoteId(UUID quoteId) {
+        this.quoteId = quoteId;
     }
 }

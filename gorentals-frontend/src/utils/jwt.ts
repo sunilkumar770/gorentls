@@ -80,7 +80,7 @@ export async function verifyAndParseToken(token: string): Promise<UserJWT | null
 
   if (!jwtSecret) {
     if (isDev) {
-      console.warn('[DEV ONLY] SUPABASE_JWT_SECRET not set. Unverified decode for local testing.');
+      console.error(`[SECURITY WARNING] [${new Date().toISOString()}] SUPABASE_JWT_SECRET is not set! Using unverified token decode for local development. This fallback is strictly forbidden in production.`);
       return parseToken(token);
     }
     throw new Error('SUPABASE_JWT_SECRET is not configured. Token verification is required in non-development environments.');
@@ -160,11 +160,7 @@ export async function verifyAndParseToken(token: string): Promise<UserJWT | null
       fullName: (payload.user_metadata as any)?.full_name || (payload.user_metadata as any)?.name || '',
     };
   } catch (error) {
-    let headerDetails = {};
-    try {
-      headerDetails = jwtDecode(token, { header: true });
-    } catch (e) {}
-    console.error('[SECURITY ALARM] JWT crypt validation failed. Rejecting token:', error, 'JWT Header:', headerDetails);
+    console.error('[SECURITY ALARM] JWT crypt validation failed. Rejecting token:', error);
     return null;
   }
 }

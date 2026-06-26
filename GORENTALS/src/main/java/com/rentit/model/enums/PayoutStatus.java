@@ -11,6 +11,7 @@ package com.rentit.model.enums;
  */
 public enum PayoutStatus {
     PENDING,
+    PROCESSING,
     INITIATED,
     SUCCESS,
     FAILED,

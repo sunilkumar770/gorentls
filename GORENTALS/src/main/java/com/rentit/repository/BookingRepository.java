@@ -30,7 +30,7 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
         SELECT COUNT(b) > 0 FROM Booking b
         WHERE b.listing.id = :listingId
         AND (
-            b.bookingStatus IN ('CONFIRMED', 'IN_USE', 'COMPLETED')
+            b.bookingStatus IN ('PENDING', 'CONFIRMED', 'IN_USE', 'COMPLETED')
             OR (b.bookingStatus = 'PENDING_PAYMENT' AND b.createdAt > :cutoff)
         )
         AND b.startDate < :endDate
@@ -46,6 +46,7 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     @Query("""
         SELECT COUNT(b) > 0 FROM Booking b
         WHERE b.listing.id = :listingId
+          AND b.id != :excludeBookingId
           AND b.bookingStatus IN :statuses
           AND b.startDate < :endDate
           AND b.endDate > :startDate
@@ -54,7 +55,8 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
         @Param("listingId") UUID listingId,
         @Param("startDate") LocalDate startDate,
         @Param("endDate") LocalDate endDate,
-        @Param("statuses") List<BookingStatus> statuses
+        @Param("statuses") List<BookingStatus> statuses,
+        @Param("excludeBookingId") UUID excludeBookingId
     );
 
     Optional<Booking> findByIdempotencyKey(String idempotencyKey);

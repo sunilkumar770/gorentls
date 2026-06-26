@@ -88,6 +88,9 @@ public class RateLimitingIntegrationTest {
     private BookingRepository bookingRepository;
 
     @MockBean
+    private BookingIntentRepository bookingIntentRepository;
+
+    @MockBean
     private BusinessOwnerRepository businessOwnerRepository;
 
     @MockBean
@@ -157,6 +160,21 @@ public class RateLimitingIntegrationTest {
 
     @MockBean
     private CancellationLogRepository cancellationLogRepository;
+
+    @MockBean
+    private ReconciliationRunRepository reconciliationRunRepository;
+
+    @MockBean
+    private ReconciliationResultRepository reconciliationResultRepository;
+
+    @MockBean
+    private FinancialReconciliationService financialReconciliationService;
+
+    @MockBean
+    private FinancialIncidentLogRepository financialIncidentLogRepository;
+
+    @MockBean
+    private FinancialHealthService financialHealthService;
 
     @Test
     public void testAuthenticationRateLimitingReturns429() throws Exception {

@@ -3,6 +3,8 @@ package com.rentit.controller;
 import com.rentit.dto.onboarding.*;
 import com.rentit.model.OwnerPayoutAccount;
 import com.rentit.service.OwnerOnboardingService;
+import com.rentit.repository.UserRepository;
+import com.rentit.exception.BusinessException;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -46,9 +48,22 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class OwnerOnboardingController {
 
     private final OwnerOnboardingService onboardingService;
+    private final UserRepository userRepository;
 
-    public OwnerOnboardingController(OwnerOnboardingService onboardingService) {
+    public OwnerOnboardingController(OwnerOnboardingService onboardingService, UserRepository userRepository) {
         this.onboardingService = onboardingService;
+        this.userRepository = userRepository;
+    }
+
+    private UUID resolveUserId(UserDetails principal) {
+        String username = principal.getUsername();
+        try {
+            return UUID.fromString(username);
+        } catch (IllegalArgumentException e) {
+            return userRepository.findByEmail(username)
+                .map(com.rentit.model.User::getId)
+                .orElseThrow(() -> BusinessException.notFound("User", username));
+        }
     }
 
     // ── Owner: submit bank account ────────────────────────────────────────────
@@ -67,7 +82,7 @@ public class OwnerOnboardingController {
         @Valid @RequestBody SubmitBankAccountRequest req,
         @AuthenticationPrincipal UserDetails principal
     ) {
-        UUID ownerId = UUID.fromString(principal.getUsername());
+        UUID ownerId = resolveUserId(principal);
 
         OwnerPayoutAccount account = onboardingService.submitBankAccount(
             ownerId,
@@ -95,7 +110,7 @@ public class OwnerOnboardingController {
         @Valid @RequestBody SubmitUpiRequest req,
         @AuthenticationPrincipal UserDetails principal
     ) {
-        UUID ownerId = UUID.fromString(principal.getUsername());
+        UUID ownerId = resolveUserId(principal);
 
         OwnerPayoutAccount account = onboardingService.submitUpiAccount(
             ownerId,
@@ -117,7 +132,7 @@ public class OwnerOnboardingController {
     public ResponseEntity<OwnerPayoutAccount> getMyAccount(
         @AuthenticationPrincipal UserDetails principal
     ) {
-        UUID ownerId = UUID.fromString(principal.getUsername());
+        UUID ownerId = resolveUserId(principal);
         OwnerPayoutAccount account = onboardingService.getAccount(ownerId);
         return ResponseEntity.ok(maskAccount(account));
     }
@@ -131,7 +146,7 @@ public class OwnerOnboardingController {
     public ResponseEntity<Map<String, Object>> getAccountStatus(
         @AuthenticationPrincipal UserDetails principal
     ) {
-        UUID ownerId = UUID.fromString(principal.getUsername());
+        UUID ownerId = resolveUserId(principal);
         boolean verified = onboardingService.hasVerifiedAccount(ownerId);
 
         OwnerPayoutAccount account = null;

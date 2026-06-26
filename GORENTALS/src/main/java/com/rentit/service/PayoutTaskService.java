@@ -35,6 +35,9 @@ public class PayoutTaskService {
     private final RazorpayIntegrationService   razorpay;
     private final LedgerService                ledger;
 
+    @org.springframework.beans.factory.annotation.Value("${app.enable-payouts:false}")
+    private boolean enablePayouts;
+
     @Transactional
     public void processOneBookingForPayout(Booking booking, BigDecimal ownerAnnualRunning) {
         if (booking.getEscrowStatus() == EscrowStatus.READY_FOR_PAYOUT
@@ -95,15 +98,60 @@ public class PayoutTaskService {
             payout.getId(), booking.getId(), netAmount);
     }
 
-    @Transactional
+    @org.springframework.context.annotation.Lazy
+    @org.springframework.beans.factory.annotation.Autowired
+    private PayoutTaskService self;
+
+    // NO @Transactional here: each step runs in its own transactional unit
     public void executeOnePayout(Payout payout) {
-        if (payout.getStatus() == PayoutStatus.INITIATED
-            || payout.getStatus() == PayoutStatus.SUCCESS) {
+        if (!enablePayouts) {
+            log.warn("[Task] Payout execution is disabled by configuration (ENABLE_PAYOUTS=false). Skipping payoutId={}", payout.getId());
             return;
+        }
+        Payout locked = self.startPayoutProcessing(payout.getId());
+        if (locked == null) {
+            return; // already processed or failed onboarding verification
+        }
+
+        OwnerPayoutAccount account = ownerAccountRepo
+            .findByFundAccountId(locked.getFundAccountId())
+            .orElseThrow(() -> new IllegalStateException(
+                "Fund account not found for payout: " + locked.getId()));
+
+        boolean isUpi = "UPI".equalsIgnoreCase(account.getAccountType());
+        String narration = "GoRentals " + locked.getBookingId().toString().substring(0, 8);
+
+        try {
+            // RazorpayX call is executed outside active DB transaction boundaries
+            String rpPayoutId = razorpay.initiatePayout(
+                locked.getFundAccountId(),
+                locked.getNetAmount(),
+                locked.getId().toString(),
+                narration,
+                isUpi
+            );
+
+            self.completePayoutSuccess(locked.getId(), rpPayoutId);
+
+        } catch (Exception e) {
+            self.completePayoutFailure(locked.getId(), e.getMessage());
+            log.error("[Task] payout FAILED payoutId={} error={}", locked.getId(), e.getMessage());
+        }
+    }
+
+    @Transactional
+    public Payout startPayoutProcessing(UUID payoutId) {
+        Payout payout = payoutRepo.findById(payoutId)
+            .orElseThrow(() -> new IllegalStateException("Payout not found: " + payoutId));
+
+        if (payout.getStatus() == PayoutStatus.PROCESSING
+            || payout.getStatus() == PayoutStatus.INITIATED
+            || payout.getStatus() == PayoutStatus.SUCCESS) {
+            return null;
         }
 
         if (payout.getStatus() == PayoutStatus.ON_HOLD) {
-            return;
+            return null;
         }
 
         OwnerPayoutAccount account = ownerAccountRepo
@@ -114,31 +162,31 @@ public class PayoutTaskService {
         if (!account.isVerified()) {
             payout.markFailed("Owner payout account is no longer verified: " + account.getStatus());
             payoutRepo.save(payout);
-            return;
+            return null;
         }
 
-        boolean isUpi = "UPI".equalsIgnoreCase(account.getAccountType());
-        String narration = "GoRentals " + payout.getBookingId().toString().substring(0, 8);
+        payout.setStatus(PayoutStatus.PROCESSING);
+        return payoutRepo.save(payout);
+    }
 
-        try {
-            String rpPayoutId = razorpay.initiatePayout(
-                payout.getFundAccountId(),
-                payout.getNetAmount(),
-                payout.getId().toString(),
-                narration,
-                isUpi
-            );
+    @Transactional
+    public void completePayoutSuccess(UUID payoutId, String rpPayoutId) {
+        Payout payout = payoutRepo.findById(payoutId)
+            .orElseThrow(() -> new IllegalStateException("Payout not found: " + payoutId));
 
-            payout.markInitiated(rpPayoutId);
-            payoutRepo.save(payout);
+        payout.markInitiated(rpPayoutId);
+        payoutRepo.save(payout);
 
-            ledger.postPayoutTransfer(payout.getBookingId(), payout.getNetAmount(), rpPayoutId);
+        ledger.postPayoutTransfer(payout.getBookingId(), payout.getNetAmount(), rpPayoutId);
+    }
 
-        } catch (Exception e) {
-            payout.markFailed(truncate(e.getMessage(), 255));
-            payoutRepo.save(payout);
-            log.error("[Task] payout FAILED payoutId={} error={}", payout.getId(), e.getMessage());
-        }
+    @Transactional
+    public void completePayoutFailure(UUID payoutId, String error) {
+        Payout payout = payoutRepo.findById(payoutId)
+            .orElseThrow(() -> new IllegalStateException("Payout not found: " + payoutId));
+
+        payout.markFailed(truncate(error, 255));
+        payoutRepo.save(payout);
     }
 
     private String truncate(String s, int maxLen) {

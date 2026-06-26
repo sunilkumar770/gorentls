@@ -80,10 +80,19 @@ public class BookingPaymentController {
     private final PaymentRepository          paymentRepo;
     private final UserRepository            userRepo;
     private final NotificationService       notificationService;
+    private final com.rentit.repository.BookingIntentRepository bookingIntentRepo;
+    private final com.rentit.repository.ListingRepository       listingRepo;
     private final Counter orderCreatedCounter;
     private final Counter paymentConfirmedCounter;
     private final Counter paymentFailedCounter;
     private final Timer razorpayApiTimer;
+
+    @org.springframework.beans.factory.annotation.Value("${app.enable-deposit-collection:false}")
+    private boolean enableDepositCollection;
+
+    @org.springframework.context.annotation.Lazy
+    @org.springframework.beans.factory.annotation.Autowired
+    private BookingPaymentController self;
 
     public BookingPaymentController(
         RazorpayIntegrationService razorpay,
@@ -92,6 +101,8 @@ public class BookingPaymentController {
         PaymentRepository          paymentRepo,
         UserRepository            userRepo,
         NotificationService       notificationService,
+        com.rentit.repository.BookingIntentRepository bookingIntentRepo,
+        com.rentit.repository.ListingRepository       listingRepo,
         MeterRegistry              meterRegistry
     ) {
         this.razorpay      = razorpay;
@@ -100,6 +111,8 @@ public class BookingPaymentController {
         this.paymentRepo   = paymentRepo;
         this.userRepo      = userRepo;
         this.notificationService = notificationService;
+        this.bookingIntentRepo = bookingIntentRepo;
+        this.listingRepo       = listingRepo;
 
         this.orderCreatedCounter = Counter.builder("payments.orders.created")
             .description("Total Razorpay orders created")
@@ -131,6 +144,70 @@ public class BookingPaymentController {
      * @param principal  authenticated user (resolved from JWT)
      */
     @Operation(
+        summary     = "Get pricing quote",
+        description = "Returns the authoritative price quote from the backend and persists it as a draft booking intent."
+    )
+    @GetMapping("/quote")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Map<String, Object>> getQuote(
+        @RequestParam UUID listingId,
+        @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate startDate,
+        @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate endDate,
+        @RequestParam(required = false) BigDecimal advancePct,
+        @AuthenticationPrincipal UserDetails principal
+    ) {
+        UUID userId = resolveUserId(principal);
+        long days = java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate);
+        if (days < 1) {
+            throw new BusinessException("End date must be after start date", "INVALID_DATE_RANGE", HttpStatus.BAD_REQUEST);
+        }
+
+        com.rentit.model.Listing listing = listingRepo.findById(listingId)
+            .orElseThrow(() -> BusinessException.notFound("Listing", listingId));
+
+        BigDecimal securityDeposit = (enableDepositCollection && listing.getSecurityDeposit() != null)
+            ? listing.getSecurityDeposit()
+            : BigDecimal.ZERO;
+
+        BigDecimal advPct = (advancePct != null) ? advancePct : com.rentit.pricing.PricingCalculator.DEFAULT_ADVANCE_PCT;
+
+        com.rentit.pricing.PricingCalculator.Phase1Quote quote =
+            com.rentit.pricing.PricingCalculator.quote(listing.getPricePerDay(), days, securityDeposit, advPct);
+
+        // Persist booking intent
+        com.rentit.model.BookingIntent intent = new com.rentit.model.BookingIntent();
+        intent.setRenterId(userId);
+        intent.setListingId(listingId);
+        intent.setStartDate(startDate);
+        intent.setEndDate(endDate);
+        intent.setTotalDays((int) days);
+        intent.setRentalAmount(quote.base());
+        intent.setSecurityDeposit(quote.deposit());
+        intent.setTotalAmount(quote.totalAmount());
+        intent.setAdvancePct(advPct);
+        intent.setStatus("draft");
+        intent.setCreatedAt(java.time.Instant.now());
+
+        intent = bookingIntentRepo.save(intent);
+
+        // Build Response Map
+        Map<String, Object> response = new java.util.HashMap<>();
+        response.put("quote_id", intent.getId().toString());
+        response.put("pricing_version", "v1");
+        response.put("expires_at", java.time.Instant.now().plus(java.time.Duration.ofMinutes(15)).toString());
+        response.put("base_rental", quote.base());
+        response.put("platform_fee", quote.platformFee());
+        response.put("gst", quote.gstAmount());
+        response.put("deposit", quote.deposit());
+        response.put("advance_due", quote.advanceAmount());
+        response.put("remaining_due", quote.remainingAmount());
+        response.put("total_amount", quote.totalAmount());
+        response.put("policy_version", "3-tier");
+
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
         summary     = "Create a Razorpay payment order",
         description = "Creates a Razorpay order for ADVANCE, FINAL, or SECURITY_DEPOSIT " +
                       "payment. Pass the response JSON directly to the Razorpay Checkout JS SDK."
@@ -161,7 +238,8 @@ public class BookingPaymentController {
                 booking.getListing().getId(),
                 booking.getStartDate(),
                 booking.getEndDate(),
-                List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.IN_USE, BookingStatus.COMPLETED)
+                List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.IN_USE, BookingStatus.COMPLETED),
+                booking.getId()
             );
             if (hasOverlap) {
                 throw new BusinessException(
@@ -196,14 +274,16 @@ public class BookingPaymentController {
             order = razorpayApiTimer.recordCallable(() -> 
                 razorpay.createOrder(amount, booking.getId(), kind, "INR")
             );
+            // Save the order id to the booking using a new transactional scope
+            self.trySaveOrderId(booking.getId(), order.getString("id"));
         } catch (Exception e) {
             throw new BusinessException("Razorpay API failed: " + e.getMessage(), "RAZORPAY_ERROR");
         }
 
         orderCreatedCounter.increment();
 
-        log.info("Order created: bookingId={} kind={} amount=₹{} userId={}",
-            booking.getId(), kind, amount, userId);
+        log.info("Order created: bookingId={} quoteId={} pricingVersion={} kind={} amount=₹{} userId={}",
+            booking.getId(), booking.getQuoteId(), booking.getPricingVersion(), kind, amount, userId);
 
         // Convert JSONObject to Map for clean Jackson serialization
         Map<String, Object> response = jsonToMap(order);
@@ -239,7 +319,6 @@ public class BookingPaymentController {
     })
     @PostMapping("/confirm")
     @PreAuthorize("hasAnyRole('RENTER', 'ADMIN')")
-    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<Map<String, Object>> confirmPayment(
         @Valid @RequestBody ConfirmPaymentRequest req,
         @AuthenticationPrincipal UserDetails principal
@@ -289,33 +368,102 @@ public class BookingPaymentController {
         payment.setRazorpayPaymentId(req.razorpayPaymentId());
         payment.setKind(kind);
         payment.setStatus("CAPTURED");
-        payment.setBooking(booking);
 
         // Resolve amount from booking (source of truth — never trust client-sent amount)
         payment.setAmount(kind == PaymentKind.ADVANCE
             ? booking.getAdvanceAmount()
             : booking.getRemainingAmount());
 
-        paymentRepo.save(payment);
+        try {
+            // Apply payment synchronously inside a transaction
+            self.tryApplyPayment(booking.getId(), payment);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            // If the unique constraint violation is for the razorpay_payment_id,
+            // check if the payment has already been successfully inserted by a concurrent thread.
+            if (paymentRepo.existsByRazorpayPaymentId(req.razorpayPaymentId())) {
+                log.info("Concurrent payment confirmation succeeded on another thread — paymentId={} already processed",
+                    req.razorpayPaymentId());
+                return ResponseEntity.ok(Map.of(
+                    "status",    "ALREADY_APPLIED",
+                    "bookingId", booking.getId(),
+                    "escrowStatus", booking.getEscrowStatus()
+                ));
+            }
 
-        // SYNC: Link the captured payment ID and status to the booking synchronously
-        booking.setRazorpayPaymentId(req.razorpayPaymentId());
-        booking.setPaymentStatus("CAPTURED");
+            log.error("CONCURRENCY DATE CONFLICT DETECTED. Overlapping dates booked. Triggering auto-refund for paymentId={} bookingId={}",
+                req.razorpayPaymentId(), booking.getId(), e);
 
-        // ── Apply to escrow state machine ──────────────────────────────────────
-        escrowService.applyPayment(booking, payment);
-        notificationService.notifyPaymentCaptured(booking, payment);
+            // Execute PG auto-refund immediately (outside database transaction)
+            try {
+                razorpay.createRefund(
+                    req.razorpayPaymentId(),
+                    payment.getAmount(),
+                    "concurrency_date_conflict",
+                    booking.getId()
+                );
+            } catch (Exception refundEx) {
+                log.error("CRITICAL: Failed to auto-refund conflict bookingId={}. Renter funds may be orphaned: {}",
+                    booking.getId(), refundEx.getMessage(), refundEx);
+            }
+
+            // Update booking to CANCELLED/REFUNDED in a new transaction
+            self.markBookingAsCancelledConflict(booking.getId(), req.razorpayPaymentId());
+
+            return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT).body(Map.of(
+                "status", "CONFLICT",
+                "message", "The selected dates were reserved by another payment. A full refund has been automatically initiated.",
+                "bookingId", booking.getId()
+            ));
+        }
+
         paymentConfirmedCounter.increment();
 
-        log.info("Payment confirmed: bookingId={} kind={} userId={}",
-            booking.getId(), kind, userId);
+        log.info("Payment confirmed: bookingId={} quoteId={} pricingVersion={} kind={} userId={}",
+            booking.getId(), booking.getQuoteId(), booking.getPricingVersion(), kind, userId);
+
+        Booking updatedBooking = bookingRepo.findById(booking.getId()).orElse(booking);
 
         return ResponseEntity.ok(Map.of(
             "status",       "APPLIED",
-            "bookingId",    booking.getId(),
+            "bookingId",    updatedBooking.getId(),
             "paymentKind",  kind,
-            "escrowStatus", booking.getEscrowStatus()
+            "escrowStatus", updatedBooking.getEscrowStatus()
         ));
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public void tryApplyPayment(UUID bookingId, Payment payment) {
+        Booking booking = bookingRepo.findById(bookingId)
+            .orElseThrow(() -> BusinessException.notFound("Booking", bookingId));
+
+        payment.setBooking(booking);
+        paymentRepo.save(payment);
+
+        booking.setRazorpayPaymentId(payment.getRazorpayPaymentId());
+        booking.setPaymentStatus("CAPTURED");
+
+        escrowService.applyPayment(booking, payment);
+        notificationService.notifyPaymentCaptured(booking, payment);
+        bookingRepo.save(booking);
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public void trySaveOrderId(UUID bookingId, String orderId) {
+        Booking booking = bookingRepo.findById(bookingId)
+            .orElseThrow(() -> BusinessException.notFound("Booking", bookingId));
+        booking.setRazorpayOrderId(orderId);
+        bookingRepo.save(booking);
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public void markBookingAsCancelledConflict(UUID bookingId, String razorpayPaymentId) {
+        Booking booking = bookingRepo.findById(bookingId).orElse(null);
+        if (booking == null) return;
+        booking.setBookingStatus(BookingStatus.CANCELLED);
+        booking.setEscrowStatus(EscrowStatus.REFUNDED);
+        booking.setPaymentStatus("REFUNDED");
+        booking.setRazorpayPaymentId(razorpayPaymentId);
+        bookingRepo.save(booking);
     }
 
     // ── GET /api/payments/escrow/{bookingId} ──────────────────────────────────
@@ -454,6 +602,16 @@ public class BookingPaymentController {
         Booking booking = bookingRepo.findById(bookingId)
             .orElseThrow(() -> BusinessException.notFound("Booking", bookingId));
 
+        boolean isAdmin = org.springframework.security.core.context.SecurityContextHolder.getContext()
+            .getAuthentication()
+            .getAuthorities()
+            .stream()
+            .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+
+        if (isAdmin) {
+            return booking;
+        }
+
         if ("RENTER".equals(role)) {
             UUID renterId = booking.getRenter() != null ? booking.getRenter().getId() : null;
             if (renterId == null || !renterId.equals(userId)) {
@@ -466,6 +624,16 @@ public class BookingPaymentController {
     }
 
     private void enforceEscrowAccess(Booking booking, UUID userId) {
+        boolean isAdmin = org.springframework.security.core.context.SecurityContextHolder.getContext()
+            .getAuthentication()
+            .getAuthorities()
+            .stream()
+            .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+
+        if (isAdmin) {
+            return;
+        }
+
         UUID renterId = booking.getRenter() != null
             ? booking.getRenter().getId() : null;
         UUID ownerId  = booking.getListing() != null

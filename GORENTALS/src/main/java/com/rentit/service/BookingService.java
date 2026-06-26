@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -40,6 +41,7 @@ public class BookingService {
     private final RefundOutboxRepository refundOutboxRepository;
     private final PaymentOutboxRepository paymentOutboxRepository;
     private final CancellationLogRepository cancellationLogRepository;
+    private final BookingIntentRepository bookingIntentRepository;
 
     // ─────────────────────────────────────────────────────────────────────────
     // CREATE
@@ -92,9 +94,9 @@ public class BookingService {
         }
 
         // 3. Re-validate Availability inside Locked Transaction
-        boolean hasOverlap = bookingRepository.existsConflictingBooking(
-            listing.getId(), startDate, endDate, 
-            List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.IN_USE, BookingStatus.PENDING_PAYMENT)
+        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(15);
+        boolean hasOverlap = bookingRepository.existsOverlappingBooking(
+            listing.getId(), startDate, endDate, cutoff
         );
         boolean isBlocked = blockedDateRepository.isDateRangeBlocked(
             listing.getId(), startDate, endDate);
@@ -103,15 +105,37 @@ public class BookingService {
             throw BusinessException.conflict("This item is already booked for the selected dates");
         }
 
+        // ── Quote Validation ──────────────────────────────────────────────────
+        BookingIntent intent = null;
+        if (request.getQuoteId() != null) {
+            intent = bookingIntentRepository.findByIdAndRenterId(request.getQuoteId(), renter.getId())
+                .orElseThrow(() -> BusinessException.badRequest("Valid price quote not found for this user."));
+ 
+            if (intent.getCreatedAt().plus(java.time.Duration.ofMinutes(15)).isBefore(java.time.Instant.now())) {
+                throw BusinessException.badRequest("The price quote has expired. Please request a new quote.");
+            }
+ 
+            if (!intent.getListingId().equals(request.getListingId()) ||
+                !intent.getStartDate().equals(request.getStartDate()) ||
+                !intent.getEndDate().equals(request.getEndDate())) {
+                throw BusinessException.badRequest("Quote details do not match the booking request.");
+            }
+        } else {
+            throw BusinessException.badRequest("A valid quoteId is required to create a booking.");
+        }
+ 
         // ── Pricing ──────────────────────────────────────────────────────────
-        long totalDays = Math.max(1, ChronoUnit.DAYS.between(startDate, endDate));
-
-        BigDecimal securityDeposit = listing.getSecurityDeposit() != null
-                                     ? listing.getSecurityDeposit() : BigDecimal.ZERO;
-
+        long totalDays = intent.getTotalDays();
+        BigDecimal securityDeposit = intent.getSecurityDeposit();
+        BigDecimal advancePct = intent.getAdvancePct();
+ 
         PricingCalculator.Phase1Quote quote =
-            PricingCalculator.quote(listing.getPricePerDay(), totalDays, securityDeposit);
-
+            PricingCalculator.quote(listing.getPricePerDay(), totalDays, securityDeposit, advancePct);
+ 
+        if (quote.totalAmount().compareTo(intent.getTotalAmount()) != 0) {
+            throw BusinessException.badRequest("Pricing verification failed: quote total mismatch.");
+        }
+ 
         // ── Persist ──────────────────────────────────────────────────────────
         Booking booking = new Booking();
         booking.setListing(listing);
@@ -126,9 +150,14 @@ public class BookingService {
         booking.setTotalAmount(quote.totalAmount());
         booking.setAdvanceAmount(quote.advanceAmount());
         booking.setRemainingAmount(quote.remainingAmount());
+        booking.setAdvancePercentSnapshot(advancePct);
+        booking.setCancellationPolicySnapshot("3-tier");
         booking.setEscrowStatus(com.rentit.model.enums.EscrowStatus.PENDING);
         booking.setPaymentStatus("PENDING");
         booking.setIdempotencyKey(request.getIdempotencyKey());
+        booking.setQuoteId(intent.getId());
+        booking.setPricingVersion("v1");
+        booking.setQuoteExpiresAt(intent.getCreatedAt().plus(java.time.Duration.ofMinutes(15)));
 
         boolean autoApprove = false;
         User owner = listing.getOwner();
@@ -149,7 +178,8 @@ public class BookingService {
             bd.setReason("BOOKING");
             blockedDateRepository.save(bd);
             
-            log.info("Booking {} automatically approved by owner settings", saved.getId());
+            log.info("Booking {} automatically approved by owner settings from quote: quoteId={}, pricingVersion={}", 
+                saved.getId(), saved.getQuoteId(), saved.getPricingVersion());
 
             notificationService.sendNotification(
                 listing.getOwner().getId(),
@@ -164,8 +194,8 @@ public class BookingService {
             booking.setBookingStatus(BookingStatus.PENDING);
             Booking saved = bookingRepository.save(booking);
             
-            log.info("Booking created: {} for listing {} by renter {} (idempotencyKey: {})",
-                saved.getId(), listing.getId(), renter.getEmail(), request.getIdempotencyKey());
+            log.info("Booking created: {} from quote: quoteId={}, pricingVersion={} for listing {} by renter {} (idempotencyKey: {})",
+                saved.getId(), saved.getQuoteId(), saved.getPricingVersion(), listing.getId(), renter.getEmail(), request.getIdempotencyKey());
 
             notificationService.sendNotification(
                 listing.getOwner().getId(),
@@ -311,44 +341,6 @@ public class BookingService {
 
         validateOwner(booking, ownerEmail);
 
-        EscrowStatus escrow = booking.getEscrowStatus();
-        
-        // If money is held, we must refund
-        if (escrow != EscrowStatus.PENDING && escrow != EscrowStatus.CANCELLED) {
-            if (booking.getRazorpayPaymentId() == null) {
-                log.error("Cannot refund booking {}: missing Razorpay payment ID", bookingId);
-                throw BusinessException.badRequest("Cannot reject booking: Missing payment ID for refund.");
-            } else {
-                try {
-                    String refundId = razorpayService.createRefund(
-                        booking.getRazorpayPaymentId(),
-                        booking.getAdvanceAmount(),
-                        "Owner rejected booking request",
-                        bookingId
-                    );
-                    escrowService.cancelAndRefund(booking, booking.getAdvanceAmount(), 
-                        "Owner rejected", refundId);
-                    log.info("Refund initiated for rejected booking {}: {}", bookingId, refundId);
-                } catch (Exception e) {
-                    log.error("Automated refund failed for rejected booking {}: {}", bookingId, e.getMessage());
-                    
-                    // RECORD TO OUTBOX
-                    RefundOutbox outbox = RefundOutbox.builder()
-                        .bookingId(bookingId)
-                        .paymentId(booking.getRazorpayPaymentId())
-                        .amount(booking.getAdvanceAmount())
-                        .reason("Owner rejected booking request")
-                        .status("PENDING")
-                        .nextRetryAt(LocalDateTime.now().plusMinutes(1))
-                        .lastError(e.getMessage())
-                        .build();
-                    refundOutboxRepository.save(outbox);
-                    
-                    log.warn("Automated refund failed but rejection committed. Refund recorded in outbox for retry for booking {}.", bookingId);
-                }
-            }
-        }
-
         return updateStatus(bookingId, BookingStatus.CANCELLED, ownerEmail);
     }
 
@@ -482,36 +474,60 @@ public class BookingService {
     private void processCancellationEscrowRefund(Booking booking, boolean isRenter) {
         EscrowStatus escrow = booking.getEscrowStatus();
         if (escrow == EscrowStatus.ADVANCE_HELD || escrow == EscrowStatus.FULL_HELD) {
-            BigDecimal refundAmount = (escrow == EscrowStatus.FULL_HELD) 
-                ? booking.getTotalAmount() : booking.getAdvanceAmount();
-            
-            try {
-                String refundId = null;
-                if (booking.getRazorpayPaymentId() != null) {
-                    refundId = razorpayService.createRefund(
-                        booking.getRazorpayPaymentId(),
-                        refundAmount,
-                        "Booking cancelled by " + (isRenter ? "renter" : "owner"),
-                        booking.getId()
-                    );
-                }
-                escrowService.cancelAndRefund(booking, refundAmount, 
-                    "Cancellation by " + (isRenter ? "renter" : "owner"), refundId);
-            } catch (Exception e) {
-                log.error("Refund failed during cancellation for booking {}: {}", booking.getId(), e.getMessage());
+            BigDecimal refundAmount;
+            if (isRenter) {
+                // Renter cancellation time-bands:
+                // >72h: 100% advance refund + 100% deposit
+                // 24-72h: 50% advance refund + 100% deposit
+                // <24h: 0% advance refund + 100% deposit
+                long hoursUntilStart = java.time.temporal.ChronoUnit.HOURS.between(
+                    LocalDateTime.now(), 
+                    booking.getStartDate().atStartOfDay()
+                );
                 
+                BigDecimal advanceAmount = booking.getAdvanceAmount() != null ? booking.getAdvanceAmount() : BigDecimal.ZERO;
+                BigDecimal securityDeposit = (escrow == EscrowStatus.FULL_HELD && booking.getSecurityDeposit() != null) 
+                    ? booking.getSecurityDeposit() : BigDecimal.ZERO;
+                BigDecimal remainingAmount = (escrow == EscrowStatus.FULL_HELD && booking.getRemainingAmount() != null) 
+                    ? booking.getRemainingAmount() : BigDecimal.ZERO;
+
+                BigDecimal advanceRefundFraction;
+                if (hoursUntilStart >= 72) {
+                    advanceRefundFraction = BigDecimal.ONE;
+                } else if (hoursUntilStart >= 24) {
+                    advanceRefundFraction = BigDecimal.valueOf(0.5);
+                } else {
+                    advanceRefundFraction = BigDecimal.ZERO;
+                }
+
+                BigDecimal advanceRefund = advanceAmount.multiply(advanceRefundFraction).setScale(2, RoundingMode.HALF_UP);
+                refundAmount = advanceRefund.add(securityDeposit).add(remainingAmount);
+                log.info("Renter cancellation: hoursUntilStart={}, advanceAmount=₹{}, refundAmount=₹{}",
+                    hoursUntilStart, advanceAmount, refundAmount);
+            } else {
+                // Owner/Admin/System cancel: 100% refund
+                BigDecimal advanceAmount = booking.getAdvanceAmount() != null ? booking.getAdvanceAmount() : BigDecimal.ZERO;
+                BigDecimal securityDeposit = (escrow == EscrowStatus.FULL_HELD && booking.getSecurityDeposit() != null) 
+                    ? booking.getSecurityDeposit() : BigDecimal.ZERO;
+                BigDecimal remainingAmount = (escrow == EscrowStatus.FULL_HELD && booking.getRemainingAmount() != null) 
+                    ? booking.getRemainingAmount() : BigDecimal.ZERO;
+                refundAmount = advanceAmount.add(securityDeposit).add(remainingAmount);
+            }
+            
+            if (booking.getRazorpayPaymentId() != null && refundAmount.compareTo(BigDecimal.ZERO) > 0) {
                 RefundOutbox outbox = RefundOutbox.builder()
                     .bookingId(booking.getId())
                     .paymentId(booking.getRazorpayPaymentId())
                     .amount(refundAmount)
                     .reason("Booking cancelled by " + (isRenter ? "renter" : "owner"))
                     .status("PENDING")
-                    .nextRetryAt(LocalDateTime.now().plusMinutes(1))
-                    .lastError(e.getMessage())
+                    .nextRetryAt(LocalDateTime.now())
                     .build();
                 refundOutboxRepository.save(outbox);
-                
-                log.warn("Automated refund failed but cancellation committed. Refund recorded in outbox for retry for booking {}.", booking.getId());
+                log.info("Refund of ₹{} queued in outbox for booking {}", refundAmount, booking.getId());
+            } else {
+                escrowService.cancelAndRefund(booking, BigDecimal.ZERO, 
+                    "Cancellation by " + (isRenter ? "renter" : "owner"), null);
             }
         }
     }

@@ -90,6 +90,9 @@ public class DtoMapper {
             .razorpayPaymentId(booking.getRazorpayPaymentId())
             .createdAt(booking.getCreatedAt())
             .updatedAt(booking.getUpdatedAt())
+            .quoteId(booking.getQuoteId())
+            .pricingVersion(booking.getPricingVersion())
+            .quoteExpiresAt(booking.getQuoteExpiresAt())
             .build();
     }
 

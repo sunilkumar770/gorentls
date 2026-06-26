@@ -8,6 +8,7 @@ import { buildProfile, signUp } from '@/services/auth'
 import GoogleAuthButton from '@/components/auth/GoogleAuthButton'
 import { LogoMark } from '@/components/ui/Logo'
 import { User, Mail, Phone, Lock, ArrowRight, Star } from 'lucide-react'
+import { Turnstile } from '@/components/ui/Turnstile'
 
 export default function SignupPage() {
   const [formData, setFormData] = useState({
@@ -23,6 +24,7 @@ export default function SignupPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [redirecting, setRedirecting] = useState(false)
+  const [turnstileToken, setTurnstileToken] = useState("")
   const router = useRouter()
   const { login, user, isLoading: authLoading } = useAuth()
 
@@ -66,6 +68,32 @@ export default function SignupPage() {
     setError(null)
     setSuccessMessage(null)
     setIsLoading(true)
+
+    // Turnstile Verification Check (Phase 5)
+    if (!turnstileToken && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
+      setError("Please complete the security check.")
+      setIsLoading(false)
+      return;
+    }
+
+    if (turnstileToken) {
+      try {
+        const verifyRes = await fetch('/api/auth/verify-turnstile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: turnstileToken }),
+        });
+        if (!verifyRes.ok) {
+          setError("Security check failed. Please refresh and try again.")
+          setIsLoading(false)
+          return;
+        }
+      } catch (err) {
+        setError("Security verification service unavailable.")
+        setIsLoading(false)
+        return;
+      }
+    }
 
     try {
       const { data, error: apiError } = await signUp(
@@ -307,6 +335,9 @@ export default function SignupPage() {
                 {successMessage}
               </Alert>
             )}
+
+            {/* Turnstile Verification Widget */}
+            <Turnstile onVerify={setTurnstileToken} />
 
             <div className="pt-2">
               <button

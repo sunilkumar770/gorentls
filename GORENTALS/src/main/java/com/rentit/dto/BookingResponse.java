@@ -34,4 +34,7 @@ public class BookingResponse {
     private String razorpayPaymentId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private UUID quoteId;
+    private String pricingVersion;
+    private java.time.Instant quoteExpiresAt;
 }

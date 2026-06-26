@@ -1,3 +1,7 @@
+-- Ensure required enum values exist in public.ledger_account
+ALTER TYPE public.ledger_account ADD VALUE IF NOT EXISTS 'BANK_SETTLEMENT';
+ALTER TYPE public.ledger_account ADD VALUE IF NOT EXISTS 'SECURITY_HOLD';
+
 CREATE OR REPLACE FUNCTION public.confirm_payment_and_booking(
   p_booking_id UUID,
   p_payment_id TEXT,
@@ -30,19 +34,45 @@ BEGIN
     VALUES (p_booking_id, 'ONLINE', p_razorpay_order_id, p_payment_id, p_amount, 'CAPTURED', p_payment_kind, now(), now());
   END IF;
 
-  -- Split ledger rows for ADVANCE payments only if ledger entry does not exist
+  -- Split ledger rows for payments only if ledger entry does not exist
   IF NOT EXISTS (SELECT 1 FROM public.ledger_transactions WHERE reference_id = p_payment_id) THEN
     IF p_payment_kind = 'ADVANCE' AND COALESCE(v_booking.security_deposit, 0) > 0 THEN
       IF (p_amount - v_booking.security_deposit) > 0 THEN
-        INSERT INTO public.ledger_transactions (booking_id, account, amount, description, reference_id, created_at)
-        VALUES (p_booking_id, 'RENTER_ESCROW', p_amount - v_booking.security_deposit, 'Advance rental payment held in escrow', p_payment_id, now());
+        -- DEBIT Bank Settlement
+        INSERT INTO public.ledger_transactions (booking_id, account, direction, amount, description, reference_id, created_at)
+        VALUES (p_booking_id, 'BANK_SETTLEMENT'::public.ledger_account, 'DEBIT', p_amount - v_booking.security_deposit, 'Advance rental payment held in escrow', p_payment_id, now());
+
+        -- CREDIT Renter Escrow
+        INSERT INTO public.ledger_transactions (booking_id, account, direction, amount, description, reference_id, created_at)
+        VALUES (p_booking_id, 'RENTER_ESCROW'::public.ledger_account, 'CREDIT', p_amount - v_booking.security_deposit, 'Advance rental payment held in escrow', p_payment_id, now());
       END IF;
 
-      INSERT INTO public.ledger_transactions (booking_id, account, amount, description, reference_id, created_at)
-      VALUES (p_booking_id, 'SECURITY_DEPOSIT', v_booking.security_deposit, 'Security deposit held', p_payment_id, now());
+      -- DEBIT Bank Settlement for Deposit
+      INSERT INTO public.ledger_transactions (booking_id, account, direction, amount, description, reference_id, created_at)
+      VALUES (p_booking_id, 'BANK_SETTLEMENT'::public.ledger_account, 'DEBIT', v_booking.security_deposit, 'Security deposit held', p_payment_id, now());
+
+      -- CREDIT Security Hold
+      INSERT INTO public.ledger_transactions (booking_id, account, direction, amount, description, reference_id, created_at)
+      VALUES (p_booking_id, 'SECURITY_HOLD'::public.ledger_account, 'CREDIT', v_booking.security_deposit, 'Security deposit held', p_payment_id, now());
     ELSE
-      INSERT INTO public.ledger_transactions (booking_id, account, amount, description, reference_id, created_at)
-      VALUES (p_booking_id, 'RENTER_ESCROW', p_amount, 'Funds held for booking ' || p_booking_id, p_payment_id, now());
+      -- Handle single-kind payments (either SECURITY_DEPOSIT, ADVANCE, or FINAL)
+      DECLARE
+        v_target_acct public.ledger_account;
+      BEGIN
+        IF p_payment_kind = 'SECURITY_DEPOSIT' THEN
+          v_target_acct := 'SECURITY_HOLD'::public.ledger_account;
+        ELSE
+          v_target_acct := 'RENTER_ESCROW'::public.ledger_account;
+        END IF;
+
+        -- DEBIT Bank Settlement
+        INSERT INTO public.ledger_transactions (booking_id, account, direction, amount, description, reference_id, created_at)
+        VALUES (p_booking_id, 'BANK_SETTLEMENT'::public.ledger_account, 'DEBIT', p_amount, 'Funds held for booking ' || p_booking_id, p_payment_id, now());
+
+        -- CREDIT Target Account
+        INSERT INTO public.ledger_transactions (booking_id, account, direction, amount, description, reference_id, created_at)
+        VALUES (p_booking_id, v_target_acct, 'CREDIT', p_amount, 'Funds held for booking ' || p_booking_id, p_payment_id, now());
+      END;
     END IF;
   END IF;
 

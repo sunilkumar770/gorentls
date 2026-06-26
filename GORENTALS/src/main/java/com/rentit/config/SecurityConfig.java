@@ -55,6 +55,15 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/api/health").permitAll()
+                .requestMatchers("/api/health/deep").access((authentication, ctx) -> {
+                    boolean isProd = Arrays.asList(environment.getActiveProfiles()).contains("prod");
+                    if (isProd) {
+                        return new org.springframework.security.authorization.AuthorizationDecision(false);
+                    }
+                    boolean isAdmin = authentication.get().getAuthorities().stream()
+                        .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+                    return new org.springframework.security.authorization.AuthorizationDecision(isAdmin);
+                })
                 .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers("/api/webhooks/**").permitAll()
                 .requestMatchers("/api/payments/legacy/webhook").permitAll()

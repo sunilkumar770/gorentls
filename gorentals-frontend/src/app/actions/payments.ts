@@ -78,8 +78,6 @@ export async function createOrderAction(data: CreateOrderInput) {
 
     // ── GATING RULE ──
     const mode = await ComplianceGateService.getActiveMode();
-    const flags = await ComplianceGateService.getFeatureFlags();
-
     if (mode === 'production_locked') {
       return { 
         error: 'COMPLIANCE_GATE_LOCKED', 
@@ -87,158 +85,38 @@ export async function createOrderAction(data: CreateOrderInput) {
       };
     }
 
-    const supabaseClient = getSupabaseServerClient(token);
-    const { data: booking, error: bookingErr } = await supabaseClient
-      .from('bookings')
-      .select('id, renter_id, listing_id, start_date, end_date, total_amount, security_deposit, advance_amount, remaining_amount, gst_amount, platform_fee, status, rental_amount, advance_percent_snapshot')
-      .eq('id', data.bookingId)
-      .single();
+    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api';
+    const response = await fetch(`${apiBaseUrl}/payments/order`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        bookingId: data.bookingId,
+        paymentKind: data.paymentKind
+      })
+    });
 
-    if (bookingErr || !booking) {
-      return { error: 'Booking not found' };
+    if (!response.ok) {
+      const errText = await response.text();
+      let errMsg = 'Failed to create payment order';
+      try {
+        const errJson = JSON.parse(errText);
+        errMsg = errJson.message || errMsg;
+      } catch {}
+      console.error('[payments] Java backend createOrder failed:', errText);
+      return { error: errMsg };
     }
 
-    // Conflict Check
-    const { data: dateConflicts, error: dateConflictsError } = await supabaseClient
-      .from('blocked_dates')
-      .select('id, booking_id')
-      .eq('listing_id', booking.listing_id)
-      .neq('booking_id', data.bookingId)
-      .lt('start_date', booking.end_date)
-      .gt('end_date', booking.start_date);
-
-    if (dateConflictsError) {
-      return { error: 'INTERNAL_ERROR', message: 'Unable to verify schedule availability safely.' };
-    }
-
-    if (dateConflicts && dateConflicts.length > 0) {
-      return { 
-        error: 'DATE_CONFLICT', 
-        message: 'Selected dates are already reserved.' 
-      };
-    }
-
-    const rawAdvancePct = Number(booking.advance_percent_snapshot ?? data.advancePct ?? 0.20);
-    const advancePct = rawAdvancePct > 1.0 ? rawAdvancePct / 100 : rawAdvancePct;
-
-    const baseRental = Number(booking.rental_amount);
-    const gstAmount = Number(booking.gst_amount ?? 0);
-    const platformFee = Number(booking.platform_fee ?? 0);
-    const deposit = Number(booking.security_deposit ?? 0);
-
-    let amountVal = 0;
-    if (data.paymentKind === 'ADVANCE') {
-      amountVal = Math.round(((baseRental + gstAmount + platformFee) * advancePct) + deposit);
-    } else if (data.paymentKind === 'FINAL') {
-      amountVal = Math.round((baseRental + gstAmount + platformFee) * (1 - advancePct));
-    } else if (data.paymentKind === 'SECURITY_DEPOSIT') {
-      amountVal = deposit;
-    }
-
-    if (amountVal <= 0) {
-      return { error: `Payment amount is zero or unavailable` };
-    }
-
-    const amountInPaise = Math.round(amountVal * 100);
-    const receiptId = `rcpt_${booking.id.replace(/-/g, '').substring(0, 15)}_${data.paymentKind.substring(0, 8)}`.toLowerCase();
-
-    // ── SANDBOX SIMULATION BRANCH ──
-    if (mode === 'sandbox' || mode === 'restricted_beta' || flags.sandbox_enabled) {
-      const simOrderId = `order_sim_${crypto.randomBytes(4).toString('hex')}`;
-      
-      // Write booking intent locally
-      const supabaseAdmin = getSupabaseAdminClient();
-      await supabaseAdmin
-        .from('booking_intents')
-        .insert({
-          id: booking.id,
-          renter_id: booking.renter_id,
-          listing_id: booking.listing_id,
-          start_date: booking.start_date,
-          end_date: booking.end_date,
-          total_days: Math.max(1, Math.ceil((new Date(booking.end_date).getTime() - new Date(booking.start_date).getTime()) / 86400000)),
-          rental_amount: booking.total_amount - booking.security_deposit,
-          security_deposit: booking.security_deposit,
-          total_amount: booking.total_amount,
-          advance_pct: advancePct,
-          status: 'intent_created'
-        });
-
-      return {
-        id: simOrderId,
-        amount: amountInPaise,
-        currency: 'INR',
-        receipt: `sim_rcpt_${booking.id.substring(0,8)}`,
-        notes: {
-          bookingId: booking.id,
-          paymentKind: data.paymentKind,
-          simulated: 'true',
-          advancePct: String(advancePct)
-        }
-      };
-    }
-
-    // ── PRODUCTION INTEGRATION BRANCH (Fail-Closed) ──
-    if (mode === 'production_enabled' && flags.payments_enabled) {
-      const { keyId, keySecret } = getRazorpayKeys();
-      const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
-
-      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: authHeader,
-        },
-        body: JSON.stringify({
-          amount: amountInPaise,
-          currency: 'INR',
-          receipt: receiptId,
-          notes: {
-            bookingId: booking.id,
-            userId: user.id,
-            paymentKind: data.paymentKind,
-            booking_id: booking.id,
-            payment_kind: data.paymentKind,
-            direct_execution: 'true'
-          }
-        })
-      });
-
-      if (!rzpRes.ok) {
-        const rzpErrText = await rzpRes.text();
-        console.error('[payments] Direct Razorpay order creation failed:', rzpErrText);
-        return { error: `Failed to create payment order via gateway: ${rzpErrText}` };
-      }
-
-      const rzpOrder = await rzpRes.json();
-
-      // Update the booking's razorpay_order_id in Supabase
-      const supabaseAdmin = getSupabaseAdminClient();
-      const { error: updateErr } = await supabaseAdmin
-        .from('bookings')
-        .update({
-          razorpay_order_id: rzpOrder.id
-        })
-        .eq('id', booking.id);
-
-      if (updateErr) {
-        console.error('[payments] Failed to update razorpay_order_id in bookings:', updateErr);
-      }
-
-      return {
-        id: rzpOrder.id,
-        amount: rzpOrder.amount,
-        currency: rzpOrder.currency,
-        receipt: rzpOrder.receipt,
-        notes: rzpOrder.notes,
-      };
-    }
-
-    return { 
-      error: 'PAYMENTS_LOCKED', 
-      message: 'Payment rails are locked. Production payment channels must clear compliance gates first.' 
+    const resJson = await response.json();
+    return {
+      id: resJson.id,
+      amount: resJson.amount,
+      currency: resJson.currency,
+      receipt: resJson.receipt,
+      notes: resJson.notes
     };
-
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : 'Payment order creation failed';
     return { error: 'ERROR', message: errMsg };
@@ -265,148 +143,8 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
     }
 
     const mode = await ComplianceGateService.getActiveMode();
-    const flags = await ComplianceGateService.getFeatureFlags();
-
     if (mode === 'production_locked') {
       return { error: 'COMPLIANCE_GATE_LOCKED', message: 'Payments are currently locked.' };
-    }
-
-    const isSimulated = data.razorpayOrderId.startsWith('order_sim_') || data.razorpayPaymentId.startsWith('pay_sim_');
-
-    // ── SIGNATURE CHECK ──
-    if (!isSimulated) {
-      const text = `${data.razorpayOrderId}|${data.razorpayPaymentId}`;
-      const { keySecret } = getRazorpayKeys();
-      const generatedSignature = crypto
-        .createHmac('sha256', keySecret)
-        .update(text)
-        .digest('hex');
-
-      const expectedSig = Buffer.from(generatedSignature, 'hex');
-      const receivedSig = Buffer.from(data.razorpaySignature, 'hex');
-      if (expectedSig.length !== receivedSig.length || !crypto.timingSafeEqual(expectedSig, receivedSig)) {
-        console.error('[payments] Signature verification failed.');
-        return { error: 'Payment signature verification failed. Do not retry — contact support.' };
-      }
-    }
-
-    const supabaseAdmin = getSupabaseAdminClient();
-
-    // 2. Idempotency Check
-    const { data: existingPayment } = await supabaseAdmin
-      .from('payments')
-      .select('id')
-      .eq('razorpay_payment_id', data.razorpayPaymentId)
-      .maybeSingle();
-
-    if (existingPayment) {
-      console.warn('[payments] Duplicate confirmPayment call — payment already processed:', data.razorpayPaymentId);
-      revalidatePath(`/my-rentals`);
-      revalidatePath(`/checkout/${data.bookingId}`);
-      return { success: true, data: { status: 'ALREADY_APPLIED', bookingId: data.bookingId, paymentKind: data.paymentKind, escrowStatus: 'UNKNOWN' } };
-    }
-
-    // 3. Fetch booking
-    const { data: booking, error: bookingErr } = await supabaseAdmin
-      .from('bookings')
-      .select('id, renter_id, listing_id, start_date, end_date, total_amount, security_deposit, advance_amount, remaining_amount, gst_amount, platform_fee, status, payment_status, escrow_status, rental_amount, advance_percent_snapshot, booking_status')
-      .eq('id', data.bookingId)
-      .single();
-
-    if (bookingErr || !booking) {
-      return { error: 'Booking not found' };
-    }
-
-    // Guard transition: Avoid double-applying if payment is already captured
-    if (booking.payment_status === 'CAPTURED' && data.paymentKind === 'ADVANCE') {
-      console.warn('[payments] Booking payment status is already CAPTURED, skipping state transition.');
-      return { success: true, data: { status: 'ALREADY_APPLIED', bookingId: data.bookingId, paymentKind: data.paymentKind, escrowStatus: booking.escrow_status || 'UNKNOWN' } };
-    }
-
-    // Capture simulated payment
-    if (isSimulated) {
-      // Create ledger rows using generic financial ledger
-      const rawAdvancePct = Number(booking.advance_percent_snapshot ?? 0.20);
-      const advancePct = rawAdvancePct > 1.0 ? rawAdvancePct / 100 : rawAdvancePct;
-      
-      const baseRental = Number(booking.rental_amount);
-      const gstAmount = Number(booking.gst_amount ?? 0);
-      const platformFee = Number(booking.platform_fee ?? 0);
-      
-      const advanceAmount = Math.round((baseRental + gstAmount + platformFee) * advancePct);
-      const depositAmount = Number(booking.security_deposit ?? 0);
-
-      // Write booking intent event
-      await supabaseAdmin
-        .from('booking_events')
-        .insert({
-          booking_intent_id: booking.id,
-          from_state: 'intent_created',
-          to_state: 'sandbox_paid',
-          event_type: 'PAYMENT_CAPTURE',
-          actor_id: user.id
-        });
-
-      // Write booking audit log
-      await supabaseAdmin
-        .from('booking_audit_log')
-        .insert({
-          booking_intent_id: booking.id,
-          action: 'SANDBOX_PAYMENT_VERIFIED',
-          details: `Simulated advance payment verified: ₹${advanceAmount}, deposit: ₹${depositAmount}`
-        });
-
-      // Double-entry ledger postings using generic accounts (CUSTOMER_HOLD, PLATFORM_HOLD, DEPOSIT_HOLD, etc.)
-      await supabaseAdmin
-        .from('financial_ledger')
-        .insert([
-          {
-            booking_intent_id: booking.id,
-            from_account: 'CUSTOMER_HOLD',
-            to_account: 'PLATFORM_HOLD',
-            amount: advanceAmount,
-            reference_id: data.razorpayPaymentId
-          },
-          {
-            booking_intent_id: booking.id,
-            from_account: 'CUSTOMER_HOLD',
-            to_account: 'DEPOSIT_HOLD',
-            amount: depositAmount,
-            reference_id: data.razorpayPaymentId
-          }
-        ]);
-
-      // Record payment event
-      await supabaseAdmin
-        .from('payment_events')
-        .insert({
-          provider_name: 'sandbox_simulator',
-          external_transaction_id: data.razorpayPaymentId,
-          event_type: 'PAYMENT_CAPTURED',
-          payload: { bookingId: booking.id, amount: advanceAmount + depositAmount }
-        });
-
-      // Update booking status to simulated/sandbox state
-      await supabaseAdmin
-        .from('bookings')
-        .update({
-          status: 'sandbox_paid',
-          booking_status: 'sandbox_paid',
-          escrow_status: 'sandbox_paid',
-          payment_status: 'CAPTURED',
-          advance_amount: advanceAmount,
-          remaining_amount: (baseRental + gstAmount + platformFee) - advanceAmount,
-          razorpay_payment_id: data.razorpayPaymentId
-        })
-        .eq('id', booking.id);
-
-      revalidatePath(`/my-rentals`);
-      return { success: true, data: { status: 'APPLIED', bookingId: data.bookingId, paymentKind: data.paymentKind, escrowStatus: 'sandbox_paid' } };
-    }
-
-    // ── PRODUCTION PAYMENT FLOW ──
-    if (mode !== 'production_enabled' || !flags.payments_enabled) {
-      return { error: 'COMPLIANCE_GATE_LOCKED', message: 'Production gateway operations are locked.' };
     }
 
     const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api';
@@ -441,7 +179,6 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
     revalidatePath(`/checkout/${data.bookingId}`);
 
     return { success: true, data: resJson };
-
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : 'Payment confirmation failed';
     return { error: errMsg };

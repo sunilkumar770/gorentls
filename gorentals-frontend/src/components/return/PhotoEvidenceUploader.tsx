@@ -39,7 +39,7 @@ export function PhotoEvidenceUploader({
     for (let i = 0; i < Math.min(files.length, remainingSlots); i++) {
       const file = files[i];
       newPhotos.push({
-        id: crypto.randomUUID(),
+        id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15),
         file,
         previewUrl: URL.createObjectURL(file),
         progress: 0,

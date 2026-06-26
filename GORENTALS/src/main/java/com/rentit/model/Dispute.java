@@ -212,6 +212,7 @@ public class Dispute {
     public String getReasonCode()        { return reasonCode; }
     public String getDescription()       { return description; }
     public DisputeStatus getStatus()     { return status; }
+    public void setStatus(DisputeStatus status) { this.status = status; }
     public List<String> getEvidenceUrls(){ return evidenceUrls; }
     public BigDecimal getOwnerPayoutAmt()  { return ownerPayoutAmt; }
     public BigDecimal getRenterRefundAmt() { return renterRefundAmt; }

@@ -4,6 +4,7 @@ import com.rentit.dto.dispute.*;
 import com.rentit.exception.BusinessException;
 import com.rentit.model.Dispute;
 import com.rentit.service.DisputeService;
+import com.rentit.repository.UserRepository;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -49,9 +50,22 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class DisputeController {
 
     private final DisputeService disputeService;
+    private final UserRepository userRepository;
 
-    public DisputeController(DisputeService disputeService) {
+    public DisputeController(DisputeService disputeService, UserRepository userRepository) {
         this.disputeService = disputeService;
+        this.userRepository = userRepository;
+    }
+
+    private UUID resolveUserId(UserDetails principal) {
+        String username = principal.getUsername();
+        try {
+            return UUID.fromString(username);
+        } catch (IllegalArgumentException e) {
+            return userRepository.findByEmail(username)
+                .map(com.rentit.model.User::getId)
+                .orElseThrow(() -> BusinessException.notFound("User", username));
+        }
     }
 
     // ── Open dispute ──────────────────────────────────────────────────────────
@@ -70,7 +84,7 @@ public class DisputeController {
         @Valid @RequestBody OpenDisputeRequest req,
         @AuthenticationPrincipal UserDetails principal
     ) {
-        UUID userId = UUID.fromString(principal.getUsername());
+        UUID userId = resolveUserId(principal);
 
         // Validate role claim in request body
         String role = req.openedByRole().toUpperCase();
@@ -105,7 +119,7 @@ public class DisputeController {
         @Valid @RequestBody AddEvidenceRequest req,
         @AuthenticationPrincipal UserDetails principal
     ) {
-        UUID userId  = UUID.fromString(principal.getUsername());
+        UUID userId  = resolveUserId(principal);
         Dispute updated = disputeService.addEvidence(
             disputeId,
             userId,
@@ -123,8 +137,12 @@ public class DisputeController {
      */
     @GetMapping("/{disputeId}")
     @PreAuthorize("hasAnyRole('RENTER', 'OWNER', 'ADMIN')")
-    public ResponseEntity<Dispute> getDispute(@PathVariable UUID disputeId) {
-        return ResponseEntity.ok(disputeService.getDispute(disputeId));
+    public ResponseEntity<Dispute> getDispute(
+        @PathVariable UUID disputeId,
+        @AuthenticationPrincipal UserDetails principal
+    ) {
+        UUID userId = resolveUserId(principal);
+        return ResponseEntity.ok(disputeService.getDisputeSecure(disputeId, userId));
     }
 
     /**
@@ -134,9 +152,11 @@ public class DisputeController {
     @GetMapping("/booking/{bookingId}")
     @PreAuthorize("hasAnyRole('RENTER', 'OWNER', 'ADMIN')")
     public ResponseEntity<List<Dispute>> getDisputesForBooking(
-        @PathVariable UUID bookingId
+        @PathVariable UUID bookingId,
+        @AuthenticationPrincipal UserDetails principal
     ) {
-        return ResponseEntity.ok(disputeService.getDisputesForBooking(bookingId));
+        UUID userId = resolveUserId(principal);
+        return ResponseEntity.ok(disputeService.getDisputesForBookingSecure(bookingId, userId));
     }
 
     // ── Admin: queue ──────────────────────────────────────────────────────────

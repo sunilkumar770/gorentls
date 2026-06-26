@@ -61,8 +61,10 @@ public class RazorpayWebhookHandler {
     @Transactional
     public ResponseEntity<String> handle(
         @RequestBody  String rawBody,
-        @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature
+        @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature,
+        @RequestHeader(value = "X-Razorpay-Event-Id", required = false) String eventIdHeader
     ) {
+        // 1. Signature check first (Security Gate)
         if (signature == null || signature.isBlank()) {
             log.warn("Webhook received with missing X-Razorpay-Signature header — rejecting");
             return ResponseEntity.badRequest().body("Missing signature");
@@ -75,35 +77,48 @@ public class RazorpayWebhookHandler {
             return ResponseEntity.badRequest().body("Invalid signature");
         }
 
+        // 2. Fast check using header if present (requires signature verified first)
+        if (eventIdHeader != null && !eventIdHeader.isBlank() && webhookEventRepo.existsByEventId(eventIdHeader)) {
+            log.info("Razorpay webhook already processed (Idempotent from Header): eventId={} — skipping", eventIdHeader);
+            return ResponseEntity.ok("Already processed");
+        }
+
+        // 3. Parse payload
         JSONObject payload;
         String event;
-        String eventId;
+        String eventId = eventIdHeader;
         try {
             payload = new JSONObject(rawBody);
             event   = payload.getString("event");
-            // Standard Razorpay webhook event ID
-            eventId = payload.getString("account_id") + "_" + payload.getLong("created_at");
-            // Actually Razorpay provides an 'id' at the root for webhooks sometimes, 
-            // but let's use account_id + created_at or try to find an 'id' field.
-            if (payload.has("id")) {
-                eventId = payload.getString("id");
+            if (eventId == null || eventId.isBlank()) {
+                // Standard Razorpay webhook event ID fallback
+                eventId = payload.getString("account_id") + "_" + payload.getLong("created_at");
+                if (payload.has("id")) {
+                    eventId = payload.getString("id");
+                }
             }
         } catch (Exception e) {
             log.error("Failed to parse webhook body: {}", e.getMessage());
             return ResponseEntity.ok("Unparseable payload — acknowledged");
         }
 
+        // 4. Detailed idempotency check
         if (webhookEventRepo.existsByEventId(eventId)) {
             log.info("Razorpay webhook already processed (Idempotent): eventId={} — skipping", eventId);
             return ResponseEntity.ok("Already processed");
         }
 
-        // 3. Store event ID first (before processing)
-        webhookEventRepo.save(new com.rentit.model.WebhookEvent(eventId, event, rawBody));
+        // 5. Save event ID first (flushed to database to catch concurrent runs early)
+        try {
+            webhookEventRepo.saveAndFlush(new com.rentit.model.WebhookEvent(eventId, event, rawBody));
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            log.info("Duplicate webhook event insertion detected (concurrent request): eventId={} — skipping gracefully", eventId);
+            return ResponseEntity.ok("Already processed");
+        }
 
         log.info("Razorpay webhook received: event={} eventId={}", event, eventId);
 
-        // 4. Process event
+        // 6. Process event
         try {
             switch (event) {
                 case "payment.captured"  -> handlePaymentCaptured(payload);

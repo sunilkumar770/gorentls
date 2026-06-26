@@ -437,7 +437,13 @@ public class ListingService {
         // Get active bookings (PENDING, PENDING_PAYMENT, CONFIRMED, IN_USE)
         List<com.rentit.model.Booking> activeBookings = bookingRepository.findByListingId(listingId, Pageable.unpaged())
             .stream()
-            .filter(b -> ACTIVE_BOOKING_STATUSES.contains(b.getBookingStatus()))
+            .filter(b -> {
+                if (b.getBookingStatus() == BookingStatus.PENDING_PAYMENT) {
+                    LocalDateTime limit = LocalDateTime.now().minusMinutes(15);
+                    return b.getCreatedAt() != null && b.getCreatedAt().isAfter(limit);
+                }
+                return ACTIVE_BOOKING_STATUSES.contains(b.getBookingStatus());
+            })
             .collect(java.util.stream.Collectors.toList());
         
         List<AvailabilityResponse.BlockedRange> ranges = new java.util.ArrayList<>();

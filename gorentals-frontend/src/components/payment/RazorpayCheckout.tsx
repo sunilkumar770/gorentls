@@ -136,12 +136,13 @@ export function RazorpayCheckout({
         await new Promise((resolve) => setTimeout(resolve, 1200));
 
         // 3. Confirm mock payment on backend
+        const simulatedId = Math.random().toString(36).substring(2, 10);
         const response = await confirmPaymentAction({
           bookingId,
           paymentKind,
           razorpayOrderId: order.id!,
-          razorpayPaymentId: `mock_pay_${Math.random().toString(36).substring(2, 10)}`,
-          razorpaySignature: 'mock_sandbox_sig',
+          razorpayPaymentId: `pay_sim_${simulatedId}`,
+          razorpaySignature: `sig_sim_${simulatedId}`,
         });
 
         if (response.error) {

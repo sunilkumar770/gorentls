@@ -7,11 +7,17 @@ import com.rentit.model.Payment;
 import com.rentit.model.enums.*;
 import com.rentit.pricing.PricingCalculator;
 import com.rentit.repository.BookingRepository;
+import com.rentit.repository.PayoutRepository;
+import com.rentit.repository.OwnerPayoutAccountRepository;
+import com.rentit.model.Payout;
+import com.rentit.model.OwnerPayoutAccount;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Optional;
+import java.util.UUID;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -50,17 +56,23 @@ public class BookingEscrowService {
     private final LedgerService           ledger;
     private final SimpMessagingTemplate   broker;
     private final BookingLifecycleManager lifecycleManager;
+    private final PayoutRepository        payoutRepo;
+    private final OwnerPayoutAccountRepository ownerAccountRepo;
 
     public BookingEscrowService(
         BookingRepository       bookingRepo,
         LedgerService           ledger,
         SimpMessagingTemplate   broker,
-        BookingLifecycleManager lifecycleManager
+        BookingLifecycleManager lifecycleManager,
+        PayoutRepository        payoutRepo,
+        OwnerPayoutAccountRepository ownerAccountRepo
     ) {
         this.bookingRepo = bookingRepo;
         this.ledger      = ledger;
         this.broker      = broker;
         this.lifecycleManager = lifecycleManager;
+        this.payoutRepo = payoutRepo;
+        this.ownerAccountRepo = ownerAccountRepo;
     }
 
     // ── Payment application ───────────────────────────────────────────────────
@@ -314,7 +326,43 @@ public class BookingEscrowService {
             throw new BusinessException("Cannot refund booking: No funds held in escrow", "NO_FUNDS_IN_ESCROW");
         }
 
+        BigDecimal securityDeposit = booking.getSecurityDeposit() != null ? booking.getSecurityDeposit() : BigDecimal.ZERO;
+        BigDecimal advanceAmount = booking.getAdvanceAmount() != null ? booking.getAdvanceAmount() : BigDecimal.ZERO;
+        BigDecimal remainingAmount = booking.getRemainingAmount() != null ? booking.getRemainingAmount() : BigDecimal.ZERO;
+        BigDecimal totalHeld = (booking.getEscrowStatus() == EscrowStatus.FULL_HELD) ? (advanceAmount.add(remainingAmount).add(securityDeposit)) : advanceAmount;
+        
+        BigDecimal cancellationFee = totalHeld.subtract(refundAmount).max(BigDecimal.ZERO);
+
         ledger.postRefund(booking.getId(), refundAmount, reason, rpRefundId);
+
+        if (cancellationFee.compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal platformFee = cancellationFee.multiply(BigDecimal.valueOf(0.05)).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal ownerAmount = cancellationFee.subtract(platformFee);
+
+            ledger.post(booking.getId(), null, LedgerAccount.RENTER_ESCROW, LedgerAccount.PLATFORM_FEE, platformFee, "Platform cancellation fee commission");
+            ledger.post(booking.getId(), null, LedgerAccount.RENTER_ESCROW, LedgerAccount.OWNER_ESCROW, ownerAmount, "Owner cancellation fee share");
+
+            UUID ownerId = booking.getListing().getOwner().getId();
+            Optional<OwnerPayoutAccount> accountOpt = ownerAccountRepo.findByOwnerIdAndStatus(ownerId, PayoutOnboardingStatus.VERIFIED);
+            
+            BigDecimal annualRunning = ownerYtdPayouts(ownerId);
+            BigDecimal tdsAmount = PricingCalculator.tds(ownerAmount, annualRunning);
+            BigDecimal netPayoutAmount = ownerAmount.subtract(tdsAmount);
+
+            if (netPayoutAmount.compareTo(BigDecimal.ZERO) > 0) {
+                String fundAccountId = accountOpt.map(OwnerPayoutAccount::getFundAccountId).orElse(null);
+                Payout payout = new Payout(
+                    booking.getId(),
+                    ownerId,
+                    ownerAmount,
+                    tdsAmount,
+                    netPayoutAmount,
+                    fundAccountId
+                );
+                payoutRepo.save(payout);
+                log.info("Scheduled owner cancellation payout: payoutId={}, netAmount={}", payout.getId(), netPayoutAmount);
+            }
+        }
 
         booking.setEscrowStatus(EscrowStatus.REFUNDED);
         booking.setBookingStatus(BookingStatus.CANCELLED);
@@ -322,6 +370,20 @@ public class BookingEscrowService {
         broadcastEscrowUpdate(booking);
         log.info("Cancellation refund processed: booking={} amount=₹{} rpRefund={}",
             booking.getId(), refundAmount, rpRefundId);
+    }
+
+    private BigDecimal ownerYtdPayouts(UUID ownerId) {
+        java.time.ZonedDateTime now = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata"));
+        int year = now.getMonthValue() >= 4 ? now.getYear() : now.getYear() - 1;
+        Instant financialYearStart = java.time.LocalDate.of(year, 4, 1)
+            .atStartOfDay(java.time.ZoneId.of("Asia/Kolkata"))
+            .toInstant();
+        try {
+            BigDecimal sum = payoutRepo.sumSuccessfulPayoutsForOwnerInYear(ownerId, financialYearStart);
+            return (sum != null) ? sum.setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+        } catch (Exception e) {
+            return BigDecimal.ZERO;
+        }
     }
 
     /**

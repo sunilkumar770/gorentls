@@ -239,12 +239,24 @@ public class LedgerService {
         Map<String, Object> meta = new HashMap<>();
         if (rpRefundId != null) meta.put("rp_refund_id", rpRefundId);
         
-        post(bookingId, null,
-            LedgerAccount.RENTER_ESCROW, LedgerAccount.BANK_SETTLEMENT,
-            refundAmount, "Refund to renter: " + reason, meta);
+        BigDecimal securityDepositBal = netBalance(bookingId, LedgerAccount.SECURITY_HOLD);
+        BigDecimal toRefundFromSecurity = securityDepositBal.min(refundAmount);
+        BigDecimal toRefundFromEscrow = refundAmount.subtract(toRefundFromSecurity);
 
-        log.info("Refund posted: booking={} amount=₹{} rp_refund={} reason='{}'",
-            bookingId, refundAmount, rpRefundId, reason);
+        if (toRefundFromSecurity.compareTo(BigDecimal.ZERO) > 0) {
+            post(bookingId, null,
+                LedgerAccount.SECURITY_HOLD, LedgerAccount.BANK_SETTLEMENT,
+                toRefundFromSecurity, "Refund security deposit portion to renter: " + reason, meta);
+        }
+
+        if (toRefundFromEscrow.compareTo(BigDecimal.ZERO) > 0) {
+            post(bookingId, null,
+                LedgerAccount.RENTER_ESCROW, LedgerAccount.BANK_SETTLEMENT,
+                toRefundFromEscrow, "Refund renter escrow portion to renter: " + reason, meta);
+        }
+
+        log.info("Refund posted: booking={} total=₹{} (security=₹{}, escrow=₹{}) rp_refund={} reason='{}'",
+            bookingId, refundAmount, toRefundFromSecurity, toRefundFromEscrow, rpRefundId, reason);
     }
 
     // ── Balance queries ───────────────────────────────────────────────────────

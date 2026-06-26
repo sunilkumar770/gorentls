@@ -1,4 +1,3 @@
-import { getSupabaseServerClient } from '@/lib/supabase';
 import { createClient } from '@supabase/supabase-js';
 
 export type EnvMode = 'sandbox' | 'restricted_beta' | 'production_locked' | 'production_enabled';

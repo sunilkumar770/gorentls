@@ -25,7 +25,7 @@ public class CorsConfig {
     @Value("${cors.allowed-methods:GET,POST,PUT,DELETE,PATCH,OPTIONS}")
     private String allowedMethodsString;
 
-    @Value("${cors.allowed-headers:*}")
+    @Value("${cors.allowed-headers:Content-Type,Authorization,X-Requested-With,Accept,Origin,Access-Control-Request-Method,Access-Control-Request-Headers,gorentals_token}")
     private String allowedHeadersString;
 
     @Value("${cors.expose-headers:Authorization,X-Total-Count}")

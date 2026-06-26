@@ -90,6 +90,15 @@ export default function ListingDetailClient({
     }
     fetchReviews();
 
+    // Track listing view (Phase 11)
+    trackEvent('listing_view', {
+      listing_id: listing.id,
+      title: listing.title,
+      category: listing.category,
+      price: listing.price_per_day,
+      city: listing.city,
+    });
+
     const channel = supabase
       .channel(`listing-reviews-client-${listing.id}`)
       .on('postgres_changes', {
@@ -214,6 +223,46 @@ export default function ListingDetailClient({
                 "item": `https://www.gorentls.com/listings/${listing.id}` 
               }
             ]
+          })
+        }}
+      />
+      <script 
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Product",
+            "name": listing.title,
+            "image": images,
+            "description": listing.description || `Rent ${listing.title} on GoRentls, India's premier P2P rental platform.`,
+            "category": listing.category || "Gear",
+            "offers": {
+              "@type": "Offer",
+              "priceCurrency": "INR",
+              "price": price,
+              "priceValidUntil": "2027-12-31",
+              "availability": listing.is_available !== false ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+              "seller": {
+                "@type": "LocalBusiness",
+                "name": listing.stores?.store_name || "Verified GoRentls Store Owner",
+                "image": (listing.stores as any)?.store_logo_url || "https://www.gorentls.com/logo.png",
+                "address": {
+                  "@type": "PostalAddress",
+                  "addressLocality": listing.city || "Hyderabad",
+                  "addressRegion": "Telangana",
+                  "addressCountry": "IN"
+                }
+              }
+            },
+            ...(reviewCount > 0 ? {
+              "aggregateRating": {
+                "@type": "AggregateRating",
+                "ratingValue": averageRating.toFixed(1),
+                "reviewCount": reviewCount,
+                "bestRating": "5",
+                "worstRating": "1"
+              }
+            } : {})
           })
         }}
       />

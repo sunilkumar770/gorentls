@@ -10,6 +10,7 @@ import type { Listing } from '@/types';
 import { formatCurrency } from '@/lib/utils';
 import { supabase } from '@/lib/supabase';
 import { getOwnerReviews, getOwnerTrustScore } from '@/services/reviews';
+import { trackEvent } from '@/lib/analytics';
 
 /** Derive store profile from the owner's listings */
 function deriveStoreProfile(listings: Listing[], ownerId: string) {
@@ -38,7 +39,15 @@ export default function StoreDetailPage() {
     if (!id) return;
     setLoading(true);
     getListingsByOwner(id)
-      .then(data => setAllListings(data))
+      .then(data => {
+        setAllListings(data);
+        const profile = deriveStoreProfile(data, id);
+        trackEvent('store_view', {
+          store_id: id,
+          store_name: profile?.name || 'Verified Owner',
+          city: profile?.city || 'Unknown',
+        });
+      })
       .catch(() => setError('Failed to load store data.'))
       .finally(() => setLoading(false));
   }, [id]);

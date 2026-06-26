@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { AlertCircle, RefreshCw, Home } from 'lucide-react';
+import Link from 'next/link';
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -30,13 +31,13 @@ export default function DashboardErrorBoundary({ error, reset }: ErrorProps) {
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Retry Connection</span>
         </button>
-        <a
+        <Link
           href="/"
           className="h-11 px-6 bg-[var(--surface-subtle)] hover:bg-[var(--surface-raised)] border border-[var(--border-default)] rounded-full font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 active:scale-95"
         >
           <Home className="w-3.5 h-3.5" />
           <span>Return Home</span>
-        </a>
+        </Link>
       </div>
     </div>
   );

@@ -69,8 +69,8 @@ public class PlatformAnalyticsService {
         
         // FIX: Commission is now derived from Ledger for precision in AdminService, 
         // but for high-level analytics, a conservative estimate or Ledger sum is better.
-        // For now, we'll keep the 10% but as a calculated value from total revenue.
-        BigDecimal platformCommission = totalRevenue.multiply(new BigDecimal("0.10"));
+        // For now, we'll keep the 5% but as a calculated value from total revenue.
+        BigDecimal platformCommission = totalRevenue.multiply(new BigDecimal("0.05"));
         BigDecimal ownerPayouts       = totalRevenue.subtract(platformCommission);
         
         BigDecimal monthlyRevenue = paymentRepository.sumPaymentsByDateRange(
