@@ -117,8 +117,16 @@ public class BookingEscrowService {
         booking.setAdvanceAmount(payment.getAmount());
         booking.setEscrowStatus(EscrowStatus.ADVANCE_HELD);
         
-        // Retain status if PENDING or CONFIRMED; transition PENDING_PAYMENT -> PENDING
-        BookingStatus targetStatus = (current == BookingStatus.PENDING_PAYMENT) ? BookingStatus.PENDING : current;
+        // Determine target status post-payment (CONFIRMED if owner settings allow auto-approve, otherwise PENDING)
+        BookingStatus targetStatus = current;
+        if (current == BookingStatus.PENDING_PAYMENT) {
+            boolean autoApprove = false;
+            com.rentit.model.User owner = booking.getListing().getOwner();
+            if (owner.getSettings() != null && Boolean.TRUE.equals(owner.getSettings().getAutoApproveBookings())) {
+                autoApprove = true;
+            }
+            targetStatus = autoApprove ? BookingStatus.CONFIRMED : BookingStatus.PENDING;
+        }
         lifecycleManager.transition(booking, targetStatus, "Advance payment captured");
 
         ledger.post(

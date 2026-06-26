@@ -159,54 +159,13 @@ public class BookingService {
         booking.setPricingVersion("v1");
         booking.setQuoteExpiresAt(intent.getCreatedAt().plus(java.time.Duration.ofMinutes(15)));
 
-        boolean autoApprove = false;
-        User owner = listing.getOwner();
-        if (owner.getSettings() != null && Boolean.TRUE.equals(owner.getSettings().getAutoApproveBookings())) {
-            autoApprove = true;
-        }
+        booking.setBookingStatus(BookingStatus.PENDING_PAYMENT);
+        Booking saved = bookingRepository.save(booking);
+        
+        log.info("Booking created in PENDING_PAYMENT status: {} from quote: quoteId={}, pricingVersion={} for listing {} by renter {} (idempotencyKey: {})",
+            saved.getId(), saved.getQuoteId(), saved.getPricingVersion(), listing.getId(), renter.getEmail(), request.getIdempotencyKey());
 
-        if (autoApprove) {
-            booking.setBookingStatus(BookingStatus.CONFIRMED);
-            Booking saved = bookingRepository.save(booking);
-            
-            // Create blocked date since it is already confirmed
-            BlockedDate bd = new BlockedDate();
-            bd.setListing(listing);
-            bd.setBooking(saved);
-            bd.setStartDate(startDate);
-            bd.setEndDate(endDate);
-            bd.setReason("BOOKING");
-            blockedDateRepository.save(bd);
-            
-            log.info("Booking {} automatically approved by owner settings from quote: quoteId={}, pricingVersion={}", 
-                saved.getId(), saved.getQuoteId(), saved.getPricingVersion());
-
-            notificationService.sendNotification(
-                listing.getOwner().getId(),
-                "Booking Automatically Confirmed",
-                String.format("A new booking request for '%s' from %s was automatically confirmed.",
-                    listing.getTitle(), renter.getFullName()),
-                "BOOKING_CONFIRMED"
-            );
-
-            return DtoMapper.mapToBookingResponse(saved);
-        } else {
-            booking.setBookingStatus(BookingStatus.PENDING);
-            Booking saved = bookingRepository.save(booking);
-            
-            log.info("Booking created: {} from quote: quoteId={}, pricingVersion={} for listing {} by renter {} (idempotencyKey: {})",
-                saved.getId(), saved.getQuoteId(), saved.getPricingVersion(), listing.getId(), renter.getEmail(), request.getIdempotencyKey());
-
-            notificationService.sendNotification(
-                listing.getOwner().getId(),
-                "New Booking Request",
-                String.format("You have a new booking request for '%s' from %s.",
-                    listing.getTitle(), renter.getFullName()),
-                "BOOKING_REQUEST"
-            );
-
-            return DtoMapper.mapToBookingResponse(saved);
-        }
+        return DtoMapper.mapToBookingResponse(saved);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -449,7 +408,6 @@ public class BookingService {
     @Transactional
     public void transitionStatus(Booking booking, BookingStatus newStatus, String description) {
         lifecycleManager.transition(booking, newStatus, description);
-        handleBlockedDateSideEffects(booking, newStatus);
     }
 
     private void handleBlockedDateSideEffects(Booking booking, BookingStatus newStatus) {

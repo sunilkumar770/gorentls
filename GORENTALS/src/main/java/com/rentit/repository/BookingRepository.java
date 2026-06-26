@@ -223,6 +223,9 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
            "AND b.createdAt > :cutoff")
     List<Booking> findPendingBookingsByListingAndCutoff(@Param("listingId") UUID listingId, @Param("cutoff") LocalDateTime cutoff);
 
+    @Query("SELECT b FROM Booking b WHERE b.bookingStatus = 'PENDING_PAYMENT' AND b.createdAt < :cutoff")
+    List<Booking> findExpiredPendingPaymentBookings(@Param("cutoff") LocalDateTime cutoff);
+
     /**
      * Find bookings by status and where dispute window has ended
      */

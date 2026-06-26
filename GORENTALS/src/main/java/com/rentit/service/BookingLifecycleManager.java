@@ -2,6 +2,8 @@ package com.rentit.service;
 
 import com.rentit.model.Booking;
 import com.rentit.model.enums.BookingStatus;
+import com.rentit.model.BlockedDate;
+import com.rentit.repository.BlockedDateRepository;
 import com.rentit.repository.BookingRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +23,7 @@ public class BookingLifecycleManager {
     private final NotificationService   notificationService;
     private final SimpMessagingTemplate messagingTemplate;
     private final ReceiptService        receiptService;
+    private final BlockedDateRepository blockedDateRepository;
 
     /**
      * The single source of truth for transitioning a booking's status.
@@ -37,6 +40,9 @@ public class BookingLifecycleManager {
         booking.setBookingStatus(nextStatus);
         booking.setUpdatedAt(LocalDateTime.now());
         bookingRepository.save(booking);
+
+        // Handle blocked dates synchronization automatically
+        handleBlockedDateSideEffects(booking, nextStatus);
 
         // 1. Trigger Notifications
         sendNotifications(booking, nextStatus);
@@ -126,8 +132,17 @@ public class BookingLifecycleManager {
             }
             // Note: PAID_OUT is an EscrowStatus, not a BookingStatus. 
             // Payout notifications should be handled separately or when status reaches COMPLETED.
+            case PENDING -> {
+                notificationService.sendNotification(
+                    booking.getListing().getOwner().getId(),
+                    "New Booking Request",
+                    String.format("You have a new booking request for '%s' from %s.",
+                        booking.getListing().getTitle(), booking.getRenter().getFullName()),
+                    "BOOKING_REQUEST"
+                );
+            }
             default -> {
-                // PENDING, PENDING_PAYMENT, NO_SHOW, DISPUTED do not trigger direct status notifications here
+                // PENDING_PAYMENT, NO_SHOW, DISPUTED do not trigger direct status notifications here
             }
         }
     }
@@ -149,6 +164,27 @@ public class BookingLifecycleManager {
                 booking.getId(), bookingTopic, userTopic);
         } catch (Exception e) {
             log.warn("LIFECYCLE: Failed to broadcast update for booking {}: {}", booking.getId(), e.getMessage());
+        }
+    }
+
+    private void handleBlockedDateSideEffects(Booking booking, BookingStatus newStatus) {
+        if (newStatus == BookingStatus.CONFIRMED) {
+            if (blockedDateRepository
+                    .findByListing_IdAndBooking_Id(booking.getListing().getId(), booking.getId())
+                    .isEmpty()) {
+                BlockedDate bd = new BlockedDate();
+                bd.setListing(booking.getListing());
+                bd.setBooking(booking);
+                bd.setStartDate(booking.getStartDate());
+                bd.setEndDate(booking.getEndDate());
+                bd.setReason("BOOKING");
+                blockedDateRepository.save(bd);
+                log.info("LIFECYCLE: Blocked dates registered for confirmed booking {}", booking.getId());
+            }
+        } else if (newStatus == BookingStatus.CANCELLED) {
+            blockedDateRepository.deleteByListing_IdAndBooking_Id(
+                booking.getListing().getId(), booking.getId());
+            log.info("LIFECYCLE: Blocked dates deleted for cancelled booking {}", booking.getId());
         }
     }
 }
