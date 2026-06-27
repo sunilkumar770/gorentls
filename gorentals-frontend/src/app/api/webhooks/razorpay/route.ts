@@ -1,0 +1,277 @@
+// src/app/api/webhooks/razorpay/route.ts
+import { NextResponse } from 'next/server';
+import crypto from 'crypto';
+import { createClient } from '@supabase/supabase-js';
+import Razorpay from 'razorpay';
+
+function getSupabaseAdminClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseKey) {
+    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot execute webhook operations.');
+  }
+  return createClient(supabaseUrl, supabaseKey);
+}
+
+function getRazorpayKeys() {
+  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  
+  if (!keyId) {
+    throw new Error('NEXT_PUBLIC_RAZORPAY_KEY_ID environment variable is not set');
+  }
+  if (!keySecret) {
+    throw new Error('RAZORPAY_KEY_SECRET environment variable is not set');
+  }
+  return { keyId, keySecret };
+}
+
+export async function POST(req: Request) {
+  try {
+    const rawBody = await req.text();
+    const signature = req.headers.get('x-razorpay-signature');
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+
+    if (!webhookSecret) {
+      console.error('[webhook] RAZORPAY_WEBHOOK_SECRET environment variable is not configured.');
+      return new Response('Webhook Secret Unconfigured', { status: 500 });
+    }
+
+    if (!signature) {
+      return new Response('Missing signature header', { status: 400 });
+    }
+
+    // 1. Verify cryptographic HMAC signature
+    const expectedSignature = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(rawBody)
+      .digest('hex');
+
+    if (signature !== expectedSignature) {
+      console.warn('[webhook] Signature verification failed.');
+      return new Response('Invalid Signature', { status: 400 });
+    }
+
+    const payload = JSON.parse(rawBody);
+    const eventId = payload.created_at + '_' + (payload.event || 'generic');
+    const eventType = payload.event;
+
+    console.info(`[webhook] Received event: ${eventType} (ID: ${payload.event_id || eventId})`);
+
+    const supabase = getSupabaseAdminClient();
+
+    // 2. Uniqueness / Idempotency Check using webhook_events table
+    const actualEventId = payload.event_id || eventId;
+    const { data: existingEvent, error: selectErr } = await supabase
+      .from('webhook_events')
+      .select('event_id')
+      .eq('event_id', actualEventId)
+      .maybeSingle();
+
+    if (existingEvent) {
+      console.info(`[webhook] Duplicate event skipped: ${actualEventId}`);
+      return NextResponse.json({ success: true, message: 'Already processed' });
+    }
+
+    // Save event to track idempotency
+    const { error: insertErr } = await supabase
+      .from('webhook_events')
+      .insert({
+        event_id: actualEventId,
+        event_type: eventType,
+        payload: payload
+      });
+
+    if (insertErr) {
+      console.warn('[webhook] Failed to register event idempotency (possibly concurrent write):', insertErr);
+      return NextResponse.json({ success: true, message: 'Concurrency conflict skipped' });
+    }
+
+    // 3. Event Dispatcher
+    switch (eventType) {
+      case 'payment.captured': {
+        const paymentEntity = payload.payload.payment.entity;
+        const bookingId = paymentEntity.notes?.booking_id;
+        const paymentKind = paymentEntity.notes?.payment_kind || 'ADVANCE';
+        const rpPaymentId = paymentEntity.id;
+        const rpOrderId = paymentEntity.order_id;
+        const amount = Number(paymentEntity.amount) / 100; // paise to INR
+
+        if (!bookingId) {
+          console.warn('[webhook] payment.captured event missing notes.booking_id');
+          break;
+        }
+
+        // Fetch booking to verify current status
+        const { data: booking, error: bookingErr } = await supabase
+          .from('bookings')
+          .select('*, listing:listings(*)')
+          .eq('id', bookingId)
+          .maybeSingle();
+
+        if (bookingErr || !booking) {
+          console.error('[webhook] Booking not found for captured payment:', bookingId);
+          break;
+        }
+
+        // If the booking is already confirmed, skip to avoid duplicate splits
+        if (booking.booking_status !== 'PENDING_PAYMENT') {
+          console.info(`[webhook] Booking ${bookingId} already confirmed, skipping webhook confirm.`);
+          break;
+        }
+
+        // Determine splits and target statuses
+        let bookingStatus = 'PENDING';
+        let paymentStatus = 'PARTIALLY_PAID';
+        let escrowStatus = 'ADVANCE_HELD';
+
+        const { data: ownerSettings } = await supabase
+          .from('user_settings')
+          .select('auto_approve_bookings')
+          .eq('user_id', booking.listing.owner_id)
+          .maybeSingle();
+
+        const autoApprove = ownerSettings ? ownerSettings.auto_approve_bookings : false;
+
+        if (paymentKind === 'ADVANCE') {
+          const remainingAmount = Number(booking.remaining_amount || 0);
+          if (remainingAmount <= 0) {
+            bookingStatus = autoApprove ? 'CONFIRMED' : 'PENDING';
+            paymentStatus = 'PAID';
+            escrowStatus = 'FULL_HELD';
+          } else {
+            bookingStatus = autoApprove ? 'CONFIRMED' : 'PENDING';
+            paymentStatus = 'PARTIALLY_PAID';
+            escrowStatus = 'ADVANCE_HELD';
+          }
+        } else if (paymentKind === 'FINAL' || paymentKind === 'SECURITY_DEPOSIT') {
+          bookingStatus = 'IN_USE';
+          paymentStatus = 'PAID';
+          escrowStatus = 'FULL_HELD';
+        }
+
+        // Execute atomic stored procedure
+        const { data: rpcResult, error: rpcError } = await supabase.rpc('confirm_payment_and_booking', {
+          p_booking_id: bookingId,
+          p_payment_id: rpPaymentId,
+          p_razorpay_order_id: rpOrderId,
+          p_amount: amount,
+          p_payment_kind: paymentKind,
+          p_escrow_status: escrowStatus,
+          p_payment_status: paymentStatus,
+          p_status: bookingStatus,
+          p_booking_status: bookingStatus
+        });
+
+        if (rpcError || (rpcResult && !rpcResult.success)) {
+          console.error('[webhook] confirm_payment_and_booking RPC failed:', rpcError || rpcResult);
+          throw new Error('Database transaction split failed');
+        }
+
+        console.info(`[webhook] Captured payment applied successfully for booking ${bookingId}`);
+        break;
+      }
+
+      case 'payment.failed': {
+        const paymentEntity = payload.payload.payment.entity;
+        const rpPaymentId = paymentEntity.id;
+        const rpOrderId = paymentEntity.order_id;
+        const bookingId = paymentEntity.notes?.booking_id;
+
+        if (bookingId) {
+          await supabase
+            .from('payments')
+            .update({ status: 'FAILED' })
+            .eq('razorpay_payment_id', rpPaymentId);
+            
+          console.info(`[webhook] Recorded payment failure for booking ${bookingId}`);
+        }
+        break;
+      }
+
+      case 'payout.processed': {
+        const payoutEntity = payload.payload.payout.entity;
+        const rpPayoutId = payoutEntity.id;
+        let bookingId = payoutEntity.notes?.booking_id;
+
+        if (!bookingId) {
+          // Resolve booking_id from payouts table
+          const { data: payoutRec } = await supabase
+            .from('payouts')
+            .select('booking_id')
+            .eq('rp_payout_id', rpPayoutId)
+            .maybeSingle();
+            
+          bookingId = payoutRec?.booking_id;
+        }
+
+        if (bookingId) {
+          const { error: rpcError } = await supabase.rpc('process_payout_success', {
+            p_booking_id: bookingId,
+            p_rp_payout_id: rpPayoutId
+          });
+
+          if (rpcError) {
+            console.error(`[webhook] process_payout_success RPC failed for booking ${bookingId}:`, rpcError);
+            throw new Error('Payout split transition failed');
+          }
+
+          console.info(`[webhook] Processed payout success splits for booking ${bookingId}`);
+        } else {
+          console.warn(`[webhook] Could not resolve booking ID for payout.processed event: ${rpPayoutId}`);
+        }
+        break;
+      }
+
+      case 'payout.failed': {
+        const payoutEntity = payload.payload.payout.entity;
+        const rpPayoutId = payoutEntity.id;
+        const reason = payoutEntity.status_details?.reason || 'RazorpayX internal failure';
+
+        const { error: updateError } = await supabase
+          .from('payouts')
+          .update({ status: 'FAILED', failure_reason: reason })
+          .eq('rp_payout_id', rpPayoutId);
+
+        if (updateError) {
+          console.error(`[webhook] Failed to update payout failure details for ${rpPayoutId}:`, updateError);
+        } else {
+          console.info(`[webhook] Recorded payout failure for ${rpPayoutId}: ${reason}`);
+        }
+        break;
+      }
+
+      case 'refund.processed': {
+        const refundEntity = payload.payload.refund.entity;
+        const rpRefundId = refundEntity.id;
+        const rpPaymentId = refundEntity.payment_id;
+        const bookingId = refundEntity.notes?.booking_id;
+
+        if (bookingId) {
+          const { error: outboxErr } = await supabase
+            .from('refund_outbox')
+            .update({ status: 'COMPLETED' })
+            .eq('booking_id', bookingId)
+            .eq('payment_id', rpPaymentId);
+
+          if (outboxErr) {
+            console.error(`[webhook] Failed to mark refund_outbox COMPLETED for booking ${bookingId}:`, outboxErr);
+          } else {
+            console.info(`[webhook] Confirmed refund.processed webhook for booking ${bookingId}`);
+          }
+        }
+        break;
+      }
+
+      default:
+        console.info(`[webhook] Unhandled event type ignored: ${eventType}`);
+        break;
+    }
+
+    return NextResponse.json({ success: true });
+
+  } catch (err: any) {
+    console.error('[webhook] Unexpected crash in handler:', err);
+    return new Response(err.message || 'Internal Server Error', { status: 500 });
+  }
+}

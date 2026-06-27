@@ -5,8 +5,9 @@ import { getCurrentUser } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
-import { getSupabaseServerClient } from '@/lib/supabase';
 import { ComplianceGateService } from '@/services/compliance';
+import Razorpay from 'razorpay';
+import { cancelBookingAction } from './bookings';
 
 function getSupabaseAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -47,7 +48,7 @@ function getRazorpayKeys() {
 export interface CreateOrderInput {
   bookingId: string;
   paymentKind: 'ADVANCE' | 'FINAL' | 'SECURITY_DEPOSIT';
-  advancePct?: number; // Configurable advance percentage e.g. 0.20, 0.30, 0.50, 1.00
+  advancePct?: number;
 }
 
 export interface ConfirmPaymentInput {
@@ -70,12 +71,6 @@ export async function createOrderAction(data: CreateOrderInput) {
       return { error: 'UNAUTHORIZED', status: 401 };
     }
 
-    const cookieStore = await cookies();
-    const token = cookieStore.get('gorentals_token')?.value;
-    if (!token) {
-      return { error: 'No authentication token found' };
-    }
-
     // ── GATING RULE ──
     const mode = await ComplianceGateService.getActiveMode();
     if (mode === 'production_locked') {
@@ -85,39 +80,67 @@ export async function createOrderAction(data: CreateOrderInput) {
       };
     }
 
-    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api';
-    const response = await fetch(`${apiBaseUrl}/payments/order`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({
-        bookingId: data.bookingId,
-        paymentKind: data.paymentKind
-      })
-    });
+    const supabase = getSupabaseAdminClient();
+    const { data: booking, error: bookingError } = await supabase
+      .from('bookings')
+      .select('*, listing:listings(*)')
+      .eq('id', data.bookingId)
+      .maybeSingle();
 
-    if (!response.ok) {
-      const errText = await response.text();
-      let errMsg = 'Failed to create payment order';
-      try {
-        const errJson = JSON.parse(errText);
-        errMsg = errJson.message || errMsg;
-      } catch {}
-      console.error('[payments] Java backend createOrder failed:', errText);
-      return { error: errMsg };
+    if (bookingError || !booking) {
+      return { error: 'Booking not found' };
     }
 
-    const resJson = await response.json();
+    // Resolve amount to charge
+    let amount = 0;
+    if (data.paymentKind === 'ADVANCE') {
+      amount = Number(booking.advance_amount || 0);
+    } else if (data.paymentKind === 'FINAL') {
+      amount = Number(booking.remaining_amount || 0);
+    } else if (data.paymentKind === 'SECURITY_DEPOSIT') {
+      amount = Number(booking.security_deposit || 0);
+    }
+
+    if (amount <= 0) {
+      return { error: `Invalid payment amount of ₹${amount} for kind ${data.paymentKind}` };
+    }
+
+    // Create Razorpay Order
+    const { keyId, keySecret } = getRazorpayKeys();
+    const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
+    
+    const amountPaise = Math.round(amount * 100);
+    const order = (await rzp.orders.create({
+      amount: amountPaise,
+      currency: 'INR',
+      receipt: data.bookingId,
+      payment_capture: true,
+      notes: {
+        booking_id: data.bookingId,
+        payment_kind: data.paymentKind
+      }
+    } as any)) as any;
+
+    // Save order ID to booking
+    const { error: updateError } = await supabase
+      .from('bookings')
+      .update({ razorpay_order_id: order.id })
+      .eq('id', data.bookingId);
+
+    if (updateError) {
+      console.error('[createOrderAction] Failed to update razorpay_order_id:', updateError);
+      return { error: 'Failed to record payment order ID' };
+    }
+
     return {
-      id: resJson.id,
-      amount: resJson.amount,
-      currency: resJson.currency,
-      receipt: resJson.receipt,
-      notes: resJson.notes
+      id: order.id,
+      amount: order.amount,
+      currency: order.currency,
+      receipt: order.receipt,
+      notes: order.notes
     };
   } catch (err) {
+    console.error('[createOrderAction] Unexpected error:', err);
     const errMsg = err instanceof Error ? err.message : 'Payment order creation failed';
     return { error: 'ERROR', message: errMsg };
   }
@@ -136,91 +159,104 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
       return { error: 'UNAUTHORIZED', status: 401 };
     }
 
-    const cookieStore = await cookies();
-    const token = cookieStore.get('gorentals_token')?.value;
-    if (!token) {
-      return { error: 'No authentication token found' };
-    }
-
     const mode = await ComplianceGateService.getActiveMode();
     if (mode === 'production_locked') {
       return { error: 'COMPLIANCE_GATE_LOCKED', message: 'Payments are currently locked.' };
     }
 
-    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api';
-    const response = await fetch(`${apiBaseUrl}/payments/confirm`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({
-        bookingId: data.bookingId,
-        razorpayOrderId: data.razorpayOrderId,
-        razorpayPaymentId: data.razorpayPaymentId,
-        razorpaySignature: data.razorpaySignature,
-        paymentKind: data.paymentKind
-      })
-    });
+    // A. Verify cryptographic signature
+    const { keyId, keySecret } = getRazorpayKeys();
+    const generated_signature = crypto
+      .createHmac('sha256', keySecret)
+      .update(data.razorpayOrderId + "|" + data.razorpayPaymentId)
+      .digest('hex');
 
-    if (!response.ok) {
-      const errText = await response.text();
-      let errMsg = 'Failed to confirm payment';
-      try {
-        const errJson = JSON.parse(errText);
-        errMsg = errJson.message || errMsg;
-      } catch {}
-      console.error('[payments] Java backend confirm failed:', errText);
-      return { error: errMsg };
+    if (generated_signature !== data.razorpaySignature) {
+      return { error: 'Payment signature verification failed. Tampering suspected.' };
     }
 
-    const resJson = await response.json();
-    revalidatePath(`/my-rentals`);
-    revalidatePath(`/checkout/${data.bookingId}`);
+    // B. Fetch captured payment from Razorpay API to ensure amount is correct
+    const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
+    const rzpPayment = await rzp.payments.fetch(data.razorpayPaymentId);
+    
+    if (rzpPayment.status !== 'captured' && rzpPayment.status !== 'authorized') {
+      return { error: `Razorpay payment status is ${rzpPayment.status}. It must be captured.` };
+    }
 
-    return { success: true, data: resJson };
+    const paymentAmount = Number(rzpPayment.amount) / 100; // convert paise to INR
+
+    const supabase = getSupabaseAdminClient();
+    const { data: booking, error: bookingError } = await supabase
+      .from('bookings')
+      .select('*, listing:listings(*)')
+      .eq('id', data.bookingId)
+      .maybeSingle();
+
+    if (bookingError || !booking) {
+      return { error: 'Booking not found' };
+    }
+
+    // C. Determine booking status transitions based on payment kind
+    let bookingStatus = 'PENDING';
+    let paymentStatus = 'PARTIALLY_PAID';
+    let escrowStatus = 'ADVANCE_HELD';
+
+    // Check owner settings for auto_approve_bookings
+    const { data: ownerSettings } = await supabase
+      .from('user_settings')
+      .select('auto_approve_bookings')
+      .eq('user_id', booking.listing.owner_id)
+      .maybeSingle();
+
+    const autoApprove = ownerSettings ? ownerSettings.auto_approve_bookings : false;
+
+    if (data.paymentKind === 'ADVANCE') {
+      // If remaining amount is 0, then booking is paid in full
+      const remainingAmount = Number(booking.remaining_amount || 0);
+      if (remainingAmount <= 0) {
+        bookingStatus = autoApprove ? 'CONFIRMED' : 'PENDING';
+        paymentStatus = 'PAID';
+        escrowStatus = 'FULL_HELD';
+      } else {
+        bookingStatus = autoApprove ? 'CONFIRMED' : 'PENDING';
+        paymentStatus = 'PARTIALLY_PAID';
+        escrowStatus = 'ADVANCE_HELD';
+      }
+    } else if (data.paymentKind === 'FINAL' || data.paymentKind === 'SECURITY_DEPOSIT') {
+      bookingStatus = 'IN_USE';
+      paymentStatus = 'PAID';
+      escrowStatus = 'FULL_HELD';
+    }
+
+    // D. Call atomic stored procedure
+    const { data: rpcResult, error: rpcError } = await supabase.rpc('confirm_payment_and_booking', {
+      p_booking_id: data.bookingId,
+      p_payment_id: data.razorpayPaymentId,
+      p_razorpay_order_id: data.razorpayOrderId,
+      p_amount: paymentAmount,
+      p_payment_kind: data.paymentKind,
+      p_escrow_status: escrowStatus,
+      p_payment_status: paymentStatus,
+      p_status: bookingStatus,
+      p_booking_status: bookingStatus
+    });
+
+    if (rpcError || (rpcResult && !rpcResult.success)) {
+      console.error('[confirmPaymentAction] RPC execution failed:', rpcError || rpcResult);
+      return { error: rpcError?.message || rpcResult?.error || 'Failed to apply payment confirmation' };
+    }
+
+    revalidatePath('/my-rentals');
+    revalidatePath(`/checkout/${data.bookingId}`);
+    return { success: true, data: rpcResult };
   } catch (err) {
+    console.error('[confirmPaymentAction] Unexpected error:', err);
     const errMsg = err instanceof Error ? err.message : 'Payment confirmation failed';
     return { error: errMsg };
   }
 }
 
 export async function initiateRefundAction(bookingId: string, cancelledBy: 'OWNER' | 'CUSTOMER' | 'SYSTEM') {
-  try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('gorentals_token')?.value;
-    if (!token) {
-      return { error: 'No authentication token found' };
-    }
-
-    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api';
-    const response = await fetch(`${apiBaseUrl}/bookings/${bookingId}/cancel`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      }
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      let errMsg = 'Failed to process cancellation refund';
-      try {
-        const errJson = JSON.parse(errText);
-        errMsg = errJson.message || errMsg;
-      } catch {}
-      console.error('[refund] Java backend cancel failed:', errText);
-      return { error: errMsg };
-    }
-
-    const resJson = await response.json();
-    revalidatePath('/my-rentals');
-    revalidatePath(`/checkout/${bookingId}`);
-
-    return { success: true, data: resJson };
-  } catch (err) {
-    console.error('[refund] initiateRefundAction failed:', err);
-    const errMsg = err instanceof Error ? err.message : 'Refund initiation failed';
-    return { error: errMsg };
-  }
+  // cancellation and refund calculations are handled by the transition_booking_status SP
+  return cancelBookingAction(bookingId);
 }

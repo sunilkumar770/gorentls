@@ -25,12 +25,16 @@ export interface PriceBreakdownLine {
 export interface Phase1Quote {
   /** Base rental: days × price_per_day */
   base:        number;
-  /** 18% GST on base */
+  /** 0% GST on base */
   gst:         number;
   /** 5% platform fee on base */
   platformFee: number;
   /** Security deposit (refundable, added on top) */
   deposit:     number;
+  /** Advance payment due today (e.g. 30% of rental subtotal + 100% deposit) */
+  advanceDue:  number;
+  /** Remaining balance due at handover (e.g. 70% of rental subtotal) */
+  remainingDue:number;
   /** Total renter pays: base + gst + fee + deposit */
   total:       number;
   /** Owner receives: base + deposit (0% commission Phase 1) */
@@ -72,22 +76,32 @@ function safePositive(n: number): number {
  *
  * @param baseRental  days × price_per_day (NOT including deposit)
  * @param deposit     security deposit (refundable)
+ * @param advancePct  fraction to collect upfront (default 30% = 0.30)
  *
- * GST         = 18% of baseRental
+ * GST         = 0% of baseRental
  * platformFee = 5%  of baseRental
  * total       = base + gst + fee + deposit
+ * advanceDue  = (base + gst + fee) * advancePct + deposit
+ * remainingDue= total - advanceDue
  * ownerPayout = base + deposit  (no commission)
  */
 export function calcQuotePhase1(
   baseRental: number,
   deposit: number = 0,
+  advancePct: number = 0.30,
 ): Phase1Quote {
   const base = safePositive(baseRental);
   const dep  = safePositive(deposit);
+  const advP = Math.max(0, Math.min(1, advancePct));
 
   const gst         = round2(base * PRICING_CONFIG.GST_RATE);
   const platformFee = round2(base * PRICING_CONFIG.PLATFORM_FEE_RATE);
   const total       = round2(base + gst + platformFee + dep);
+  
+  const subtotal    = round2(base + gst + platformFee);
+  const advanceDue  = round2(subtotal * advP + dep);
+  const remainingDue = round2(total - advanceDue);
+  
   const ownerPayout = round2(base + dep);
 
   const breakdown: PriceBreakdownLine[] = [
@@ -100,7 +114,17 @@ export function calcQuotePhase1(
     { label: 'Total payable', amount: total, isBold: true, isGreen: true },
   ];
 
-  return { base, gst, platformFee, deposit: dep, total, ownerPayout, breakdown };
+  return { 
+    base, 
+    gst, 
+    platformFee, 
+    deposit: dep, 
+    advanceDue,
+    remainingDue,
+    total, 
+    ownerPayout, 
+    breakdown 
+  };
 }
 
 // ─── Phase 2: configurable ────────────────────────────────────────────────────
@@ -164,9 +188,10 @@ export function calcRentalQuote(
   pricePerDay: number,
   days: number,
   deposit: number = 0,
+  advancePct?: number,
 ): Phase1Quote {
   const base = round2(safePositive(pricePerDay) * Math.max(0, Math.floor(days)));
-  return calcQuotePhase1(base, deposit);
+  return calcQuotePhase1(base, deposit, advancePct);
 }
 
 // ─── Formatting ───────────────────────────────────────────────────────────────

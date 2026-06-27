@@ -2,8 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api';
+import { getSupabaseServerClient } from '@/lib/supabase';
+import { parseToken } from '@/utils/jwt';
 
 async function getAuthToken() {
   const cookieStore = await cookies();
@@ -21,29 +21,27 @@ export async function createBookingAction(request: {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const response = await fetch(`${apiBaseUrl}/bookings`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify(request)
+    const claims = parseToken(token);
+    if (!claims) return { error: 'UNAUTHORIZED' };
+
+    const supabase = getSupabaseServerClient(token);
+    const { data, error } = await supabase.rpc('create_booking_transaction', {
+      p_renter_id: claims.sub,
+      p_listing_id: request.listingId,
+      p_start_date: request.startDate,
+      p_end_date: request.endDate,
+      p_quote_id: request.quoteId
     });
 
-    if (!response.ok) {
-      const errText = await response.text();
-      try {
-        const errJson = JSON.parse(errText);
-        return { error: errJson.message || errJson.error || 'Failed to create booking' };
-      } catch {
-        return { error: errText || 'Failed to create booking' };
-      }
+    if (error) {
+      console.error('[createBookingAction] Stored procedure failed:', error);
+      return { error: error.message || 'Failed to create booking' };
     }
 
-    const data = await response.json();
     revalidatePath('/my-rentals');
     return { success: true, data };
   } catch (err) {
+    console.error('[createBookingAction] Unexpected error:', err);
     return { error: err instanceof Error ? err.message : 'Failed to create booking' };
   }
 }
@@ -53,24 +51,27 @@ export async function acceptBookingAction(bookingId: string) {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const response = await fetch(`${apiBaseUrl}/bookings/${bookingId}/confirm`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      }
+    const claims = parseToken(token);
+    if (!claims) return { error: 'UNAUTHORIZED' };
+
+    const supabase = getSupabaseServerClient(token);
+    const { data, error } = await supabase.rpc('transition_booking_status', {
+      p_booking_id: bookingId,
+      p_new_status: 'CONFIRMED',
+      p_caller_id: claims.sub,
+      p_caller_role: claims.role
     });
 
-    if (!response.ok) {
-      const errText = await response.text();
-      return { error: errText || 'Failed to accept booking' };
+    if (error) {
+      console.error('[acceptBookingAction] Stored procedure failed:', error);
+      return { error: error.message || 'Failed to accept booking' };
     }
 
-    const data = await response.json();
     revalidatePath('/my-rentals');
     revalidatePath(`/checkout/${bookingId}`);
     return { success: true, data };
   } catch (err) {
+    console.error('[acceptBookingAction] Unexpected error:', err);
     return { error: err instanceof Error ? err.message : 'Failed to accept booking' };
   }
 }
@@ -80,24 +81,27 @@ export async function rejectBookingAction(bookingId: string) {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const response = await fetch(`${apiBaseUrl}/bookings/${bookingId}/reject`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      }
+    const claims = parseToken(token);
+    if (!claims) return { error: 'UNAUTHORIZED' };
+
+    const supabase = getSupabaseServerClient(token);
+    const { data, error } = await supabase.rpc('transition_booking_status', {
+      p_booking_id: bookingId,
+      p_new_status: 'CANCELLED',
+      p_caller_id: claims.sub,
+      p_caller_role: claims.role
     });
 
-    if (!response.ok) {
-      const errText = await response.text();
-      return { error: errText || 'Failed to reject booking' };
+    if (error) {
+      console.error('[rejectBookingAction] Stored procedure failed:', error);
+      return { error: error.message || 'Failed to reject booking' };
     }
 
-    const data = await response.json();
     revalidatePath('/my-rentals');
     revalidatePath(`/checkout/${bookingId}`);
     return { success: true, data };
   } catch (err) {
+    console.error('[rejectBookingAction] Unexpected error:', err);
     return { error: err instanceof Error ? err.message : 'Failed to reject booking' };
   }
 }
@@ -107,24 +111,27 @@ export async function completeBookingAction(bookingId: string) {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const response = await fetch(`${apiBaseUrl}/bookings/${bookingId}/complete`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      }
+    const claims = parseToken(token);
+    if (!claims) return { error: 'UNAUTHORIZED' };
+
+    const supabase = getSupabaseServerClient(token);
+    const { data, error } = await supabase.rpc('transition_booking_status', {
+      p_booking_id: bookingId,
+      p_new_status: 'COMPLETED',
+      p_caller_id: claims.sub,
+      p_caller_role: claims.role
     });
 
-    if (!response.ok) {
-      const errText = await response.text();
-      return { error: errText || 'Failed to complete booking' };
+    if (error) {
+      console.error('[completeBookingAction] Stored procedure failed:', error);
+      return { error: error.message || 'Failed to complete booking' };
     }
 
-    const data = await response.json();
     revalidatePath('/my-rentals');
     revalidatePath(`/checkout/${bookingId}`);
     return { success: true, data };
   } catch (err) {
+    console.error('[completeBookingAction] Unexpected error:', err);
     return { error: err instanceof Error ? err.message : 'Failed to complete booking' };
   }
 }
@@ -134,24 +141,27 @@ export async function cancelBookingAction(bookingId: string) {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const response = await fetch(`${apiBaseUrl}/bookings/${bookingId}/cancel`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      }
+    const claims = parseToken(token);
+    if (!claims) return { error: 'UNAUTHORIZED' };
+
+    const supabase = getSupabaseServerClient(token);
+    const { data, error } = await supabase.rpc('transition_booking_status', {
+      p_booking_id: bookingId,
+      p_new_status: 'CANCELLED',
+      p_caller_id: claims.sub,
+      p_caller_role: claims.role
     });
 
-    if (!response.ok) {
-      const errText = await response.text();
-      return { error: errText || 'Failed to cancel booking' };
+    if (error) {
+      console.error('[cancelBookingAction] Stored procedure failed:', error);
+      return { error: error.message || 'Failed to cancel booking' };
     }
 
-    const data = await response.json();
     revalidatePath('/my-rentals');
     revalidatePath(`/checkout/${bookingId}`);
     return { success: true, data };
   } catch (err) {
+    console.error('[cancelBookingAction] Unexpected error:', err);
     return { error: err instanceof Error ? err.message : 'Failed to cancel booking' };
   }
 }
