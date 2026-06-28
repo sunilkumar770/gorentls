@@ -28,6 +28,7 @@ export async function middleware(request: NextRequest) {
     '/api/payments',
     '/api/disputes',
     '/api/webhooks',
+    '/api/jobs',
     '/contact',
     '/otp'
   ];

@@ -11,10 +11,11 @@ function getSupabaseAdminClient() {
   return createClient(supabaseUrl, supabaseKey);
 }
 
+import { getRazorpayKeys } from '@/lib/razorpay';
+
 function getRazorpayXCredentials() {
-  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  const accountNumber = process.env.RAZORPAYX_ACCOUNT_NUMBER;
+  const { keyId, keySecret } = getRazorpayKeys();
+  const accountNumber = process.env.RAZORPAYX_ACCOUNT_NUMBER?.trim().replace(/\\n/g, '').replace(/\\r/g, '');
   return { keyId, keySecret, accountNumber };
 }
 
@@ -26,8 +27,13 @@ export async function POST(req: Request) {
     const expectedSecret = process.env.CRON_SECRET;
 
     if (!expectedSecret || cronSecret !== expectedSecret) {
-      console.warn('[payout-job] Unauthorized access attempt blocked.');
+      console.warn('[CRITICAL_ALERT] Payout Cron unauthorized access attempt blocked.');
       return new Response('Unauthorized', { status: 401 });
+    }
+
+    if (process.env.ENABLE_PAYOUTS === 'false') {
+      console.warn('[payout-job] Payout engine is disabled by ENABLE_PAYOUTS feature flag.');
+      return NextResponse.json({ success: true, message: 'Payout engine is disabled by feature flag' });
     }
 
     const supabase = getSupabaseAdminClient();
@@ -41,7 +47,7 @@ export async function POST(req: Request) {
       .lt('dispute_window_ends_at', new Date().toISOString());
 
     if (bookingsErr) {
-      console.error('[payout-job] Failed to fetch returned bookings:', bookingsErr);
+      console.error('[CRITICAL_ALERT] Payout Cron database error: Failed to fetch returned bookings:', bookingsErr);
       return NextResponse.json({ error: 'Database error fetching bookings' }, { status: 500 });
     }
 
@@ -70,12 +76,12 @@ export async function POST(req: Request) {
           });
 
           if (rpcError) {
-            console.error(`[payout-job] process_payout_split failed for booking ${booking.id}:`, rpcError);
+            console.error(`[CRITICAL_ALERT] process_payout_split RPC failed for booking ${booking.id}:`, rpcError);
           } else {
             console.info(`[payout-job] Payout split processed and queued for booking ${booking.id}`);
           }
         } catch (splitErr: any) {
-          console.error(`[payout-job] Unexpected error processing split for booking ${booking.id}:`, splitErr.message);
+          console.error(`[CRITICAL_ALERT] Payout split error: Unexpected error processing split for booking ${booking.id}:`, splitErr.message);
         }
       }
     }
@@ -87,7 +93,7 @@ export async function POST(req: Request) {
       .eq('status', 'PENDING');
 
     if (payoutsErr) {
-      console.error('[payout-job] Failed to fetch pending payouts:', payoutsErr);
+      console.error('[CRITICAL_ALERT] Payout Cron database error: Failed to fetch pending payouts:', payoutsErr);
       return NextResponse.json({ error: 'Database error fetching payouts' }, { status: 500 });
     }
 
@@ -97,6 +103,12 @@ export async function POST(req: Request) {
     if (pendingPayouts && pendingPayouts.length > 0) {
       for (const payout of pendingPayouts) {
         try {
+          // Alert if payout has been pending for more than 48 hours
+          const ageHours = (Date.now() - new Date(payout.created_at).getTime()) / (1000 * 60 * 60);
+          if (ageHours > 48) {
+            console.error(`[CRITICAL_ALERT] Payout pending for more than 48 hours: payout_id=${payout.id}, booking_id=${payout.booking_id}, amount=${payout.net_amount}, age_hours=${ageHours.toFixed(1)}`);
+          }
+
           // Check if owner fund account exists and is valid
           if (!payout.fund_account_id || payout.fund_account_id === 'MOCK_ACCOUNT') {
             console.warn(`[payout-job] Payout ${payout.id} missing verified fund account. Skipping.`);
@@ -173,7 +185,7 @@ export async function POST(req: Request) {
             .eq('id', payout.id);
 
         } catch (apiErr: any) {
-          console.error(`[payout-job] Payout execution failed for payout ${payout.id}:`, apiErr.message);
+          console.error(`[CRITICAL_ALERT] Payout execution failed for payout ${payout.id}:`, apiErr.message);
           
           // D. Handle failure and schedule retry with exponential backoff
           const nextRetry = payout.retry_count >= 5
@@ -197,7 +209,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, message: 'Payout engine execution complete' });
 
   } catch (err: any) {
-    console.error('[payout-job] Unexpected error in payout engine route:', err);
+    console.error('[CRITICAL_ALERT] Payout engine crash: Unexpected error in payout engine route:', err);
     return NextResponse.json({ error: 'Internal Server Error', message: err.message || 'Unexpected failure' }, { status: 500 });
   }
 }

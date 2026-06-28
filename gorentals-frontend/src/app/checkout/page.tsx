@@ -106,8 +106,7 @@ function CheckoutContent() {
           throw new Error('Authentication token is missing. Please log in again.');
         }
 
-        const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api';
-        const url = `${apiBaseUrl}/payments/quote?listingId=${itemId}&startDate=${startStr}&endDate=${endStr}&advancePct=${advancePct}`;
+        const url = `/api/payments/quote?listingId=${itemId}&startDate=${startStr}&endDate=${endStr}&advancePct=${advancePct}`;
         
         const response = await fetch(url, {
           method: 'GET',

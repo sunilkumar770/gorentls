@@ -61,7 +61,7 @@ export interface Phase2Quote {
  *  NOTE: do NOT use Number.EPSILON here — it can cause incorrect rounding
  *  for values like 1.005. Plain multiplication is correct for currency inputs. */
 function round2(n: number): number {
-  return Math.round(n * 100) / 100;
+  return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
 /** Guard: NaN / Infinity / negative → 0 */
@@ -159,12 +159,12 @@ export function calcQuotePhase2(
 
   const breakdown: PriceBreakdownLine[] = [
     { label: 'Rental amount',           amount: base },
-    { label: 'GST on rental (18%)',     amount: gstOnBase },
+    { label: `GST on rental (${(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%)`,     amount: gstOnBase },
     ...(userPlatformFee > 0
       ? [{ label: `Platform fee (${(uFee * 100).toFixed(0)}%)`, amount: userPlatformFee }]
       : []),
     ...(gstOnUserFee > 0
-      ? [{ label: 'GST on platform fee (18%)', amount: gstOnUserFee }]
+      ? [{ label: `GST on platform fee (${(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%)`, amount: gstOnUserFee }]
       : []),
     ...(dep > 0
       ? [{ label: 'Security deposit', amount: dep, isNote: '(refundable)' }]

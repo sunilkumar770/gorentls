@@ -5,17 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { revalidatePath } from 'next/cache';
 
-function getRazorpayKeys() {
-  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  if (!keyId) {
-    throw new Error('NEXT_PUBLIC_RAZORPAY_KEY_ID environment variable is not set');
-  }
-  if (!keySecret) {
-    throw new Error('RAZORPAY_KEY_SECRET environment variable is not set');
-  }
-  return { keyId, keySecret };
-}
+import { getRazorpayKeys } from '@/lib/razorpay';
 
 export interface CreateSubscriptionInput {
   planType: 'RENTER_PREMIUM' | 'OWNER_PRO';

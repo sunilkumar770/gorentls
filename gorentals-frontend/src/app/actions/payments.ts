@@ -18,32 +18,7 @@ function getSupabaseAdminClient() {
   return createClient(supabaseUrl, supabaseKey);
 }
 
-function getRazorpayKeys() {
-  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  
-  if (!keyId) {
-    throw new Error('NEXT_PUBLIC_RAZORPAY_KEY_ID environment variable is not set');
-  }
-  if (!keySecret) {
-    throw new Error('RAZORPAY_KEY_SECRET environment variable is not set');
-  }
-
-  // Hardening: Verify format to prevent silent truncated key configurations
-  if (keyId !== 'rzp_test_demo') {
-    if (!keyId.startsWith('rzp_test_') && !keyId.startsWith('rzp_live_')) {
-      throw new Error('NEXT_PUBLIC_RAZORPAY_KEY_ID must start with "rzp_test_" or "rzp_live_"');
-    }
-    if (keyId.length !== 23) {
-      throw new Error(`NEXT_PUBLIC_RAZORPAY_KEY_ID must be exactly 23 characters long. Detected: ${keyId} (Length: ${keyId.length})`);
-    }
-    if (keySecret.length !== 24) {
-      throw new Error(`RAZORPAY_KEY_SECRET must be exactly 24 characters long. Detected length: ${keySecret.length}`);
-    }
-  }
-  
-  return { keyId, keySecret };
-}
+import { getRazorpayKeys } from '@/lib/razorpay';
 
 export interface CreateOrderInput {
   bookingId: string;
@@ -194,6 +169,12 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
 
     if (bookingError || !booking) {
       return { error: 'Booking not found' };
+    }
+
+    // ── Gating Check: Ensure authenticated user matches the booking's renter ──
+    if (booking.renter_id !== user.id) {
+      console.warn(`[confirmPaymentAction] Security violation: User ${user.id} attempted to confirm booking ${booking.id} belonging to renter ${booking.renter_id}`);
+      return { error: 'Forbidden: You are not the renter for this booking.' };
     }
 
     // C. Determine booking status transitions based on payment kind

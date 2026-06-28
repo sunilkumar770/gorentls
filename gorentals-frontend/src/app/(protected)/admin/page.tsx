@@ -164,11 +164,18 @@ function AdminDashboard() {
             <p className="text-xs font-bold text-[#8c7164] uppercase tracking-widest mt-1">System-wide Authority</p>
           </div>
         </div>
-        <button onClick={loadStats}
-          title="Refresh all data"
-          className="p-3 rounded-2xl glass-editorial shadow-ambient hover:scale-110 transition-all border border-[#e0c0b1]/30">
-          <RefreshCw size={18} className="text-[#f97316]" />
-        </button>
+        <div className="flex gap-2">
+          <button onClick={() => router.push('/admin/kyc-review')}
+            title="Go to KYC Review Queue"
+            className="flex items-center gap-2 px-4 py-3 rounded-2xl glass-editorial shadow-ambient hover:scale-105 transition-all border border-[#e0c0b1]/30 font-bold text-xs text-[#f97316] uppercase tracking-wider">
+            <ClipboardList size={15} /> KYC Queue
+          </button>
+          <button onClick={loadStats}
+            title="Refresh all data"
+            className="p-3 rounded-2xl glass-editorial shadow-ambient hover:scale-110 transition-all border border-[#e0c0b1]/30">
+            <RefreshCw size={18} className="text-[#f97316]" />
+          </button>
+        </div>
       </div>
 
       {/* Tab Bar */}
@@ -190,7 +197,7 @@ function AdminDashboard() {
           statsLoading ? <Loader label="stats" /> :
             statsError ? (
               <div className="py-16 text-center space-y-3">
-                <p className="text-red-500 text-sm">Failed to load stats. Make sure backend is running on port 8080.</p>
+                <p className="text-red-500 text-sm">Failed to load stats. Make sure your connection is active and Supabase is online.</p>
                 <button onClick={loadStats}
                    className="px-4 py-2 text-sm font-semibold bg-[#f97316] text-white rounded-xl hover:bg-[#ea6b0e] transition-colors">
                   Retry

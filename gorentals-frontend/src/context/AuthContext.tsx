@@ -83,16 +83,7 @@ export function AuthProvider({
           safeStorage.setItem('gorentals_user', JSON.stringify(profile));
         }
 
-        // 🛡️ DEV QUARANTINE: Only execute legacy Spring Boot synchronizations in local environments
-        if (process.env.NODE_ENV === 'development') {
-          try {
-            await fetch('http://127.0.0.1:8080/api/health', { 
-              signal: AbortSignal.timeout(1500) // Avoid hanging development sockets
-            });
-          } catch (devErr) {
-            console.info('[DEV NOTIFICATION] Local loopback sync skipped: Endpoint offline.');
-          }
-        }
+
 
       } catch (globalFault) {
         console.error('[AUTH CONTEXT EXCEPTION] Critical initialization failure:', globalFault);

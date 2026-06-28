@@ -12,18 +12,7 @@ function getSupabaseAdminClient() {
   return createClient(supabaseUrl, supabaseKey);
 }
 
-function getRazorpayKeys() {
-  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  
-  if (!keyId) {
-    throw new Error('NEXT_PUBLIC_RAZORPAY_KEY_ID environment variable is not set');
-  }
-  if (!keySecret) {
-    throw new Error('RAZORPAY_KEY_SECRET environment variable is not set');
-  }
-  return { keyId, keySecret };
-}
+import { getRazorpayKeys } from '@/lib/razorpay';
 
 export async function POST(req: Request) {
   try {
@@ -33,8 +22,13 @@ export async function POST(req: Request) {
     const expectedSecret = process.env.CRON_SECRET;
 
     if (!expectedSecret || cronSecret !== expectedSecret) {
-      console.warn('[refund-job] Unauthorized access attempt blocked.');
+      console.warn('[CRITICAL_ALERT] Refund Cron unauthorized access attempt blocked.');
       return new Response('Unauthorized', { status: 401 });
+    }
+
+    if (process.env.ENABLE_REFUNDS === 'false') {
+      console.warn('[refund-job] Refund engine is disabled by ENABLE_REFUNDS feature flag.');
+      return NextResponse.json({ success: true, message: 'Refund engine is disabled by feature flag' });
     }
 
     const supabase = getSupabaseAdminClient();
@@ -48,7 +42,7 @@ export async function POST(req: Request) {
       .limit(10);
 
     if (fetchError) {
-      console.error('[refund-job] Failed to fetch pending refunds:', fetchError);
+      console.error('[CRITICAL_ALERT] Refund Cron database error: Failed to fetch pending refunds:', fetchError);
       return NextResponse.json({ error: 'Database error fetching refunds' }, { status: 500 });
     }
 
@@ -84,7 +78,6 @@ export async function POST(req: Request) {
             // Production Real Refund
             const amountINR = Number(refund.amount);
             const amountPaise = Math.round(amountINR * 100);
-            const idempotencyKey = `ref_${refund.booking_id}_${refund.payment_id}`;
 
             // Initialize refund with idempotency headers on the client
             const refundRes = await rzp.payments.refund(refund.payment_id, {
@@ -109,7 +102,7 @@ export async function POST(req: Request) {
           });
 
           if (rpcError) {
-            console.error(`[refund-job] process_refund_split RPC failed for booking ${refund.booking_id}:`, rpcError);
+            console.error(`[CRITICAL_ALERT] process_refund_split RPC failed for booking ${refund.booking_id}:`, rpcError);
             throw rpcError; // force backoff retry
           }
 
@@ -123,10 +116,14 @@ export async function POST(req: Request) {
             .eq('id', refund.id);
 
         } catch (apiErr: any) {
-          console.error(`[refund-job] Refund processing failed for outbox ${refund.id}:`, apiErr.message);
+          console.error(`[CRITICAL_ALERT] Refund processing failed for outbox ${refund.id}:`, apiErr.message);
 
           // E. Implement exponential backoff schedule
           const retryCount = refund.retry_count || 0;
+          if (retryCount >= 5) {
+            console.error(`[CRITICAL_ALERT] Refund retry limit exceeded: outbox_id=${refund.id}, booking_id=${refund.booking_id}, payment_id=${refund.payment_id}, amount=${refund.amount}. Marking as FAILED.`);
+          }
+
           const nextRetry = retryCount >= 5
             ? null
             : new Date(new Date().getTime() + Math.pow(2, retryCount + 1) * 60 * 1000).toISOString();
@@ -148,7 +145,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, message: 'Refund retry processing complete' });
 
   } catch (err: any) {
-    console.error('[refund-job] Unexpected error in refund retry route:', err);
+    console.error('[CRITICAL_ALERT] Refund retry crash: Unexpected error in refund retry route:', err);
     return NextResponse.json({ error: 'Internal Server Error', message: err.message || 'Unexpected failure' }, { status: 500 });
   }
 }

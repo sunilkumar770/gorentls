@@ -13,29 +13,20 @@ function getSupabaseAdminClient() {
   return createClient(supabaseUrl, supabaseKey);
 }
 
-function getRazorpayKeys() {
-  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  
-  if (!keyId) {
-    throw new Error('NEXT_PUBLIC_RAZORPAY_KEY_ID environment variable is not set');
-  }
-  if (!keySecret) {
-    throw new Error('RAZORPAY_KEY_SECRET environment variable is not set');
-  }
-  return { keyId, keySecret };
-}
+import { getRazorpayKeys } from '@/lib/razorpay';
 
 export async function POST(req: Request) {
   try {
     const rawBody = await req.text();
     const signature = req.headers.get('x-razorpay-signature');
-    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    const webhookSecretRaw = process.env.RAZORPAY_WEBHOOK_SECRET;
 
-    if (!webhookSecret) {
-      console.error('[webhook] RAZORPAY_WEBHOOK_SECRET environment variable is not configured.');
+    if (!webhookSecretRaw) {
+      console.error('[CRITICAL_ALERT] Webhook Secret Unconfigured: RAZORPAY_WEBHOOK_SECRET environment variable is not configured.');
       return new Response('Webhook Secret Unconfigured', { status: 500 });
     }
+
+    const webhookSecret = webhookSecretRaw.trim().replace(/\\n/g, '').replace(/\\r/g, '');
 
     if (!signature) {
       return new Response('Missing signature header', { status: 400 });
@@ -48,7 +39,7 @@ export async function POST(req: Request) {
       .digest('hex');
 
     if (signature !== expectedSignature) {
-      console.warn('[webhook] Signature verification failed.');
+      console.warn('[CRITICAL_ALERT] Webhook Signature Mismatch: Razorpay payload signature is invalid.');
       return new Response('Invalid Signature', { status: 400 });
     }
 
@@ -212,13 +203,13 @@ export async function POST(req: Request) {
           });
 
           if (rpcError) {
-            console.error(`[webhook] process_payout_success RPC failed for booking ${bookingId}:`, rpcError);
+            console.error(`[CRITICAL_ALERT] process_payout_success RPC failed for booking ${bookingId}:`, rpcError);
             throw new Error('Payout split transition failed');
           }
 
           console.info(`[webhook] Processed payout success splits for booking ${bookingId}`);
         } else {
-          console.warn(`[webhook] Could not resolve booking ID for payout.processed event: ${rpPayoutId}`);
+          console.warn(`[CRITICAL_ALERT] Could not resolve booking ID for payout.processed event: ${rpPayoutId}`);
         }
         break;
       }
@@ -234,7 +225,7 @@ export async function POST(req: Request) {
           .eq('rp_payout_id', rpPayoutId);
 
         if (updateError) {
-          console.error(`[webhook] Failed to update payout failure details for ${rpPayoutId}:`, updateError);
+          console.error(`[CRITICAL_ALERT] Failed to update payout failure details for ${rpPayoutId}:`, updateError);
         } else {
           console.info(`[webhook] Recorded payout failure for ${rpPayoutId}: ${reason}`);
         }
@@ -271,7 +262,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true });
 
   } catch (err: any) {
-    console.error('[webhook] Unexpected crash in handler:', err);
+    console.error('[CRITICAL_ALERT] Webhook crash: Unexpected crash in handler:', err);
     return new Response(err.message || 'Internal Server Error', { status: 500 });
   }
 }

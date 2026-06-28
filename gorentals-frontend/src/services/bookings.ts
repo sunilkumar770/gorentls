@@ -13,7 +13,6 @@ export interface CreateBookingRequest {
   startDate:       string;   // YYYY-MM-DD
   endDate:         string;   // YYYY-MM-DD
   quoteId:         string;
-  idempotencyKey?: string;
 }
 
 function mapBookingResponse(data: any): Booking {
@@ -76,7 +75,6 @@ export async function createBooking(data: CreateBookingRequest): Promise<Booking
     startDate: data.startDate,
     endDate: data.endDate,
     quoteId: data.quoteId,
-    idempotencyKey: data.idempotencyKey,
   });
 
   if (result.error) {

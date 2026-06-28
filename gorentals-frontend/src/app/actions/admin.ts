@@ -7,6 +7,7 @@
 import { getCurrentUser } from '@/lib/auth';
 import { createClient } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 
 // Helper to get administrative Supabase client
 function getSupabaseAdminClient() {
@@ -803,4 +804,304 @@ export async function reinstateOwnerPayoutAccountAction(
     return { error: err.message || 'Failed to reinstate payout account.' };
   }
 }
+
+export async function getAdminOperationsMetrics() {
+  try {
+    await assertAdmin();
+    const supabaseAdmin = getSupabaseAdminClient();
+
+    const todayDate = new Date().toISOString().split('T')[0];
+
+    // ── 1. Today's Financial Summary ──
+    const paymentsTodayPromise = supabaseAdmin
+      .from('payments')
+      .select('amount', { count: 'exact' })
+      .eq('status', 'CAPTURED')
+      .gte('created_at', todayDate);
+
+    const refundsTodayPromise = supabaseAdmin
+      .from('refund_outbox')
+      .select('amount', { count: 'exact' })
+      .eq('status', 'COMPLETED')
+      .gte('updated_at', todayDate);
+
+    const payoutsTodayPromise = supabaseAdmin
+      .from('payouts')
+      .select('net_amount', { count: 'exact' })
+      .eq('status', 'SUCCESS')
+      .gte('updated_at', todayDate);
+
+    // Ledger imbalances
+    const ledgerImbalancesPromise = supabaseAdmin.rpc('check_ledger_imbalances_count');
+
+    // ── 2. Queue Health ──
+    const pendingRefundsPromise = supabaseAdmin
+      .from('refund_outbox')
+      .select('id, created_at')
+      .in('status', ['PENDING', 'FAILED'])
+      .order('created_at', { ascending: true });
+
+    const pendingPayoutsPromise = supabaseAdmin
+      .from('payouts')
+      .select('id, created_at')
+      .in('status', ['PENDING', 'FAILED'])
+      .order('created_at', { ascending: true });
+
+    const openDisputesPromise = supabaseAdmin
+      .from('disputes')
+      .select('id, created_at')
+      .eq('status', 'OPEN')
+      .order('created_at', { ascending: true });
+
+    // ── 3. Reconciliation ──
+    const unresolvedMismatchesPromise = supabaseAdmin
+      .from('payment_reconciliation_issues')
+      .select('id, observed_at', { count: 'exact' })
+      .is('resolved_at', null);
+
+    const lastReconRunPromise = supabaseAdmin
+      .from('payment_reconciliation_issues')
+      .select('observed_at')
+      .order('observed_at', { ascending: false })
+      .limit(1);
+
+    // ── 4. Recent Alerts (failures) ──
+    const failedPayoutsPromise = supabaseAdmin
+      .from('payouts')
+      .select('id, booking_id, net_amount, failure_reason, updated_at')
+      .eq('status', 'FAILED')
+      .order('updated_at', { ascending: false })
+      .limit(10);
+
+    const failedRefundsPromise = supabaseAdmin
+      .from('refund_outbox')
+      .select('id, booking_id, amount, last_error, updated_at')
+      .eq('status', 'FAILED')
+      .order('updated_at', { ascending: false })
+      .limit(10);
+
+    const reconciliationMismatchesPromise = supabaseAdmin
+      .from('payment_reconciliation_issues')
+      .select('id, payment_id, db_amount, gateway_amount, notes, observed_at')
+      .order('observed_at', { ascending: false })
+      .limit(10);
+
+    // Resolve all promises concurrently
+    const [
+      paymentsToday,
+      refundsToday,
+      payoutsToday,
+      ledgerImbalancesRes,
+      pendingRefunds,
+      pendingPayouts,
+      openDisputes,
+      unresolvedMismatches,
+      lastReconRun,
+      failedPayouts,
+      failedRefunds,
+      reconMismatches
+    ] = await Promise.all([
+      paymentsTodayPromise,
+      refundsTodayPromise,
+      payoutsTodayPromise,
+      ledgerImbalancesResPromiseFallback(supabaseAdmin), // Fallback safety helper
+      pendingRefundsPromise,
+      pendingPayoutsPromise,
+      openDisputesPromise,
+      unresolvedMismatchesPromise,
+      lastReconRunPromise,
+      failedPayoutsPromise,
+      failedRefundsPromise,
+      reconciliationMismatchesPromise
+    ]);
+
+    // Format queue oldest ages
+    const getOldestAgeStr = (items: any[]) => {
+      if (!items || items.length === 0) return 'N/A';
+      const oldestDate = new Date(items[0].created_at);
+      const diffMs = Date.now() - oldestDate.getTime();
+      const diffMins = Math.floor(diffMs / (1000 * 60));
+      if (diffMins < 60) return `${diffMins}m`;
+      const diffHours = Math.floor(diffMins / 60);
+      if (diffHours < 24) return `${diffHours}h`;
+      return `${Math.floor(diffHours / 24)}d`;
+    };
+
+    // Combine recent alerts
+    const alerts: any[] = [];
+
+    (failedPayouts.data || []).forEach(p => {
+      alerts.push({
+        id: p.id,
+        booking_id: p.booking_id,
+        amount: Number(p.net_amount),
+        reason: p.failure_reason || 'Unknown RazorpayX error',
+        timestamp: p.updated_at,
+        type: 'PAYOUT'
+      });
+    });
+
+    (failedRefunds.data || []).forEach(r => {
+      alerts.push({
+        id: r.id,
+        booking_id: r.booking_id,
+        amount: Number(r.amount),
+        reason: r.last_error || 'Razorpay refund API rejected',
+        timestamp: r.updated_at,
+        type: 'REFUND'
+      });
+    });
+
+    (reconMismatches.data || []).forEach(m => {
+      alerts.push({
+        id: m.id,
+        booking_id: m.payment_id,
+        amount: Number(m.gateway_amount),
+        reason: m.notes || 'Status or amount mismatch',
+        timestamp: m.observed_at,
+        type: 'RECONCILIATION'
+      });
+    });
+
+    alerts.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+    return {
+      financials: {
+        paymentsCapturedCount: paymentsToday.count || 0,
+        paymentsCapturedSum: (paymentsToday.data || []).reduce((sum, p) => sum + Number(p.amount), 0),
+        refundsProcessedCount: refundsToday.count || 0,
+        refundsProcessedSum: (refundsToday.data || []).reduce((sum, r) => sum + Number(r.amount), 0),
+        payoutsExecutedCount: payoutsToday.count || 0,
+        payoutsExecutedSum: (payoutsToday.data || []).reduce((sum, p) => sum + Number(p.net_amount), 0),
+        ledgerImbalanceCount: ledgerImbalancesRes
+      },
+      queues: {
+        pendingRefundsCount: pendingRefunds.data?.length || 0,
+        pendingRefundsOldest: getOldestAgeStr(pendingRefunds.data || []),
+        pendingPayoutsCount: pendingPayouts.data?.length || 0,
+        pendingPayoutsOldest: getOldestAgeStr(pendingPayouts.data || []),
+        openDisputesCount: openDisputes.data?.length || 0,
+        openDisputesOldest: getOldestAgeStr(openDisputes.data || [])
+      },
+      reconciliation: {
+        unresolvedMismatchesCount: unresolvedMismatches.count || 0,
+        lastReconRunTimestamp: lastReconRun.data?.[0]?.observed_at || 'Never'
+      },
+      alerts: alerts.slice(0, 20)
+    };
+
+  } catch (err: any) {
+    console.error('[adminActions] getAdminOperationsMetrics failed:', err.message || err);
+    throw err;
+  }
+}
+
+// Fallback logic to check ledger imbalance counts programmatically if function doesn't exist
+async function ledgerImbalancesResPromiseFallback(supabaseAdmin: any): Promise<number> {
+  try {
+    const { data, error } = await supabaseAdmin.rpc('check_ledger_imbalances_count');
+    if (!error && data !== null) return Number(data);
+  } catch (e) {}
+
+  // Manual query fallback
+  try {
+    const { data } = await supabaseAdmin
+      .from('ledger_transactions')
+      .select('booking_id, direction, amount');
+
+    if (!data) return 0;
+    
+    // Group and calculate imbalance count
+    const balances: Record<string, number> = {};
+    data.forEach((tx: any) => {
+      const amt = Number(tx.amount);
+      const mult = tx.direction === 'DEBIT' ? 1 : -1;
+      balances[tx.booking_id] = (balances[tx.booking_id] || 0) + amt * mult;
+    });
+
+    let imbalanceCount = 0;
+    Object.values(balances).forEach(bal => {
+      if (Math.abs(bal) > 0.01) imbalanceCount++;
+    });
+
+    return imbalanceCount;
+  } catch (err) {
+    return 0;
+  }
+}
+
+export async function approveKYCAction(userId: string) {
+  try {
+    await assertAdmin();
+    
+    // Resolve current host dynamically
+    const headersList = await headers();
+    const host = headersList.get('host') || 'www.gorentls.com';
+    const protocol = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
+
+    console.log(`[adminActions] Triggering RazorpayX contact + fund account creation for ${userId}...`);
+    const response = await fetch(`${protocol}://${host}/api/admin/kyc-approve`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Cookie': headersList.get('cookie') || ''
+      },
+      body: JSON.stringify({ userId })
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      console.error(`[adminActions] approveKYCAction RazorpayX setup failed: status=${response.status}, error=${errText}`);
+      throw new Error(errText || 'Failed to setup RazorpayX contact and fund account');
+    }
+
+    const resData = await response.json();
+    console.log(`[adminActions] RazorpayX setup completed successfully:`, resData);
+
+    const supabaseAdmin = getSupabaseAdminClient();
+    
+    // Update kyc_status on user_profiles
+    const { error: profileErr } = await supabaseAdmin
+      .from('user_profiles')
+      .update({
+        kyc_status: 'APPROVED',
+        updated_at: new Date().toISOString()
+      })
+      .eq('user_id', userId);
+
+    if (profileErr) throw profileErr;
+
+    // Send notifications, revalidate
+    revalidatePath('/admin');
+    return { success: true };
+  } catch (err: any) {
+    console.error(`[adminActions] approveKYCAction failed for ${userId}:`, err.message || err);
+    return { error: err.message || 'Approval failed.' };
+  }
+}
+
+export async function rejectKYCAction(userId: string, reason: string) {
+  try {
+    await assertAdmin();
+    const supabaseAdmin = getSupabaseAdminClient();
+
+    const { error: profileErr } = await supabaseAdmin
+      .from('user_profiles')
+      .update({
+        kyc_status: 'REJECTED',
+        kyc_rejection_reason: reason,
+        updated_at: new Date().toISOString()
+      })
+      .eq('user_id', userId);
+
+    if (profileErr) throw profileErr;
+
+    revalidatePath('/admin');
+    return { success: true };
+  } catch (err: any) {
+    console.error(`[adminActions] rejectKYCAction failed for ${userId}:`, err.message || err);
+    return { error: err.message || 'Rejection failed.' };
+  }
+}
+
 

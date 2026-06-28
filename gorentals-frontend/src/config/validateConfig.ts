@@ -4,11 +4,16 @@
  */
 
 const REQUIRED_ENV_VARS = {
-  NEXT_PUBLIC_API_URL: {
-    description: "Backend API base URL",
-    example: "https://api.gorentals.com",
+  NEXT_PUBLIC_SUPABASE_URL: {
+    description: "Supabase Project URL",
+    example: "https://xyz.supabase.co",
+  },
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: {
+    description: "Supabase Public Anonymous Key",
+    example: "eyJhbGciOi...",
   },
 } as const;
+
 
 export function validateConfiguration(): void {
   const missingVars: string[] = [];

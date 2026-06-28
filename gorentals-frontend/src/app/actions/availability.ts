@@ -2,8 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api';
+import { getSupabaseServerClient } from '@/lib/supabase';
+import { parseToken } from '@/utils/jwt';
 
 async function getAuthToken() {
   const cookieStore = await cookies();
@@ -19,23 +19,32 @@ export async function blockDatesAction(
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const response = await fetch(`${apiBaseUrl}/listings/${listingId}/block-dates`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ startDate, endDate })
-    });
+    const claims = parseToken(token);
+    if (!claims) return { error: 'UNAUTHORIZED' };
 
-    if (!response.ok) {
-      const errText = await response.text();
-      return { error: errText || 'Failed to block dates' };
+    const supabase = getSupabaseServerClient(token);
+    
+    // Insert blocked dates directly into Supabase
+    const { data, error } = await supabase
+      .from('blocked_dates')
+      .insert({
+        listing_id: listingId,
+        start_date: startDate,
+        end_date: endDate,
+        reason: 'MANUAL'
+      })
+      .select()
+      .single();
+
+    if (error) {
+      console.error('[blockDatesAction] failed:', error);
+      return { error: error.message || 'Failed to block dates' };
     }
 
     revalidatePath(`/listings/${listingId}`);
-    return { success: true };
+    return { success: true, data };
   } catch (err) {
+    console.error('[blockDatesAction] unexpected error:', err);
     return { error: err instanceof Error ? err.message : 'Failed to block dates' };
   }
 }
@@ -45,21 +54,25 @@ export async function unblockDatesAction(listingId: string, blockId: string) {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const response = await fetch(`${apiBaseUrl}/listings/${listingId}/block-dates/${blockId}`, {
-      method: 'DELETE',
-      headers: {
-        'Authorization': `Bearer ${token}`
-      }
-    });
+    const supabase = getSupabaseServerClient(token);
+    
+    // Delete blocked date directly from Supabase
+    const { error } = await supabase
+      .from('blocked_dates')
+      .delete()
+      .eq('id', blockId)
+      .eq('listing_id', listingId);
 
-    if (!response.ok) {
-      const errText = await response.text();
-      return { error: errText || 'Failed to unblock dates' };
+    if (error) {
+      console.error('[unblockDatesAction] failed:', error);
+      return { error: error.message || 'Failed to unblock dates' };
     }
 
     revalidatePath(`/listings/${listingId}`);
     return { success: true };
   } catch (err) {
+    console.error('[unblockDatesAction] unexpected error:', err);
     return { error: err instanceof Error ? err.message : 'Failed to unblock dates' };
   }
 }
+

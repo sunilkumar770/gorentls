@@ -3,19 +3,8 @@
 import { getCurrentUser } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { createClient } from '@supabase/supabase-js';
 import { getSupabaseServerClient } from '@/lib/supabase';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8080/api';
-
-function getSupabaseAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseKey) {
-    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot execute escrow operations.');
-  }
-  return createClient(supabaseUrl, supabaseKey);
-}
+import { parseToken } from '@/utils/jwt';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapDisputeToSnakeCase(dispute: any) {
@@ -91,27 +80,31 @@ export async function openDisputeAction(data: {
     const token = await getAuthToken();
     if (!token) throw new Error('Unauthorized');
 
-    const response = await fetch(`${apiBaseUrl}/disputes`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({
-        bookingId: data.bookingId,
-        openedByRole: data.openedByRole,
-        reasonCode: data.reasonCode,
-        description: data.description,
-        evidenceUrls: data.evidenceUrls || []
-      })
-    });
+    const claims = parseToken(token);
+    if (!claims) throw new Error('Unauthorized');
 
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(errText || 'Failed to open dispute');
+    const supabase = getSupabaseServerClient(token);
+    
+    // Insert dispute directly into Supabase
+    const { data: dispute, error } = await supabase
+      .from('disputes')
+      .insert({
+        booking_id: data.bookingId,
+        opened_by: claims.sub,
+        opened_by_role: data.openedByRole,
+        reason_code: data.reasonCode,
+        description: data.description,
+        evidence_urls: data.evidenceUrls || [],
+        status: 'OPEN'
+      })
+      .select()
+      .single();
+
+    if (error) {
+      console.error('[openDisputeAction] failed:', error);
+      throw new Error(error.message || 'Failed to open dispute');
     }
 
-    const dispute = await response.json();
     revalidatePath(`/my-rentals`);
     revalidatePath(`/owner/bookings`);
     revalidatePath(`/checkout/${data.bookingId}`);
@@ -128,25 +121,23 @@ export async function getDisputesAction(bookingId: string) {
     const token = await getAuthToken();
     if (!token) return [];
 
-    const response = await fetch(`${apiBaseUrl}/disputes/booking/${bookingId}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      }
-    });
+    const supabase = getSupabaseServerClient(token);
+    const { data: disputes, error } = await supabase
+      .from('disputes')
+      .select('*')
+      .eq('booking_id', bookingId);
 
-    if (!response.ok) {
-      console.error('getDisputesAction failed:', await response.text());
+    if (error) {
+      console.error('getDisputesAction failed:', error);
       return [];
     }
 
-    const disputes = await response.json();
     return (disputes || []).map(mapDisputeToSnakeCase);
   } catch (err) {
     console.error('getDisputesAction failed:', err);
     return [];
   }
 }
+
 
 

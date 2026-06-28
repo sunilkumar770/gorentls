@@ -149,6 +149,28 @@ export default function CreateListingWizard() {
 
   if (!isOwner) return <UpgradeOwnerCard />;
 
+  if (!isKycApproved) {
+    return (
+      <PageContainer>
+        <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
+          <div className="max-w-md rounded-2xl border border-amber-900/50 bg-amber-950/10 p-8 backdrop-blur-sm">
+            <AlertCircle className="mx-auto h-12 w-12 text-amber-500 mb-4" />
+            <h2 className="text-xl font-semibold text-white mb-2">KYC Verification Required</h2>
+            <p className="text-sm text-gray-400 mb-6">
+              To maintain marketplace safety and enable secure RazorpayX payouts, you must complete identity verification and register a payout account before creating listings.
+            </p>
+            <button
+              onClick={() => router.push('/owner-verification')}
+              className="w-full rounded-lg bg-amber-600 hover:bg-amber-500 py-3 text-sm font-semibold text-white transition"
+            >
+              Complete KYC Onboarding
+            </button>
+          </div>
+        </div>
+      </PageContainer>
+    );
+  }
+
   const updateForm = (updates: Partial<FormData>) => setForm((prev) => ({ ...prev, ...updates }));
   const updateAddress = (updates: AddressUpdate) => updateForm(updates);
 

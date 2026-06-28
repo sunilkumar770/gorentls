@@ -15,7 +15,6 @@ export async function createBookingAction(request: {
   startDate: string;
   endDate: string;
   quoteId: string;
-  idempotencyKey?: string;
 }) {
   try {
     const token = await getAuthToken();
