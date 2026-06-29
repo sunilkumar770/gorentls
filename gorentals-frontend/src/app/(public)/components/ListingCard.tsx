@@ -64,13 +64,17 @@ export function ListingCard({ listing, item }: ListingCardProps) {
             <span className="inline-block text-[10px] font-black tracking-widest text-indigo-400 uppercase">
               {activeListing.category || 'General Asset'}
             </span>
-            {averageRating && (
+            {averageRating ? (
               <div className="flex items-center gap-1 text-xs font-bold text-[var(--trust-gold)]">
                 <span className="text-amber-500">★</span>
                 <span>{averageRating}</span>
                 <span className="text-[var(--text-tertiary)] font-normal text-[10px]">({ratingCount})</span>
               </div>
-            )}
+            ) : activeListing.created_at && (Date.now() - new Date(activeListing.created_at).getTime()) < 30 * 24 * 60 * 60 * 1000 ? (
+              <span className="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold rounded uppercase tracking-wider shrink-0">
+                New
+              </span>
+            ) : null}
           </div>
           <h3 className="text-lg font-bold leading-snug tracking-tight text-[var(--text-primary)] line-clamp-1">
             {activeListing.title || 'Untitled Rental'}

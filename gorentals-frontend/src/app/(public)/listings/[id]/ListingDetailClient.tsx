@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -33,9 +33,9 @@ import { getAvailability } from '@/services/listings';
 import { PRICING_CONFIG } from '@/lib/pricing';
 import TrustBadge, { getOwnerTrustVariant } from '@/components/trust/TrustBadge';
 import { trackEvent } from '@/lib/analytics';
-import ListingReviewsFeed from '@/components/listing/ListingReviewsFeed';
-import { getListingReviews, ReviewResponse } from '@/services/reviews';
 import { supabase } from '@/lib/supabase';
+import { TrustScoreCard } from '@/components/profile/TrustScoreCard';
+import { getListingReviewsPaginated, Review } from '@/services/reviews';
 
 const CONDITION_COLORS: Record<string, string> = { 
   'New': 'bg-brand-600 text-white', 
@@ -74,20 +74,26 @@ export default function ListingDetailClient({
     };
   }, [listing.id]);
   
-  const [reviews, setReviews] = useState<ReviewResponse[]>([]);
-  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewsCount, setReviewsCount] = useState<number>(0);
+  const [reviewsPage, setReviewsPage] = useState<number>(1);
+  const [reviewsFilter, setReviewsFilter] = useState<number | null>(null);
+  const [reviewsLoading, setReviewsLoading] = useState<boolean>(true);
+
+  const fetchReviews = useCallback(async () => {
+    try {
+      setReviewsLoading(true);
+      const res = await getListingReviewsPaginated(listing.id, reviewsPage, 5, reviewsFilter);
+      setReviews(res.reviews);
+      setReviewsCount(res.totalCount);
+    } catch (err) {
+      console.warn('Failed to fetch reviews:', err);
+    } finally {
+      setReviewsLoading(false);
+    }
+  }, [listing.id, reviewsPage, reviewsFilter]);
 
   useEffect(() => {
-    async function fetchReviews() {
-      try {
-        const data = await getListingReviews(listing.id);
-        setReviews(data.filter(r => r.moderationStatus === 'APPROVED'));
-      } catch (err) {
-        console.warn('Failed to fetch reviews:', err);
-      } finally {
-        setReviewsLoading(false);
-      }
-    }
     fetchReviews();
 
     // Track listing view (Phase 11)
@@ -104,7 +110,8 @@ export default function ListingDetailClient({
       .on('postgres_changes', {
         event: '*',
         schema: 'public',
-        table: 'reviews'
+        table: 'reviews',
+        filter: `listing_id=eq.${listing.id}`
       }, () => {
         fetchReviews();
       })
@@ -113,11 +120,11 @@ export default function ListingDetailClient({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [listing.id]);
+  }, [listing.id, fetchReviews]);
 
-  const reviewCount = reviews.length;
-  const averageRating = reviewCount > 0 
-    ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount
+  const reviewCount = reviewsCount;
+  const averageRating = listing.rating_count && listing.rating_count > 0 
+    ? (listing.total_ratings || 0) / listing.rating_count
     : 0;
 
   const [activeImg, setActiveImg] = useState(0);
@@ -532,6 +539,9 @@ export default function ListingDetailClient({
               </div>
             </div>
 
+            {/* Owner Trust Aggregates Card */}
+            <TrustScoreCard userId={listing.owner_id} className="mx-4 sm:mx-0" />
+
             {/* Dynamic specs Grid */}
             <div className="px-4 sm:px-0 flex flex-col gap-4">
               <h2 className="text-headline-md font-bold text-text-primary">Gear Details</h2>
@@ -601,10 +611,7 @@ export default function ListingDetailClient({
               </div>
             </div>
 
-            {/* Reviews Section */}
-            <div className="mx-4 sm:mx-0">
-              <ListingReviewsFeed listingId={listing.id} reviews={reviews} isLoading={reviewsLoading} />
-            </div>
+
 
             {/* Rental Terms List Card */}
             <section className="mx-4 sm:mx-0 p-6 sm:p-8 rounded-[2rem] bg-surface-subtle border border-border-subtle/30 flex flex-col gap-6">
@@ -700,6 +707,118 @@ export default function ListingDetailClient({
                 </div>
               </div>
             </div>
+
+            {/* Reviews Feed Section */}
+            <section className="px-4 sm:px-0 flex flex-col gap-6 pt-10 border-t border-border-subtle/30 mt-10">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <h3 className="text-headline-md font-bold text-text-primary">
+                  Renter Reviews ({reviewsCount})
+                </h3>
+
+                {/* Star Filter buttons */}
+                {reviewsCount > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { label: 'All', value: null },
+                      { label: '5 ★', value: 5 },
+                      { label: '4 ★', value: 4 },
+                      { label: '3 ★ & Below', value: 3 }
+                    ].map((btn) => {
+                      const isActive = reviewsFilter === btn.value;
+                      return (
+                        <button
+                          key={btn.label}
+                          onClick={() => {
+                            setReviewsFilter(btn.value);
+                            setReviewsPage(1);
+                          }}
+                          className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all border ${
+                            isActive
+                              ? 'bg-brand-primary text-white border-brand-primary'
+                              : 'bg-surface-lowest text-text-secondary border-border-subtle hover:bg-surface-subtle'
+                          }`}
+                        >
+                          {btn.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {reviewsLoading ? (
+                <div className="py-12 flex items-center justify-center">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-primary" />
+                </div>
+              ) : reviews.length > 0 ? (
+                <div className="space-y-6">
+                  {/* Reviews List */}
+                  <div className="flex flex-col gap-4">
+                    {reviews.map((r) => (
+                      <div key={r.id} className="p-6 bg-surface-lowest rounded-2xl border border-border-subtle/30 shadow-[0_2px_10px_rgba(11,28,48,0.01)] space-y-3">
+                        <div className="flex justify-between items-start gap-4">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-sm text-text-primary">{r.reviewer?.full_name}</span>
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 text-[9px] font-bold uppercase tracking-wider flex items-center gap-0.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Verified
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              {[...Array(5)].map((_, i) => (
+                                <Star 
+                                  key={i} 
+                                  className={`w-3.5 h-3.5 ${
+                                    i < r.rating 
+                                      ? 'text-[var(--trust-gold)] fill-[var(--trust-gold)]' 
+                                      : 'text-text-muted fill-text-muted'
+                                  }`} 
+                                />
+                              ))}
+                            </div>
+                          </div>
+                          <span className="text-[10px] font-semibold text-text-muted">
+                            {new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                          </span>
+                        </div>
+                        <p className="text-sm text-text-secondary leading-relaxed font-medium">
+                          {r.comment}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Pagination */}
+                  {reviewsCount > 5 && (
+                    <div className="flex items-center justify-between pt-4 border-t border-border-subtle/20">
+                      <button
+                        onClick={() => setReviewsPage((prev) => Math.max(1, prev - 1))}
+                        disabled={reviewsPage === 1}
+                        className="px-4 py-2 bg-surface-lowest border border-border-subtle rounded-xl text-xs font-bold text-text-primary hover:bg-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                      >
+                        Previous
+                      </button>
+                      <span className="text-xs font-semibold text-text-secondary">
+                        Page {reviewsPage} of {Math.ceil(reviewsCount / 5)}
+                      </span>
+                      <button
+                        onClick={() => setReviewsPage((prev) => Math.min(Math.ceil(reviewsCount / 5), prev + 1))}
+                        disabled={reviewsPage >= Math.ceil(reviewsCount / 5)}
+                        className="px-4 py-2 bg-surface-lowest border border-border-subtle rounded-xl text-xs font-bold text-text-primary hover:bg-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="p-8 border border-dashed border-border-subtle rounded-3xl text-center">
+                  <p className="text-sm text-text-secondary font-medium">
+                    Be the first to rent and review this item! Completed bookings are eligible to review.
+                  </p>
+                </div>
+              )}
+            </section>
 
           </div>
 

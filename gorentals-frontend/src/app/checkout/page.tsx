@@ -74,9 +74,12 @@ function CheckoutContent() {
   const [quote, setQuote] = useState<any>(null);
   const [isQuoteLoading, setIsQuoteLoading] = useState(true);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
+  const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
 
   const submittingRef = useRef(false);
   const termsCheckboxRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
 
   // Parse dates
   const startDate = startStr ? new Date(startStr) : null;
@@ -145,6 +148,32 @@ function CheckoutContent() {
       active = false;
     };
   }, [itemId, startStr, endStr, advancePct, user]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') {
+        setIsInputFocused(true);
+      }
+    };
+    const handleFocusOut = () => {
+      setIsInputFocused(false);
+    };
+
+    document.addEventListener('focusin', handleFocusIn);
+    document.addEventListener('focusout', handleFocusOut);
+    return () => {
+      document.removeEventListener('focusin', handleFocusIn);
+      document.removeEventListener('focusout', handleFocusOut);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isMobileDrawerOpen && closeBtnRef.current) {
+      closeBtnRef.current.focus();
+    }
+  }, [isMobileDrawerOpen]);
 
   useEffect(() => {
     if (!itemId) { 
@@ -724,7 +753,7 @@ function CheckoutContent() {
                   rel="noopener noreferrer" 
                   className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2 rounded-full transition-all"
                 >
-                  Chat Now
+                   Chat Now
                 </a>
               </div>
             </div>
@@ -732,6 +761,144 @@ function CheckoutContent() {
 
         </div>
       </PageContainer>
+
+      {/* MOBILE STICKY BOTTOM SUMMARY BAR */}
+      {!isInputFocused && (
+        <div className="fixed bottom-0 left-0 right-0 z-40 bg-surface-lowest/95 backdrop-blur-md border-t border-border-subtle/80 p-4 pb-safe lg:hidden shadow-[0_-8px_30px_rgba(11,28,48,0.08)] flex items-center justify-between animate-in slide-in-from-bottom duration-200">
+          <div>
+            <p className="text-[9px] font-black text-text-muted uppercase tracking-wider">Due Today</p>
+            <p className="text-xl font-black text-brand-primary">{formatCurrency(totalToday)}</p>
+          </div>
+          <button
+            onClick={() => setIsMobileDrawerOpen(true)}
+            className="px-6 py-3.5 bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-full text-xs transition-all active:scale-95 shadow-md shadow-brand-600/10"
+          >
+            Review & Pay
+          </button>
+        </div>
+      )}
+
+      {/* MOBILE BOTTOM SHEET MODAL */}
+      {isMobileDrawerOpen && (
+        <>
+          {/* Backdrop */}
+          <div 
+            onClick={() => setIsMobileDrawerOpen(false)}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity duration-300"
+          />
+
+          {/* Drawer container */}
+          <div className="fixed bottom-0 left-0 right-0 z-50 max-h-[85vh] bg-surface-lowest rounded-t-[2.5rem] border-t border-border-subtle p-6 pb-safe shadow-[0_-15px_40px_rgba(11,28,48,0.15)] flex flex-col transition-transform duration-300 animate-in slide-in-from-bottom duration-300">
+            {/* Header */}
+            <div className="flex justify-between items-center pb-4 border-b border-border-subtle/40">
+              <h3 className="text-lg font-black text-text-primary">Booking Invoice Details</h3>
+              <button
+                ref={closeBtnRef}
+                onClick={() => setIsMobileDrawerOpen(false)}
+                className="p-2 rounded-full hover:bg-surface-subtle font-bold text-xs text-text-secondary transition-colors"
+                aria-label="Close invoice details"
+              >
+                ✕ Close
+              </button>
+            </div>
+
+            {/* Scrollable breakdown content */}
+            <div className="flex-1 overflow-y-auto py-4 space-y-4 pr-1 text-sm font-medium">
+              
+              <div className="space-y-3.5">
+                <div className="flex justify-between text-text-secondary text-xs uppercase tracking-wider font-bold">
+                  <span>Rental ({days} days)</span>
+                  <span className="text-text-primary">{formatCurrency(rentalCost)}</span>
+                </div>
+                <div className="flex justify-between text-text-secondary text-xs uppercase tracking-wider font-bold">
+                  <span>GST (18%)</span>
+                  <span className="text-text-primary">{formatCurrency(gstAmount)}</span>
+                </div>
+                <div className="flex justify-between text-text-secondary text-xs uppercase tracking-wider font-bold">
+                  <span>Service Fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
+                  <span className="text-text-primary">{formatCurrency(platformFee)}</span>
+                </div>
+                <div className="flex justify-between text-brand-primary text-xs uppercase tracking-wider font-black bg-brand-selected/60 p-3 rounded-lg border border-brand-selected-border/30">
+                  <span>Security Deposit Hold</span>
+                  <span>{formatCurrency(deposit)}</span>
+                </div>
+                
+                <div className="pt-4 border-t border-border-subtle/40 space-y-2">
+                  <div className="flex justify-between text-text-secondary text-xs font-semibold">
+                    <span>Total Invoice Amount:</span>
+                    <span>{formatCurrency(rentalCost + platformFee + gstAmount + deposit)}</span>
+                  </div>
+                  <div className="flex justify-between text-text-secondary text-xs font-semibold">
+                    <span>Payable at Handover ({Math.round((1-advancePct)*100)}%):</span>
+                    <span>{formatCurrency(remainingDue)}</span>
+                  </div>
+                  
+                  <div className="p-4 bg-surface-subtle border border-border-subtle rounded-xl text-center">
+                    <p className="text-[9px] font-black text-text-muted uppercase tracking-[0.2em] mb-1">Due Immediately Today ({Math.round(advancePct*100)}% + Deposit)</p>
+                    <p className="text-2xl font-black text-brand-primary tracking-tight">{formatCurrency(totalToday)}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Lease terms consent checkbox */}
+              <div className="flex gap-3 p-4 bg-surface-subtle/40 border border-border-subtle/50 rounded-2xl">
+                <input 
+                  type="checkbox" 
+                  id="consentCheckboxMobile"
+                  checked={acceptTerms}
+                  onChange={(e) => setAcceptTerms(e.target.checked)}
+                  className="w-5 h-5 accent-brand-primary mt-0.5 flex-shrink-0 cursor-pointer"
+                />
+                <label htmlFor="consentCheckboxMobile" className="text-xs text-text-secondary font-semibold leading-relaxed cursor-pointer select-none">
+                  I accept the Digital P2P Lease terms. I acknowledge that GoRentals acts strictly as a neutral payment facilitator under the IT Act, and consent to identity verification matching my profile.
+                </label>
+              </div>
+
+              {/* Trust Notice inside sheet */}
+              <div className="p-3.5 bg-status-warn-bg border border-status-warning-border/40 rounded-xl flex gap-2.5 text-status-warn-text text-[10px] font-bold">
+                <Info className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>Note: Payment gateway is in Sandbox simulation mode. Production checkouts are gated.</span>
+              </div>
+
+              {submitError && (
+                <div className="p-4 bg-status-danger-bg border border-status-error-border rounded-xl flex gap-3 text-status-danger-text text-xs font-bold">
+                  <AlertCircle className="w-5 h-5 shrink-0" />
+                  <span>{submitError}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Sticky bottom checkout action inside drawer */}
+            <div className="pt-4 border-t border-border-subtle/40">
+              {activeMode === 'production_locked' ? (
+                <button 
+                  disabled
+                  className="w-full h-14 bg-slate-200 text-slate-400 rounded-full font-black text-base cursor-not-allowed flex items-center justify-center gap-2 border border-slate-300"
+                >
+                  <Lock className="w-4 h-4" />
+                  <span>Payments Disabled</span>
+                </button>
+              ) : activeMode === 'production_enabled' ? (
+                <button 
+                  onClick={handleBookingSubmit}
+                  disabled={isSubmitting}
+                  className="w-full h-14 bg-brand-primary hover:bg-brand-hover disabled:bg-brand-subtle text-white rounded-full font-black text-base transition-all flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
+                >
+                  {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Lock className="w-4 h-4" /> <span>Proceed to Secure Checkout</span></>}
+                </button>
+              ) : (
+                <button 
+                  onClick={handleBookingSubmit}
+                  disabled={isSubmitting}
+                  className="w-full h-14 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-200 text-slate-950 rounded-full font-black text-base transition-all flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
+                >
+                  {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <span>Run Test Booking</span>}
+                </button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

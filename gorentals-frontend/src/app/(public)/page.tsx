@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { HeroSection } from './components/HeroSection'
 import { CategoryGrid } from './components/CategoryGrid'
 import { ListingGrid } from './components/ListingGrid'
+import { TestimonialsSection } from './components/TestimonialsSection'
 import { TrustBand } from './components/TrustBand'
 import { OwnerCTABand } from './components/OwnerCTABand'
 import { catalogClient } from '@/lib/server-catalog'
@@ -85,6 +86,7 @@ export default async function HomePage() {
       <div className="space-y-4">
         <CategoryGrid />
         <ListingGrid listings={listings} />
+        <TestimonialsSection />
         <TrustBand />
         <OwnerCTABand />
       </div>
