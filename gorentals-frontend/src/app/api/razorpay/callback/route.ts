@@ -1,0 +1,119 @@
+// src/app/api/razorpay/callback/route.ts
+import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
+import { createClient } from '@supabase/supabase-js';
+import { getRazorpayKeys } from '@/lib/razorpay';
+import Razorpay from 'razorpay';
+
+function getSupabaseAdminClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseKey) {
+    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot execute callback confirmation.');
+  }
+  return createClient(supabaseUrl, supabaseKey);
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.formData();
+    const razorpay_order_id = body.get('razorpay_order_id') as string;
+    const razorpay_payment_id = body.get('razorpay_payment_id') as string;
+    const razorpay_signature = body.get('razorpay_signature') as string;
+
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://www.gorentls.com';
+
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      console.warn('[razorpay-callback] Missing fields in callback body');
+      return NextResponse.redirect(`${baseUrl}/payment/failed?reason=missing_parameters`);
+    }
+
+    const { keyId, keySecret } = getRazorpayKeys();
+
+    // 1. Verify HMAC Signature
+    const generated_signature = crypto
+      .createHmac('sha256', keySecret)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest('hex');
+
+    if (generated_signature !== razorpay_signature) {
+      console.error('[razorpay-callback] Signature verification failed');
+      return NextResponse.redirect(`${baseUrl}/payment/failed?reason=signature_mismatch`);
+    }
+
+    const supabase = getSupabaseAdminClient();
+
+    // 2. Fetch the Booking matching the order ID
+    const { data: booking, error: bookingErr } = await supabase
+      .from('bookings')
+      .select('*, listing:listings(*)')
+      .eq('razorpay_order_id', razorpay_order_id)
+      .maybeSingle();
+
+    if (bookingErr || !booking) {
+      console.error('[razorpay-callback] Booking not found for order:', razorpay_order_id);
+      return NextResponse.redirect(`${baseUrl}/payment/failed?reason=booking_not_found`);
+    }
+
+    // If the booking is already confirmed, redirect to success
+    if (booking.booking_status !== 'PENDING_PAYMENT') {
+      console.info(`[razorpay-callback] Booking ${booking.id} already processed, redirecting.`);
+      return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`);
+    }
+
+    // 3. Fetch payment from Razorpay to get the exact captured amount
+    const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
+    const rzpPayment = await rzp.payments.fetch(razorpay_payment_id);
+    const paymentAmount = Number(rzpPayment.amount) / 100; // convert paise to INR
+
+    // Determine splits and target statuses
+    let bookingStatus = 'PENDING';
+    let paymentStatus = 'PARTIALLY_PAID';
+    let escrowStatus = 'ADVANCE_HELD';
+
+    const { data: ownerSettings } = await supabase
+      .from('user_settings')
+      .select('auto_approve_bookings')
+      .eq('user_id', booking.listing.owner_id)
+      .maybeSingle();
+
+    const autoApprove = ownerSettings ? ownerSettings.auto_approve_bookings : false;
+
+    const remainingAmount = Number(booking.remaining_amount || 0);
+    if (remainingAmount <= 0) {
+      bookingStatus = autoApprove ? 'CONFIRMED' : 'PENDING';
+      paymentStatus = 'PAID';
+      escrowStatus = 'FULL_HELD';
+    } else {
+      bookingStatus = autoApprove ? 'CONFIRMED' : 'PENDING';
+      paymentStatus = 'PARTIALLY_PAID';
+      escrowStatus = 'ADVANCE_HELD';
+    }
+
+    // Call stored procedure to confirm payment and booking
+    const { data: rpcResult, error: rpcError } = await supabase.rpc('confirm_payment_and_booking', {
+      p_booking_id: booking.id,
+      p_payment_id: razorpay_payment_id,
+      p_razorpay_order_id: razorpay_order_id,
+      p_amount: paymentAmount,
+      p_payment_kind: 'ADVANCE',
+      p_escrow_status: escrowStatus,
+      p_payment_status: paymentStatus,
+      p_status: bookingStatus,
+      p_booking_status: bookingStatus
+    });
+
+    if (rpcError || (rpcResult && !rpcResult.success)) {
+      console.error('[razorpay-callback] confirm_payment_and_booking RPC failed:', rpcError || rpcResult);
+      return NextResponse.redirect(`${baseUrl}/payment/failed?reason=db_error`);
+    }
+
+    console.info(`[razorpay-callback] Booking ${booking.id} processed successfully via 3DS callback`);
+    return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`);
+
+  } catch (err) {
+    console.error('[razorpay-callback] Unexpected callback error:', err);
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://www.gorentls.com';
+    return NextResponse.redirect(`${baseUrl}/payment/failed?reason=server_error`);
+  }
+}

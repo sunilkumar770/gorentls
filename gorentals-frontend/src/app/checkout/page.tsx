@@ -75,6 +75,7 @@ function CheckoutContent() {
   const [quoteError, setQuoteError] = useState<string | null>(null);
 
   const submittingRef = useRef(false);
+  const termsCheckboxRef = useRef<HTMLDivElement>(null);
 
   // Parse dates
   const startDate = startStr ? new Date(startStr) : null;
@@ -264,6 +265,13 @@ function CheckoutContent() {
     if (submittingRef.current) return;
 
     if (!acceptTerms) {
+      if (termsCheckboxRef.current) {
+        termsCheckboxRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        termsCheckboxRef.current.classList.add('border-red-500', 'animate-shake');
+        setTimeout(() => {
+          termsCheckboxRef.current?.classList.remove('border-red-500', 'animate-shake');
+        }, 1500);
+      }
       toast.error('Please accept the lease agreement and liability conditions.');
       return;
     }
@@ -437,20 +445,14 @@ function CheckoutContent() {
   return (
     <div className="min-h-screen bg-surface-base pb-24">
       {/* Active Compliance Mode Warning Bar */}
-      <div className="w-full text-center py-2.5 px-4 font-bold text-xs uppercase tracking-wider select-none sticky top-0 z-50">
-        {activeMode === 'sandbox' && (
-          <div className="bg-amber-500 text-slate-950 flex items-center justify-center gap-2">
-            <AlertTriangle className="w-4 h-4" /> 🚧 Sandbox Mode Active — Simulated Test Bookings Only
+      <div className="w-full select-none sticky top-0 z-50">
+        {process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID?.startsWith('rzp_test_') ? (
+          <div className="bg-yellow-500 text-black text-center py-2 px-4 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2">
+            <AlertTriangle className="w-4 h-4" /> ⚠ TEST MODE ACTIVE — Sandbox Booking. No real money transaction.
           </div>
-        )}
-        {activeMode === 'restricted_beta' && (
-          <div className="bg-blue-600 text-white flex items-center justify-center gap-2">
-            <Info className="w-4 h-4" /> 🔒 Restricted Beta Mode Active — Payments Simulated
-          </div>
-        )}
-        {activeMode === 'production_enabled' && (
-          <div className="bg-emerald-600 text-white flex items-center justify-center gap-2">
-            <CheckCircle2 className="w-4 h-4" /> ✅ Production Checkout Activated — Live Settlements Active
+        ) : (
+          <div className="bg-emerald-600 text-white text-center py-2 px-4 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2">
+            <CheckCircle2 className="w-4 h-4" /> ✅ PRODUCTION CHECKOUT ACTIVATED — LIVE SETTLEMENTS ACTIVE
           </div>
         )}
       </div>
@@ -560,7 +562,7 @@ function CheckoutContent() {
             </div>
 
             {/* Legal Tripartite Lease Consent (Correction 5) */}
-            <div className="bg-surface-lowest rounded-3xl border border-border-subtle/50 p-6 md:p-8 shadow-md space-y-4">
+            <div ref={termsCheckboxRef} className="bg-surface-lowest rounded-3xl border border-border-subtle/50 p-6 md:p-8 shadow-md space-y-4">
               <h3 className="text-lg font-bold text-text-primary">Legal Terms & Liability Acknowledgement</h3>
               <div className="flex gap-3">
                 <input 

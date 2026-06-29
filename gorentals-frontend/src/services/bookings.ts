@@ -20,7 +20,14 @@ function mapBookingResponse(data: any): Booking {
   const renterData = data.renter;
   const ownerData = listingData?.users;
 
-  const listingImages = Array.isArray(listingData?.images) ? listingData.images : [];
+  const rawImages = Array.isArray(listingData?.images) ? listingData.images : [];
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
+  const listingImages = rawImages.map((img: string) => {
+    if (img && !img.startsWith('http')) {
+      return `${supabaseUrl}/storage/v1/object/public/listing-images/${img}`;
+    }
+    return img;
+  });
 
   return {
     id: String(data.id),

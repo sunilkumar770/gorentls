@@ -28,10 +28,14 @@ function mapListingResponse(data: any): Listing {
       is_published:     data.isPublished === true,
       is_available:     data.isAvailable !== false,
       created_at:       data.createdAt ?? new Date().toISOString(),
-      listing_images: (Array.isArray(data.images) ? data.images : []).map((url: string, idx: number) => ({
-        id:            `${data.id}-img-${idx}`,
-        image_url:     url,
-      })),
+      listing_images: (Array.isArray(data.images) ? data.images : []).map((url: string, idx: number) => {
+        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
+        const imageUrl = url && !url.startsWith('http') ? `${supabaseUrl}/storage/v1/object/public/listing-images/${url}` : url;
+        return {
+          id:            `${data.id}-img-${idx}`,
+          image_url:     imageUrl,
+        };
+      }),
       owner: ownerData
         ? {
             id:        String(ownerData.id),
@@ -74,10 +78,14 @@ function mapListingResponse(data: any): Listing {
     is_published:     data.is_published === true,
     is_available:     data.is_available !== false,
     created_at:       data.created_at ?? new Date().toISOString(),
-    listing_images: (Array.isArray(data.images) ? data.images : []).map((url: string, idx: number) => ({
-      id:            `${data.id}-img-${idx}`,
-      image_url:     url,
-    })),
+    listing_images: (Array.isArray(data.images) ? data.images : []).map((url: string, idx: number) => {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
+      const imageUrl = url && !url.startsWith('http') ? `${supabaseUrl}/storage/v1/object/public/listing-images/${url}` : url;
+      return {
+        id:            `${data.id}-img-${idx}`,
+        image_url:     imageUrl,
+      };
+    }),
     owner: ownerData
       ? {
           id:        String(ownerData.id),
