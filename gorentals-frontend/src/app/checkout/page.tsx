@@ -597,12 +597,13 @@ function CheckoutContent() {
             {/* Legal Tripartite Lease Consent (Correction 5) */}
             <div
               ref={termsCheckboxRef}
-              className={`bg-surface-lowest rounded-3xl border-2 p-6 md:p-8 shadow-md space-y-4 transition-all duration-300 ${
-                termsError
-                  ? 'border-red-500 ring-2 ring-red-500/30'
-                  : 'border-border-subtle/50'
-              }`}
-              style={termsError ? { animation: 'shake 0.5s ease-in-out' } : undefined}
+              className="bg-surface-lowest rounded-3xl border-2 p-6 md:p-8 shadow-md space-y-4 transition-all duration-300"
+              style={{
+                borderWidth: '2px',
+                borderColor: termsError ? '#ef4444' : 'rgba(226, 232, 240, 0.5)',
+                boxShadow: termsError ? '0 0 0 2px rgba(239, 68, 68, 0.3)' : undefined,
+                animation: termsError ? 'shake 0.5s ease-in-out' : undefined
+              }}
             >
               <h3 className="text-lg font-bold text-text-primary">Legal Terms & Liability Acknowledgement</h3>
               <div className="flex gap-3">

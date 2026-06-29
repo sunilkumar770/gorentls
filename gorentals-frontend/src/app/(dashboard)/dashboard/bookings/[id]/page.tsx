@@ -205,15 +205,31 @@ export default function BookingDetailPage() {
           <Card padding="none" className="overflow-hidden border border-border-subtle shadow-md bg-surface-lowest rounded-3xl">
             {/* Hero Image / Header */}
             <div className="relative h-64 bg-slate-100 dark:bg-slate-800">
-              {(booking.listing?.listing_images?.[0]?.image_url || booking.listing?.images?.[0]) ? (
-                <img 
-                  src={booking.listing?.listing_images?.[0]?.image_url || booking.listing.images[0]} 
-                  alt={booking.listing.title} 
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-6xl opacity-20">📦</div>
-              )}
+              {(() => {
+                const imageUrl = booking.listing?.listing_images?.[0]?.image_url || booking.listing?.images?.[0];
+                if (imageUrl) {
+                  return (
+                    <img 
+                      src={imageUrl} 
+                      alt={booking.listing?.title || 'Gear Image'} 
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = 'none';
+                        const parent = (e.target as HTMLImageElement).parentElement;
+                        if (parent) {
+                          const fallback = document.createElement('div');
+                          fallback.className = 'w-full h-full flex items-center justify-center text-6xl opacity-20';
+                          fallback.innerText = '📦';
+                          parent.appendChild(fallback);
+                        }
+                      }}
+                    />
+                  );
+                }
+                return (
+                  <div className="w-full h-full flex items-center justify-center text-6xl opacity-20">📦</div>
+                );
+              })()}
               <div className="absolute top-4 right-4">
                 <Badge className={`${STATUS_COLORS[booking.status]} border-none px-4 py-1.5 text-xs font-bold uppercase tracking-widest`}>
                   {STATUS_LABELS[booking.status] ?? booking.status}

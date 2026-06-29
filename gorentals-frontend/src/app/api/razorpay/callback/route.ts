@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
 
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       console.warn('[razorpay-callback] Missing fields in callback body');
-      return NextResponse.redirect(`${baseUrl}/payment/failed?reason=missing_parameters`);
+      return NextResponse.redirect(`${baseUrl}/payment/failed?reason=missing_parameters`, 303);
     }
 
     const { keyId, keySecret } = getRazorpayKeys();
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
 
     if (generated_signature !== razorpay_signature) {
       console.error('[razorpay-callback] Signature verification failed');
-      return NextResponse.redirect(`${baseUrl}/payment/failed?reason=signature_mismatch`);
+      return NextResponse.redirect(`${baseUrl}/payment/failed?reason=signature_mismatch`, 303);
     }
 
     const supabase = getSupabaseAdminClient();
@@ -52,13 +52,13 @@ export async function POST(req: NextRequest) {
 
     if (bookingErr || !booking) {
       console.error('[razorpay-callback] Booking not found for order:', razorpay_order_id);
-      return NextResponse.redirect(`${baseUrl}/payment/failed?reason=booking_not_found`);
+      return NextResponse.redirect(`${baseUrl}/payment/failed?reason=booking_not_found`, 303);
     }
 
     // If the booking is already confirmed, redirect to success
     if (booking.status !== 'PENDING_PAYMENT') {
       console.info(`[razorpay-callback] Booking ${booking.id} already processed, redirecting.`);
-      return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`);
+      return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`, 303);
     }
 
     // 3. Fetch payment from Razorpay to get the exact captured amount
@@ -105,15 +105,15 @@ export async function POST(req: NextRequest) {
 
     if (rpcError || (rpcResult && !rpcResult.success)) {
       console.error('[razorpay-callback] confirm_payment_and_booking RPC failed:', rpcError || rpcResult);
-      return NextResponse.redirect(`${baseUrl}/payment/failed?reason=db_error`);
+      return NextResponse.redirect(`${baseUrl}/payment/failed?reason=db_error`, 303);
     }
 
     console.info(`[razorpay-callback] Booking ${booking.id} processed successfully via 3DS callback`);
-    return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`);
+    return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`, 303);
 
   } catch (err) {
     console.error('[razorpay-callback] Unexpected callback error:', err);
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://www.gorentls.com';
-    return NextResponse.redirect(`${baseUrl}/payment/failed?reason=server_error`);
+    return NextResponse.redirect(`${baseUrl}/payment/failed?reason=server_error`, 303);
   }
 }
