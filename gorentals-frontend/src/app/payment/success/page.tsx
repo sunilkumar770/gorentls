@@ -3,7 +3,7 @@
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
-import { Shield, CheckCircle2, Download, ArrowRight, Package, Calendar, IndianRupee } from 'lucide-react';
+import { Shield, CheckCircle2, Download, ArrowRight, Package, Calendar, IndianRupee, Copy } from 'lucide-react';
 import { getBooking, triggerReceiptDownload } from '@/services/bookings';
 import type { Booking } from '@/types';
 import { formatDate } from '@/lib/utils';
@@ -17,6 +17,75 @@ function PaymentSuccessContent() {
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const [showConfetti, setShowConfetti] = useState(true);
+
+  useEffect(() => {
+    if (loading || !showConfetti) return;
+    
+    const canvas = document.getElementById('confetti-canvas') as HTMLCanvasElement;
+    if (!canvas) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let animationFrameId: number;
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+
+    const handleResize = () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    };
+    window.addEventListener('resize', handleResize);
+
+    const colors = ['#4f46e5', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#ec4899'];
+    const particles = Array.from({ length: 150 }).map(() => ({
+      x: Math.random() * width,
+      y: Math.random() * -height - 20,
+      r: Math.random() * 6 + 4,
+      d: Math.random() * height,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      tilt: Math.random() * 10 - 5,
+      tiltAngleIncremental: Math.random() * 0.07 + 0.02,
+      tiltAngle: 0,
+    }));
+
+    const draw = () => {
+      ctx.clearRect(0, 0, width, height);
+      let activeParticles = 0;
+
+      particles.forEach((p, idx) => {
+        p.tiltAngle += p.tiltAngleIncremental;
+        p.y += (Math.cos(p.d) + 3 + p.r / 2) / 2;
+        p.x += Math.sin(p.tiltAngle);
+        p.tilt = Math.sin(p.tiltAngle - idx / 3) * 15;
+
+        if (p.y <= height) {
+          activeParticles++;
+        }
+
+        ctx.beginPath();
+        ctx.lineWidth = p.r;
+        ctx.strokeStyle = p.color;
+        ctx.moveTo(p.x + p.tilt + p.r / 2, p.y);
+        ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r / 2);
+        ctx.stroke();
+      });
+
+      if (activeParticles > 0) {
+        animationFrameId = requestAnimationFrame(draw);
+      } else {
+        setShowConfetti(false);
+      }
+    };
+
+    draw();
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      cancelAnimationFrame(animationFrameId);
+    };
+  }, [loading, showConfetti]);
 
   useEffect(() => {
     if (!bookingId) {
@@ -96,7 +165,13 @@ function PaymentSuccessContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col">
+    <div className="min-h-screen bg-[#f8fafc] flex flex-col relative">
+      {showConfetti && (
+        <canvas
+          id="confetti-canvas"
+          className="fixed inset-0 pointer-events-none z-50 w-full h-full"
+        />
+      )}
       <nav className="bg-card border-b border-[#e2e8f0] sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2 font-bold text-xl text-[#0f172a]">
@@ -125,16 +200,32 @@ function PaymentSuccessContent() {
               <div className="space-y-8">
                 {/* Booking Summary */}
                 <div className="flex gap-6 items-start pb-8 border-b border-border">
-                  <div className="w-28 h-24 bg-subtle rounded-2xl overflow-hidden flex-shrink-0">
-                    {booking.listing?.images?.[0] ? (
-                      <img 
-                        src={booking.listing.images[0]} 
-                        alt={booking.listing?.title} 
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-2xl">📦</div>
-                    )}
+                  <div className="w-28 h-24 bg-subtle rounded-2xl overflow-hidden flex-shrink-0 relative">
+                    {(() => {
+                      const imageUrl = booking.listing?.listing_images?.[0]?.image_url || booking.listing?.images?.[0];
+                      if (imageUrl) {
+                        return (
+                          <img 
+                            src={imageUrl} 
+                            alt={booking.listing?.title} 
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).style.display = 'none';
+                              const parent = (e.target as HTMLImageElement).parentElement;
+                              if (parent) {
+                                const fallback = document.createElement('div');
+                                fallback.className = 'w-full h-full flex items-center justify-center text-2xl bg-slate-100';
+                                fallback.innerText = '📦';
+                                parent.appendChild(fallback);
+                              }
+                            }}
+                          />
+                        );
+                      }
+                      return (
+                        <div className="w-full h-full flex items-center justify-center text-2xl bg-slate-100">📦</div>
+                      );
+                    })()}
                   </div>
                   <div className="flex-1 min-w-0">
                     <h2 className="text-xl font-bold text-[#0f172a] truncate">{booking.listing?.title}</h2>
@@ -191,10 +282,21 @@ function PaymentSuccessContent() {
           </div>
         </div>
 
-        <div className="mt-8 text-center">
-          <p className="text-sm text-faint">
-            Booking Reference: <span className="font-mono text-muted">{bookingId}</span>
-          </p>
+        <div className="mt-8 flex items-center justify-center gap-2 text-sm text-slate-500">
+          <span>Booking Reference:</span>
+          <code className="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded text-xs font-mono truncate max-w-[200px] font-bold text-slate-800 dark:text-slate-200">
+            {bookingId}
+          </code>
+          <button 
+            onClick={() => {
+              navigator.clipboard.writeText(bookingId);
+              toast.success('Reference copied to clipboard!');
+            }}
+            className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 transition-colors"
+            title="Copy Reference"
+          >
+            <Copy className="w-3.5 h-3.5" />
+          </button>
         </div>
       </main>
     </div>

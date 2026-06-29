@@ -6,14 +6,29 @@ const STATUS_STYLES: Record<string, string> = {
   IN_USE:    'bg-status-success-bg text-status-success-text',
   UPCOMING:  'bg-status-info-bg text-status-info-text',
   CONFIRMED: 'bg-status-info-bg text-status-info-text',
-  COMPLETED: 'bg-status-muted-bg text-status-muted-text',
+  COMPLETED: 'bg-status-success-bg text-status-success-text',
   CANCELLED: 'bg-status-danger-bg text-status-danger-text',
-  PENDING:   'bg-status-warn-bg text-status-warn-text',
+  REJECTED:  'bg-status-danger-bg text-status-danger-text',
+  PENDING:   'bg-status-warning-bg text-status-warning-text',
+  PENDING_PAYMENT: 'bg-status-warning-bg text-status-warning-text',
+  EXPIRED:   'bg-status-muted-bg text-status-muted-text border border-border-subtle/50',
 }
 
 export function BookingCard({ booking }: { booking: any }) {
   const startDate = new Date(booking.startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
   const endDate = new Date(booking.endDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+
+  let startsToday = false;
+  try {
+    const startD = new Date(booking.startDate);
+    const todayStr = new Date().toISOString().split('T')[0];
+    const startStr = startD.toISOString().split('T')[0];
+    startsToday = (booking.status === 'CONFIRMED' || booking.status === 'IN_USE') && startStr === todayStr;
+  } catch (e) {
+    // ignore
+  }
+
+  const displayStatus = booking.status === 'PENDING' ? 'Awaiting Approval' : (booking.status === 'PENDING_PAYMENT' ? 'Payment Pending' : booking.status);
 
   return (
     <Link
@@ -21,12 +36,32 @@ export function BookingCard({ booking }: { booking: any }) {
       className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle bg-surface-base hover:border-brand-subtle hover:shadow-sm transition-all group"
     >
       {/* Item image */}
-      <div className="w-14 h-14 rounded-xl bg-surface-subtle overflow-hidden shrink-0">
-        {booking.listing?.images?.[0] ? (
-          <img src={booking.listing.images[0]} alt={booking.listing.title} className="w-full h-full object-cover" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-text-muted text-xl">📦</div>
-        )}
+      <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-slate-100 relative">
+        {(() => {
+          const imageUrl = booking.listing?.listing_images?.[0]?.image_url || booking.listing?.images?.[0];
+          if (imageUrl) {
+            return (
+              <img 
+                src={imageUrl} 
+                alt={booking.listing?.title || 'Gear Image'} 
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = 'none';
+                  const parent = (e.target as HTMLImageElement).parentElement;
+                  if (parent) {
+                    const fallback = document.createElement('div');
+                    fallback.className = 'w-full h-full flex items-center justify-center text-text-muted text-xl';
+                    fallback.innerText = '📦';
+                    parent.appendChild(fallback);
+                  }
+                }}
+              />
+            );
+          }
+          return (
+            <div className="w-full h-full flex items-center justify-center text-text-muted text-xl">📦</div>
+          );
+        })()}
       </div>
 
       {/* Details */}
@@ -41,9 +76,16 @@ export function BookingCard({ booking }: { booking: any }) {
 
       {/* Status + price */}
       <div className="text-right shrink-0">
-        <span className={`inline-block text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${STATUS_STYLES[booking.status] ?? 'bg-status-muted-bg text-status-muted-text'}`}>
-          {booking.status}
-        </span>
+        <div className="flex flex-col items-end gap-1">
+          {startsToday && (
+            <span className="inline-block text-[8px] font-black px-1.5 py-0.5 rounded bg-orange-600 text-white uppercase tracking-wider animate-pulse mb-1">
+              Starts Today! 🔥
+            </span>
+          )}
+          <span className={`inline-block text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${STATUS_STYLES[booking.status] ?? 'bg-status-muted-bg text-status-muted-text'}`}>
+            {displayStatus}
+          </span>
+        </div>
         <p className="text-xs font-semibold text-black dark:text-text-primary mt-1">
           ₹{booking.totalAmount?.toLocaleString('en-IN') ?? '—'}
         </p>

@@ -44,6 +44,7 @@ const STATUS_LABELS: Record<string, string> = {
   CANCELLED: 'Cancelled',
   REJECTED: 'Rejected',
   RETURNED: 'Returned',
+  EXPIRED: 'Expired',
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -55,6 +56,7 @@ const STATUS_COLORS: Record<string, string> = {
   CANCELLED: 'bg-status-danger-bg text-status-danger-text border border-status-error-border/50',
   REJECTED: 'bg-status-danger-bg text-status-danger-text border border-status-error-border/50',
   RETURNED: 'bg-status-success-bg text-status-success-text border border-status-success-border/50',
+  EXPIRED: 'bg-status-muted-bg text-status-muted-text border border-border-subtle/50',
 }
 
 export default function BookingDetailPage() {
@@ -230,6 +232,23 @@ export default function BookingDetailPage() {
                   <div className="w-full h-full flex items-center justify-center text-6xl opacity-20">📦</div>
                 );
               })()}
+              <div className="absolute bottom-4 left-4 right-4 z-10">
+                <div className="bg-white/90 dark:bg-slate-900/90 backdrop-blur rounded-2xl px-5 py-3 flex justify-between items-center shadow-md">
+                  <div>
+                    <p className="text-[9px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">PICKUP</p>
+                    <p className="text-sm font-extrabold text-slate-800 dark:text-white mt-0.5">
+                      {startDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </p>
+                  </div>
+                  <div className="text-slate-400 font-bold">→</div>
+                  <div>
+                    <p className="text-[9px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">RETURN</p>
+                    <p className="text-sm font-extrabold text-slate-800 dark:text-white mt-0.5">
+                      {endDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </p>
+                  </div>
+                </div>
+              </div>
               <div className="absolute top-4 right-4">
                 <Badge className={`${STATUS_COLORS[booking.status]} border-none px-4 py-1.5 text-xs font-bold uppercase tracking-widest`}>
                   {STATUS_LABELS[booking.status] ?? booking.status}
@@ -248,24 +267,7 @@ export default function BookingDetailPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-8 py-8 border-y border-slate-100 dark:border-slate-800">
-                <div className="space-y-1">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5" /> Start Date
-                  </p>
-                  <p className="text-lg font-bold text-slate-900 dark:text-white">
-                    {startDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
-                  </p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5" /> End Date
-                  </p>
-                  <p className="text-lg font-bold text-slate-900 dark:text-white">
-                    {endDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
-                  </p>
-                </div>
-              </div>
+              <div className="py-2 border-b border-slate-100 dark:border-slate-800" />
 
               <div>
                 <Typography variant="h4" className="mb-4">Rental Information</Typography>
@@ -329,8 +331,17 @@ export default function BookingDetailPage() {
               <h3 className="text-xl font-bold">Manage Booking</h3>
               <p className="text-indigo-100 text-sm font-medium leading-relaxed">
                 {isOwner 
-                  ? "Respond to this rental request to confirm the availability of your gear."
-                  : "Need to make changes or cancel your request? You can do so here before the owner confirms."}
+                  ? (booking.status === 'CONFIRMED' ? "You have confirmed this booking. Prepare the item for pickup." : "Respond to this rental request to confirm the availability of your gear.")
+                  : ({
+                      PENDING_PAYMENT:    "Complete your payment to confirm this booking.",
+                      PENDING:            "Waiting for the owner to accept your request. You can cancel for free.",
+                      AWAITING_APPROVAL:  "Waiting for the owner to accept your request. You can cancel for free.",
+                      CONFIRMED:          "Your booking is confirmed! You can cancel up to 24 hours before pickup.",
+                      CANCELLED:          "This booking has been cancelled.",
+                      COMPLETED:          "This rental has been completed. Leave a review for the owner!",
+                      EXPIRED:            "This booking has expired. You can rebook the item.",
+                      REJECTED:           "This booking request was rejected by the owner.",
+                    }[booking.status as string] ?? "Manage your booking below.")}
               </p>
               
               <div className="pt-4 space-y-3">

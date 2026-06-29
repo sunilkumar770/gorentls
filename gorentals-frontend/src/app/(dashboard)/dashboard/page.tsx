@@ -8,6 +8,7 @@ import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { BookingCard } from '../components/BookingCard'
 import Link from 'next/link'
+import { resolveImageUrl } from '@/lib/utils'
 import { Button } from '@/components/ui/Button'
 import { Typography } from '@/components/ui/Typography'
 import { Avatar } from '@/components/ui/Avatar'
@@ -110,13 +111,13 @@ async function getRenterData(userId: string, token: string): Promise<{ bookings:
         `)
         .or(`renter_id.eq.${userId},owner_id.eq.${userId}`)
         .order('last_message_at', { ascending: false, nullsFirst: false })
-        .limit(3)
     ])
 
     const bookings: Booking[] = (bookingsRes.data || []).map((data: unknown) => {
       const d = data as DbBooking;
       const listingData = d.listings;
-      const listingImages = Array.isArray(listingData?.images) ? listingData.images : [];
+      const rawImages = Array.isArray(listingData?.images) ? listingData.images : [];
+      const listingImages = rawImages.map(resolveImageUrl).filter(Boolean) as string[];
 
       return {
         id: String(d.id),
@@ -154,7 +155,9 @@ async function getRenterData(userId: string, token: string): Promise<{ bookings:
       }
     })
 
-    const messages: DashboardConversation[] = (conversationsRes.data || []).map((data: unknown) => {
+    const messages: DashboardConversation[] = (conversationsRes.data || [])
+      .filter((c: any) => c.owner_id !== c.renter_id)
+      .map((data: unknown) => {
       const d = data as DbConversation;
       const listingData = d.listings;
       const ownerData = d.owner;
@@ -271,7 +274,7 @@ async function RenterDashboardContent({
           label="Unread Messages"
           value={messages.filter((m: DashboardConversation) => m.unreadCount > 0).length}
           icon="💬"
-          empty="Inbox empty"
+          empty={messages.length > 0 ? "All caught up" : "Inbox empty"}
           variant="brand"
         />
       </div>
@@ -323,7 +326,7 @@ async function RenterDashboardContent({
             />
           ) : (
             <div className="space-y-3">
-              {messages.map((msg: DashboardConversation) => (
+              {messages.slice(0, 3).map((msg: DashboardConversation) => (
                 <MessagePreview key={msg.id} conversation={msg} />
               ))}
             </div>
@@ -383,6 +386,13 @@ export default async function RenterDashboardPage() {
   
   const userId = payload.sub;
 
+  const supabase = getSupabaseServerClientCached(token);
+  const { data: dbUser } = await supabase
+    .from('users')
+    .select('full_name')
+    .eq('id', userId)
+    .single();
+
   // Pre-fetch auth and renter data in parallel to defeat waterfalls
   const renterDataPromise = getRenterData(userId, token);
 
@@ -390,6 +400,11 @@ export default async function RenterDashboardPage() {
   if (!user) {
     redirect('/login?clear=true&from=/dashboard');
   }
+
+  if (dbUser?.full_name) {
+    user.fullName = dbUser.full_name;
+  }
+
   return (
     <div className="space-y-8 animate-in fade-in duration-normal">
       {/* Header */}
@@ -403,10 +418,13 @@ export default async function RenterDashboardPage() {
           />
           <div>
             <Typography variant="h2">
-              Hey {user.fullName.split(' ')[0]},
+              Hey {user?.fullName?.split(' ')[0] ?? user?.email?.split('@')[0] ?? 'there'},
             </Typography>
             <Typography variant="body-sm" className="font-medium text-text-secondary">
               You&apos;re logged in as a <span className="text-brand-primary capitalize">{user.role.toLowerCase()}</span>
+            </Typography>
+            <Typography variant="body-xs" className="font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1.5 block">
+              {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
             </Typography>
           </div>
         </div>

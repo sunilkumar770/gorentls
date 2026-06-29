@@ -15,19 +15,15 @@ export interface CreateBookingRequest {
   quoteId:         string;
 }
 
+import { resolveImageUrl } from '@/lib/utils';
+
 function mapBookingResponse(data: any): Booking {
   const listingData = data.listings;
   const renterData = data.renter;
   const ownerData = listingData?.users;
 
   const rawImages = Array.isArray(listingData?.images) ? listingData.images : [];
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
-  const listingImages = rawImages.map((img: string) => {
-    if (img && !img.startsWith('http')) {
-      return `${supabaseUrl}/storage/v1/object/public/listing-images/${img}`;
-    }
-    return img;
-  });
+  const resolvedImages = rawImages.map(resolveImageUrl).filter(Boolean) as string[];
 
   return {
     id: String(data.id),
@@ -39,8 +35,8 @@ function mapBookingResponse(data: any): Booking {
       location: listingData?.location || listingData?.city || '',
       pricePerDay: Number(listingData?.price_per_day) || 0,
       securityDeposit: Number(listingData?.security_deposit) || 0,
-      images: listingImages,
-      listing_images: listingImages.map((url: string, idx: number) => ({
+      images: resolvedImages,
+      listing_images: resolvedImages.map((url: string, idx: number) => ({
         id: `${listingData?.id}-img-${idx}`,
         image_url: url,
         is_primary: idx === 0,

@@ -23,11 +23,13 @@ export default function RenterBookingsPage() {
   }, [authLoading, user, router])
 
   const filteredBookings = (bookings || []).filter((b: any) => {
-    if (filter === 'ALL') return true
-    if (filter === 'UPCOMING') return ['PENDING', 'CONFIRMED', 'IN_USE'].includes(b.status)
-    if (filter === 'COMPLETED') return b.status === 'COMPLETED'
-    if (filter === 'CANCELLED') return b.status === 'CANCELLED'
-    return true
+    if (filter === 'ALL') return true;
+    if (filter === 'UPCOMING') return ['CONFIRMED', 'IN_USE', 'RETURNED'].includes(b.status);
+    if (filter === 'PENDING') return ['PENDING', 'PENDING_PAYMENT'].includes(b.status);
+    if (filter === 'COMPLETED') return b.status === 'COMPLETED';
+    if (filter === 'EXPIRED') return b.status === 'EXPIRED';
+    if (filter === 'CANCELLED') return ['CANCELLED', 'REJECTED'].includes(b.status);
+    return true;
   })
 
   if (authLoading || (bookingsLoading && user)) {
@@ -53,18 +55,25 @@ export default function RenterBookingsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-surface-base p-1.5 rounded-2xl border border-border-subtle shadow-sm">
-          {['ALL', 'UPCOMING', 'COMPLETED'].map((f) => (
+        <div className="flex items-center gap-2 bg-surface-base p-1.5 rounded-2xl border border-border-subtle shadow-sm overflow-x-auto scrollbar-hide max-w-full">
+          {[
+            { key: 'ALL', label: 'All' },
+            { key: 'UPCOMING', label: 'Upcoming' },
+            { key: 'PENDING', label: 'Awaiting Approval' },
+            { key: 'COMPLETED', label: 'Completed' },
+            { key: 'EXPIRED', label: 'Expired' },
+            { key: 'CANCELLED', label: 'Cancelled' }
+          ].map((tab) => (
             <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all uppercase tracking-wider ${
-                filter === f
+              key={tab.key}
+              onClick={() => setFilter(tab.key)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all uppercase tracking-wider whitespace-nowrap ${
+                filter === tab.key
                   ? 'bg-brand-primary text-white shadow-lg shadow-brand-500/20'
                   : 'text-text-secondary hover:text-text-primary'
               }`}
             >
-              {f}
+              {tab.label}
             </button>
           ))}
         </div>

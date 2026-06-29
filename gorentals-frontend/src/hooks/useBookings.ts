@@ -4,11 +4,14 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Booking } from '@/types';
 
+import { resolveImageUrl } from '@/lib/utils';
+
 function mapBooking(data: any): Booking {
   const listingData = data.listings;
   const renterData = data.renter;
   const ownerData = listingData?.users;
-  const listingImages = Array.isArray(listingData?.images) ? listingData.images : [];
+  const rawImages = Array.isArray(listingData?.images) ? listingData.images : [];
+  const listingImages = rawImages.map(resolveImageUrl).filter(Boolean) as string[];
 
   return {
     id: String(data.id),

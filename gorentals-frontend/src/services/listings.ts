@@ -218,6 +218,31 @@ export async function getListing(id: string): Promise<Listing | null> {
     if (error) throw error;
     
     const mapped = mapListingResponse(data);
+    if (mapped && mapped.owner_id) {
+      const [trustRes, profileRes] = await Promise.all([
+        supabase
+          .from('trust_scores')
+          .select('reputation_score')
+          .eq('user_id', mapped.owner_id)
+          .maybeSingle(),
+        supabase
+          .from('user_profiles')
+          .select('kyc_status')
+          .eq('user_id', mapped.owner_id)
+          .maybeSingle()
+      ]);
+
+      const kycBonus = profileRes?.data?.kyc_status === 'APPROVED' ? 10 : 0;
+      const ownerTrustScore = trustRes?.data?.reputation_score !== undefined && trustRes?.data?.reputation_score !== null
+        ? Number(trustRes.data.reputation_score)
+        : (85 + kycBonus);
+
+      if (mapped.owner) {
+        mapped.owner.trustScore = ownerTrustScore;
+        mapped.owner.kycVerified = profileRes?.data?.kyc_status === 'APPROVED';
+      }
+    }
+
     if (mapped) {
       listingCache.set(id, { data: mapped, timestamp: now });
     }

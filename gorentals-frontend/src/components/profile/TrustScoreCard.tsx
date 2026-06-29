@@ -17,12 +17,16 @@ interface TrustScore {
 interface TrustScoreCardProps {
   userId?: string;
   className?: string;
+  score?: number;
+  isSelf?: boolean;
+  kycVerified?: boolean;
 }
 
-export function TrustScoreCard({ userId, className }: TrustScoreCardProps) {
+export function TrustScoreCard({ userId, className, score: propScore, isSelf: propIsSelf, kycVerified }: TrustScoreCardProps) {
   const [score, setScore] = useState<TrustScore | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
+  const [isSelf, setIsSelf] = useState(true);
 
   useEffect(() => {
     async function fetchTrustScore() {
@@ -35,6 +39,25 @@ export function TrustScoreCard({ userId, className }: TrustScoreCardProps) {
         }
 
         if (!targetUserId) {
+          setIsLoading(false);
+          return;
+        }
+
+        const { data: { user: currentUser } } = await supabase.auth.getUser();
+        const resolvedIsSelf = propIsSelf !== undefined ? propIsSelf : (!!currentUser && currentUser.id === targetUserId);
+        setIsSelf(resolvedIsSelf);
+
+        // If props are passed, we bypass the DB query entirely
+        if (propScore !== undefined) {
+          const kycBonusVal = kycVerified ? 10 : 0;
+          setScore({
+            overall_score: propScore,
+            kyc_bonus: kycBonusVal,
+            completion_rate: 100,
+            on_time_rate: 100,
+            rating_avg: 5.0,
+            review_count: 0,
+          });
           setIsLoading(false);
           return;
         }
@@ -59,7 +82,6 @@ export function TrustScoreCard({ userId, className }: TrustScoreCardProps) {
         const profileData = profileRes.data;
 
         if (trustData) {
-          // If reputation score is null because of insufficient bookings (< 3), use a safe default base (e.g. 80 + KYC bonus) or mock defaults
           const hasSufficientData = trustData.reputation_score !== null;
           const kycBonusVal = profileData?.kyc_status === 'APPROVED' ? 10 : 0;
           
@@ -72,7 +94,6 @@ export function TrustScoreCard({ userId, className }: TrustScoreCardProps) {
             review_count: Number(trustData.total_reviews ?? 0),
           });
         } else {
-          // Default mock values if no row exists yet (trigger creates on signup, but handles fallback safely)
           const kycBonusVal = profileData?.kyc_status === 'APPROVED' ? 10 : 0;
           setScore({
             overall_score: 85 + kycBonusVal,
@@ -92,7 +113,7 @@ export function TrustScoreCard({ userId, className }: TrustScoreCardProps) {
     }
 
     fetchTrustScore();
-  }, [userId]);
+  }, [userId, propScore, propIsSelf, kycVerified]);
 
   if (isLoading) {
     return (
@@ -133,10 +154,10 @@ export function TrustScoreCard({ userId, className }: TrustScoreCardProps) {
       <div className="flex justify-between items-center">
         <div>
           <h3 className="text-xs font-bold text-text-tertiary dark:text-text-tertiary uppercase tracking-wider">
-            Trust &amp; Safety Score
+            {isSelf ? "Trust & Safety Score" : "Owner Trust Score"}
           </h3>
           <p className="text-[11px] text-text-tertiary dark:text-text-tertiary font-semibold mt-0.5">
-            Reflected on your public profiles
+            {isSelf ? "Reflected on your public profiles" : "Verified owner in good standing on GoRentls"}
           </p>
         </div>
         <div className={`px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wide flex items-center gap-1 ${getScoreBg(score.overall_score)}`}>
@@ -183,7 +204,9 @@ export function TrustScoreCard({ userId, className }: TrustScoreCardProps) {
         <div className="flex-1 space-y-1">
           <h4 className="text-base font-extrabold text-text-primary dark:text-text-primary">Excellent Standing</h4>
           <p className="text-xs text-text-secondary dark:text-text-secondary leading-relaxed font-medium">
-            You are a top 5% renter in Hyderabad. Enjoy zero security deposit options on selected items!
+            {isSelf 
+              ? "You are a top 5% renter in Hyderabad. Enjoy zero security deposit options on selected items!" 
+              : "This owner is in good standing on GoRentls. Rent with complete peace of mind."}
           </p>
         </div>
       </div>

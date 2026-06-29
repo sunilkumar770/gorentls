@@ -45,9 +45,24 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
     const headerUserRole = headersList.get('x-user-role') as UserRole | null;
 
     if (headerUserId && headerUserRole) {
+      let resolvedFullName = 'GoRentls User';
+      try {
+        const supabase = getSupabaseServerClientCached('');
+        const { data: dbUser } = await supabase
+          .from('users')
+          .select('full_name')
+          .eq('id', headerUserId)
+          .single();
+        if (dbUser?.full_name) {
+          resolvedFullName = dbUser.full_name;
+        }
+      } catch (e) {
+        // ignore
+      }
+
       const profile: Profile = {
         id:              headerUserId,
-        fullName:        'GoRentls User',
+        fullName:        resolvedFullName,
         email:           '',
         phone:           '',
         role:            headerUserRole,
@@ -78,9 +93,24 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
 
     const userType = (payload.role || 'RENTER') as UserRole;
 
+    let dbFullName = '';
+    try {
+      const supabase = getSupabaseServerClientCached(token);
+      const { data: dbUser } = await supabase
+        .from('users')
+        .select('full_name')
+        .eq('id', payload.sub)
+        .single();
+      if (dbUser?.full_name) {
+        dbFullName = dbUser.full_name;
+      }
+    } catch (e) {
+      // ignore
+    }
+
     const profile: Profile = {
       id:              payload.sub,
-      fullName:        payload.fullName || 'GoRentls User',
+      fullName:        dbFullName || payload.fullName || 'GoRentls User',
       email:           payload.email || '',
       phone:           '',
       role:            userType,

@@ -107,3 +107,15 @@ export function getListingImage(
   return FALLBACK_IMAGE;
 }
 
+export function resolveImageUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  if (path.startsWith('http://') || path.startsWith('https://')) return path;
+  if (path.startsWith('//')) return `https:${path}`;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://snxcehmbwdqrsyxjhene.supabase.co';
+  const cleanPath = path.replace(/^\//, '');
+  if (cleanPath.startsWith('storage/v1/object/public/')) {
+    return `${supabaseUrl}/${cleanPath}`;
+  }
+  return `${supabaseUrl}/storage/v1/object/public/listing-images/${cleanPath}`;
+}
+

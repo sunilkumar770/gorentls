@@ -578,19 +578,25 @@ function CheckoutContent() {
                 <p className="text-xs text-text-secondary">Determine the percentage of rental total payable immediately today vs pickup.</p>
               </div>
               <div className="grid grid-cols-4 gap-2">
-                {[0.20, 0.30, 0.50, 1.00].filter((pct) => pct >= minAdvancePct).map((pct) => (
-                  <button
-                    key={pct}
-                    onClick={() => setAdvancePct(pct)}
-                    className={`py-3.5 rounded-2xl font-black text-sm border transition-all ${
-                      advancePct === pct 
-                        ? 'bg-brand-primary text-white border-brand-primary shadow-md'
-                        : 'bg-surface-subtle text-text-secondary border-border-subtle hover:bg-surface-lowest'
-                    }`}
-                  >
-                    {pct * 100}%
-                  </button>
-                ))}
+                {[0.20, 0.30, 0.50, 1.00].filter((pct) => pct >= minAdvancePct).map((pct) => {
+                  const nowAmount = subtotalToday * pct + deposit;
+                  const laterAmount = subtotalToday * (1 - pct);
+                  return (
+                    <button
+                      key={pct}
+                      onClick={() => setAdvancePct(pct)}
+                      className={`flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition-all ${
+                        advancePct === pct 
+                          ? 'border-brand-primary bg-brand-selected/30 text-brand-primary font-bold shadow-sm'
+                          : 'border-slate-200 bg-white text-text-secondary hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="font-extrabold text-sm">{pct * 100}%</span>
+                      <span className="text-[11px] font-semibold text-indigo-600 mt-1">₹{Math.round(nowAmount)} now</span>
+                      <span className="text-[9px] text-slate-400 mt-0.5">₹{Math.round(laterAmount)} later</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -691,47 +697,7 @@ function CheckoutContent() {
                       </div>
                     )}
                     
-                    {/* Action buttons (Correction C) */}
-                    {activeMode === 'production_locked' ? (
-                      <button 
-                        disabled
-                        className="w-full h-16 bg-slate-200 text-slate-400 rounded-full font-black text-base cursor-not-allowed flex items-center justify-center gap-2 border border-slate-300"
-                      >
-                        <Lock className="w-4 h-4" />
-                        <span>Payments Disabled</span>
-                      </button>
-                    ) : activeMode === 'production_enabled' ? (
-                      <button 
-                        onClick={handleBookingSubmit}
-                        disabled={isSubmitting || isQuoteLoading}
-                        className="w-full h-16 bg-brand-primary hover:bg-brand-hover disabled:bg-brand-subtle text-white rounded-full font-black text-base transition-all flex items-center justify-center gap-2 shadow-xl shadow-brand-500/10 active:scale-[0.98] group"
-                      >
-                        {isSubmitting ? (
-                          <Loader2 className="w-5 h-5 animate-spin" />
-                        ) : isQuoteLoading ? (
-                          <Loader2 className="w-5 h-5 animate-spin" />
-                        ) : (
-                          <>
-                            <Lock className="w-4 h-4" />
-                            <span>Proceed to Secure Checkout</span>
-                          </>
-                        )}
-                      </button>
-                    ) : (
-                      <button 
-                        onClick={handleBookingSubmit}
-                        disabled={isSubmitting || isQuoteLoading}
-                        className="w-full h-16 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-200 text-slate-950 rounded-full font-black text-base transition-all flex items-center justify-center gap-2 shadow-xl active:scale-[0.98]"
-                      >
-                        {isSubmitting ? (
-                          <Loader2 className="w-5 h-5 animate-spin" />
-                        ) : isQuoteLoading ? (
-                          <Loader2 className="w-5 h-5 animate-spin" />
-                        ) : (
-                          <span>Run Test Booking</span>
-                        )}
-                      </button>
-                    )}
+                    {/* Inline checkout buttons removed for Bug #8 (use floating bottom bar instead) */}
                   </div>
                 </div>
               </div>
@@ -762,9 +728,8 @@ function CheckoutContent() {
         </div>
       </PageContainer>
 
-      {/* MOBILE STICKY BOTTOM SUMMARY BAR */}
       {!isInputFocused && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-surface-lowest/95 backdrop-blur-md border-t border-border-subtle/80 p-4 pb-safe lg:hidden shadow-[0_-8px_30px_rgba(11,28,48,0.08)] flex items-center justify-between animate-in slide-in-from-bottom duration-200">
+        <div className="fixed bottom-0 left-0 right-0 z-40 bg-surface-lowest/95 backdrop-blur-md border-t border-border-subtle/80 p-4 pb-safe shadow-[0_-8px_30px_rgba(11,28,48,0.08)] flex items-center justify-between animate-in slide-in-from-bottom duration-200">
           <div>
             <p className="text-[9px] font-black text-text-muted uppercase tracking-wider">Due Today</p>
             <p className="text-xl font-black text-brand-primary">{formatCurrency(totalToday)}</p>
@@ -868,7 +833,6 @@ function CheckoutContent() {
               )}
             </div>
 
-            {/* Sticky bottom checkout action inside drawer */}
             <div className="pt-4 border-t border-border-subtle/40">
               {activeMode === 'production_locked' ? (
                 <button 
@@ -884,7 +848,7 @@ function CheckoutContent() {
                   disabled={isSubmitting}
                   className="w-full h-14 bg-brand-primary hover:bg-brand-hover disabled:bg-brand-subtle text-white rounded-full font-black text-base transition-all flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
                 >
-                  {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Lock className="w-4 h-4" /> <span>Proceed to Secure Checkout</span></>}
+                  {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Lock className="w-4 h-4" /> <span>Pay {formatCurrency(totalToday)} Now 🔒</span></>}
                 </button>
               ) : (
                 <button 
@@ -892,7 +856,7 @@ function CheckoutContent() {
                   disabled={isSubmitting}
                   className="w-full h-14 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-200 text-slate-950 rounded-full font-black text-base transition-all flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
                 >
-                  {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <span>Run Test Booking</span>}
+                  {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <span>🧪 Pay {formatCurrency(totalToday)} (Test Mode) 🔒</span>}
                 </button>
               )}
             </div>

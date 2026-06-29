@@ -149,10 +149,9 @@ export default function ListingDetailClient({
 
   const handleBookNow = () => {
     if (!selectedRange?.from || !selectedRange?.to) {
-      // Try mobile calendar first (visible on mobile), then desktop
-      const cal =
-        document.getElementById('booking-calendar-mobile') ||
-        document.getElementById('booking-calendar');
+      const isDesktop = window.innerWidth >= 1024;
+      const targetId = isDesktop ? 'booking-calendar' : 'booking-calendar-mobile';
+      const cal = document.getElementById(targetId);
       if (cal) {
         cal.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
@@ -170,10 +169,10 @@ export default function ListingDetailClient({
     });
     
     const params = new URLSearchParams();
-    params.append('id', listing.id);
+    params.append('item', listing.id);
     params.append('start', format(selectedRange.from, 'yyyy-MM-dd'));
     params.append('end', format(selectedRange.to, 'yyyy-MM-dd'));
-    router.push(`/book?${params.toString()}`);
+    router.push(`/checkout?${params.toString()}`);
   };
 
   const handleChat = async () => {
@@ -368,8 +367,11 @@ export default function ListingDetailClient({
               )}
 
               {/* Float Condition Badge */}
-              <div className={`absolute top-6 left-6 px-4 py-1.5 rounded-full text-xs font-bold shadow-md hidden md:block ${CONDITION_COLORS[condition] || 'bg-brand-600 text-white'}`}>
-                {condition}
+              <div 
+                title={`Item Condition: ${condition}`}
+                className={`absolute top-6 left-6 px-4 py-1.5 rounded-full text-xs font-bold shadow-md hidden md:block cursor-help ${CONDITION_COLORS[condition] || 'bg-brand-600 text-white'}`}
+              >
+                Condition: {condition}
               </div>
             </section>
 
@@ -539,8 +541,13 @@ export default function ListingDetailClient({
               </div>
             </div>
 
-            {/* Owner Trust Aggregates Card */}
-            <TrustScoreCard userId={listing.owner_id} className="mx-4 sm:mx-0" />
+            <TrustScoreCard 
+              userId={listing.owner_id} 
+              score={listing.owner?.trustScore}
+              kycVerified={listing.owner?.kycVerified}
+              isSelf={false}
+              className="mx-4 sm:mx-0" 
+            />
 
             {/* Dynamic specs Grid */}
             <div className="px-4 sm:px-0 flex flex-col gap-4">
@@ -866,7 +873,9 @@ export default function ListingDetailClient({
                     className="flex-1 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-600/10 active:scale-98 group cursor-pointer"
                   >
                     <Zap className="w-4 h-4 fill-white group-hover:scale-110 transition-transform" />
-                    {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates & Book' : 'Book Now'}
+                    {(!selectedRange?.from || !selectedRange?.to) 
+                      ? 'Select Dates & Book' 
+                      : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
                   </button>
 
                   <button 
@@ -901,14 +910,14 @@ export default function ListingDetailClient({
       {/* Mobile Sticky Booking Action Bar */}
       <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border lg:hidden z-40 flex items-center gap-3 safe-bottom shadow-[0_-8px_30px_rgba(11,28,48,0.05)]">
         <button 
-          onClick={(!selectedRange?.from || !selectedRange?.to)
-            ? () => document.getElementById('booking-calendar-mobile')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            : handleBookNow}
+          onClick={handleBookNow}
           disabled={listing.is_available === false}
           className="flex-1 h-12 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
         >
           <Zap className="h-4 w-4 fill-white" />
-          {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates & Book' : 'Book Now'}
+          {(!selectedRange?.from || !selectedRange?.to) 
+            ? '⚡ Select Dates & Book' 
+            : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
         </button>
         <button 
           onClick={handleChat}

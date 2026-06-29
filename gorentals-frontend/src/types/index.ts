@@ -91,6 +91,8 @@ export interface Listing {
     fullName: string;
     email: string;
     kycStatus: string;
+    trustScore?: number;
+    kycVerified?: boolean;
   };
   stores?: {
     id: string;
