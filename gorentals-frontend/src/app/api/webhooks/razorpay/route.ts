@@ -164,18 +164,54 @@ export async function POST(req: Request) {
       }
 
       case 'payment.failed': {
-        const paymentEntity = payload.payload.payment.entity;
-        const rpPaymentId = paymentEntity.id;
-        const rpOrderId = paymentEntity.order_id;
-        const bookingId = paymentEntity.notes?.booking_id;
+        const failedPayment = payload.payload?.payment?.entity;
+        const failedOrderId = failedPayment?.order_id;
 
-        if (bookingId) {
-          await supabase
-            .from('payments')
-            .update({ status: 'FAILED' })
-            .eq('razorpay_payment_id', rpPaymentId);
-            
-          console.info(`[webhook] Recorded payment failure for booking ${bookingId}`);
+        if (!failedOrderId) {
+          console.warn('[webhook] payment.failed: missing order_id in payload');
+          break;
+        }
+
+        // Look up booking by Razorpay order ID
+        const { data: failedBooking, error: failedLookupError } = await supabase
+          .from('bookings')
+          .select('id, status, renter_id')
+          .eq('razorpay_order_id', failedOrderId)
+          .maybeSingle();
+
+        if (failedLookupError || !failedBooking) {
+          console.warn('[webhook] payment.failed: no booking found for order_id', failedOrderId);
+          break;
+        }
+
+        // Safety guard: never cancel an already-confirmed/approved booking
+        if (failedBooking.status !== 'PENDING_PAYMENT') {
+          console.log('[webhook] payment.failed: booking already in status',
+            failedBooking.status, '— skipping cancel');
+          break;
+        }
+
+        const { error: cancelError } = await supabase
+          .from('bookings')
+          .update({
+            status: 'CANCELLED',
+            cancellation_reason: 'PAYMENT_FAILED',
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', failedBooking.id)
+          .eq('status', 'PENDING_PAYMENT');  // Atomic guard
+
+        if (cancelError) {
+          console.error('[CRITICAL_ALERT] payment.failed: could not cancel booking', {
+            bookingId: failedBooking.id,
+            orderId: failedOrderId,
+            error: cancelError.message
+          });
+        } else {
+          console.log('[webhook] payment.failed → booking CANCELLED', {
+            bookingId: failedBooking.id,
+            orderId: failedOrderId
+          });
         }
         break;
       }

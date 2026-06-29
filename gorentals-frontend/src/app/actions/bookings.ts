@@ -24,6 +24,29 @@ export async function createBookingAction(request: {
     if (!claims) return { error: 'UNAUTHORIZED' };
 
     const supabase = getSupabaseServerClient(token);
+
+    // Check for an existing recent PENDING_PAYMENT booking for this user + listing
+    const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const { data: existingPending } = await supabase
+      .from('bookings')
+      .select('id, status, razorpay_order_id, created_at')
+      .eq('listing_id', request.listingId)
+      .eq('renter_id', claims.sub)
+      .eq('status', 'PENDING_PAYMENT')
+      .gte('created_at', thirtyMinutesAgo)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (existingPending) {
+      console.log('[createBookingAction] Resuming existing pending booking', existingPending.id);
+      return {
+        success: true,
+        data: existingPending,
+        resumed: true
+      };
+    }
+
     const { data, error } = await supabase.rpc('create_booking_transaction', {
       p_renter_id: claims.sub,
       p_listing_id: request.listingId,

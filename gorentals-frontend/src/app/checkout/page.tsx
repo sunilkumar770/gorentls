@@ -362,10 +362,23 @@ function CheckoutContent() {
         description: `Advance Payment for Booking #${booking.id}`,
         order_id: order.id,
         modal: {
-          ondismiss: () => {
+          ondismiss: async () => {
             setIsSubmitting(false);
             submittingRef.current = false;
             toast.error('Payment cancelled.');
+
+            if (booking.id) {
+              try {
+                await fetch('/api/payments/cancel-pending', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ bookingId: booking.id })
+                });
+                console.log('[checkout] Booking cancelled on modal dismiss', booking.id);
+              } catch (err) {
+                console.warn('[checkout] Could not cancel pending booking on dismiss', err);
+              }
+            }
           },
         },
         handler: async function (response: any) {

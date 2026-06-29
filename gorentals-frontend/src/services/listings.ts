@@ -459,7 +459,7 @@ export async function getAvailability(listingId: string): Promise<{ blockedRange
         .from('bookings')
         .select('start_date, end_date')
         .eq('listing_id', listingId)
-        .in('status', ['PENDING_PAYMENT', 'PENDING', 'CONFIRMED', 'IN_USE', 'ACTIVE'])
+        .in('status', ['CONFIRMED', 'IN_PROGRESS', 'IN_USE', 'DISPUTED'])
     ]);
 
     if (blockedResult.error) throw blockedResult.error;
