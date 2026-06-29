@@ -205,9 +205,9 @@ export default function BookingDetailPage() {
           <Card padding="none" className="overflow-hidden border border-border-subtle shadow-md bg-surface-lowest rounded-3xl">
             {/* Hero Image / Header */}
             <div className="relative h-64 bg-slate-100 dark:bg-slate-800">
-              {booking.listing?.imageUrl || (booking.listing?.images && booking.listing.images[0]) ? (
+              {(booking.listing?.listing_images?.[0]?.image_url || booking.listing?.images?.[0]) ? (
                 <img 
-                  src={booking.listing.imageUrl || booking.listing.images[0]} 
+                  src={booking.listing?.listing_images?.[0]?.image_url || booking.listing.images[0]} 
                   alt={booking.listing.title} 
                   className="w-full h-full object-cover"
                 />
@@ -228,7 +228,7 @@ export default function BookingDetailPage() {
                 </Typography>
                 <div className="flex items-center gap-2 mt-2 text-slate-500 dark:text-slate-400 font-medium">
                   <MapPin className="w-4 h-4" />
-                  <span>{booking.listing?.city ?? 'Hyderabad'}</span>
+                  <span>{booking.listing?.city || booking.listing?.state || 'Location unavailable'}</span>
                 </div>
               </div>
 

@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
     }
 
     // If the booking is already confirmed, redirect to success
-    if (booking.booking_status !== 'PENDING_PAYMENT') {
+    if (booking.status !== 'PENDING_PAYMENT') {
       console.info(`[razorpay-callback] Booking ${booking.id} already processed, redirecting.`);
       return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`);
     }

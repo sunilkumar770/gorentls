@@ -70,6 +70,7 @@ function CheckoutContent() {
   const [advancePct, setAdvancePct] = useState<number>(0.20); // Default 20% advance
   const [minAdvancePct, setMinAdvancePct] = useState<number>(0.20);
   const [acceptTerms, setAcceptTerms] = useState<boolean>(false);
+  const [termsError, setTermsError] = useState<boolean>(false);
   const [quote, setQuote] = useState<any>(null);
   const [isQuoteLoading, setIsQuoteLoading] = useState(true);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -265,13 +266,11 @@ function CheckoutContent() {
     if (submittingRef.current) return;
 
     if (!acceptTerms) {
+      setTermsError(true);
       if (termsCheckboxRef.current) {
         termsCheckboxRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        termsCheckboxRef.current.classList.add('border-red-500', 'animate-shake');
-        setTimeout(() => {
-          termsCheckboxRef.current?.classList.remove('border-red-500', 'animate-shake');
-        }, 1500);
       }
+      setTimeout(() => setTermsError(false), 2000);
       toast.error('Please accept the lease agreement and liability conditions.');
       return;
     }
@@ -362,6 +361,8 @@ function CheckoutContent() {
 
       if (order.error) throw new Error(order.error);
 
+      const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://www.gorentls.com';
+
       const options = {
         key: razorpayKey,
         amount: order.amount,
@@ -369,6 +370,8 @@ function CheckoutContent() {
         name: 'GoRentls Escrow',
         description: `Advance Payment for Booking #${booking.id}`,
         order_id: order.id,
+        callback_url: `${baseUrl}/api/razorpay/callback`,
+        redirect: true,
         modal: {
           ondismiss: async () => {
             setIsSubmitting(false);
@@ -390,6 +393,7 @@ function CheckoutContent() {
           },
         },
         handler: async function (response: any) {
+          // Fallback handler if redirect mode doesn't trigger (e.g. UPI/wallet flows)
           try {
             setIsSubmitting(true);
             const confirmRes = await confirmPaymentAction({
@@ -562,20 +566,35 @@ function CheckoutContent() {
             </div>
 
             {/* Legal Tripartite Lease Consent (Correction 5) */}
-            <div ref={termsCheckboxRef} className="bg-surface-lowest rounded-3xl border border-border-subtle/50 p-6 md:p-8 shadow-md space-y-4">
+            <div
+              ref={termsCheckboxRef}
+              className={`bg-surface-lowest rounded-3xl border-2 p-6 md:p-8 shadow-md space-y-4 transition-all duration-300 ${
+                termsError
+                  ? 'border-red-500 ring-2 ring-red-500/30'
+                  : 'border-border-subtle/50'
+              }`}
+              style={termsError ? { animation: 'shake 0.5s ease-in-out' } : undefined}
+            >
               <h3 className="text-lg font-bold text-text-primary">Legal Terms & Liability Acknowledgement</h3>
               <div className="flex gap-3">
                 <input 
                   type="checkbox" 
                   id="consentCheckbox"
                   checked={acceptTerms}
-                  onChange={(e) => setAcceptTerms(e.target.checked)}
-                  className="w-5 h-5 accent-brand-primary mt-1 flex-shrink-0 cursor-pointer"
+                  onChange={(e) => { setAcceptTerms(e.target.checked); if (e.target.checked) setTermsError(false); }}
+                  className={`w-5 h-5 mt-1 flex-shrink-0 cursor-pointer ${
+                    termsError ? 'accent-red-500' : 'accent-brand-primary'
+                  }`}
                 />
-                <label htmlFor="consentCheckbox" className="text-xs text-text-secondary font-medium leading-relaxed cursor-pointer select-none">
+                <label htmlFor="consentCheckbox" className={`text-xs font-medium leading-relaxed cursor-pointer select-none ${
+                  termsError ? 'text-red-500' : 'text-text-secondary'
+                }`}>
                   I accept the Digital P2P Lease terms. I acknowledge that GoRentls acts strictly as a payment facilitator and intermediary under the IT Act, and is not liable for any asset damages, theft, or wear. I consent to secure identity verification matching my booking profile.
                 </label>
               </div>
+              {termsError && (
+                <p className="text-red-500 text-xs font-semibold mt-1">⚠ You must accept the terms to proceed.</p>
+              )}
             </div>
           </div>
 

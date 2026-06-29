@@ -120,6 +120,7 @@ export interface BookingListing {
   title:           string;
   city?:           string;
   state?:          string;
+  location?:       string;
   pricePerDay?:    number;
   securityDeposit?: number | null;
   images?:         string[] | null;

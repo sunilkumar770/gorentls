@@ -34,8 +34,9 @@ function mapBookingResponse(data: any): Booking {
     listing: {
       id: String(listingData?.id || ''),
       title: listingData?.title || '',
-      city: listingData?.city || '',
+      city: listingData?.city || listingData?.location || '',
       state: listingData?.state || '',
+      location: listingData?.location || listingData?.city || '',
       pricePerDay: Number(listingData?.price_per_day) || 0,
       securityDeposit: Number(listingData?.security_deposit) || 0,
       images: listingImages,
@@ -103,7 +104,7 @@ export async function getBooking(bookingId: string): Promise<Booking> {
       *,
       renter:users!bookings_renter_id_fkey (id, full_name, email, phone),
       listings (
-        id, title, city, state, price_per_day, security_deposit, images, type,
+        id, title, city, state, location, price_per_day, security_deposit, images, type,
         users!listings_owner_id_fkey (id, full_name, email, phone)
       )
     `)
@@ -135,7 +136,7 @@ export async function getMyBookings(page = 0, size = 20): Promise<Booking[]> {
       *,
       renter:users!bookings_renter_id_fkey (id, full_name, email, phone),
       listings (
-        id, title, city, state, price_per_day, security_deposit, images, type,
+        id, title, city, state, location, price_per_day, security_deposit, images, type,
         users!listings_owner_id_fkey (id, full_name, email, phone)
       )
     `)
@@ -160,7 +161,7 @@ export async function getOwnerBookings(page = 0, size = 20): Promise<Booking[]> 
       *,
       renter:users!bookings_renter_id_fkey (id, full_name, email, phone),
       listings!inner (
-        id, title, city, state, price_per_day, security_deposit, images, type,
+        id, title, city, state, location, price_per_day, security_deposit, images, type,
         owner_id,
         users!listings_owner_id_fkey (id, full_name, email, phone)
       )

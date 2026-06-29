@@ -325,6 +325,12 @@
     to   { transform: rotate(360deg); }
   }
 
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
+    20%, 40%, 60%, 80% { transform: translateX(4px); }
+  }
+
   /* Booking Calendar Blocked/Frozen Dates (Amber/Orange) */
   .day-blocked {
     background-color: #FFF0D6 !important;
