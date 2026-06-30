@@ -8,6 +8,19 @@ import { Check, Shield, Star, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function SubscribePage() {
+  const { isLoading } = useAuth();
+  const router = useRouter();
+
+  React.useEffect(() => {
+    if (!isLoading) {
+      router.replace('/dashboard');
+    }
+  }, [isLoading, router]);
+
+  return <div className="min-h-screen flex items-center justify-center bg-[#fff8f6]">Loading...</div>;
+}
+
+export function LegacySubscribePage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
   const [isProcessing, setIsProcessing] = useState(false);

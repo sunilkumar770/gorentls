@@ -334,26 +334,6 @@ async function RenterDashboardContent({
         </section>
       </div>
 
-      {/* Premium Upgrade CTA */}
-      {user.subscriptionStatus !== 'ACTIVE' && (
-        <div className="bg-gradient-to-r from-orange-600 via-amber-600 to-amber-700 p-8 text-white flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden relative rounded-3xl shadow-[0px_12px_32px_rgba(217,119,6,0.18)] border border-amber-500/10">
-          <div className="relative z-10 text-center md:text-left">
-            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-extrabold uppercase tracking-wider mb-2">
-              👑 Upgrade Available
-            </div>
-            <Typography variant="h3" className="text-white font-manrope font-black tracking-tight">Upgrade to Premium</Typography>
-            <p className="text-white/90 mt-1 max-w-sm font-sans text-sm leading-relaxed">
-              Unlock Zero Security Deposits, 2x Trust Score multiplier, and reduced platform commission rates.
-            </p>
-          </div>
-          <Button asChild variant="secondary" size="lg" className="relative z-10 bg-white text-amber-900 hover:bg-white/90 border-none rounded-full font-bold px-8 shadow-md hover:shadow-lg transition-all duration-200">
-            <Link href="/subscribe">View Plans</Link>
-          </Button>
-          {/* Abstract decoration */}
-          <div className="absolute top-0 right-0 w-64 h-64 bg-white/15 rounded-full -mr-20 -mt-20 blur-3xl" />
-          <div className="absolute bottom-0 left-0 w-32 h-32 bg-orange-400/25 rounded-full -ml-10 -mb-10 blur-2xl" />
-        </div>
-      )}
 
       {/* Owner CTA */}
       {user.role === 'RENTER' && (

@@ -59,9 +59,7 @@ export function DashboardNav({
     ];
   }
   
-  let nav = user.subscriptionStatus === 'ACTIVE'
-    ? [...baseNav, { href: '/subscribe', label: 'Premium', icon: '👑' }]
-    : [...baseNav, { href: '/subscribe', label: 'Go Premium', icon: '💎' }];
+  let nav = [...baseNav];
 
   // Append View Switcher for Owners
   if (isOwner) {
@@ -114,22 +112,12 @@ export function DashboardNav({
             <div className="flex items-center gap-2">
               <div className="relative">
                 <Avatar name={user.fullName} size="sm" />
-                {user.subscriptionStatus === 'ACTIVE' && (
-                  <span className="absolute -top-1 -right-1 bg-amber-500 text-white rounded-full p-0.5 text-[8px] leading-none select-none ring-2 ring-surface-base" title="Premium Active">
-                    👑
-                  </span>
-                )}
               </div>
               <div className="hidden sm:block text-left">
                 <div className="flex items-center gap-1">
                   <Typography variant="body-xs" className="font-bold text-text-primary leading-tight">
                     {(user?.fullName || 'User').split(' ')[0]}
                   </Typography>
-                  {user.subscriptionStatus === 'ACTIVE' && (
-                    <span className="text-[10px] bg-amber-100 text-[#9d4300] font-bold px-1.5 py-0.2 rounded-full leading-none">
-                      PRO
-                    </span>
-                  )}
                 </div>
                 <Typography variant="body-xs" className="capitalize leading-tight">
                   {(user.role || 'RENTER').toLowerCase()}
