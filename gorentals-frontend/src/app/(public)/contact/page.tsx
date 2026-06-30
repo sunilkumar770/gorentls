@@ -44,7 +44,7 @@ export default function ContactPage() {
             <h3 className="text-base font-display font-bold text-[var(--text)] mb-1">WhatsApp Support</h3>
             <p className="text-[var(--text-faint)] text-xs mb-3">Mon-Sat, 9am–6pm IST</p>
             <a 
-              href="https://wa.me/919000012345?text=Hello%20GoRentls%20Support" 
+              href="https://wa.me/919491484248?text=Hello%20GoRentls%20Support" 
               target="_blank" 
               rel="noopener noreferrer" 
               className="text-sm font-semibold text-[var(--primary)] hover:underline"

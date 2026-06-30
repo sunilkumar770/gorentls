@@ -134,7 +134,7 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
       if (cat === 'cameras') {
         query = query.in('category', ['cameras', 'camera', 'electronics', 'Electronics']);
       } else if (cat === 'cars') {
-        query = query.in('category', ['cars', 'car', 'vehicles', 'Vehicles']);
+        query = query.in('category', ['cars', 'car']);
       } else if (cat === 'bikes') {
         query = query.in('category', ['bikes', 'bike', 'vehicles', 'Vehicles']);
       } else if (cat === 'events' || cat === 'event-equipment') {

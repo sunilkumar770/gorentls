@@ -22,33 +22,54 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Only cancel if:
+    // Only delete if:
     // 1. The booking exists
-    // 2. Status is PENDING_PAYMENT (never cancel confirmed bookings)
+    // 2. Status is PENDING_PAYMENT (never delete confirmed bookings)
     // 3. The caller is the renter who created the booking
-    const { data: updated, error: updateError } = await supabase
+    const { data: booking, error: fetchError } = await supabase
       .from('bookings')
-      .update({
-        status: 'CANCELLED',
-        cancellation_reason: 'USER_DISMISSED',
-        updated_at: new Date().toISOString()
-      })
+      .select('id, renter_id, status')
       .eq('id', bookingId)
-      .eq('renter_id', user.id)
-      .eq('status', 'PENDING_PAYMENT')
-      .select('id')
-      .maybeSingle(); // Use maybeSingle to prevent throwing if not found
+      .maybeSingle();
 
-    if (updateError || !updated) {
-      // Not an error — booking may already be cancelled or confirmed
-      // Return 200 so the frontend doesn't show an error to the user
-      console.log('[cancel-pending] No update made for booking', bookingId,
-        '— may already be resolved or not authorized');
-      return NextResponse.json({ success: true, updated: false });
+    if (fetchError || !booking) {
+      console.log('[cancel-pending] Booking not found:', bookingId);
+      return NextResponse.json({ success: true, deleted: false });
     }
 
-    console.log('[cancel-pending] Booking cancelled by user dismiss', bookingId);
-    return NextResponse.json({ success: true, updated: true });
+    if (booking.renter_id !== user.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (booking.status !== 'PENDING_PAYMENT') {
+      console.log('[cancel-pending] Booking is not in PENDING_PAYMENT state, skipping delete:', bookingId);
+      return NextResponse.json({ success: true, deleted: false });
+    }
+
+    // 1. Delete associated row in liability_acceptances
+    const { error: deleteLiabilityError } = await supabase
+      .from('liability_acceptances')
+      .delete()
+      .eq('booking_intent_id', bookingId);
+
+    if (deleteLiabilityError) {
+      console.error('[cancel-pending] Failed to delete liability acceptance:', deleteLiabilityError);
+      return NextResponse.json({ error: 'Failed to delete liability acceptance' }, { status: 500 });
+    }
+
+    // 2. Delete booking record
+    const { error: deleteBookingError } = await supabase
+      .from('bookings')
+      .delete()
+      .eq('id', bookingId);
+
+    if (deleteBookingError) {
+      console.error('[cancel-pending] Failed to delete booking:', deleteBookingError);
+      return NextResponse.json({ error: 'Failed to delete booking' }, { status: 500 });
+    }
+
+    console.log('[cancel-pending] Deleted pending reservation to declutter dashboard:', bookingId);
+    return NextResponse.json({ success: true, deleted: true });
 
   } catch (err) {
     console.error('[cancel-pending] Unexpected error', err);

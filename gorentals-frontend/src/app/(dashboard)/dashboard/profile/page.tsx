@@ -23,6 +23,12 @@ export default function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false)
   const [isKYCOpen, setIsKYCOpen] = useState(false)
 
+  const maxDobDate = (() => {
+    const today = new Date();
+    today.setFullYear(today.getFullYear() - 18);
+    return today.toISOString().split('T')[0];
+  })();
+
   useEffect(() => {
     if (!authLoading && !user) {
       router.push('/login?from=/dashboard/profile')
@@ -190,7 +196,7 @@ export default function ProfilePage() {
                 <span className="font-semibold text-text-secondary">KYC Status</span>
                 <span className="font-bold">
                   {profile?.kycStatus === 'APPROVED' && <span className="text-emerald-600 dark:text-emerald-400">VERIFIED ✓</span>}
-                  {profile?.kycStatus === 'PENDING' && <span className="text-amber-600 dark:text-amber-400 font-bold">PENDING</span>}
+                  {profile?.kycStatus === 'PENDING' && <span className="text-amber-600 dark:text-amber-400 font-bold">UNDER REVIEW</span>}
                   {profile?.kycStatus === 'REJECTED' && <span className="text-rose-600 dark:text-rose-400">ACTION REQUIRED</span>}
                   {profile?.kycStatus === 'NOT_SUBMITTED' && <span className="text-slate-500">UNVERIFIED</span>}
                 </span>
@@ -306,6 +312,7 @@ export default function ProfilePage() {
                   <Input 
                     type="date"
                     name="dateOfBirth"
+                    max={maxDobDate}
                     value={formData.dateOfBirth}
                     onChange={handleInputChange}
                     className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"

@@ -49,7 +49,7 @@ export function TrustScoreCard({ userId, className, score: propScore, isSelf: pr
 
         // If props are passed, we bypass the DB query entirely
         if (propScore !== undefined) {
-          const kycBonusVal = kycVerified ? 10 : 0;
+          const kycBonusVal = kycVerified ? 30 : 0;
           setScore({
             overall_score: propScore,
             kyc_bonus: kycBonusVal,
@@ -83,7 +83,7 @@ export function TrustScoreCard({ userId, className, score: propScore, isSelf: pr
 
         if (trustData) {
           const hasSufficientData = trustData.reputation_score !== null;
-          const kycBonusVal = profileData?.kyc_status === 'APPROVED' ? 10 : 0;
+          const kycBonusVal = profileData?.kyc_status === 'APPROVED' ? 30 : 0;
           
           setScore({
             overall_score: hasSufficientData ? Number(trustData.reputation_score) : (85 + kycBonusVal),
@@ -94,7 +94,7 @@ export function TrustScoreCard({ userId, className, score: propScore, isSelf: pr
             review_count: Number(trustData.total_reviews ?? 0),
           });
         } else {
-          const kycBonusVal = profileData?.kyc_status === 'APPROVED' ? 10 : 0;
+          const kycBonusVal = profileData?.kyc_status === 'APPROVED' ? 30 : 0;
           setScore({
             overall_score: 85 + kycBonusVal,
             kyc_bonus: kycBonusVal,
@@ -252,8 +252,17 @@ export function TrustScoreCard({ userId, className, score: propScore, isSelf: pr
             <span>Average Rating</span>
           </div>
           <div>
-            <span className="text-base font-black text-text-primary dark:text-text-primary">{score.rating_avg.toFixed(1)} / 5.0</span>
-            <p className="text-[10px] text-text-tertiary dark:text-text-tertiary font-bold mt-0.5">From {score.review_count} reviews</p>
+            {score.review_count > 0 ? (
+              <>
+                <span className="text-base font-black text-text-primary dark:text-text-primary">{score.rating_avg.toFixed(1)} / 5.0</span>
+                <p className="text-[10px] text-text-tertiary dark:text-text-tertiary font-bold mt-0.5">From {score.review_count} review{score.review_count > 1 ? 's' : ''}</p>
+              </>
+            ) : (
+              <>
+                <span className="text-base font-black text-text-secondary dark:text-text-secondary">N/A</span>
+                <p className="text-[10px] text-text-tertiary dark:text-text-tertiary font-bold mt-0.5">No reviews yet</p>
+              </>
+            )}
           </div>
         </div>
       </div>

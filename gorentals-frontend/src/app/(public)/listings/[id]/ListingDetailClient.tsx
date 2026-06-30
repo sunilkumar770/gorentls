@@ -141,7 +141,7 @@ export default function ListingDetailClient({
   const deposit = listing.security_deposit || 0;
   
   const days = selectedRange?.from && selectedRange?.to 
-    ? Math.max(1, Math.ceil((selectedRange.to.getTime() - selectedRange.from.getTime()) / 86400000) + 1) 
+    ? Math.max(1, Math.ceil((selectedRange.to.getTime() - selectedRange.from.getTime()) / 86400000)) 
     : 1;
   const subtotal = days * price;
   const serviceFee = Math.round(subtotal * PRICING_CONFIG.PLATFORM_FEE_RATE);
@@ -676,6 +676,11 @@ export default function ListingDetailClient({
                 />
 
                 <div className="space-y-3 pt-4 border-t border-border-subtle/40">
+                  {selectedRange?.from && selectedRange?.to && (
+                    <div className="text-[10px] text-text-tertiary bg-surface-subtle p-2.5 rounded-xl border border-border-subtle/50 mb-3 font-semibold">
+                      Range: {format(selectedRange.from, 'dd MMM')} → {format(selectedRange.to, 'dd MMM')} ({days} rental day{days > 1 ? 's' : ''})
+                    </div>
+                  )}
                   <div className="flex justify-between text-sm font-semibold text-text-secondary">
                     <span>{formatCurrency(price)} × {days} day{days > 1 ? 's' : ''}</span>
                     <span className="text-text-primary font-bold">{formatCurrency(subtotal)}</span>
@@ -848,6 +853,11 @@ export default function ListingDetailClient({
               </div>
 
               <div className="space-y-4 pt-6 bg-surface-subtle -mx-8 px-8 py-6 rounded-b-[2.2rem] border-t border-border-subtle/30">
+                {selectedRange?.from && selectedRange?.to && (
+                  <div className="text-[10px] text-text-tertiary bg-surface-lowest p-2.5 rounded-xl border border-border-subtle/50 font-semibold mb-1">
+                    Range: {format(selectedRange.from, 'dd MMM')} → {format(selectedRange.to, 'dd MMM')} ({days} rental day{days > 1 ? 's' : ''})
+                  </div>
+                )}
                 <div className="flex justify-between text-sm font-semibold text-text-secondary">
                   <span>{formatCurrency(price)} × {days} day{days > 1 ? 's' : ''}</span>
                   <span className="text-text-primary font-bold">{formatCurrency(subtotal)}</span>

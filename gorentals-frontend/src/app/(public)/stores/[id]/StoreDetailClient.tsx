@@ -34,6 +34,27 @@ export default function StoreDetailPage() {
   const [error, setError]             = useState<string | null>(null);
   const [trustScore, setTrustScore]   = useState<any>(null);
   const [ownerReviews, setOwnerReviews] = useState<any[]>([]);
+  const [ownerVerifications, setOwnerVerifications] = useState<{
+    kycVerified: boolean;
+    emailVerified: boolean;
+    phoneVerified: boolean;
+    paymentVerified: boolean;
+  }>({
+    kycVerified: false,
+    emailVerified: false,
+    phoneVerified: false,
+    paymentVerified: false,
+  });
+
+  const getVerificationLevelLabel = (level: string | undefined | null) => {
+    switch (level) {
+      case 'LEVEL_1': return 'Level 1 Verified';
+      case 'LEVEL_2': return 'Level 2 Verified';
+      case 'LEVEL_3': return 'Level 3 Verified';
+      case 'SUPER_OWNER': return 'Super Owner';
+      default: return 'Level 1 Verified';
+    }
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -63,6 +84,33 @@ export default function StoreDetailPage() {
         ]);
         setTrustScore(scoreData);
         setOwnerReviews(reviewsData.filter(r => r.moderationStatus === 'APPROVED'));
+
+        // Fetch owner user details
+        const { data: userData } = await supabase
+          .from('users')
+          .select('email, phone, user_profiles(kyc_status)')
+          .eq('id', id)
+          .maybeSingle();
+
+        // Fetch owner payout account details
+        const { data: payoutData } = await supabase
+          .from('owner_payout_accounts')
+          .select('status')
+          .eq('owner_id', id)
+          .eq('status', 'VERIFIED')
+          .maybeSingle();
+
+        const profileDetails = (userData?.user_profiles && Array.isArray(userData.user_profiles)
+          ? userData.user_profiles[0]
+          : (userData?.user_profiles || {})) as any;
+
+        setOwnerVerifications({
+          kycVerified: profileDetails?.kyc_status === 'APPROVED',
+          emailVerified: !!userData?.email,
+          phoneVerified: !!userData?.phone,
+          paymentVerified: !!payoutData,
+        });
+
       } catch (err) {
         console.warn('[StoreDetail] Error loading reputation data:', err);
       }
@@ -330,10 +378,19 @@ export default function StoreDetailPage() {
               <div className="bg-surface-base border border-border-subtle rounded-3xl p-7 hover:shadow-[0_20px_40px_rgb(0,0,0,0.03)] transition-all">
                 <h3 className="font-bold text-text-primary mb-5">Verification Status</h3>
                 <div className="space-y-3">
-                  {['KYC Identity Verified', 'Email Verified', 'Phone Verified', 'Payment Method Verified'].map(v => (
-                    <div key={v} className="flex items-center gap-3">
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-                      <span className="text-sm font-medium text-text-primary">{v}</span>
+                  {[
+                    { label: 'KYC Identity Verified', verified: ownerVerifications.kycVerified },
+                    { label: 'Email Verified', verified: ownerVerifications.emailVerified },
+                    { label: 'Phone Verified', verified: ownerVerifications.phoneVerified },
+                    { label: 'Payment Method Verified', verified: ownerVerifications.paymentVerified },
+                  ].map(({ label, verified }) => (
+                    <div key={label} className="flex items-center gap-3">
+                      {verified ? (
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+                      ) : (
+                        <div className="w-5 h-5 rounded-full border-2 border-slate-300 dark:border-slate-600 flex-shrink-0" />
+                      )}
+                      <span className={`text-sm font-medium ${verified ? 'text-text-primary' : 'text-text-secondary opacity-60'}`}>{label}</span>
                     </div>
                   ))}
                 </div>
@@ -396,7 +453,7 @@ export default function StoreDetailPage() {
                   <div className="flex justify-between text-sm">
                     <span className="text-text-secondary">Verification level</span>
                     <span className="font-semibold text-brand-600">
-                      {trustScore?.verificationLevel ?? 'LEVEL_1'}
+                      {getVerificationLevelLabel(trustScore?.verificationLevel)}
                     </span>
                   </div>
                   {trustScore?.reputationScore !== null && trustScore?.reputationScore !== undefined && (

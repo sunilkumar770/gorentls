@@ -25,6 +25,31 @@ export async function createBookingAction(request: {
 
     const supabase = getSupabaseServerClient(token);
 
+    // Past date check
+    const start = new Date(request.startDate);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const startCopy = new Date(start);
+    startCopy.setHours(0, 0, 0, 0);
+    if (startCopy < today) {
+      return { error: 'Selected start date is in the past. Please select a future date.' };
+    }
+
+    // Fetch listing for self-booking check
+    const { data: listing, error: listingError } = await supabase
+      .from('listings')
+      .select('owner_id')
+      .eq('id', request.listingId)
+      .maybeSingle();
+
+    if (listingError || !listing) {
+      return { error: 'Listing not found' };
+    }
+
+    if (listing.owner_id === claims.sub) {
+      return { error: 'You cannot book your own listing.' };
+    }
+
     // Check for an existing recent PENDING_PAYMENT booking for this user + listing
     const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
     const { data: existingPending } = await supabase

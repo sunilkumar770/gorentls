@@ -36,6 +36,19 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Bad Request', message: 'Invalid date format' }, { status: 400 });
     }
 
+    // Past Date Validation
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const startCopy = new Date(start);
+    startCopy.setHours(0, 0, 0, 0);
+
+    if (startCopy < today) {
+      return NextResponse.json({ 
+        error: 'Conflict', 
+        message: 'Selected start date is in the past. Please select a future date.' 
+      }, { status: 409 });
+    }
+
     const diffTime = end.getTime() - start.getTime();
     const days = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     if (days < 1) {
@@ -45,17 +58,7 @@ export async function GET(req: Request) {
     // 3. Initialize Supabase client
     const supabase = getSupabaseServerClient(token);
 
-    // 4. Fetch feature flags and listing
-    const { data: flags, error: flagsError } = await supabase
-      .from('feature_flags')
-      .select('*')
-      .eq('id', 'GLOBAL_FLAGS')
-      .maybeSingle();
-
-    if (flagsError) {
-      console.error('[quote-api] Failed to fetch feature flags:', flagsError);
-    }
-
+    // Self-Booking Validation
     const { data: listing, error: listingError } = await supabase
       .from('listings')
       .select('*')
@@ -64,6 +67,58 @@ export async function GET(req: Request) {
 
     if (listingError || !listing) {
       return NextResponse.json({ error: 'Not Found', message: 'Listing not found' }, { status: 404 });
+    }
+
+    if (listing.owner_id === userClaims.sub) {
+      return NextResponse.json({ 
+        error: 'Conflict', 
+        message: 'You cannot book your own listing.' 
+      }, { status: 409 });
+    }
+
+    // Double Booking / Overlapping active bookings validation
+    const { data: overlappingBookings, error: overlapError } = await supabase
+      .from('bookings')
+      .select('id')
+      .eq('listing_id', listingId)
+      .neq('status', 'CANCELLED')
+      .neq('booking_status', 'CANCELLED')
+      .or(`and(start_date.lte.${endDateStr},end_date.gte.${startDateStr})`);
+
+    if (overlapError) {
+      console.error('[quote-api] Overlapping bookings query failed:', overlapError);
+    } else if (overlappingBookings && overlappingBookings.length > 0) {
+      return NextResponse.json({ 
+        error: 'Conflict', 
+        message: 'Selected dates overlap with an existing confirmed booking.' 
+      }, { status: 409 });
+    }
+
+    // Blocked dates validation
+    const { data: blockedDates, error: blockedError } = await supabase
+      .from('blocked_dates')
+      .select('id')
+      .eq('listing_id', listingId)
+      .or(`and(start_date.lte.${endDateStr},end_date.gte.${startDateStr})`);
+
+    if (blockedError) {
+      console.error('[quote-api] Blocked dates query failed:', blockedError);
+    } else if (blockedDates && blockedDates.length > 0) {
+      return NextResponse.json({ 
+        error: 'Conflict', 
+        message: 'Selected dates are blocked by the owner.' 
+      }, { status: 409 });
+    }
+
+    // 4. Fetch feature flags
+    const { data: flags, error: flagsError } = await supabase
+      .from('feature_flags')
+      .select('*')
+      .eq('id', 'GLOBAL_FLAGS')
+      .maybeSingle();
+
+    if (flagsError) {
+      console.error('[quote-api] Failed to fetch feature flags:', flagsError);
     }
 
     // Resolve security deposit collection flag

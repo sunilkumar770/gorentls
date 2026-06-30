@@ -568,111 +568,133 @@ function CheckoutContent() {
                     Payments are locked securely in compliance-verified holding rails. Platform acts strictly as a neutral intermediary under Indian IT Act regulations. Payout releases occur only after dispute-windows clear.
                   </p>
                 </div>
+            </div>
+
+              {/* Renter compliance checklist */}
+              <div className="bg-surface-lowest rounded-3xl p-6 md:p-8 border border-border-subtle/50 shadow-md space-y-6">
+                <h3 className="text-xl font-bold text-text-primary tracking-tight">Mumbai Intermediary Safe Harbor Consent</h3>
+                <p className="text-xs text-text-secondary leading-relaxed font-medium">
+                  GoRentls operates strictly as an intermediary under Section 79 of the Information Technology Act. We provide automated escrow-based safety holds. By proceeding, you confirm compliance with the terms below.
+                </p>
+
+                <div className="space-y-4">
+                  {[
+                    'I will perform structural handover inspection before marking items "In Use".',
+                    'I acknowledge that failure to return the item on time triggers auto-billing of late fees.',
+                    'I accept that security deposit holds are strictly managed under standard dispute windows.',
+                  ].map((text, idx) => (
+                    <div key={idx} className="flex gap-3 text-xs text-text-secondary font-medium">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>{text}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Booking advance details */}
+              <div className="bg-surface-lowest rounded-3xl p-6 md:p-8 border border-border-subtle/50 shadow-md space-y-6">
+                <h3 className="text-xl font-bold text-text-primary tracking-tight">Flexible Payment Options</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {[
+                    { pct: 0.2, label: 'Pay 20% Booking Advance', desc: 'Secure booking immediately, pay balance at pickup' },
+                    { pct: 1.0, label: 'Pay 100% Full Payment', desc: 'Settle everything today for faster handover' }
+                  ].map((opt) => {
+                    const isSelected = advancePct === opt.pct;
+                    const nowAmount = (rentalCost + platformFee + gstAmount) * opt.pct + deposit;
+                    const laterAmount = (rentalCost + platformFee + gstAmount) * (1 - opt.pct);
+                    return (
+                      <button
+                        key={opt.pct}
+                        type="button"
+                        onClick={() => {
+                          setAdvancePct(opt.pct);
+                          trackEvent('booking_intent', { advance_percent: opt.pct });
+                        }}
+                        className={`flex flex-col items-start text-left p-5 rounded-2xl border-2 transition-all hover:scale-[1.01] ${
+                          isSelected 
+                            ? 'border-brand-primary bg-brand-selected/20 dark:bg-brand-950/10' 
+                            : 'border-border-subtle hover:border-border-strong bg-surface-lowest'
+                        }`}
+                      >
+                        <span className={`text-xs font-black uppercase tracking-wider ${isSelected ? 'text-brand-primary' : 'text-text-secondary'}`}>{opt.label}</span>
+                        <span className="text-[10px] text-text-tertiary font-medium mt-1 leading-normal">{opt.desc}</span>
+                        <span className="text-[11px] font-semibold text-indigo-600 mt-1">₹{Math.round(nowAmount)} now</span>
+                        <span className="text-[9px] text-slate-400 mt-0.5">₹{Math.round(laterAmount)} later</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Legal Tripartite Lease Consent (Correction 5) */}
+              <div
+                ref={termsCheckboxRef}
+                className={`rounded-2xl p-4 bg-white dark:bg-slate-800 transition-all duration-200 ${
+                  termsError
+                    ? 'ring-2 ring-red-500 border border-red-500'
+                    : 'border border-slate-200 dark:border-slate-700'
+                }`}
+                style={termsError ? { animation: 'shake 0.5s ease-in-out' } : undefined}
+              >
+                <h3 className="text-lg font-bold text-text-primary">Legal Terms & Liability Acknowledgement</h3>
+                <div className="flex gap-3">
+                  <input 
+                    type="checkbox" 
+                    id="consentCheckbox"
+                    checked={acceptTerms}
+                    onChange={(e) => { setAcceptTerms(e.target.checked); if (e.target.checked) setTermsError(false); }}
+                    className={`w-5 h-5 mt-1 flex-shrink-0 cursor-pointer ${
+                      termsError ? 'accent-red-500' : 'accent-brand-primary'
+                    }`}
+                  />
+                  <label htmlFor="consentCheckbox" className={`text-xs font-medium leading-relaxed cursor-pointer select-none ${
+                    termsError ? 'text-red-500' : 'text-text-secondary'
+                  }`}>
+                    I accept the Digital P2P Lease terms. I acknowledge that GoRentls acts strictly as a payment facilitator and intermediary under the IT Act, and is not liable for any asset damages, theft, or wear. I consent to secure identity verification matching my booking profile.
+                  </label>
+                </div>
+                {termsError && (
+                  <p className="text-red-500 text-xs font-semibold mt-1">⚠ You must accept the terms to proceed.</p>
+                )}
               </div>
             </div>
 
-            {/* Configurable Advance Selector (Correction 3) */}
-            <div className="bg-surface-lowest rounded-3xl border border-border-subtle/50 p-6 md:p-8 shadow-md space-y-4">
-              <div className="flex flex-col gap-2">
-                <h3 className="text-lg font-bold text-text-primary">Select Advance Payment Scenario</h3>
-                <p className="text-xs text-text-secondary">Determine the percentage of rental total payable immediately today vs pickup.</p>
-              </div>
-              <div className="grid grid-cols-4 gap-2">
-                {[0.20, 0.30, 0.50, 1.00].filter((pct) => pct >= minAdvancePct).map((pct) => {
-                  const nowAmount = subtotalToday * pct + deposit;
-                  const laterAmount = subtotalToday * (1 - pct);
-                  return (
-                    <button
-                      key={pct}
-                      onClick={() => setAdvancePct(pct)}
-                      className={`flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition-all ${
-                        advancePct === pct 
-                          ? 'border-brand-primary bg-brand-selected/30 text-brand-primary font-bold shadow-sm'
-                          : 'border-slate-200 bg-white text-text-secondary hover:bg-slate-50'
-                      }`}
-                    >
-                      <span className="font-extrabold text-sm">{pct * 100}%</span>
-                      <span className="text-[11px] font-semibold text-indigo-600 mt-1">₹{Math.round(nowAmount)} now</span>
-                      <span className="text-[9px] text-slate-400 mt-0.5">₹{Math.round(laterAmount)} later</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            {/* Right sidebar summary */}
+            <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
+              <div className="bg-surface-lowest rounded-3xl border border-border-subtle/50 shadow-md p-6 md:p-8 space-y-6">
+                <h3 className="text-xl font-bold text-text-primary tracking-tight">Invoice Summary</h3>
 
-            {/* Legal Tripartite Lease Consent (Correction 5) */}
-            <div
-              ref={termsCheckboxRef}
-              className={`rounded-2xl p-4 bg-white dark:bg-slate-800 transition-all duration-200 ${
-                termsError
-                  ? 'ring-2 ring-red-500 border border-red-500'
-                  : 'border border-slate-200 dark:border-slate-700'
-              }`}
-              style={termsError ? { animation: 'shake 0.5s ease-in-out' } : undefined}
-            >
-              <h3 className="text-lg font-bold text-text-primary">Legal Terms & Liability Acknowledgement</h3>
-              <div className="flex gap-3">
-                <input 
-                  type="checkbox" 
-                  id="consentCheckbox"
-                  checked={acceptTerms}
-                  onChange={(e) => { setAcceptTerms(e.target.checked); if (e.target.checked) setTermsError(false); }}
-                  className={`w-5 h-5 mt-1 flex-shrink-0 cursor-pointer ${
-                    termsError ? 'accent-red-500' : 'accent-brand-primary'
-                  }`}
-                />
-                <label htmlFor="consentCheckbox" className={`text-xs font-medium leading-relaxed cursor-pointer select-none ${
-                  termsError ? 'text-red-500' : 'text-text-secondary'
-                }`}>
-                  I accept the Digital P2P Lease terms. I acknowledge that GoRentls acts strictly as a payment facilitator and intermediary under the IT Act, and is not liable for any asset damages, theft, or wear. I consent to secure identity verification matching my booking profile.
-                </label>
-              </div>
-              {termsError && (
-                <p className="text-red-500 text-xs font-semibold mt-1">⚠ You must accept the terms to proceed.</p>
-              )}
-            </div>
-          </div>
-
-          {/* Sidebar / Price Sticky */}
-          <div className="lg:col-span-5 min-h-[520px] w-full contain-intrinsic-size-[520px]">
-            <div className="sticky top-28 space-y-6 animate-in fade-in duration-200">
-              <div className="bg-surface-lowest rounded-[2.5rem] p-8 md:p-10 shadow-lg border border-border-subtle/50">
-                <h3 className="text-xl font-black text-text-primary mb-8 tracking-tight">Booking Summary</h3>
-                
-                <div className="space-y-5">
-                  <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">
+                <div className="space-y-4">
+                  <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
                     <span>Rental ({days} days)</span>
-                    <span className="text-text-primary">{formatCurrency(rentalCost)}</span>
+                    <span className="text-text-primary font-sans">{formatCurrency(rentalCost)}</span>
                   </div>
-                  <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">
+                  <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
                     <span>GST ({(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%)</span>
-                    <span className="text-text-primary">{formatCurrency(gstAmount)}</span>
+                    <span className="text-text-primary font-sans">{formatCurrency(gstAmount)}</span>
                   </div>
-                  <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">
+                  <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
                     <span>Service Fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
-                    <span className="text-text-primary">{formatCurrency(platformFee)}</span>
+                    <span className="text-text-primary font-sans">{formatCurrency(platformFee)}</span>
                   </div>
-                  <div className="flex justify-between text-brand-primary font-black text-xs uppercase tracking-wider bg-brand-selected/60 p-4 rounded-xl border border-brand-selected-border/30 shadow-inner">
-                    <span className="flex items-center gap-1.5">
-                      Security Deposit Hold
-                      <Info className="w-3.5 h-3.5 opacity-55" />
-                    </span>
-                    <span>{formatCurrency(deposit)}</span>
+                  <div className="flex justify-between text-xs font-bold text-brand-primary uppercase tracking-wider bg-brand-selected/60 p-3 rounded-lg border border-brand-selected-border/30">
+                    <span>Security Deposit Hold</span>
+                    <span className="font-sans">{formatCurrency(deposit)}</span>
                   </div>
                   
                   <div className="pt-6 border-t border-border-subtle/40">
                     <div className="flex justify-between text-text-secondary text-xs font-semibold mb-2">
                       <span>Total Invoice Amount:</span>
-                      <span>{formatCurrency(totalInvoiceAmount)}</span>
+                      <span className="font-sans">{formatCurrency(totalInvoiceAmount)}</span>
                     </div>
                     <div className="flex justify-between text-text-secondary text-xs font-semibold mb-6">
                       <span>Payable at Handover ({Math.round((1-advancePct)*100)}%):</span>
-                      <span>{formatCurrency(remainingDue)}</span>
+                      <span className="font-sans">{formatCurrency(remainingDue)}</span>
                     </div>
                     
                     <div className="mb-6 p-4 bg-surface-subtle border border-border-subtle rounded-2xl">
                       <p className="text-[9px] font-black text-text-muted uppercase tracking-[0.2em] mb-1">Due Immediately Today ({Math.round(advancePct*100)}% + Deposit)</p>
-                      <p className="text-3xl font-black text-brand-primary tracking-tight">{formatCurrency(totalToday)}</p>
+                      <p className="text-3xl font-black text-brand-primary tracking-tight font-sans">{formatCurrency(totalToday)}</p>
                     </div>
 
                     {/* Trust Notice Warning copy */}
@@ -696,8 +718,6 @@ function CheckoutContent() {
                         <span>{quoteError}</span>
                       </div>
                     )}
-                    
-                    {/* Inline checkout buttons removed for Bug #8 (use floating bottom bar instead) */}
                   </div>
                 </div>
               </div>
@@ -714,7 +734,7 @@ function CheckoutContent() {
                   </div>
                 </div>
                 <a 
-                  href="https://wa.me/919000012345" 
+                  href="https://wa.me/919491484248" 
                   target="_blank" 
                   rel="noopener noreferrer" 
                   className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2 rounded-full transition-all"
@@ -724,18 +744,28 @@ function CheckoutContent() {
               </div>
             </div>
           </div>
-
         </div>
       </PageContainer>
 
-      {!isInputFocused && (
+      {!isInputFocused && !quoteError && (
         <div className="fixed bottom-0 left-0 right-0 z-40 bg-surface-lowest/95 backdrop-blur-md border-t border-border-subtle/80 p-4 pb-safe shadow-[0_-8px_30px_rgba(11,28,48,0.08)] flex items-center justify-between animate-in slide-in-from-bottom duration-200">
           <div>
             <p className="text-[9px] font-black text-text-muted uppercase tracking-wider">Due Today</p>
-            <p className="text-xl font-black text-brand-primary">{formatCurrency(totalToday)}</p>
+            <p className="text-xl font-black text-brand-primary font-sans">{formatCurrency(totalToday)}</p>
           </div>
           <button
-            onClick={() => setIsMobileDrawerOpen(true)}
+            onClick={() => {
+              if (!acceptTerms) {
+                setTermsError(true);
+                if (termsCheckboxRef.current) {
+                  termsCheckboxRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                setTimeout(() => setTermsError(false), 2000);
+                toast.error('Please accept the lease agreement and liability conditions.');
+                return;
+              }
+              setIsMobileDrawerOpen(true);
+            }}
             className="px-6 py-3.5 bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-full text-xs transition-all active:scale-95 shadow-md shadow-brand-600/10"
           >
             Review & Pay
@@ -746,15 +776,12 @@ function CheckoutContent() {
       {/* MOBILE BOTTOM SHEET MODAL */}
       {isMobileDrawerOpen && (
         <>
-          {/* Backdrop */}
           <div 
             onClick={() => setIsMobileDrawerOpen(false)}
             className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity duration-300"
           />
 
-          {/* Drawer container */}
           <div className="fixed bottom-0 left-0 right-0 z-50 max-h-[85vh] bg-surface-lowest rounded-t-[2.5rem] border-t border-border-subtle p-6 pb-safe shadow-[0_-15px_40px_rgba(11,28,48,0.15)] flex flex-col transition-transform duration-300 animate-in slide-in-from-bottom duration-300">
-            {/* Header */}
             <div className="flex justify-between items-center pb-4 border-b border-border-subtle/40">
               <h3 className="text-lg font-black text-text-primary">Booking Invoice Details</h3>
               <button
@@ -767,45 +794,43 @@ function CheckoutContent() {
               </button>
             </div>
 
-            {/* Scrollable breakdown content */}
             <div className="flex-1 overflow-y-auto py-4 space-y-4 pr-1 text-sm font-medium">
               
               <div className="space-y-3.5">
                 <div className="flex justify-between text-text-secondary text-xs uppercase tracking-wider font-bold">
                   <span>Rental ({days} days)</span>
-                  <span className="text-text-primary">{formatCurrency(rentalCost)}</span>
+                  <span className="text-text-primary font-sans">{formatCurrency(rentalCost)}</span>
                 </div>
                 <div className="flex justify-between text-text-secondary text-xs uppercase tracking-wider font-bold">
-                  <span>GST (18%)</span>
-                  <span className="text-text-primary">{formatCurrency(gstAmount)}</span>
+                  <span>GST ({(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%)</span>
+                  <span className="text-text-primary font-sans">{formatCurrency(gstAmount)}</span>
                 </div>
                 <div className="flex justify-between text-text-secondary text-xs uppercase tracking-wider font-bold">
                   <span>Service Fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
-                  <span className="text-text-primary">{formatCurrency(platformFee)}</span>
+                  <span className="text-text-primary font-sans">{formatCurrency(platformFee)}</span>
                 </div>
                 <div className="flex justify-between text-brand-primary text-xs uppercase tracking-wider font-black bg-brand-selected/60 p-3 rounded-lg border border-brand-selected-border/30">
                   <span>Security Deposit Hold</span>
-                  <span>{formatCurrency(deposit)}</span>
+                  <span className="font-sans">{formatCurrency(deposit)}</span>
                 </div>
                 
                 <div className="pt-4 border-t border-border-subtle/40 space-y-2">
                   <div className="flex justify-between text-text-secondary text-xs font-semibold">
                     <span>Total Invoice Amount:</span>
-                    <span>{formatCurrency(rentalCost + platformFee + gstAmount + deposit)}</span>
+                    <span className="font-sans">{formatCurrency(rentalCost + platformFee + gstAmount + deposit)}</span>
                   </div>
                   <div className="flex justify-between text-text-secondary text-xs font-semibold">
                     <span>Payable at Handover ({Math.round((1-advancePct)*100)}%):</span>
-                    <span>{formatCurrency(remainingDue)}</span>
+                    <span className="font-sans">{formatCurrency(remainingDue)}</span>
                   </div>
                   
                   <div className="p-4 bg-surface-subtle border border-border-subtle rounded-xl text-center">
                     <p className="text-[9px] font-black text-text-muted uppercase tracking-[0.2em] mb-1">Due Immediately Today ({Math.round(advancePct*100)}% + Deposit)</p>
-                    <p className="text-2xl font-black text-brand-primary tracking-tight">{formatCurrency(totalToday)}</p>
+                    <p className="text-2xl font-black text-brand-primary tracking-tight font-sans">{formatCurrency(totalToday)}</p>
                   </div>
                 </div>
               </div>
 
-              {/* Lease terms consent checkbox */}
               <div className="flex gap-3 p-4 bg-surface-subtle/40 border border-border-subtle/50 rounded-2xl">
                 <input 
                   type="checkbox" 
@@ -819,11 +844,12 @@ function CheckoutContent() {
                 </label>
               </div>
 
-              {/* Trust Notice inside sheet */}
-              <div className="p-3.5 bg-status-warn-bg border border-status-warning-border/40 rounded-xl flex gap-2.5 text-status-warn-text text-[10px] font-bold">
-                <Info className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>Note: Payment gateway is in Sandbox simulation mode. Production checkouts are gated.</span>
-              </div>
+              {activeMode !== 'production_enabled' && (
+                <div className="p-3.5 bg-status-warn-bg border border-status-warning-border/40 rounded-xl flex gap-2.5 text-status-warn-text text-[10px] font-bold">
+                  <Info className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>Note: Payment gateway is in Sandbox simulation mode. Production checkouts are gated.</span>
+                </div>
+              )}
 
               {submitError && (
                 <div className="p-4 bg-status-danger-bg border border-status-error-border rounded-xl flex gap-3 text-status-danger-text text-xs font-bold">
