@@ -22,7 +22,7 @@ import {
   UserCheck,
   ShieldAlert
 } from 'lucide-react';
-import { startConversation } from '@/services/messages';
+import { getOrCreateConversation } from '@/services/messages';
 import type { Listing, BlockedRange } from '@/types';
 import { formatCurrency } from '@/lib/utils';
 import BookingCalendar from '@/components/booking/BookingCalendar';
@@ -182,10 +182,7 @@ export default function ListingDetailClient({
     }
 
     try {
-      const conv = await startConversation(
-        listing.id,
-        `Hi, I'm interested in renting your ${listing.title}.`
-      );
+      const conv = await getOrCreateConversation(listing.id);
       if (conv) {
         router.push(`/dashboard/messages/${conv.id}`);
       }

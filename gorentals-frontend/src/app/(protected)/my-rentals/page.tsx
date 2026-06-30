@@ -16,7 +16,7 @@ import toast from 'react-hot-toast';
 import { Skeleton } from '@/components/ui/Skeleton';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { startConversation } from '@/services/messages';
+import { getOrCreateConversation } from '@/services/messages';
 
 
 type TabType = 'bookings' | 'favorites';
@@ -34,10 +34,7 @@ export default function MyRentalsPage() {
 
   const handleChatWithOwner = async (listingId: string) => {
     try {
-      const conv = await startConversation(
-        listingId,
-        "Hi, I'm reaching out regarding your listing."
-      );
+      const conv = await getOrCreateConversation(listingId);
       router.push(`/dashboard/messages/${conv.id}`);
     } catch (err) {
       console.error('Failed to start chat:', err);

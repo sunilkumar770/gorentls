@@ -236,6 +236,62 @@ export async function startConversation(
   return getConversation(conversationId);
 }
 
+export async function getOrCreateConversation(
+  listingId: string,
+  renterId?: string
+): Promise<Conversation> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  const actualRenterId = renterId || user.id;
+
+  // 1. Get owner_id from listing
+  const { data: listing, error: lErr } = await supabase
+    .from('listings')
+    .select('owner_id')
+    .eq('id', listingId)
+    .single();
+
+  if (lErr) throw lErr;
+  if (!listing) throw new Error('Listing not found');
+
+  if (listing.owner_id === actualRenterId) {
+    throw new Error('Cannot start a conversation with yourself.');
+  }
+
+  // 2. Insert or get conversation
+  const { data: existing, error: eErr } = await supabase
+    .from('conversations')
+    .select('id')
+    .eq('listing_id', listingId)
+    .eq('renter_id', actualRenterId)
+    .maybeSingle();
+
+  let conversationId = existing?.id;
+
+  if (!conversationId) {
+    const { data: newConv, error: cErr } = await supabase
+      .from('conversations')
+      .insert({
+        listing_id: listingId,
+        renter_id: actualRenterId,
+        owner_id: listing.owner_id,
+        last_message: null,
+        last_message_at: null,
+        renter_unread: 0,
+        owner_unread: 0,
+      })
+      .select('id')
+      .single();
+
+    if (cErr) throw cErr;
+    conversationId = newConv.id;
+  }
+
+  return getConversation(conversationId);
+}
+
+
 // PATCH /api/conversations/{id}/read
 export async function markConversationRead(conversationId: string): Promise<void> {
   try {

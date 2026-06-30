@@ -31,7 +31,7 @@ import {
   rejectBooking, 
   triggerReceiptDownload,
 } from '@/services/bookings'
-import { getConversations, startConversation } from '@/services/messages'
+import { getOrCreateConversation } from '@/services/messages'
 import { supabase } from '@/lib/supabase'
 import ReviewSubmissionModal from '@/components/booking/ReviewSubmissionModal'
 
@@ -136,28 +136,12 @@ export default function BookingDetailPage() {
     if (!booking || !user) return
     try {
       setIsActionLoading(true)
-      // 1. Get all conversations for the user
-      const convs = await getConversations()
-      
-      // 2. Find matching conversation (same listing and renter)
-      const existing = convs.find(c => 
-        c.listingId === booking.listing.id && 
-        c.renterId === booking.renter.id
-      )
-
-      if (existing) {
-        router.push(`/dashboard/messages/${existing.id}`)
-        return
-      }
-
-      // 3. If no conversation exists, we can start one
       const isRenter = user.id === booking.renter.id
       const isOwner = user.id === booking.owner.id
 
       if (isRenter || isOwner) {
-        const newConv = await startConversation(
-          booking.listing.id, 
-          `Hi, I'm reaching out about the booking for ${booking.listing.title}.`,
+        const newConv = await getOrCreateConversation(
+          booking.listing.id,
           isOwner ? booking.renter.id : undefined
         )
         router.push(`/dashboard/messages/${newConv.id}`)
