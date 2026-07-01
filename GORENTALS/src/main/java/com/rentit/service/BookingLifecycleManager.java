@@ -31,24 +31,28 @@ public class BookingLifecycleManager {
      */
     @Transactional
     public void transition(Booking booking, BookingStatus nextStatus, String reason) {
-        BookingStatus oldStatus = booking.getBookingStatus();
+        // Force reload with pessimistic lock to prevent concurrent state changes
+        Booking lockedBooking = bookingRepository.findByIdWithLock(booking.getId())
+            .orElse(booking);
+
+        BookingStatus oldStatus = lockedBooking.getBookingStatus();
         if (oldStatus == nextStatus) return;
 
         log.info("LIFECYCLE: Booking {} transitioning {} -> {}. Reason: {}", 
-            booking.getId(), oldStatus, nextStatus, reason);
+            lockedBooking.getId(), oldStatus, nextStatus, reason);
 
-        booking.setBookingStatus(nextStatus);
-        booking.setUpdatedAt(LocalDateTime.now());
-        bookingRepository.save(booking);
+        lockedBooking.setBookingStatus(nextStatus);
+        lockedBooking.setUpdatedAt(LocalDateTime.now());
+        bookingRepository.save(lockedBooking);
 
         // Handle blocked dates synchronization automatically
-        handleBlockedDateSideEffects(booking, nextStatus);
+        handleBlockedDateSideEffects(lockedBooking, nextStatus);
 
         // 1. Trigger Notifications
-        sendNotifications(booking, nextStatus);
+        sendNotifications(lockedBooking, nextStatus);
 
         // 2. Broadcast to UI
-        broadcast(booking);
+        broadcast(lockedBooking);
     }
 
     private void sendNotifications(Booking booking, BookingStatus status) {

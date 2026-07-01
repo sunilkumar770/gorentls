@@ -47,11 +47,15 @@ public class BookingCleanupScheduler {
 
         for (Booking booking : expiredBookings) {
             try {
-                lifecycleManager.transition(
-                    booking, 
-                    BookingStatus.CANCELLED, 
-                    "Payment window expired (15 minutes checkout timeout)"
-                );
+                bookingRepository.findByIdWithLock(booking.getId()).ifPresent(lockedBooking -> {
+                    if (lockedBooking.getBookingStatus() == BookingStatus.PENDING_PAYMENT) {
+                        lifecycleManager.transition(
+                            lockedBooking, 
+                            BookingStatus.CANCELLED, 
+                            "Payment window expired (15 minutes checkout timeout)"
+                        );
+                    }
+                });
             } catch (Exception e) {
                 log.error("BookingCleanupScheduler: failed to transition expired booking {} to CANCELLED: {}", 
                     booking.getId(), e.getMessage(), e);

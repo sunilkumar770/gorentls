@@ -295,7 +295,7 @@ public class BookingService {
      */
     @Transactional
     public BookingResponse rejectBooking(UUID bookingId, String ownerEmail) {
-        Booking booking = bookingRepository.findById(bookingId)
+        Booking booking = bookingRepository.findByIdWithLock(bookingId)
             .orElseThrow(() -> BusinessException.notFound("Booking", bookingId));
 
         validateOwner(booking, ownerEmail);

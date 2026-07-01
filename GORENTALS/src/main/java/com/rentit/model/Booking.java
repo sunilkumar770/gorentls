@@ -134,6 +134,10 @@ public class Booking {
     @Column(name = "quote_expires_at")
     private Instant quoteExpiresAt;
 
+    @Version
+    @Column(name = "version")
+    private Long version = 0L;
+
     public String getIdempotencyKey() {
         return idempotencyKey;
     }

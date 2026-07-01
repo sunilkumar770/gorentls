@@ -167,7 +167,7 @@ public class RazorpayWebhookHandler {
         }
 
         UUID bookingId = UUID.fromString(bookingIdStr);
-        Optional<Booking> bookingOpt = bookingRepo.findById(bookingId);
+        Optional<Booking> bookingOpt = bookingRepo.findByIdWithLock(bookingId);
         if (bookingOpt.isEmpty()) {
             log.error("payment.captured: booking {} not found for payment {}", bookingId, rpPaymentId);
             return;
@@ -272,7 +272,7 @@ public class RazorpayWebhookHandler {
         payout.markSuccess();
         payoutRepo.save(payout);
 
-        bookingRepo.findById(payout.getBookingId()).ifPresent(booking -> {
+        bookingRepo.findByIdWithLock(payout.getBookingId()).ifPresent(booking -> {
             booking.setEscrowStatus(com.rentit.model.enums.EscrowStatus.PAID_OUT);
             lifecycleManager.transition(booking, booking.getBookingStatus(), "Payout completed");
         });

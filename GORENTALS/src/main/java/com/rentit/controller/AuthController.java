@@ -72,4 +72,10 @@ public class AuthController {
         authService.resetPassword(request.getToken(), request.getNewPassword());
         return ResponseEntity.ok(new SuccessResponse("Password has been reset successfully", true));
     }
+
+    @PostMapping("/logout")
+    public ResponseEntity<SuccessResponse> logout(@RequestHeader(value = "Authorization", required = false) String authHeader) {
+        authService.logout(authHeader);
+        return ResponseEntity.ok(new SuccessResponse("Logged out successfully", true));
+    }
 }

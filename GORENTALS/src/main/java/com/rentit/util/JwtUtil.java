@@ -34,13 +34,13 @@ public class JwtUtil {
 
     @jakarta.annotation.PostConstruct
     public void validateSecret() {
-        if (secret == null || secret.isBlank() || secret.contains("your-secret-key")) {
-            logger.error("FATAL: JWT_SECRET is not set or using default value!");
-            throw new IllegalStateException("JWT_SECRET env var is not set. Refusing to start.");
+        if (secret == null || secret.isBlank() || secret.contains("your-secret-key") || secret.contains("super_secret_jwt_key_for_local_development")) {
+            logger.error("FATAL: JWT_SECRET is not set, blank, or using default/fallback value!");
+            throw new IllegalStateException("JWT_SECRET env var is not set or using an insecure fallback. Refusing to start.");
         }
-        if (secret.getBytes(StandardCharsets.UTF_8).length < 32) {
-            logger.error("FATAL: JWT_SECRET must be at least 256 bits (32 bytes) long!");
-            throw new IllegalStateException("JWT_SECRET is too short. It must be at least 32 bytes.");
+        if (secret.length() < 64) {
+            logger.error("FATAL: JWT_SECRET must be at least 64 characters long!");
+            throw new IllegalStateException("JWT_SECRET env var must be set and >= 64 chars. App will not start.");
         }
     }
 
@@ -131,6 +131,7 @@ public class JwtUtil {
     private String createToken(Map<String, Object> claims, String subject) {
         return Jwts.builder()
                 .claims(claims)
+                .id(java.util.UUID.randomUUID().toString())
                 .subject(subject)
                 .issuedAt(new Date(System.currentTimeMillis()))
                 .expiration(new Date(System.currentTimeMillis() + expiration))
@@ -145,6 +146,7 @@ public class JwtUtil {
         long refreshExpiration = expiration * 24 * 7; // 7 days (was only 2x access token)
         return Jwts.builder()
                 .claims(claims)
+                .id(java.util.UUID.randomUUID().toString())
                 .subject(subject)
                 .issuedAt(new Date(System.currentTimeMillis()))
                 .expiration(new Date(System.currentTimeMillis() + refreshExpiration))
@@ -216,6 +218,7 @@ public class JwtUtil {
             
             return Jwts.builder()
                     .claims(newClaims)
+                    .id(java.util.UUID.randomUUID().toString())
                     .issuedAt(new Date())
                     .expiration(new Date(System.currentTimeMillis() + expiration))
                     .signWith(getSigningKey())
@@ -260,10 +263,18 @@ public class JwtUtil {
         claims.put("created", new Date());
         return Jwts.builder()
                 .claims(claims)
+                .id(java.util.UUID.randomUUID().toString())
                 .subject(subject)
                 .issuedAt(new Date(System.currentTimeMillis()))
                 .expiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(getSigningKey())
                 .compact();
+    }
+
+    /**
+     * Extract JTI ID claim from token
+     */
+    public String extractJti(String token) {
+        return extractClaim(token, Claims::getId);
     }
 }

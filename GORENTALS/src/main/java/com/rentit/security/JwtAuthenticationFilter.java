@@ -2,6 +2,7 @@ package com.rentit.security;
 
 import com.rentit.config.UserDetailsServiceImpl;
 import com.rentit.util.JwtUtil;
+import com.rentit.service.TokenBlacklistService;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.MalformedJwtException;
 // Spring Boot 3.3.6 = jakarta.servlet
@@ -27,6 +28,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Autowired private JwtUtil                jwtUtil;
     @Autowired private UserDetailsServiceImpl userDetailsService;
+    @Autowired private TokenBlacklistService  tokenBlacklistService;
 
     @Override
     protected void doFilterInternal(HttpServletRequest  request,
@@ -47,6 +49,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             jwt = authHeader.substring(7);
             try {
+                String jti = jwtUtil.extractJti(jwt);
+                if (jti != null && tokenBlacklistService.isBlacklisted(jti)) {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.getWriter().write("Token is invalidated (logged out)");
+                    return;
+                }
                 username = jwtUtil.extractUsername(jwt);
             } catch (ExpiredJwtException  e) { log.warn("[JWT] Expired: {}",  request.getRequestURI()); }
               catch (MalformedJwtException e) { log.warn("[JWT] Malformed: {}", request.getRequestURI()); }

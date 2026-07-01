@@ -44,6 +44,7 @@ public class AuthService {
     private final JwtUtil                jwtUtil;
     private final AuthenticationManager  authenticationManager;
     private final EmailService           emailService;
+    private final TokenBlacklistService  tokenBlacklistService;
 
     // ─────────────────────────────────────────────────────────────────────────
     // REGISTER
@@ -396,5 +397,23 @@ public class AuthService {
         userRepository.save(user);
         
         log.info("Password reset successful for user: {}", user.getEmail());
+    }
+
+    public void logout(String authHeader) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            throw BusinessException.badRequest("Invalid or missing Authorization header");
+        }
+        String token = authHeader.substring(7);
+        try {
+            String jti = jwtUtil.extractJti(token);
+            String email = jwtUtil.extractUsername(token);
+            java.util.Date expiresAt = jwtUtil.extractExpiration(token);
+            if (jti != null && email != null && expiresAt != null) {
+                tokenBlacklistService.blacklist(jti, email, expiresAt);
+                log.info("Token successfully blacklisted: JTI={}, user={}", jti, email);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to extract details from token during logout: {}", e.getMessage());
+        }
     }
 }

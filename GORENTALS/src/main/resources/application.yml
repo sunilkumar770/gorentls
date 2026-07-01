@@ -25,7 +25,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: ${DDL_AUTO:update}
+      ddl-auto: ${DDL_AUTO:validate}
     show-sql: true
     open-in-view: false
     properties:
@@ -99,7 +99,7 @@ app:
   enable-deposit-collection: ${ENABLE_DEPOSIT_COLLECTION:false}
 
 jwt:
-  secret: ${JWT_SECRET:super_secret_jwt_key_for_local_development_needs_to_be_long_enough}
+  secret: ${JWT_SECRET:}
   expiration: ${JWT_EXPIRATION:86400000}
   refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800000}
 
