@@ -41,5 +41,19 @@
         }
       ]
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/jobs/refund-retry",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/jobs/payout-engine",
+      "schedule": "0 */6 * * *"
+    },
+    {
+      "path": "/api/jobs/reconciliation",
+      "schedule": "0 2 * * *"
+    }
   ]
 }

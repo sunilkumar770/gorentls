@@ -38,21 +38,26 @@ export async function POST(req: Request) {
       .update(rawBody)
       .digest('hex');
 
-    if (signature !== expectedSignature) {
+    const sigBuffer = Buffer.from(signature, 'hex');
+    const expectedBuffer = Buffer.from(expectedSignature, 'hex');
+
+    if (sigBuffer.length !== expectedBuffer.length || 
+        !crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
       console.warn('[CRITICAL_ALERT] Webhook Signature Mismatch: Razorpay payload signature is invalid.');
       return new Response('Invalid Signature', { status: 400 });
     }
 
     const payload = JSON.parse(rawBody);
-    const eventId = payload.created_at + '_' + (payload.event || 'generic');
+    const razorpayEventId = req.headers.get('x-razorpay-event-id');
+    const actualEventId = razorpayEventId || 
+      `${payload.created_at}_${payload.event || 'generic'}_${payload.payload?.payment?.entity?.id || ''}`;
     const eventType = payload.event;
 
-    console.info(`[webhook] Received event: ${eventType} (ID: ${payload.event_id || eventId})`);
+    console.info(`[webhook] Received event: ${eventType} (ID: ${actualEventId})`);
 
     const supabase = getSupabaseAdminClient();
 
     // 2. Uniqueness / Idempotency Check using webhook_events table
-    const actualEventId = payload.event_id || eventId;
     const { data: existingEvent, error: selectErr } = await supabase
       .from('webhook_events')
       .select('event_id')

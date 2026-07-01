@@ -49,7 +49,7 @@ export async function middleware(request: NextRequest) {
       } catch {}
     }
 
-    const rateResult = checkRateLimit(ip, tempUserId, pathname);
+    const rateResult = await checkRateLimit(ip, tempUserId, pathname);
     if (rateResult.isBlocked) {
       const headers = {
         'Retry-After': String(rateResult.retryAfterSeconds),
