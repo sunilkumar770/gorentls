@@ -6,3 +6,5 @@ CREATE TABLE IF NOT EXISTS csp_violations (
   created_at TIMESTAMPTZ DEFAULT now()
 );
 ALTER TABLE csp_violations ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "service_role_only" ON csp_violations
+  USING (false) WITH CHECK (false);
