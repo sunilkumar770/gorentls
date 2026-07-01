@@ -24,6 +24,7 @@ public class BookingLifecycleManager {
     private final SimpMessagingTemplate messagingTemplate;
     private final ReceiptService        receiptService;
     private final BlockedDateRepository blockedDateRepository;
+    private final EmailService          emailService;
 
     /**
      * The single source of truth for transitioning a booking's status.
@@ -70,6 +71,13 @@ public class BookingLifecycleManager {
                     "A new booking for " + booking.getListing().getTitle() + " has been confirmed.",
                     "OWNER_BOOKING_CONFIRMED"
                 );
+                // Trigger booking confirmation email
+                emailService.sendBookingConfirmationEmail(
+                    booking.getRenter().getEmail(),
+                    booking.getId().toString(),
+                    booking.getListing().getTitle(),
+                    booking.getTotalAmount().toString()
+                );
                 // H-02: Trigger asynchronous receipt generation
                 try {
                     receiptService.generateBookingReceipt(booking.getId());
@@ -104,6 +112,13 @@ public class BookingLifecycleManager {
                     "Booking Cancelled",
                     "A booking for " + booking.getListing().getTitle() + " has been cancelled.",
                     "OWNER_BOOKING_CANCELLED"
+                );
+                // Trigger booking cancellation email
+                emailService.sendBookingCancellationEmail(
+                    booking.getRenter().getEmail(),
+                    booking.getId().toString(),
+                    booking.getListing().getTitle(),
+                    "Cancelled by renter/owner or checkout payment window timeout"
                 );
             }
             case COMPLETED -> {

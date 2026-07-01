@@ -58,6 +58,7 @@ public class BookingEscrowService {
     private final BookingLifecycleManager lifecycleManager;
     private final PayoutRepository        payoutRepo;
     private final OwnerPayoutAccountRepository ownerAccountRepo;
+    private final EmailService            emailService;
 
     public BookingEscrowService(
         BookingRepository       bookingRepo,
@@ -65,7 +66,8 @@ public class BookingEscrowService {
         SimpMessagingTemplate   broker,
         BookingLifecycleManager lifecycleManager,
         PayoutRepository        payoutRepo,
-        OwnerPayoutAccountRepository ownerAccountRepo
+        OwnerPayoutAccountRepository ownerAccountRepo,
+        EmailService            emailService
     ) {
         this.bookingRepo = bookingRepo;
         this.ledger      = ledger;
@@ -73,6 +75,7 @@ public class BookingEscrowService {
         this.lifecycleManager = lifecycleManager;
         this.payoutRepo = payoutRepo;
         this.ownerAccountRepo = ownerAccountRepo;
+        this.emailService = emailService;
     }
 
     // ── Payment application ───────────────────────────────────────────────────
@@ -89,6 +92,18 @@ public class BookingEscrowService {
     public void applyPayment(Booking booking, Payment payment) {
         log.info("Applying payment: kind={} amount=₹{} booking={}",
             payment.getKind(), payment.getAmount(), booking.getId());
+
+        // Send payment receipt email
+        try {
+            emailService.sendPaymentNotificationEmail(
+                booking.getRenter().getEmail(),
+                booking.getId().toString(),
+                payment.getAmount().toString(),
+                payment.getKind().toString()
+            );
+        } catch (Exception e) {
+            log.error("Failed to send payment receipt email for booking {}: {}", booking.getId(), e.getMessage());
+        }
 
         switch (payment.getKind()) {
             case ADVANCE          -> applyAdvance(booking, payment);

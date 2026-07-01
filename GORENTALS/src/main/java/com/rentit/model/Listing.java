@@ -12,6 +12,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -19,6 +22,8 @@ import java.util.UUID;
 @Builder
 @Entity
 @Table(name = "listings")
+@SQLDelete(sql = "UPDATE listings SET is_deleted = true WHERE id = ?")
+@SQLRestriction("is_deleted = false")
 public class Listing {
     
     @Id
@@ -76,7 +81,11 @@ public class Listing {
     @Builder.Default
     @Column(name = "is_published")
     private Boolean isPublished = false;
-    
+
+    @Builder.Default
+    @Column(name = "is_deleted", nullable = false)
+    private Boolean isDeleted = false;
+
     @Builder.Default
     @Column(name = "total_ratings")
     private BigDecimal totalRatings = BigDecimal.ZERO;

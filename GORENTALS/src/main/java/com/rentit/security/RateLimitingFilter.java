@@ -18,6 +18,12 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class RateLimitingFilter extends OncePerRequestFilter {
 
+    /**
+     * In-Memory Rate Limiting Bucket Map.
+     * WARNING: This is acceptable for single-instance beta deployment but resets on server restarts
+     * and does not sync across horizontally scaled backend containers.
+     * TO UPGRADE FOR SCALE: Replace this ConcurrentHashMap with a Redis-backed ProxyManager using bucket4j-redis.
+     */
     private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
 
     private Bucket createNewBucket() {

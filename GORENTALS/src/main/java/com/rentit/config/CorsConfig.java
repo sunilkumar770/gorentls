@@ -19,7 +19,7 @@ import java.util.Collections;
 @Configuration
 public class CorsConfig {
 
-    @Value("${cors.allowed-origins:http://localhost:3000,http://localhost:3001}")
+    @Value("${cors.allowed-origins:}")
     private String allowedOriginsString;
 
     @Value("${cors.allowed-methods:GET,POST,PUT,DELETE,PATCH,OPTIONS}")
@@ -27,6 +27,17 @@ public class CorsConfig {
 
     @Value("${cors.allowed-headers:Content-Type,Authorization,X-Requested-With,Accept,Origin,Access-Control-Request-Method,Access-Control-Request-Headers,gorentals_token}")
     private String allowedHeadersString;
+
+    @jakarta.annotation.PostConstruct
+    public void validateOrigins() {
+        if (allowedOriginsString == null || allowedOriginsString.trim().isBlank()) {
+            throw new IllegalStateException(
+                "[FATAL] CORS_ALLOWED_ORIGINS is not set. " +
+                "Application cannot start without configured CORS origins. " +
+                "Set CORS_ALLOWED_ORIGINS in your environment."
+            );
+        }
+    }
 
     @Value("${cors.expose-headers:Authorization,X-Total-Count}")
     private String exposeHeadersString;
