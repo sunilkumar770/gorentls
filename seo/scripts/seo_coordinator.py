@@ -21,6 +21,21 @@ def run_command(cmd, cwd=None):
         print(res.stdout)
     return res
 
+def push_to_git():
+    print("\n=== Step 3: Checking for Git changes ===")
+    status_res = subprocess.run(["git", "status", "--porcelain", "seo/"], capture_output=True, text=True, cwd=str(WORKSPACE_DIR))
+    if status_res.returncode == 0 and status_res.stdout.strip():
+        print("Changes detected. Committing and pushing to GitHub...")
+        subprocess.run(["git", "add", "seo/"], cwd=str(WORKSPACE_DIR))
+        subprocess.run(["git", "commit", "-m", "chore(seo): auto-update daily rankings and crawl data"], cwd=str(WORKSPACE_DIR))
+        push_res = subprocess.run(["git", "push", "origin", "main"], capture_output=True, text=True, cwd=str(WORKSPACE_DIR))
+        if push_res.returncode == 0:
+            print("Successfully pushed to GitHub!")
+        else:
+            print(f"Git push failed: {push_res.stderr}")
+    else:
+        print("No changes to push.")
+
 def main():
     # 1. Run the Daily Rank Scan
     print("=== Step 1: Running Daily Rank Scan ===")
@@ -36,9 +51,7 @@ def main():
             try:
                 parts = line.split(":")
                 left = parts[0].strip("- ")
-                # Extract keyword between ** and **
                 kw_part = left.split("**")[1]
-                # Extract cluster between ( and )
                 cluster_part = left.split("(")[1].split(")")[0]
                 drops.append((kw_part, cluster_part))
             except Exception as e:
@@ -67,6 +80,9 @@ def main():
             ], cwd=str(WORKSPACE_DIR))
     else:
         print("\nNo rank drops detected. Skipping competitor crawler.")
+
+    # 3. Push to GitHub
+    push_to_git()
 
 if __name__ == "__main__":
     main()
