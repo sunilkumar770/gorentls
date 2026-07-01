@@ -12,7 +12,7 @@ interface CachedProfile {
 
 const userCache = new Map<string, CachedProfile>();
 const userFullCache = new Map<string, CachedProfile>();
-const CACHE_TTL = 10000; // 10 seconds in milliseconds
+const CACHE_TTL = 0; // Disable in-memory cache in serverless — each request hits Supabase
 const MAX_CACHE_SIZE = 500; // Maximum cached entries per map
 
 /** Evicts expired and excess entries to prevent memory leaks in warm serverless instances. */
