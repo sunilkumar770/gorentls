@@ -67,6 +67,17 @@ export function Navbar() {
             <NavLink href="/search" label="Browse" active={pathname.startsWith('/search')} />
             <NavLink href="/stores" label="Stores" active={pathname.startsWith('/stores')} />
             <NavLink href="/help" label="Help" active={pathname === '/help'} />
+            {!isLoading && (
+              <>
+                {!user ? (
+                  <NavLink href="/signup?role=OWNER" label="Become an Owner" active={pathname === '/signup'} />
+                ) : user.role === 'RENTER' ? (
+                  <NavLink href="/create-listing" label="List Your Gear" active={pathname === '/create-listing'} />
+                ) : (
+                  <NavLink href="/create-listing" label="Add Listing" active={pathname === '/create-listing'} />
+                )}
+              </>
+            )}
           </div>
 
           {/* Right section */}
@@ -210,7 +221,18 @@ export function Navbar() {
               <MobileNavLink href="/search" label="Browse" active={pathname.startsWith('/search')} onClick={() => setMobileMenuOpen(false)} />
               <MobileNavLink href="/stores" label="Stores" active={pathname.startsWith('/stores')} onClick={() => setMobileMenuOpen(false)} />
               <MobileNavLink href="/help" label="Help" active={pathname === '/help'} onClick={() => setMobileMenuOpen(false)} />
-              {['ADMIN', 'SUPER_ADMIN'].includes(user.role || '') && (
+              {!isLoading && (
+                <>
+                  {!user ? (
+                    <MobileNavLink href="/signup?role=OWNER" label="Become an Owner" active={pathname === '/signup'} onClick={() => setMobileMenuOpen(false)} />
+                  ) : user.role === 'RENTER' ? (
+                    <MobileNavLink href="/create-listing" label="List Your Gear" active={pathname === '/create-listing'} onClick={() => setMobileMenuOpen(false)} />
+                  ) : (
+                    <MobileNavLink href="/create-listing" label="Add Listing" active={pathname === '/create-listing'} onClick={() => setMobileMenuOpen(false)} />
+                  )}
+                </>
+              )}
+              {user && ['ADMIN', 'SUPER_ADMIN'].includes(user.role || '') && (
                 <MobileNavLink href="/admin" label="🛡️ Control Center" active={pathname.startsWith('/admin')} onClick={() => setMobileMenuOpen(false)} />
               )}
             </div>

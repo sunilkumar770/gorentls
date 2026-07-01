@@ -8,7 +8,7 @@ import { Loader2, Check, X, Clock, Calendar, AlertCircle } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 
 import { useOwnerBookings } from '@/hooks/useBookings'
-import { supabase } from '@/lib/supabase'
+import { acceptBookingAction, rejectBookingAction, handoverBookingAction } from '@/app/actions/bookings'
 
 export default function OwnerBookingsPage() {
   const { user } = useAuth()
@@ -19,47 +19,19 @@ export default function OwnerBookingsPage() {
   const handleAction = async (bookingId: string, action: 'CONFIRMED' | 'CANCELLED' | 'IN_USE') => {
     setProcessingId(bookingId)
     try {
-      const { data: booking, error: fetchErr } = await supabase
-        .from('bookings')
-        .select('*, listings(title)')
-        .eq('id', bookingId)
-        .single()
-
-      if (fetchErr || !booking) {
-        toast.error('Booking not found')
-        return
+      let res;
+      if (action === 'CONFIRMED') {
+        res = await acceptBookingAction(bookingId);
+      } else if (action === 'CANCELLED') {
+        res = await rejectBookingAction(bookingId);
+      } else if (action === 'IN_USE') {
+        res = await handoverBookingAction(bookingId);
       }
 
-      const nextStatus = action
-      const { error: updateErr } = await supabase
-        .from('bookings')
-        .update({
-          status: nextStatus,
-          booking_status: nextStatus,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', bookingId)
-
-      if (updateErr) {
-        toast.error(updateErr.message || 'Failed to update booking')
-        return
+      if (res && res.error) {
+        toast.error(res.error);
+        return;
       }
-
-      // Create notification for renter
-      await supabase
-        .from('notifications')
-        .insert({
-          user_id: booking.renter_id,
-          title: action === 'CONFIRMED' ? 'Booking Request Approved' : action === 'IN_USE' ? 'Booking Handover Complete' : 'Booking Request Declined',
-          message: action === 'CONFIRMED' 
-            ? `Your booking request for "${booking.listings?.title}" has been approved.` 
-            : action === 'IN_USE'
-            ? `Your rental for "${booking.listings?.title}" has started.`
-            : `Your booking request for "${booking.listings?.title}" was declined.`,
-          type: 'SYSTEM',
-          is_read: false,
-          created_at: new Date().toISOString()
-        })
 
       toast.success(action === 'CONFIRMED' ? 'Booking accepted!' : action === 'IN_USE' ? 'Item marked as handed over!' : 'Booking declined')
       fetchBookings()

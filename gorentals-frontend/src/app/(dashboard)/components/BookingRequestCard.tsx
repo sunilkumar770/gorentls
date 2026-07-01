@@ -7,7 +7,7 @@ import { Typography } from '@/components/ui/Typography'
 import { Button } from '@/components/ui/Button'
 import { toast } from 'react-hot-toast'
 import { Loader2, Check, X } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
+import { acceptBookingAction, rejectBookingAction } from '@/app/actions/bookings'
 
 interface BookingRequestCardProps {
   booking: any
@@ -20,45 +20,17 @@ export function BookingRequestCard({ booking }: BookingRequestCardProps) {
   const handleAction = async (action: 'CONFIRMED' | 'CANCELLED') => {
     setProcessingAction(action)
     try {
-      const { data: bookingDetails, error: fetchErr } = await supabase
-        .from('bookings')
-        .select('*, listings(title)')
-        .eq('id', booking.id)
-        .single()
-
-      if (fetchErr || !bookingDetails) {
-        toast.error('Booking request not found')
-        return
+      let res;
+      if (action === 'CONFIRMED') {
+        res = await acceptBookingAction(booking.id);
+      } else {
+        res = await rejectBookingAction(booking.id);
       }
 
-      const nextStatus = action === 'CONFIRMED' ? 'CONFIRMED' : 'CANCELLED'
-      const { error: updateErr } = await supabase
-        .from('bookings')
-        .update({
-          status: nextStatus,
-          booking_status: nextStatus,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', booking.id)
-
-      if (updateErr) {
-        toast.error(updateErr.message || 'Failed to update booking status')
-        return
+      if (res && res.error) {
+        toast.error(res.error);
+        return;
       }
-
-      // Create notification for renter
-      await supabase
-        .from('notifications')
-        .insert({
-          user_id: bookingDetails.renter_id,
-          title: action === 'CONFIRMED' ? 'Booking Request Approved' : 'Booking Request Declined',
-          message: action === 'CONFIRMED'
-            ? `Your booking request for "${bookingDetails.listings?.title}" has been approved.`
-            : `Your booking request for "${bookingDetails.listings?.title}" was declined.`,
-          type: 'SYSTEM',
-          is_read: false,
-          created_at: new Date().toISOString()
-        })
 
       toast.success(action === 'CONFIRMED' ? 'Booking accepted!' : 'Booking declined')
       router.refresh() // Trigger real-time Server Component data re-validation!

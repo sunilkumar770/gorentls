@@ -128,7 +128,6 @@ export function PhotoEvidenceUploader({
       onUploadComplete(successUrls);
     }
   };
-
   return (
     <div className="space-y-4">
       {/* 1. Add Photo buttons */}
@@ -137,9 +136,9 @@ export function PhotoEvidenceUploader({
           type="button"
           onClick={triggerCamera}
           disabled={photos.length >= maxPhotos || isUploading}
-          className="flex-1 flex flex-col items-center justify-center py-4 bg-white hover:bg-black/5 active:scale-95 transition-all rounded-2xl shadow-[0px_12px_32px_rgba(37,25,19,0.03)] text-[#251913] disabled:opacity-50 disabled:scale-100"
+          className="flex-1 flex flex-col items-center justify-center py-4 bg-surface-base hover:bg-surface-subtle active:scale-[0.98] transition-all rounded-2xl border border-border-subtle text-text-primary shadow-sm disabled:opacity-50 disabled:scale-100"
         >
-          <Camera className="h-6 w-6 text-[#9d4300] mb-2" />
+          <Camera className="h-6 w-6 text-brand-600 dark:text-brand-400 mb-2" />
           <span className="text-xs font-bold">Take Photo</span>
         </button>
 
@@ -147,9 +146,9 @@ export function PhotoEvidenceUploader({
           type="button"
           onClick={triggerFileSelect}
           disabled={photos.length >= maxPhotos || isUploading}
-          className="flex-1 flex flex-col items-center justify-center py-4 bg-white hover:bg-black/5 active:scale-95 transition-all rounded-2xl shadow-[0px_12px_32px_rgba(37,25,19,0.03)] text-[#251913] disabled:opacity-50 disabled:scale-100"
+          className="flex-1 flex flex-col items-center justify-center py-4 bg-surface-base hover:bg-surface-subtle active:scale-[0.98] transition-all rounded-2xl border border-border-subtle text-text-primary shadow-sm disabled:opacity-50 disabled:scale-100"
         >
-          <ImageIcon className="h-6 w-6 text-[#9d4300] mb-2" />
+          <ImageIcon className="h-6 w-6 text-brand-600 dark:text-brand-400 mb-2" />
           <span className="text-xs font-bold">Upload Gallery</span>
         </button>
       </div>
@@ -178,7 +177,7 @@ export function PhotoEvidenceUploader({
           {photos.map((photo) => (
             <div
               key={photo.id}
-              className="relative aspect-video rounded-xl overflow-hidden bg-black/5 shadow-sm"
+              className="relative aspect-video rounded-xl overflow-hidden bg-black/5 dark:bg-white/5 border border-border-subtle shadow-sm"
             >
               <img
                 src={photo.previewUrl}
@@ -231,8 +230,8 @@ export function PhotoEvidenceUploader({
           className={cn(
             "w-full py-3.5 rounded-2xl font-bold transition-all flex items-center justify-center gap-2",
             photos.every((p) => p.url)
-              ? "bg-emerald-50 text-emerald-700 cursor-default"
-              : "bg-[#9d4300] text-white hover:scale-[1.02] active:scale-95 shadow-md shadow-[#9d4300]/10"
+              ? "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 cursor-default"
+              : "bg-brand-600 hover:bg-brand-700 active:scale-95 text-white shadow-md shadow-brand-600/10"
           )}
         >
           {isUploading ? (

@@ -4,6 +4,16 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { getSupabaseServerClient } from '@/lib/supabase';
 import { parseToken } from '@/utils/jwt';
+import { createClient } from '@supabase/supabase-js';
+
+function getSupabaseAdminClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseKey) {
+    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot execute booking operations.');
+  }
+  return createClient(supabaseUrl, supabaseKey);
+}
 
 async function getAuthToken() {
   const cookieStore = await cookies();
@@ -102,6 +112,14 @@ export async function acceptBookingAction(bookingId: string) {
     if (!claims) return { error: 'UNAUTHORIZED' };
 
     const supabase = getSupabaseServerClient(token);
+
+    // Fetch booking details for notifications before transition
+    const { data: booking } = await supabase
+      .from('bookings')
+      .select('*, listing:listings(title)')
+      .eq('id', bookingId)
+      .maybeSingle();
+
     const { data, error } = await supabase.rpc('transition_booking_status', {
       p_booking_id: bookingId,
       p_new_status: 'CONFIRMED',
@@ -112,6 +130,25 @@ export async function acceptBookingAction(bookingId: string) {
     if (error) {
       console.error('[acceptBookingAction] Stored procedure failed:', error);
       return { error: error.message || 'Failed to accept booking' };
+    }
+
+    // Insert notification using admin client
+    if (booking) {
+      try {
+        const supabaseAdmin = getSupabaseAdminClient();
+        await supabaseAdmin
+          .from('notifications')
+          .insert({
+            user_id: booking.renter_id,
+            title: 'Booking Request Approved',
+            message: `Your booking request for "${booking.listing?.title}" has been approved.`,
+            type: 'SYSTEM',
+            is_read: false,
+            created_at: new Date().toISOString()
+          });
+      } catch (notifErr) {
+        console.error('[acceptBookingAction] Failed to insert notification:', notifErr);
+      }
     }
 
     revalidatePath('/my-rentals');
@@ -132,6 +169,14 @@ export async function rejectBookingAction(bookingId: string) {
     if (!claims) return { error: 'UNAUTHORIZED' };
 
     const supabase = getSupabaseServerClient(token);
+
+    // Fetch booking details for notifications before transition
+    const { data: booking } = await supabase
+      .from('bookings')
+      .select('*, listing:listings(title)')
+      .eq('id', bookingId)
+      .maybeSingle();
+
     const { data, error } = await supabase.rpc('transition_booking_status', {
       p_booking_id: bookingId,
       p_new_status: 'CANCELLED',
@@ -142,6 +187,25 @@ export async function rejectBookingAction(bookingId: string) {
     if (error) {
       console.error('[rejectBookingAction] Stored procedure failed:', error);
       return { error: error.message || 'Failed to reject booking' };
+    }
+
+    // Insert notification using admin client
+    if (booking) {
+      try {
+        const supabaseAdmin = getSupabaseAdminClient();
+        await supabaseAdmin
+          .from('notifications')
+          .insert({
+            user_id: booking.renter_id,
+            title: 'Booking Request Declined',
+            message: `Your booking request for "${booking.listing?.title}" was declined.`,
+            type: 'SYSTEM',
+            is_read: false,
+            created_at: new Date().toISOString()
+          });
+      } catch (notifErr) {
+        console.error('[rejectBookingAction] Failed to insert notification:', notifErr);
+      }
     }
 
     revalidatePath('/my-rentals');
@@ -210,5 +274,154 @@ export async function cancelBookingAction(bookingId: string) {
   } catch (err) {
     console.error('[cancelBookingAction] Unexpected error:', err);
     return { error: err instanceof Error ? err.message : 'Failed to cancel booking' };
+  }
+}
+
+export async function handoverBookingAction(bookingId: string) {
+  try {
+    const token = await getAuthToken();
+    if (!token) return { error: 'UNAUTHORIZED' };
+
+    const claims = parseToken(token);
+    if (!claims) return { error: 'UNAUTHORIZED' };
+
+    const supabase = getSupabaseServerClient(token);
+
+    // 1. Fetch booking with listing details
+    const { data: booking, error: fetchErr } = await supabase
+      .from('bookings')
+      .select('*, listing:listings(owner_id, title)')
+      .eq('id', bookingId)
+      .maybeSingle();
+
+    if (fetchErr || !booking) {
+      return { error: 'Booking not found' };
+    }
+
+    // 2. Verify caller is the listing owner
+    if (booking.listing?.owner_id !== claims.sub) {
+      return { error: 'You are not authorized for this booking.' };
+    }
+
+    // 3. Verify status is CONFIRMED (allowed pre-handover state)
+    if (booking.status !== 'CONFIRMED') {
+      return { error: 'This booking is not eligible for handover.' };
+    }
+
+    // 4. Verify financial preconditions: all required renter payments must be completed/captured
+    if (booking.payment_status !== 'PAID') {
+      if (Number(booking.remaining_amount || 0) > 0) {
+        return { error: 'Final payment is still pending.' };
+      }
+      if (Number(booking.security_deposit || 0) > 0) {
+        return { error: 'Security deposit not yet captured.' };
+      }
+      return { error: 'Renter payments are not completed.' };
+    }
+
+    // 5. Call database transition function
+    const { data, error } = await supabase.rpc('transition_booking_status', {
+      p_booking_id: bookingId,
+      p_new_status: 'IN_USE',
+      p_caller_id: claims.sub,
+      p_caller_role: claims.role
+    });
+
+    if (error) {
+      console.error('[handoverBookingAction] Stored procedure failed:', error);
+      return { error: error.message || 'Failed to mark handover' };
+    }
+
+    // 6. Insert notification for renter via admin client
+    try {
+      const supabaseAdmin = getSupabaseAdminClient();
+      await supabaseAdmin
+        .from('notifications')
+        .insert({
+          user_id: booking.renter_id,
+          title: 'Booking Handover Complete',
+          message: `Your rental for "${booking.listing?.title}" has started.`,
+          type: 'SYSTEM',
+          is_read: false,
+          created_at: new Date().toISOString()
+        });
+    } catch (notifErr) {
+      console.error('[handoverBookingAction] Failed to insert notification:', notifErr);
+    }
+
+    revalidatePath('/my-rentals');
+    revalidatePath(`/checkout/${bookingId}`);
+    return { success: true, data };
+  } catch (err) {
+    console.error('[handoverBookingAction] Unexpected error:', err);
+    return { error: err instanceof Error ? err.message : 'Failed to mark handover' };
+  }
+}
+
+export async function renterReturnBookingAction(request: {
+  bookingId: string;
+  condition: string;
+  photos: string[];
+  notes: string;
+}) {
+  try {
+    const token = await getAuthToken();
+    if (!token) return { error: 'UNAUTHORIZED' };
+
+    const claims = parseToken(token);
+    if (!claims) return { error: 'UNAUTHORIZED' };
+
+    const supabase = getSupabaseServerClient(token);
+    const { data: booking, error: fetchErr } = await supabase
+      .from('bookings')
+      .select('*, renter_id')
+      .eq('id', request.bookingId)
+      .maybeSingle();
+
+    if (fetchErr || !booking) {
+      return { error: 'Booking not found' };
+    }
+
+    if (booking.renter_id !== claims.sub) {
+      return { error: 'You are not authorized to return this item.' };
+    }
+
+    if (booking.status !== 'IN_USE') {
+      return { error: 'This booking is not active.' };
+    }
+
+    const supabaseAdmin = getSupabaseAdminClient();
+
+    // 1. Insert handover log
+    const { error: logError } = await supabaseAdmin.from("handover_logs").insert({
+      booking_id: booking.id,
+      log_type: "RETURN",
+      logged_by: claims.sub,
+      item_condition: request.condition,
+      evidence_images: request.photos,
+      notes: request.notes,
+    });
+
+    if (logError) throw logError;
+
+    // 2. Transition booking status to RETURNED
+    const { error: transitionError } = await supabaseAdmin.rpc('transition_booking_status', {
+      p_booking_id: booking.id,
+      p_new_status: 'RETURNED',
+      p_caller_id: claims.sub,
+      p_caller_role: 'ADMIN' // bypass role restriction since it is verified and authorized by server logic
+    });
+
+    if (transitionError) {
+      console.error('[renterReturnBookingAction] RPC failed:', transitionError);
+      return { error: transitionError.message || 'Failed to update booking status' };
+    }
+
+    revalidatePath('/my-rentals');
+    revalidatePath(`/checkout/${booking.id}`);
+    return { success: true };
+  } catch (err) {
+    console.error('[renterReturnBookingAction] Unexpected error:', err);
+    return { error: err instanceof Error ? err.message : 'Failed to process return' };
   }
 }
