@@ -17,7 +17,7 @@ import { validateEnv } from '@/lib/validateEnv';
 
 export async function POST(req: Request) {
   try {
-    validateEnv();
+    validateEnv('refund-retry');
     // 1. Authenticate cron call
     const authHeader = req.headers.get('Authorization');
     const cronSecret = authHeader?.split(' ')[1] || req.headers.get('x-cron-secret');
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
       .from('refund_outbox')
       .select('*')
       .eq('status', 'PENDING')
-      .or(`next_retry_at.is.null,next_retry_at.lte.${new Date().toISOString()}`)
+      .lte('next_retry_at', new Date().toISOString())
       .limit(10);
 
     if (fetchError) {

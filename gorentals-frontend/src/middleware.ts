@@ -294,12 +294,23 @@ export async function middleware(request: NextRequest) {
   if (isPage && response) {
     const isCheckout = pathname.startsWith('/checkout') || pathname.startsWith('/book');
     const scriptCsp = isCheckout 
-      ? `script-src 'self' 'unsafe-eval' 'nonce-${nonce}' 'strict-dynamic' https://checkout.razorpay.com`
-      : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://checkout.razorpay.com`;
+      ? `script-src 'self' 'unsafe-eval' 'nonce-${nonce}' https://checkout.razorpay.com https://challenges.cloudflare.com`
+      : `script-src 'self' 'nonce-${nonce}' https://checkout.razorpay.com https://challenges.cloudflare.com`;
 
-    const cspHeader = `default-src 'self'; ${scriptCsp}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' blob: data: https://*.supabase.co https://images.unsplash.com https://*.unsplash.com http://* https://*; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com; font-src 'self' https://fonts.gstatic.com; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; object-src 'none'; base-uri 'self'; report-uri https://snxcehmbwdqrsyxjhene.supabase.co/functions/v1/csp-report;`;
+    const cspHeader = [
+      "default-src 'self'",
+      scriptCsp,
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "img-src 'self' blob: data: https://res.cloudinary.com https://*.supabase.co https://images.unsplash.com https://*.unsplash.com http://* https://*",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com",
+      "font-src 'self' https://fonts.gstatic.com",
+      "frame-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "report-uri /api/csp-report"
+    ].join('; ');
 
-    response.headers.set('Content-Security-Policy', cspHeader.replace(/\s{2,}/g, ' ').trim());
+    response.headers.set('Content-Security-Policy', cspHeader);
   }
 
   return response;

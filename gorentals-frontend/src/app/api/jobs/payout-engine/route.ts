@@ -15,7 +15,7 @@ import { getRazorpayKeys } from '@/lib/razorpay';
 
 function getRazorpayXCredentials() {
   const { keyId, keySecret } = getRazorpayKeys();
-  const accountNumber = process.env.RAZORPAYX_ACCOUNT_NUMBER?.trim().replace(/\\n/g, '').replace(/\\r/g, '');
+  const accountNumber = process.env.RAZORPAY_X_ACCOUNT_NUMBER?.trim().replace(/\\n/g, '').replace(/\\r/g, '');
   return { keyId, keySecret, accountNumber };
 }
 
@@ -23,7 +23,7 @@ import { validateEnv } from '@/lib/validateEnv';
 
 export async function POST(req: Request) {
   try {
-    validateEnv();
+    validateEnv('payout-engine');
     // 1. Authenticate the cron request
     const authHeader = req.headers.get('Authorization');
     const cronSecret = authHeader?.split(' ')[1] || req.headers.get('x-cron-secret');
@@ -118,6 +118,18 @@ export async function POST(req: Request) {
             continue;
           }
 
+          if (!accountNumber || accountNumber.startsWith('MOCK')) {
+            await supabase.from('payouts')
+              .update({ 
+                status: 'CONFIG_ERROR', 
+                failure_reason: 'RAZORPAY_X_ACCOUNT_NUMBER not configured or is mock value',
+                updated_at: new Date().toISOString()
+              })
+              .eq('id', payout.id);
+            console.error(`[payout-job] CRITICAL CONFIG_ERROR: payout ${payout.id} aborted`);
+            continue;
+          }
+
           // A. Mark payout as PROCESSING to lock it and prevent double execution
           const { error: lockError } = await supabase
             .from('payouts')
@@ -143,19 +155,6 @@ export async function POST(req: Request) {
             const amountINR = Number(payout.net_amount);
             const paise = Math.round(amountINR * 100);
             const mode = amountINR >= 200000 ? 'NEFT' : 'IMPS';
-
-            if (!accountNumber) {
-              console.error(`[payout-job] CRITICAL: No RazorpayX account number configured. Aborting.`);
-              await supabase
-                .from('payouts')
-                .update({ 
-                  status: 'CONFIG_ERROR', 
-                  failure_reason: 'Missing RazorpayX account number (RAZORPAYX_ACCOUNT_NUMBER)',
-                  updated_at: new Date().toISOString()
-                })
-                .eq('id', payout.id);
-              continue;
-            }
 
             const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
             

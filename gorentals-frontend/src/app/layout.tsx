@@ -74,15 +74,19 @@ export const viewport = {
 
 import { ComplianceGateService } from '@/services/compliance';
 import { validateEnv } from '@/lib/validateEnv';
+import { headers } from 'next/headers';
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  validateEnv();
+  validateEnv('layout');
   const activeMode = await ComplianceGateService.getActiveMode();
+  const headersList = await headers();
+  const nonce = headersList.get('x-nonce') || '';
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning nonce={nonce}>
       <head>
         <script
+          nonce={nonce}
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
@@ -113,6 +117,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           }}
         />
         <script
+          nonce={nonce}
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({

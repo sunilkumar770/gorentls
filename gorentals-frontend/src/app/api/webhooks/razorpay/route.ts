@@ -307,7 +307,7 @@ export async function POST(req: Request) {
             .update({ 
               status: 'PENDING', 
               next_retry_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
-              last_failure_reason: reason
+              last_error: reason
             })
             .eq('booking_id', bookingId)
             .eq('payment_id', rpPaymentId);
