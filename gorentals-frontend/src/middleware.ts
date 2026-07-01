@@ -1,5 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
-import { NextResponse, type NextRequest } from 'next/server'
+import { NextResponse, NextRequest } from 'next/server'
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt'
 import { checkRateLimit } from '@/utils/rateLimiter'
 
@@ -17,7 +17,7 @@ const PROTECTED_PATHS = [
 
 const ADMIN_PATHS = ['/admin'];
 
-export async function middleware(request: NextRequest) {
+export async function baseMiddleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Rate Limiting Check (Phase 4)
@@ -266,6 +266,40 @@ export async function middleware(request: NextRequest) {
     nextResponse.headers.set('x-user-role', role);
 
     return nextResponse;
+  }
+
+  return response;
+}
+
+export async function middleware(request: NextRequest) {
+  // Generate base64 nonce for CSP
+  const nonce = btoa(crypto.randomUUID());
+  
+  // Set x-nonce header on the request so Next.js reads it and injects it into script tags
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+
+  // Clone request with new headers
+  const newRequest = new NextRequest(request, {
+    headers: requestHeaders,
+  });
+
+  const response = await baseMiddleware(newRequest);
+
+  const pathname = request.nextUrl.pathname;
+  const isPage = !pathname.startsWith('/_next') &&
+                 !pathname.startsWith('/api') &&
+                 !/\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|otf|map|json)$/i.test(pathname);
+
+  if (isPage && response) {
+    const isCheckout = pathname.startsWith('/checkout') || pathname.startsWith('/book');
+    const scriptCsp = isCheckout 
+      ? `script-src 'self' 'unsafe-eval' 'nonce-${nonce}' 'strict-dynamic' https://checkout.razorpay.com`
+      : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://checkout.razorpay.com`;
+
+    const cspHeader = `default-src 'self'; ${scriptCsp}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' blob: data: https://*.supabase.co https://images.unsplash.com https://*.unsplash.com http://* https://*; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com; font-src 'self' https://fonts.gstatic.com; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; object-src 'none'; base-uri 'self'; report-uri https://snxcehmbwdqrsyxjhene.supabase.co/functions/v1/csp-report;`;
+
+    response.headers.set('Content-Security-Policy', cspHeader.replace(/\s{2,}/g, ' ').trim());
   }
 
   return response;

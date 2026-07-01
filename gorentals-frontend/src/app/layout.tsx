@@ -73,8 +73,10 @@ export const viewport = {
 };
 
 import { ComplianceGateService } from '@/services/compliance';
+import { validateEnv } from '@/lib/validateEnv';
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  validateEnv();
   const activeMode = await ComplianceGateService.getActiveMode();
 
   return (

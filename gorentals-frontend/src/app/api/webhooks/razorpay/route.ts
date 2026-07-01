@@ -295,6 +295,32 @@ export async function POST(req: Request) {
         break;
       }
 
+      case 'refund.failed': {
+        const refundEntity = payload.payload.refund.entity;
+        const rpPaymentId = refundEntity.payment_id;
+        const bookingId = refundEntity.notes?.booking_id;
+        const reason = refundEntity.status_details?.reason || 'Razorpay internal refund failure';
+
+        if (bookingId) {
+          const { error: outboxErr } = await supabase
+            .from('refund_outbox')
+            .update({ 
+              status: 'PENDING', 
+              next_retry_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+              last_failure_reason: reason
+            })
+            .eq('booking_id', bookingId)
+            .eq('payment_id', rpPaymentId);
+
+          if (outboxErr) {
+            console.error(`[webhook] Failed to update refund_outbox to PENDING for booking ${bookingId}:`, outboxErr);
+          } else {
+            console.info(`[webhook] Re-queued failed refund for booking ${bookingId} to retry in 5 minutes: ${reason}`);
+          }
+        }
+        break;
+      }
+
       default:
         console.info(`[webhook] Unhandled event type ignored: ${eventType}`);
         break;

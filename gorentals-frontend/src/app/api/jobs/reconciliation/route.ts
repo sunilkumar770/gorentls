@@ -13,9 +13,11 @@ function getSupabaseAdminClient() {
 }
 
 import { getRazorpayKeys } from '@/lib/razorpay';
+import { validateEnv } from '@/lib/validateEnv';
 
 export async function POST(req: Request) {
   try {
+    validateEnv();
     // 1. Authenticate cron request
     const authHeader = req.headers.get('Authorization');
     const cronSecret = authHeader?.split(' ')[1] || req.headers.get('x-cron-secret');

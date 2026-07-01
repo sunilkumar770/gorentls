@@ -19,8 +19,11 @@ function getRazorpayXCredentials() {
   return { keyId, keySecret, accountNumber };
 }
 
+import { validateEnv } from '@/lib/validateEnv';
+
 export async function POST(req: Request) {
   try {
+    validateEnv();
     // 1. Authenticate the cron request
     const authHeader = req.headers.get('Authorization');
     const cronSecret = authHeader?.split(' ')[1] || req.headers.get('x-cron-secret');
@@ -139,8 +142,20 @@ export async function POST(req: Request) {
             // Production Real Transfer Call
             const amountINR = Number(payout.net_amount);
             const paise = Math.round(amountINR * 100);
-            const isUpi = false; // Imps/Neft defaults
             const mode = amountINR >= 200000 ? 'NEFT' : 'IMPS';
+
+            if (!accountNumber) {
+              console.error(`[payout-job] CRITICAL: No RazorpayX account number configured. Aborting.`);
+              await supabase
+                .from('payouts')
+                .update({ 
+                  status: 'CONFIG_ERROR', 
+                  failure_reason: 'Missing RazorpayX account number (RAZORPAYX_ACCOUNT_NUMBER)',
+                  updated_at: new Date().toISOString()
+                })
+                .eq('id', payout.id);
+              continue;
+            }
 
             const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
             
@@ -152,7 +167,7 @@ export async function POST(req: Request) {
                 'Authorization': `Basic ${auth}`
               },
               body: JSON.stringify({
-                account_number: accountNumber || 'MOCK_ACC_NUM',
+                account_number: accountNumber,
                 fund_account_id: payout.fund_account_id,
                 amount: paise,
                 currency: 'INR',
