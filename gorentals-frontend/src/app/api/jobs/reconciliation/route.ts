@@ -110,10 +110,46 @@ export async function POST(req: Request) {
       }
     }
 
+    // Fetch and send Slack alerts for new/unnotified mismatches
+    const { data: unsentIssues } = await supabase
+      .from('payment_reconciliation_issues')
+      .select('*')
+      .is('alert_sent_at', null);
+
+    if (unsentIssues && unsentIssues.length > 0) {
+      await sendReconciliationAlert(unsentIssues, supabase);
+    }
+
     return NextResponse.json({ success: true, checked, mismatches });
 
   } catch (err: any) {
     console.error('[CRITICAL_ALERT] Reconciliation job crash: Unexpected error in reconciliation route:', err);
     return NextResponse.json({ error: 'Internal Server Error', message: err.message || 'Unexpected failure' }, { status: 500 });
+  }
+}
+
+async function sendReconciliationAlert(issues: any[], supabase: any) {
+  const url = process.env.SLACK_WEBHOOK_URL;
+  if (!url || issues.length === 0) return;
+  try {
+    await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: `🚨 *GoRentls Reconciliation Alert* — ${issues.length} mismatch(es) detected`,
+        attachments: issues.slice(0, 5).map(i => ({
+          color: 'danger',
+          text: `ID: ${i.payment_id} | DB: ${i.db_status}/₹${i.db_amount} | Gateway: ${i.gateway_status}/₹${i.gateway_amount}`
+        }))
+      })
+    });
+    
+    const ids = issues.map(i => i.payment_id);
+    await supabase.from('payment_reconciliation_issues')
+      .update({ alert_sent_at: new Date().toISOString() })
+      .in('payment_id', ids)
+      .is('alert_sent_at', null);
+  } catch (alertErr) {
+    console.error('[reconciliation-job] Failed to send Slack alert:', alertErr);
   }
 }

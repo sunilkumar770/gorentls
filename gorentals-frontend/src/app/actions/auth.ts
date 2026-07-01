@@ -56,3 +56,29 @@ export async function syncGoogleUser(googleUser: { id: string, email: string, fu
 
   return { success: true, user_type: 'RENTER' };
 }
+
+export async function signInAction(email: string, password: string, turnstileToken: string) {
+  const verifyRes = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'https://www.gorentls.com'}/api/auth/verify-turnstile`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: turnstileToken }),
+  });
+  const verifyData = await verifyRes.json();
+  if (!verifyData.success) {
+    return { error: 'Bot verification failed. Please try again.' };
+  }
+  return { success: true };
+}
+
+export async function signUpAction(email: string, password: string, turnstileToken: string) {
+  const verifyRes = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'https://www.gorentls.com'}/api/auth/verify-turnstile`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: turnstileToken }),
+  });
+  const verifyData = await verifyRes.json();
+  if (!verifyData.success) {
+    return { error: 'Bot verification failed. Please try again.' };
+  }
+  return { success: true };
+}

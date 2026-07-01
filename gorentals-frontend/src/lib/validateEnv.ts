@@ -1,4 +1,4 @@
-const REQUIRED = [
+const REQUIRED: string[] = [
   'NEXT_PUBLIC_SUPABASE_URL',
   'SUPABASE_SERVICE_ROLE_KEY',
   'CRON_SECRET',
@@ -8,6 +8,7 @@ const REQUIRED = [
   'RAZORPAY_X_ACCOUNT_NUMBER',
   'TURNSTILE_SECRET_KEY',
 ];
+const OPTIONAL_WARN: string[] = ['SLACK_WEBHOOK_URL'];
 
 export function validateEnv(context: string): void {
   if (process.env.SKIP_ENV_VALIDATION === 'true' || process.env.NEXT_PHASE === 'phase-production-build') {
@@ -19,4 +20,9 @@ export function validateEnv(context: string): void {
     console.error(msg);
     throw new Error(msg);
   }
+  OPTIONAL_WARN.forEach(k => {
+    if (!process.env[k]) {
+      console.warn(`[${context}] WARNING: Optional env var ${k} not set`);
+    }
+  });
 }

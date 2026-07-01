@@ -9,6 +9,7 @@ import GoogleAuthButton from '@/components/auth/GoogleAuthButton'
 import { LogoMark } from '@/components/ui/Logo'
 import { User, Mail, Phone, Lock, ArrowRight, Star } from 'lucide-react'
 import { Turnstile } from '@/components/ui/Turnstile'
+import { signUpAction } from '@/app/actions/auth'
 
 export default function SignupPage() {
   const [formData, setFormData] = useState({
@@ -78,19 +79,15 @@ export default function SignupPage() {
 
     if (turnstileToken) {
       try {
-        const verifyRes = await fetch('/api/auth/verify-turnstile', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: turnstileToken }),
-        });
-        if (!verifyRes.ok) {
-          setError("Security check failed. Please refresh and try again.")
-          setIsLoading(false)
+        const verifyRes = await signUpAction(formData.email, formData.password, turnstileToken);
+        if (verifyRes?.error) {
+          setError(verifyRes.error);
+          setIsLoading(false);
           return;
         }
       } catch (err) {
-        setError("Security verification service unavailable.")
-        setIsLoading(false)
+        setError("Security verification service unavailable.");
+        setIsLoading(false);
         return;
       }
     }

@@ -10,6 +10,7 @@ import { signIn, buildProfile } from "@/services/auth"
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton"
 import { LogoMark } from "@/components/ui/Logo"
 import { Turnstile } from "@/components/ui/Turnstile"
+import { signInAction } from "@/app/actions/auth"
 
 function LoginForm() {
   const router = useRouter()
@@ -75,19 +76,15 @@ function LoginForm() {
 
     if (turnstileToken) {
       try {
-        const verifyRes = await fetch('/api/auth/verify-turnstile', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: turnstileToken }),
-        });
-        if (!verifyRes.ok) {
-          setError("Security check failed. Please refresh and try again.")
-          setIsLoading(false)
+        const verifyRes = await signInAction(email, password, turnstileToken);
+        if (verifyRes?.error) {
+          setError(verifyRes.error);
+          setIsLoading(false);
           return;
         }
       } catch (err) {
-        setError("Security verification service unavailable.")
-        setIsLoading(false)
+        setError("Security verification service unavailable.");
+        setIsLoading(false);
         return;
       }
     }
