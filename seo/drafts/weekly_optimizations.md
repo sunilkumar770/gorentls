@@ -1,0 +1,12 @@
+### URL: https://gorentls.com/cars
+- Target keyword: local car rentals
+- Meta Title: Local Car Rentals | GoRentls
+- Meta Description: Rent a car near you with GoRentls. Best rates on local self-drive cars, peer-to-peer car sharing, and rentals in your area.
+- H1/H2 Outline:
+  - H1: Local Car Rentals & Self-Drive Car Hire Near You
+  - H2: Why Choose GoRentls for Local Car Rental?
+  - H2: How to Rent a Self-Drive Car in Your Area
+  - H2: Frequently Asked Questions
+- Content Changes:
+  - Add an FAQ section with schema markup covering local licensing and security deposit requirements.
+  - Insert internal links to listings/cars/ Telangana pages.
