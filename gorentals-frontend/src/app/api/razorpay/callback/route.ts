@@ -36,7 +36,11 @@ export async function POST(req: NextRequest) {
       .update(`${razorpay_order_id}|${razorpay_payment_id}`)
       .digest('hex');
 
-    if (generated_signature !== razorpay_signature) {
+    const sigBuffer = Buffer.from(razorpay_signature, 'hex');
+    const expectedBuffer = Buffer.from(generated_signature, 'hex');
+
+    if (sigBuffer.length !== expectedBuffer.length || 
+        !crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
       console.error('[razorpay-callback] Signature verification failed');
       return NextResponse.redirect(`${baseUrl}/payment/failed?reason=signature_mismatch`, 303);
     }
