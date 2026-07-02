@@ -71,18 +71,7 @@ export async function POST(req: Request) {
     const supabase = getSupabaseAdminClient();
 
     // 2. Uniqueness / Idempotency Check using webhook_events table
-    const { data: existingEvent, error: selectErr } = await supabase
-      .from('webhook_events')
-      .select('event_id')
-      .eq('event_id', actualEventId)
-      .maybeSingle();
-
-    if (existingEvent) {
-      console.info(`[webhook] Duplicate event skipped: ${actualEventId}`);
-      return NextResponse.json({ success: true, message: 'Already processed' });
-    }
-
-    // Save event to track idempotency
+    // Save event directly to leverage PostgreSQL UNIQUE constraint to prevent TOCTOU race conditions.
     const { error: insertErr } = await supabase
       .from('webhook_events')
       .insert({
@@ -92,8 +81,12 @@ export async function POST(req: Request) {
       });
 
     if (insertErr) {
-      console.warn('[webhook] Failed to register event idempotency (possibly concurrent write):', insertErr);
-      return NextResponse.json({ success: true, message: 'Concurrency conflict skipped' });
+      if (insertErr.code === '23505') {
+        console.info(`[webhook] Duplicate event skipped (concurrent write): ${actualEventId}`);
+        return NextResponse.json({ success: true, message: 'Already processed' });
+      }
+      console.error('[webhook] Failed to register event idempotency:', insertErr);
+      return NextResponse.json({ success: false, error: 'Database error' }, { status: 500 });
     }
 
     // 3. Event Dispatcher

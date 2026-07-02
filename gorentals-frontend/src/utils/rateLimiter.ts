@@ -72,12 +72,18 @@ export async function checkRateLimit(
 
     if (error || !data) {
       console.error('[RateLimiter] Database rate limiting RPC failed:', error);
-      // Fail-open: allow request if rate limiter backend is down
+      const isSensitive = pathname.startsWith('/login') ||
+                          pathname.startsWith('/signup') ||
+                          pathname.startsWith('/api/auth') ||
+                          pathname.startsWith('/otp') ||
+                          pathname.startsWith('/checkout') ||
+                          pathname.startsWith('/api/payments');
+      // Fail-closed for sensitive endpoints (prevent brute force/abuse), fail-open for others
       return {
-        isBlocked: false,
+        isBlocked: isSensitive,
         limit: rule.limit,
-        remaining: rule.limit,
-        retryAfterSeconds: 0,
+        remaining: 0,
+        retryAfterSeconds: isSensitive ? 60 : 0,
       };
     }
 
@@ -100,12 +106,18 @@ export async function checkRateLimit(
     };
   } catch (err) {
     console.error('[RateLimiter] Unexpected error:', err);
-    // Fail-open
+    const isSensitive = pathname.startsWith('/login') ||
+                        pathname.startsWith('/signup') ||
+                        pathname.startsWith('/api/auth') ||
+                        pathname.startsWith('/otp') ||
+                        pathname.startsWith('/checkout') ||
+                        pathname.startsWith('/api/payments');
+    // Fail-closed for sensitive endpoints (prevent brute force/abuse), fail-open for others
     return {
-      isBlocked: false,
+      isBlocked: isSensitive,
       limit: rule.limit,
-      remaining: rule.limit,
-      retryAfterSeconds: 0,
+      remaining: 0,
+      retryAfterSeconds: isSensitive ? 60 : 0,
     };
   }
 }
