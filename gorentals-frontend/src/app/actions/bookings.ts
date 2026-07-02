@@ -409,7 +409,7 @@ export async function renterReturnBookingAction(request: {
       p_booking_id: booking.id,
       p_new_status: 'RETURNED',
       p_caller_id: claims.sub,
-      p_caller_role: 'ADMIN' // bypass role restriction since it is verified and authorized by server logic
+      p_caller_role: claims.role
     });
 
     if (transitionError) {
