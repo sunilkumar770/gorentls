@@ -2,10 +2,13 @@ package com.rentit.security;
 
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.Bandwidth;
+import io.github.bucket4j.BucketConfiguration;
+import io.github.bucket4j.distributed.proxy.ProxyManager;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -18,21 +21,26 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class RateLimitingFilter extends OncePerRequestFilter {
 
-    /**
-     * In-Memory Rate Limiting Bucket Map.
-     * WARNING: This is acceptable for single-instance beta deployment but resets on server restarts
-     * and does not sync across horizontally scaled backend containers.
-     * TO UPGRADE FOR SCALE: Replace this ConcurrentHashMap with a Redis-backed ProxyManager using bucket4j-redis.
-     */
-    private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
+    @Autowired(required = false)
+    private ProxyManager<byte[]> proxyManager;
 
-    private Bucket createNewBucket() {
-        // Allow 5 requests per minute for login/register from same IP
+    private final Map<String, Bucket> localBuckets = new ConcurrentHashMap<>();
+
+    private Bucket getBucket(String ip) {
         Bandwidth limit = Bandwidth.builder()
             .capacity(5)
             .refillGreedy(5, Duration.ofMinutes(1))
             .build();
-        return Bucket.builder().addLimit(limit).build();
+
+        if (proxyManager != null) {
+            byte[] key = ip.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            BucketConfiguration config = BucketConfiguration.builder()
+                .addLimit(limit)
+                .build();
+            return proxyManager.builder().build(key, config);
+        } else {
+            return localBuckets.computeIfAbsent(ip, k -> Bucket.builder().addLimit(limit).build());
+        }
     }
 
     @Override
@@ -45,7 +53,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         // Only apply rate limiting to auth endpoints, and skip OPTIONS requests
         if (path.startsWith("/api/auth/") && !request.getMethod().equalsIgnoreCase("OPTIONS")) {
             String ip = getClientIp(request);
-            Bucket bucket = buckets.computeIfAbsent(ip, k -> createNewBucket());
+            Bucket bucket = getBucket(ip);
 
             if (bucket.tryConsume(1)) {
                 filterChain.doFilter(request, response);

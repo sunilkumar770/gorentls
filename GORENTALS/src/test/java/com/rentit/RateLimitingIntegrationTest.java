@@ -79,6 +79,9 @@ public class RateLimitingIntegrationTest {
     private AdminUserRepository adminUserRepository;
 
     @MockBean
+    private TokenBlacklistRepository tokenBlacklistRepository;
+
+    @MockBean
     private AdminAuditLogRepository adminAuditLogRepository;
 
     @MockBean

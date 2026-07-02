@@ -3,6 +3,8 @@ app:
     enabled: false
 
 spring:
+  jpa:
+    show-sql: true
   flyway:
     repair-on-migrate: true
   data:

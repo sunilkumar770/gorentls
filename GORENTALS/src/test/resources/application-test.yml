@@ -10,6 +10,10 @@ spring:
     hibernate:
       ddl-auto: create-drop
     database-platform: org.hibernate.dialect.H2Dialect
+  management:
+    health:
+      redis:
+        enabled: false
 
 gorentals:
   scheduling:
@@ -41,3 +45,7 @@ rate-limiting:
     requests: 5
   upload:
     requests: 50
+
+cors:
+  allowed-origins: http://localhost:3000
+  allowed-methods: GET,POST,PUT,DELETE,PATCH,OPTIONS
