@@ -2,8 +2,6 @@
 // REST abstraction for conversations and messages using either Supabase or Spring Boot API.
 
 import { supabase } from '@/lib/supabase';
-import DOMPurify from 'isomorphic-dompurify';
-
 const MAX_MESSAGE_LENGTH = 2000;
 
 export function sanitizeMessage(text: string): string {
@@ -12,7 +10,15 @@ export function sanitizeMessage(text: string): string {
   if (text.length > MAX_MESSAGE_LENGTH) {
     throw new Error(`Message too long (max ${MAX_MESSAGE_LENGTH} chars)`);
   }
-  return DOMPurify.sanitize(text.trim());
+  // Lightweight secure HTML escaper to avoid external ESM modules package loading crashes in Vercel
+  return text
+    .trim()
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;')
+    .replace(/\//g, '&#x2F;');
 }
 // ── Types ───────────────────────────────────────────────────────────────────
 
