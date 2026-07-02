@@ -42,11 +42,11 @@
   "crons": [
     {
       "path": "/api/jobs/refund-retry",
-      "schedule": "*/15 * * * *"
+      "schedule": "0 0 * * *"
     },
     {
       "path": "/api/jobs/payout-engine",
-      "schedule": "0 */6 * * *"
+      "schedule": "0 1 * * *"
     },
     {
       "path": "/api/jobs/reconciliation",
