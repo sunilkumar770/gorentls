@@ -19,7 +19,7 @@ const FOOTER_LINKS = {
   Policies: [
     { href: '/terms',              label: 'Terms of Service' },
     { href: '/privacy',            label: 'Privacy Policy'   },
-    { href: '/cancellation-policy', label: 'Cancellation & Refund' },
+    { href: '/refund',             label: 'Cancellation & Refund' },
     { href: '/rental-agreement',   label: 'Rental Agreement' },
     { href: '/damage-policy',      label: 'Damage Policy'    },
     { href: '/dispute-policy',     label: 'Dispute Policy'   },

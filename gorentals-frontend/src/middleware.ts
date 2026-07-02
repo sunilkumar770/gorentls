@@ -119,6 +119,7 @@ export async function baseMiddleware(request: NextRequest) {
   // Strip incoming user-identity headers to prevent header spoofing attacks
   request.headers.delete('x-user-id');
   request.headers.delete('x-user-role');
+  request.headers.delete('x-user-email');
 
 
   // Create an initial response
