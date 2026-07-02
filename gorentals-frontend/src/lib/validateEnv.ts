@@ -15,6 +15,9 @@ export function validateEnv(context: string): void {
   if (process.env.SKIP_ENV_VALIDATION === 'true' || process.env.NEXT_PHASE === 'phase-production-build') {
     return;
   }
+  if (!process.env.RAZORPAY_KEY_ID && process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID) {
+    process.env.RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+  }
   const missing = REQUIRED.filter(k => !process.env[k]);
   if (missing.length) {
     const msg = `[${context}] CRITICAL: Missing required env vars: ${missing.join(', ')}`;
