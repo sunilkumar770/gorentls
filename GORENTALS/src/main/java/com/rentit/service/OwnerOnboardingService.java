@@ -2,8 +2,10 @@ package com.rentit.service;
 
 import com.rentit.exception.BusinessException;
 import com.rentit.model.OwnerPayoutAccount;
+import com.rentit.model.User;
 import com.rentit.model.enums.PayoutOnboardingStatus;
 import com.rentit.repository.OwnerPayoutAccountRepository;
+import com.rentit.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -39,13 +41,16 @@ public class OwnerOnboardingService {
 
     private final OwnerPayoutAccountRepository accountRepo;
     private final RazorpayIntegrationService   razorpay;
+    private final UserRepository              userRepo;
 
     public OwnerOnboardingService(
         OwnerPayoutAccountRepository accountRepo,
-        RazorpayIntegrationService   razorpay
+        RazorpayIntegrationService   razorpay,
+        UserRepository              userRepo
     ) {
         this.accountRepo = accountRepo;
         this.razorpay    = razorpay;
+        this.userRepo    = userRepo;
     }
 
     // ── Submission ────────────────────────────────────────────────────────────
@@ -80,8 +85,15 @@ public class OwnerOnboardingService {
         guardNoDuplicateAccount(ownerId);
         validateBankDetails(accountNumber, ifsc);
 
-        // Create RazorpayX contact first
-        String contactId = razorpay.createContact(ownerId, ownerName, ownerEmail, ownerPhone);
+        // Resolve or create RazorpayX contact
+        User user = userRepo.findById(ownerId)
+            .orElseThrow(() -> new BusinessException("User not found", "USER_NOT_FOUND"));
+        String contactId = user.getRazorpayContactId();
+        if (contactId == null || contactId.isBlank()) {
+            contactId = razorpay.createContact(ownerId, ownerName, ownerEmail, ownerPhone);
+            user.setRazorpayContactId(contactId);
+            userRepo.save(user);
+        }
 
         // Create RazorpayX fund account
         String fundAccountId = razorpay.createFundAccount(contactId, accountNumber, ifsc, null);
@@ -120,7 +132,16 @@ public class OwnerOnboardingService {
         guardNoDuplicateAccount(ownerId);
         validateUpiId(upiId);
 
-        String contactId     = razorpay.createContact(ownerId, ownerName, ownerEmail, ownerPhone);
+        // Resolve or create RazorpayX contact
+        User user = userRepo.findById(ownerId)
+            .orElseThrow(() -> new BusinessException("User not found", "USER_NOT_FOUND"));
+        String contactId = user.getRazorpayContactId();
+        if (contactId == null || contactId.isBlank()) {
+            contactId = razorpay.createContact(ownerId, ownerName, ownerEmail, ownerPhone);
+            user.setRazorpayContactId(contactId);
+            userRepo.save(user);
+        }
+
         String fundAccountId = razorpay.createFundAccount(contactId, null, null, upiId);
 
         OwnerPayoutAccount account = OwnerPayoutAccount.upi(ownerId, upiId);

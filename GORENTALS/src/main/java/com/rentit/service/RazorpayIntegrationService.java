@@ -4,7 +4,9 @@ import com.razorpay.*;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
@@ -19,7 +21,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import javax.crypto.Mac;
@@ -58,6 +62,14 @@ public class RazorpayIntegrationService {
     @Value("${razorpay.account-number}")
     private String razorpayXAccountNumber;
 
+    @Autowired
+    private Environment environment;
+
+    private boolean isTestProfile() {
+        List<String> activeProfiles = Arrays.asList(environment.getActiveProfiles());
+        return activeProfiles.contains("test") || activeProfiles.contains("dev") || activeProfiles.isEmpty();
+    }
+
     // ── PG: Order creation ────────────────────────────────────────────────────
 
     @CircuitBreaker(name = "razorpay", fallbackMethod = "createOrderFallback")
@@ -69,7 +81,7 @@ public class RazorpayIntegrationService {
         String currency
     ) {
         // ── DEMO/MOCK MODE ───────────────────────────────────────────────────
-        if ("rzp_test_demo".equals(keyId)) {
+        if (isTestProfile() && "rzp_test_demo".equals(keyId)) {
             log.info("Razorpay order created (MOCK): orderId=order_mock_{} bookingId={} kind={} amount=₹{}",
                 UUID.randomUUID().toString().substring(0, 8), bookingId, paymentKind, amountINR);
             
@@ -120,12 +132,8 @@ public class RazorpayIntegrationService {
         String paymentId,
         String signature
     ) {
-        // ── DEMO/MOCK MODE OR SMOKE TEST BYPASS ──────────────────────────────
-        if ((orderId != null && (orderId.startsWith("order_mock_") || orderId.startsWith("order_sim_"))) ||
-            "dummy_sig_for_smoke_test".equals(signature) ||
-            (signature != null && signature.startsWith("sig_sim_")) ||
-            (paymentId != null && (paymentId.startsWith("pay_smoke_test_") || paymentId.startsWith("pay_sim_")))) {
-            log.info("Payment signature verification (MOCK/SMOKE BYPASS): orderId={} paymentId={}", orderId, paymentId);
+        if (isTestProfile() && orderId != null && orderId.startsWith("order_mock_")) {
+            log.info("Payment signature verification (MOCK - test profile): orderId={}", orderId);
             return true;
         }
 
@@ -141,7 +149,7 @@ public class RazorpayIntegrationService {
             return valid;
 
         } catch (RazorpayException e) {
-            log.warn("Payment signature verification threw exception: orderId={} error={}",
+            log.warn("Signature verification exception: orderId={} error={}",
                 orderId, e.getMessage());
             return false;
         }
@@ -153,7 +161,7 @@ public class RazorpayIntegrationService {
     @Retry(name = "razorpay")
     public void capturePayment(String razorpayPaymentId, BigDecimal amountINR) {
         // ── DEMO/MOCK MODE ───────────────────────────────────────────────────
-        if (razorpayPaymentId != null && razorpayPaymentId.startsWith("pay_mock_")) {
+        if (isTestProfile() && razorpayPaymentId != null && razorpayPaymentId.startsWith("pay_mock_")) {
             log.info("Payment capture (MOCK BYPASS): paymentId={} amount=₹{}", razorpayPaymentId, amountINR);
             return;
         }
@@ -218,19 +226,57 @@ public class RazorpayIntegrationService {
 
     // ── RazorpayX: Contact creation ───────────────────────────────────────────
 
+    @CircuitBreaker(name = "razorpay", fallbackMethod = "createContactFallback")
+    @Retry(name = "razorpay")
     public String createContact(
         UUID ownerId,
         String name,
         String email,
         String phone
     ) {
-        // NOTE: Razorpay Java SDK 1.4.x does not fully support RazorpayX (Contact).
-        // For Phase 1, we simulate the contact creation.
-        // In a real system, use Spring's RestTemplate to POST to api.razorpay.com/v1/contacts.
-        
-        String contactId = "cont_" + ownerId.toString().replace("-", "").substring(0, 14);
-        log.info("RazorpayX contact created (MOCK): contactId={} ownerId={}", contactId, ownerId);
-        return contactId;
+        if (isTestProfile() && "rzp_test_demo".equals(keyId)) {
+            String mockId = "cont_" + ownerId.toString().replace("-", "").substring(0, 14);
+            log.info("RazorpayX contact created (MOCK - test profile): contactId={} ownerId={}", mockId, ownerId);
+            return mockId;
+        }
+
+        try {
+            RestTemplate restTemplate = new RestTemplate();
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("X-Idempotency-Key", ownerId.toString());
+
+            String auth = keyId + ":" + keySecret;
+            String encodedAuth = java.util.Base64.getEncoder().encodeToString(auth.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            headers.set("Authorization", "Basic " + encodedAuth);
+
+            Map<String, Object> body = new HashMap<>();
+            body.put("name", name);
+            body.put("email", email);
+            body.put("contact", phone);
+            body.put("type", "vendor");
+            body.put("reference_id", ownerId.toString());
+
+            HttpEntity<Map<String, Object>> requestEntity = new HttpEntity<>(body, headers);
+            String url = "https://api.razorpay.com/v1/contacts";
+
+            ResponseEntity<Map> response = restTemplate.postForEntity(url, requestEntity, Map.class);
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                String contactId = (String) response.getBody().get("id");
+                log.info("RazorpayX contact created: contactId={} ownerId={}", contactId, ownerId);
+                return contactId;
+            }
+            throw new RuntimeException("Unexpected status: " + response.getStatusCode());
+        } catch (Exception e) {
+            log.error("RazorpayX contact creation failed: ownerId={} error={}", ownerId, e.getMessage());
+            throw new RuntimeException("RazorpayX contact creation failed: " + e.getMessage(), e);
+        }
+    }
+
+    private String createContactFallback(UUID ownerId, String name, String email, String phone, Exception ex) {
+        log.error("Razorpay circuit breaker OPEN for contact creation of owner {}: {}", ownerId, ex.getMessage());
+        throw new BusinessException("Payment gateway temporarily unavailable. Payout account setup failed.", 
+                                    "RAZORPAY_UNAVAILABLE");
     }
 
     @CircuitBreaker(name = "razorpay")
@@ -284,7 +330,7 @@ public class RazorpayIntegrationService {
         String narration,
         boolean isUpi
     ) {
-        if ("rzp_test_demo".equals(keyId)) {
+        if (isTestProfile() && "rzp_test_demo".equals(keyId)) {
             String rpPayoutId = "pout_" + referenceId.replace("-", "").substring(0, 14);
             log.info("RazorpayX payout initiated (MOCK): rpPayoutId={} faId={} amount=₹{} mode={}",
                 rpPayoutId, fundAccountId, amountINR, isUpi ? "UPI" : "IMPS");
