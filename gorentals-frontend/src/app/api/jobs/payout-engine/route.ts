@@ -21,9 +21,28 @@ function getRazorpayXCredentials() {
 
 import { validateEnv } from '@/lib/validateEnv';
 
+function validateRazorpayXConfig() {
+  const { keyId, keySecret, accountNumber } = getRazorpayXCredentials();
+  const isProd = process.env.NODE_ENV === 'production';
+  const liveMode = process.env.RAZORPAY_LIVE_MODE === 'true';
+
+  if (isProd) {
+    if (!liveMode) {
+      throw new Error('CRITICAL CONFIGURATION ERROR: RAZORPAY_LIVE_MODE must be enabled in production.');
+    }
+    if (keyId.startsWith('rzp_test_')) {
+      throw new Error('CRITICAL CONFIGURATION ERROR: Test key ID detected in production environment.');
+    }
+    if (!accountNumber || accountNumber.startsWith('MOCK') || accountNumber.includes('demo') || accountNumber.includes('MOCK_ACC_NUM')) {
+      throw new Error('CRITICAL CONFIGURATION ERROR: Invalid or mock RazorpayX account number in production.');
+    }
+  }
+}
+
 export async function POST(req: Request) {
   try {
     validateEnv('payout-engine');
+    validateRazorpayXConfig();
     // 1. Authenticate the cron request
     const authHeader = req.headers.get('Authorization');
     const cronSecret = authHeader?.split(' ')[1] || req.headers.get('x-cron-secret');
@@ -71,6 +90,12 @@ export async function POST(req: Request) {
             .gte('created_at', new Date(new Date().getFullYear(), 0, 1).toISOString());
 
           const ytdSum = ytdData ? ytdData.reduce((sum, p) => sum + Number(p.net_amount), 0) : 0;
+
+          // Restrict process_payout_split to only execute if RAZORPAY_LIVE_MODE is true
+          if (process.env.RAZORPAY_LIVE_MODE !== 'true') {
+            console.warn(`[payout-job] Skipping process_payout_split RPC for booking ${booking.id} because RAZORPAY_LIVE_MODE is not true.`);
+            continue;
+          }
 
           // Call PostgreSQL procedure to split escrow, post ledger, and schedule payout
           const { error: rpcError } = await supabase.rpc('process_payout_split', {

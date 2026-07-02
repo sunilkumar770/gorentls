@@ -120,7 +120,22 @@ export async function POST(req: Request) {
       await sendReconciliationAlert(unsentIssues, supabase);
     }
 
-    return NextResponse.json({ success: true, checked, mismatches });
+    // 3. Ledger imbalance audit check
+    let ledgerImbalanceCount = 0;
+    try {
+      const { data: imbalances, error: ledgerErr } = await supabase.rpc('check_ledger_imbalances');
+      if (ledgerErr) {
+        console.error('[CRITICAL_ALERT] Ledger audit failed: check_ledger_imbalances RPC returned error:', ledgerErr);
+      } else if (imbalances && imbalances.length > 0) {
+        ledgerImbalanceCount = imbalances.length;
+        console.error(`[CRITICAL_ALERT] LEDGER IMBALANCE DETECTED: Found ${imbalances.length} unbalanced booking(s).`);
+        await sendLedgerImbalanceAlert(imbalances);
+      }
+    } catch (auditErr: any) {
+      console.error('[CRITICAL_ALERT] Ledger audit crashed unexpectedly:', auditErr.message);
+    }
+
+    return NextResponse.json({ success: true, checked, mismatches, ledgerImbalanceCount });
 
   } catch (err: any) {
     console.error('[CRITICAL_ALERT] Reconciliation job crash: Unexpected error in reconciliation route:', err);
@@ -151,5 +166,25 @@ async function sendReconciliationAlert(issues: any[], supabase: any) {
       .is('alert_sent_at', null);
   } catch (alertErr) {
     console.error('[reconciliation-job] Failed to send Slack alert:', alertErr);
+  }
+}
+
+async function sendLedgerImbalanceAlert(imbalances: any[]) {
+  const url = process.env.SLACK_WEBHOOK_URL;
+  if (!url || imbalances.length === 0) return;
+  try {
+    await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: `🚨 *CRITICAL LEDGER IMBALANCE ALERT* — Principal Payment Engineer Attention Required!\nFound *${imbalances.length}* unbalanced booking(s) in the double-entry ledger.`,
+        attachments: imbalances.slice(0, 5).map(i => ({
+          color: 'danger',
+          text: `Booking ID: ${i.booking_id} | Balance Discrepancy: ₹${i.total_balance}`
+        }))
+      })
+    });
+  } catch (alertErr) {
+    console.error('[reconciliation-job] Failed to send Slack ledger imbalance alert:', alertErr);
   }
 }

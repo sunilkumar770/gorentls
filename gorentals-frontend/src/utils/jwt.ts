@@ -72,8 +72,48 @@ export function parseToken(token: string): UserJWT | null {
   }
 }
 
-export async function verifyAndParseToken(token: string): Promise<UserJWT | null> {
+export async function verifyTurnstileToken(token: string, ip: string = ''): Promise<boolean> {
+  const secretKey = process.env.TURNSTILE_SECRET_KEY;
+  if (!secretKey) {
+    console.log('[Turnstile] Secret key not configured. Bypassing check in development mode.');
+    return true;
+  }
+
+  try {
+    const verifyResponse = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        secret: secretKey,
+        response: token,
+        remoteip: ip,
+      }),
+    });
+
+    const verifyData = await verifyResponse.json();
+    return !!verifyData.success;
+  } catch (error) {
+    console.error('[Turnstile] Verification error in helper:', error);
+    return false;
+  }
+}
+
+export async function verifyAndParseToken(
+  token: string,
+  turnstileToken?: string,
+  ip?: string
+): Promise<UserJWT | null> {
   if (!token) return null;
+
+  if (turnstileToken) {
+    const isBotChallengeValid = await verifyTurnstileToken(turnstileToken, ip);
+    if (!isBotChallengeValid) {
+      console.warn('[Security] verifyAndParseToken blocked request due to failed Turnstile validation.');
+      return null;
+    }
+  }
   
   const jwtSecret = process.env.SUPABASE_JWT_SECRET;
   const isDev = process.env.NODE_ENV === 'development';
