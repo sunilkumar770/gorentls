@@ -109,7 +109,7 @@ def fetch_serpbear_rankings(target_keywords):
         # Step 2: Fetch keywords for the domain
         kw_resp = requests.get(
             f"{SERPBEAR_BASE}/api/keywords",
-            params={"domain": domain_name},
+            params={"domain": gorentls_domain.get("domain", domain_name)},
             headers=headers,
             timeout=5
         )
