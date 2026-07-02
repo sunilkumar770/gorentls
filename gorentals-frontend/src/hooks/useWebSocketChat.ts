@@ -4,6 +4,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { ChatMessage } from '@/lib/messages'
+import { sanitizeMessage } from '@/services/messages'
 
 interface WebSocketChatOptions {
   conversationId: string
@@ -69,12 +70,13 @@ export function useWebSocketChat({
   const sendMessage = useCallback(async (content: string, tempId?: string) => {
     const actualTempId = tempId || `temp-${Date.now()}`
     try {
+      const cleanContent = sanitizeMessage(content);
       const { error: msgErr } = await supabase
         .from('messages')
         .insert({
           conversation_id: conversationId,
           sender_id: userId,
-          message_text: content,
+          message_text: cleanContent,
           temp_id: actualTempId,
           status: 'SENT'
         })

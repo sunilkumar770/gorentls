@@ -2,6 +2,18 @@
 // REST abstraction for conversations and messages using either Supabase or Spring Boot API.
 
 import { supabase } from '@/lib/supabase';
+import DOMPurify from 'isomorphic-dompurify';
+
+const MAX_MESSAGE_LENGTH = 2000;
+
+export function sanitizeMessage(text: string): string {
+  if (!text || typeof text !== 'string') throw new Error('Invalid message');
+  if (text.trim().length === 0) throw new Error('Message cannot be empty');
+  if (text.length > MAX_MESSAGE_LENGTH) {
+    throw new Error(`Message too long (max ${MAX_MESSAGE_LENGTH} chars)`);
+  }
+  return DOMPurify.sanitize(text.trim());
+}
 // ── Types ───────────────────────────────────────────────────────────────────
 
 export interface Conversation {
@@ -146,6 +158,7 @@ export async function startConversation(
   if (!user) throw new Error('Not authenticated');
 
   const actualRenterId = renterId || user.id;
+  const cleanMessage = sanitizeMessage(initialMessage);
 
   // 1. Get owner_id from listing
   const { data: listing, error: lErr } = await supabase
@@ -178,7 +191,7 @@ export async function startConversation(
         listing_id: listingId,
         renter_id: actualRenterId,
         owner_id: listing.owner_id,
-        last_message: initialMessage,
+        last_message: cleanMessage,
         last_message_at: new Date().toISOString(),
         renter_unread: 0,
         owner_unread: 1,
@@ -192,7 +205,7 @@ export async function startConversation(
     // Update existing conversation
     const isRenter = actualRenterId === user.id;
     const updates: Record<string, any> = {
-      last_message: initialMessage,
+      last_message: cleanMessage,
       last_message_at: new Date().toISOString(),
     };
     
@@ -226,7 +239,7 @@ export async function startConversation(
     .insert({
       conversation_id: conversationId,
       sender_id: user.id,
-      message_text: initialMessage,
+      message_text: cleanMessage,
       message_type: 'TEXT',
       status: 'SENT',
     });

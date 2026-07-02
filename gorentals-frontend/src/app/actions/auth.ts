@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@supabase/supabase-js';
+import { cookies } from 'next/headers';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -81,4 +82,28 @@ export async function signUpAction(email: string, password: string, turnstileTok
     return { error: 'Bot verification failed. Please try again.' };
   }
   return { success: true };
+}
+
+export async function setTokenAction(token: string) {
+  const cookieStore = await cookies();
+  cookieStore.set('gorentals_token', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 60 * 60 * 24 * 7, // 7 days
+    path: '/',
+    domain: process.env.NODE_ENV === 'production' ? 'gorentls.com' : undefined,
+  });
+}
+
+export async function deleteTokenAction() {
+  const cookieStore = await cookies();
+  cookieStore.set('gorentals_token', '', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    expires: new Date(0),
+    path: '/',
+    domain: process.env.NODE_ENV === 'production' ? 'gorentls.com' : undefined,
+  });
 }

@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabase';
 const isSupabaseConfigured = true; // always Supabase
 import type { Profile, UserRole } from '@/types';
 import { safeStorage } from '@/lib/safeStorage';
-import { setTokenCookie, deleteTokenCookie } from '@/lib/cookies';
+import { setTokenAction, deleteTokenAction } from '@/app/actions/auth';
 
 // Shape the backend/Supabase actually returns
 export interface BackendAuthResponse {
@@ -53,15 +53,15 @@ export function buildProfile(data: any, profileDetails?: any): Profile {
 /**
  * Write the JWT using unified cookie helper.
  */
-export function setToken(token: string): void {
-  setTokenCookie(token);
+export async function setToken(token: string): Promise<void> {
+  await setTokenAction(token);
 }
 
 /**
  * Remove the JWT from all cookie locations.
  */
-export function clearToken(): void {
-  deleteTokenCookie();
+export async function clearToken(): Promise<void> {
+  await deleteTokenAction();
   safeStorage.removeItem('gorentals_user');
 
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
@@ -110,7 +110,7 @@ export async function signIn(
     if (userError) throw userError;
 
     const token = authData.session?.access_token || '';
-    if (token) setToken(token);
+    if (token) await setToken(token);
 
     const response: BackendAuthResponse = {
       accessToken: token,
@@ -161,7 +161,7 @@ export async function adminSignIn(
     }
 
     const token = authData.session?.access_token || '';
-    if (token) setToken(token);
+    if (token) await setToken(token);
 
     const response: BackendAuthResponse = {
       accessToken: token,
@@ -353,7 +353,7 @@ export async function signUp(
 
     // Session exists — user is authenticated immediately (email confirmation disabled)
     const token = authData.session.access_token;
-    if (token) setToken(token);
+    if (token) await setToken(token);
 
     const response: BackendAuthResponse = {
       accessToken: token,

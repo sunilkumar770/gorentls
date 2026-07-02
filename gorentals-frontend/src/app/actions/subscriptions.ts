@@ -132,3 +132,28 @@ export async function verifySubscriptionPaymentAction(data: ConfirmSubscriptionI
   revalidatePath('/owner');
   return { status: 'ACTIVE' };
 }
+
+export async function cancelSubscriptionAction(): Promise<{ success?: boolean; error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: 'UNAUTHORIZED' };
+
+  const supabase = getSupabaseAdminClient();
+
+  // Set subscription to cancel (payment_status update)
+  const { error } = await supabase
+    .from('user_subscriptions')
+    .update({
+      payment_status: 'CANCELLED',
+      updated_at: new Date().toISOString()
+    })
+    .eq('user_id', user.id);
+
+  if (error) {
+    console.error('[cancelSubscriptionAction] Failed:', error);
+    return { error: 'Failed to cancel subscription' };
+  }
+
+  revalidatePath('/dashboard');
+  revalidatePath('/owner');
+  return { success: true };
+}

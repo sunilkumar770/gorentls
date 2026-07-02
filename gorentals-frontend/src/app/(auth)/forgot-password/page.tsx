@@ -183,11 +183,15 @@ export default function ForgotPasswordPage() {
     setDevBypassLink(null);
     try {
       const serverRes = await generateRecoveryLinkAction(identifier.trim(), type);
-      if (serverRes.success && serverRes.link) {
-        setDevBypassLink(serverRes.link);
-        toast.success('Direct bypass link generated!');
+      if (serverRes.success) {
+        if ('link' in serverRes && serverRes.link) {
+          setDevBypassLink(serverRes.link as string);
+          toast.success('Direct bypass link generated!');
+        } else {
+          toast.success(serverRes.message || 'Link sent to email successfully!');
+        }
       } else {
-        toast.error('Failed to generate bypass link.');
+        toast.error('Failed to generate link.');
       }
     } catch (error: unknown) {
       const err = error as Error;

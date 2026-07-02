@@ -45,7 +45,7 @@ export default function KYCModal({ isOpen, onClose, onSuccess }: KYCModalProps) 
     setIsSubmitting(true);
     try {
       const fileName = `${docType}-${Date.now()}-${file.name}`;
-      const documentUrl = await uploadFile(file, 'kyc-documents', fileName);
+      const documentUrl = await uploadFile(file, 'kyc-documents', fileName, { type: 'kyc' });
 
       const profile = await submitKYC({
         documentType: docType.toUpperCase(),
