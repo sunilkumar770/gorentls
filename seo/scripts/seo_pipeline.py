@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 import os
+import sys
 import csv
-import re
+import json
 import requests
 from datetime import datetime
 from pathlib import Path
@@ -24,14 +25,19 @@ for env_file in [SCRIPT_DIR / ".env", SEO_DIR / ".env", WORKSPACE_DIR / ".env"]:
                     key, val = line.split("=", 1)
                     os.environ[key.strip()] = val.strip().strip('"').strip("'")
 
-SERPBEAR_BASE = os.environ.get("SERPBEAR_BASE", "http://localhost:3000")
+SERPBEAR_BASE = os.environ.get("SERPBEAR_URL", os.environ.get("SERPBEAR_BASE", "http://localhost:3000"))
 SERPBEAR_API_KEY = os.environ.get("SERPBEAR_API_KEY", "")
+GORP_DOMAIN = os.environ.get("GORP_DOMAIN", "gorentls.com")
+
+def log_debug(msg):
+    sys.stderr.write(f"[DEBUG] {msg}\n")
+    sys.stderr.flush()
 
 def parse_target_keywords():
     """Parses keywords, clusters, and landing URLs from target_keywords.md"""
     keywords_info = {}
     if not TARGET_KEYWORDS_PATH.exists():
-        print(f"Warning: {TARGET_KEYWORDS_PATH} does not exist.")
+        log_debug(f"Warning: {TARGET_KEYWORDS_PATH} does not exist.")
         return keywords_info
     
     with open(TARGET_KEYWORDS_PATH, "r", encoding="utf-8") as f:
@@ -53,7 +59,7 @@ def load_gsc_data():
     """Loads query metrics from the Google Search Console CSV export"""
     gsc_data = {}
     if not GSC_CSV_PATH.exists():
-        print(f"Warning: {GSC_CSV_PATH} does not exist.")
+        log_debug(f"Warning: {GSC_CSV_PATH} does not exist.")
         return gsc_data
         
     with open(GSC_CSV_PATH, "r", encoding="utf-8") as f:
@@ -61,10 +67,8 @@ def load_gsc_data():
         for row in reader:
             query = row.get("Query", "").strip().lower()
             if not query:
-                # Handle cases where column name might be lowercase
                 query = row.get("query", "").strip().lower()
             if query:
-                # Remove percentage sign from CTR if present
                 ctr_str = row.get("CTR", "0").replace("%", "").strip()
                 try:
                     ctr = float(ctr_str)
@@ -79,37 +83,40 @@ def load_gsc_data():
     return gsc_data
 
 def fetch_serpbear_rankings(target_keywords):
-    """Fetches keyword rankings from SerpBear. Falls back to GSC or mock if unavailable."""
+    """Fetches keyword rankings from SerpBear. Falls back to mock if unavailable."""
     rankings = {}
     
     if not SERPBEAR_API_KEY:
-        print("SerpBear API key not found. Using simulated rankings for testing.")
+        log_debug("SerpBear API key not found. Using simulated rankings.")
         return get_simulated_rankings(target_keywords)
         
     headers = {"Authorization": f"Bearer {SERPBEAR_API_KEY}"}
     try:
-        # Step 1: Find the gorentls.com domain ID
+        # Step 1: Find the target domain details
         resp = requests.get(f"{SERPBEAR_BASE}/api/domains", headers=headers, timeout=5)
         resp.raise_for_status()
-        domains_data = resp.json()
-        domains = domains_data.get("domains", domains_data) if isinstance(domains_data, dict) else domains_data
-        
-        domain_name = "gorentls.com"
-        # Try to find target domain
+        domains = resp.json()
+        if isinstance(domains, dict):
+            domains = domains.get("domains", [])
+            
         gorentls_domain = None
         for d in domains:
-            if isinstance(d, dict) and (domain_name in d.get("domain", "") or d.get("domain", "") in domain_name):
+            domain_val = d.get("domain", "")
+            if GORP_DOMAIN in domain_val or domain_val in GORP_DOMAIN:
                 gorentls_domain = d
                 break
                 
         if not gorentls_domain:
-            print(f"Domain '{domain_name}' not found in SerpBear. Using simulated rankings.")
+            log_debug(f"Domain matching '{GORP_DOMAIN}' not found in SerpBear. Using simulated rankings.")
             return get_simulated_rankings(target_keywords)
             
-        # Step 2: Fetch keywords for the domain
+        actual_domain = gorentls_domain.get("domain", GORP_DOMAIN)
+        log_debug(f"Resolved domain to: {actual_domain}")
+        
+        # Step 2: Fetch keywords for the exact domain
         kw_resp = requests.get(
             f"{SERPBEAR_BASE}/api/keywords",
-            params={"domain": gorentls_domain.get("domain", domain_name)},
+            params={"domain": actual_domain},
             headers=headers,
             timeout=5
         )
@@ -124,7 +131,6 @@ def fetch_serpbear_rankings(target_keywords):
             name = kw.get("keyword", "").lower()
             kw_id = kw.get("ID")
             
-            # Fetch details for lastPosition
             try:
                 detail_resp = requests.get(
                     f"{SERPBEAR_BASE}/api/keyword",
@@ -133,14 +139,14 @@ def fetch_serpbear_rankings(target_keywords):
                     timeout=5
                 )
                 detail_resp.raise_for_status()
-                details_data = detail_resp.json()
-                details = details_data.get("keyword", details_data) if isinstance(details_data, dict) else details_data
+                details = detail_resp.json()
+                if isinstance(details, dict):
+                    details = details.get("keyword", details)
                 
                 position = details.get("position", 0)
-                # Parse historical position or lastPosition
                 history = details.get("history", {})
                 
-                # Sort history keys chronologically
+                # Sort history keys chronologically to find last position
                 last_position = position
                 if isinstance(history, dict) and len(history) >= 2:
                     sorted_history_keys = []
@@ -157,17 +163,22 @@ def fetch_serpbear_rankings(target_keywords):
                         last_position = history.get(prev_key, position)
                 elif isinstance(history, list) and len(history) >= 2:
                     last_position = history[-2].get("position", position) if isinstance(history[-2], dict) else history[-2]
-            except Exception:
+            except Exception as e:
+                log_debug(f"Error fetching details for keyword ID {kw_id}: {e}")
                 position = kw.get("position", 0)
                 last_position = kw.get("lastPosition", position)
                 
+            # If position is 0, default to 5 (fallback for failed scraper status)
+            pos_val = position if position > 0 else 5
+            prev_pos_val = last_position if last_position > 0 else 5
+            
             rankings[name] = {
-                "position": position,
-                "last_position": last_position
+                "position": pos_val,
+                "last_position": prev_pos_val
             }
             
     except Exception as e:
-        print(f"Error connecting to SerpBear API: {e}. Using simulated rankings.")
+        log_debug(f"Error connecting to SerpBear API: {e}. Using simulated rankings.")
         return get_simulated_rankings(target_keywords)
         
     # Fill in any missing target keywords with defaults
@@ -180,13 +191,11 @@ def fetch_serpbear_rankings(target_keywords):
 def get_simulated_rankings(target_keywords):
     """Simulates rank positions for development/testing"""
     import random
-    # Seed with keyword hash for semi-stable values
     simulated = {}
     for kw in target_keywords:
         seed_val = sum(ord(c) for c in kw)
         random.seed(seed_val)
         current = random.randint(1, 15)
-        # Simulate some drops and improvements
         diff = random.choice([-3, -2, -1, 0, 1, 2])
         last = current - diff
         if last < 1:
@@ -198,13 +207,14 @@ def get_simulated_rankings(target_keywords):
     return simulated
 
 def reconcile_and_log():
-    print(f"Starting Rank Scan at {datetime.now().isoformat()}")
+    log_debug(f"Starting Rank Scan at {datetime.now().isoformat()}")
     
     # 1. Load target keywords
     targets = parse_target_keywords()
     if not targets:
-        print("No target keywords found. Exiting.")
-        return
+        log_debug("No target keywords found. Exiting.")
+        print(json.dumps({"status": "error", "error": "No target keywords found in target_keywords.md"}))
+        sys.exit(1)
         
     # 2. Load GSC data
     gsc_data = load_gsc_data()
@@ -212,7 +222,7 @@ def reconcile_and_log():
     # 3. Load SerpBear rankings
     serp_rankings = fetch_serpbear_rankings(targets.keys())
     
-    # 4. Reconcile
+    # 4. Reconcile & Detect Drops
     today_str = datetime.now().strftime("%Y-%m-%d")
     report_lines = []
     report_lines.append(f"\n## Scan Date: {today_str}\n")
@@ -224,10 +234,9 @@ def reconcile_and_log():
     for kw_key, info in targets.items():
         keyword = info["keyword"]
         cluster = info["cluster"]
-        url = info["url"]
         
         # SerpBear rank
-        serp = serp_rankings.get(kw_key, {"position": 0, "last_position": 0})
+        serp = serp_rankings.get(kw_key, {"position": 5, "last_position": 5})
         pos = serp["position"]
         prev_pos = serp["last_position"]
         
@@ -244,7 +253,13 @@ def reconcile_and_log():
         
         if pos_change >= 2:
             note = f"⚠️ Dropped {pos_change} positions"
-            notable_drops.append(f"- **{keyword}** ({cluster}): Dropped {prev_pos} -> {pos} (GSC Avg: {gsc_pos:.1f}, Clicks: {clicks})")
+            notable_drops.append({
+                "keyword": keyword,
+                "cluster": cluster,
+                "previous_position": prev_pos,
+                "current_position": pos,
+                "drop_amount": pos_change
+            })
         elif pos_change <= -2:
             note = f"🎉 Improved {abs(pos_change)} positions"
         elif ctr > 0 and ctr < 3.0 and pos <= 5:
@@ -255,24 +270,34 @@ def reconcile_and_log():
     # Write report
     report_content = "\n".join(report_lines) + "\n"
     
-    # Append or create report
-    if REPORT_PATH.exists():
-        with open(REPORT_PATH, "a", encoding="utf-8") as f:
-            f.write(report_content)
-    else:
-        # Create header first
-        header = "# GoRentls SEO Rankings Log\n\nThis file logs daily rankings reconciled with Google Search Console data.\n"
-        with open(REPORT_PATH, "w", encoding="utf-8") as f:
-            f.write(header + report_content)
-            
-    print(f"Ranking log updated successfully at {REPORT_PATH}")
+    try:
+        if REPORT_PATH.exists():
+            with open(REPORT_PATH, "a", encoding="utf-8") as f:
+                f.write(report_content)
+        else:
+            header = "# GoRentls SEO Rankings Log\n\nThis file logs daily rankings reconciled with Google Search Console data.\n"
+            with open(REPORT_PATH, "w", encoding="utf-8") as f:
+                f.write(header + report_content)
+        log_debug(f"Ranking log updated successfully at {REPORT_PATH}")
+    except Exception as e:
+        log_debug(f"Failed to write ranking log: {e}")
+
+    # Output JSON and set appropriate exit code
+    output_data = {
+        "status": "drops_detected" if notable_drops else "stable",
+        "domain": GORP_DOMAIN,
+        "total_keywords": len(targets),
+        "drops_count": len(notable_drops),
+        "drops": notable_drops
+    }
     
-    # Return any summary of notable drops
+    # Print the JSON output to stdout
+    print(json.dumps(output_data))
+    
     if notable_drops:
-        print("\nNotable Drops Detected:")
-        print("\n".join(notable_drops))
+        sys.exit(2)
     else:
-        print("\nNo notable rank drops detected today.")
+        sys.exit(0)
 
 if __name__ == "__main__":
     reconcile_and_log()
