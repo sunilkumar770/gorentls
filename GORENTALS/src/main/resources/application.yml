@@ -37,7 +37,7 @@ spring:
     enabled: ${FLYWAY_ENABLED:true}
     out-of-order: true
     baseline-on-migrate: true
-    baseline-version: 25
+    baseline-version: 0
 
   jackson:
     default-property-inclusion: NON_NULL

@@ -44,3 +44,4 @@ scratch/
 .agents/
 .tmp/
 graphify-out/
+security_scans/
