@@ -1,47 +1,47 @@
-# Backend (tracked in its own repo: github.com/sunilkumar770/GORENTALS)
-# GORENTALS/
+# Virtual environment
+.venv/
+__pycache__/
+*.pyc
 
-# Frontend build outputs
-gorentals-frontend/.next/
-gorentals-frontend/out/
-gorentals-frontend/dist/
-gorentals-frontend/node_modules/
+# Local settings
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.vercel.prod.pulled
 
-# Environment files – NEVER commit these
-gorentals-frontend/.env
-gorentals-frontend/.env.local
-gorentals-frontend/.env.production
-gorentals-frontend/.env.vercel.prod
-*.env
-.env*
-
-# Test/scratch output files
-e2e_out.txt
-*.json
-tsc_errors.txt
-startup_logs.txt
-e2e_results*.txt
-admin_token.txt
-build.log
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Editor
+# IDE settings
 .vscode/
 .idea/
-workflow_state.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
 
-# Runtime log files - never commit
+# Generated crawl data (do not version control)
+seo/competitors/
+seo/crawls/
+
+# Logs (keep reports but ignore raw logs if needed)
 *.log
-**/backend.log
-**/startup.log
-GORENTALS/backend.log
-GORENTALS/startup.log
-.vercel
+
+# Scratch and Cache
 scratch/
-.agents/
-.tmp/
+*scratch/
 graphify-out/
 security_scans/
+.agents/
+.claude/
+.vercel/
+.tmp/
+gorentals-frontend/.tmp/
+gorentals-frontend/analytics/
+gorentals-frontend/perf_profiles/
+gorentals-frontend/test-results/
+gorentals-frontend/supabase_logs/
+supabase/.temp/
+workflow_state.db
+skills-lock.json
+brand-standard.json
