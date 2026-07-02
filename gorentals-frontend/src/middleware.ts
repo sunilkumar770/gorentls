@@ -20,6 +20,34 @@ const ADMIN_PATHS = ['/admin'];
 export async function baseMiddleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // Global Financial Kill-Switch check
+  if (request.method === 'POST' && pathname.startsWith('/api/payments')) {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (supabaseUrl && supabaseKey) {
+      try {
+        const configRes = await fetch(`${supabaseUrl}/rest/v1/system_config?key=eq.is_payments_frozen&select=value`, {
+          headers: {
+            'apikey': supabaseKey,
+            'Authorization': `Bearer ${supabaseKey}`
+          }
+        });
+        if (configRes.ok) {
+          const configData = await configRes.json();
+          if (configData && configData.length > 0 && configData[0].value === true) {
+            console.warn('[Proxy] PAYMENT POST REJECTED: Payments are globally frozen.');
+            return NextResponse.json(
+              { error: 'Payments are currently frozen due to system maintenance. Please try again later.' },
+              { status: 503 }
+            );
+          }
+        }
+      } catch (err: any) {
+        console.error('[Proxy] Failed to check system payments freeze config:', err.message);
+      }
+    }
+  }
+
   // Rate Limiting Check (Phase 4)
   const rateLimitRoutes = [
     '/login',

@@ -82,9 +82,26 @@ export async function POST(req: Request) {
             statusMismatch = true;
           }
 
-          if (amountMismatch || statusMismatch) {
+          // Fetch ledger debit sum for this payment reference_id (Database.ledger_entry_paise comparison)
+          const { data: ledgerRows, error: ledgerRowsErr } = await supabase
+            .from('ledger_transactions')
+            .select('amount')
+            .eq('reference_id', payment.razorpay_payment_id)
+            .eq('direction', 'DEBIT');
+
+          if (ledgerRowsErr) {
+            console.error(`[reconciliation-job] Failed to fetch ledger entries for payment ${payment.razorpay_payment_id}:`, ledgerRowsErr);
+          }
+
+          const ledgerSum = ledgerRows ? ledgerRows.reduce((sum, r) => sum + Number(r.amount), 0) : 0;
+          const ledgerPaise = Math.round(ledgerSum * 100);
+          const gatewayPaise = Number(rzpPayment.amount); // in paise
+
+          const ledgerMismatch = Math.abs(ledgerPaise - gatewayPaise) > 0;
+
+          if (amountMismatch || statusMismatch || ledgerMismatch) {
             mismatches++;
-            console.warn(`[ALERT_MISMATCH] Reconciliation Audit Mismatch for payment ID ${payment.id} (${payment.razorpay_payment_id}): DB Amount: ₹${dbAmount}, Gateway Amount: ₹${gatewayAmount}; DB Status: ${dbStatus}, Gateway Status: ${gatewayStatus}`);
+            console.warn(`[ALERT_MISMATCH] Reconciliation Audit Mismatch for payment ID ${payment.id} (${payment.razorpay_payment_id}): DB Amount: ₹${dbAmount}, Gateway Amount: ₹${gatewayAmount}; DB Status: ${dbStatus}, Gateway Status: ${gatewayStatus}; Ledger Sum: ${ledgerSum} (Paise: ${ledgerPaise}), Gateway Paise: ${gatewayPaise}`);
             
             // Record mismatch
             const { error: upsertError } = await supabase
@@ -95,13 +112,21 @@ export async function POST(req: Request) {
                 gateway_status: gatewayStatus,
                 db_amount: dbAmount,
                 gateway_amount: gatewayAmount,
-                notes: `Automated audit mismatch. Amount mismatch: ${amountMismatch}, Status mismatch: ${statusMismatch}`
+                notes: `Automated audit mismatch. Amount mismatch: ${amountMismatch}, Status mismatch: ${statusMismatch}, Ledger mismatch: ${ledgerMismatch} (Ledger: ${ledgerPaise} paise, Gateway: ${gatewayPaise} paise)`
               }, {
                 onConflict: 'payment_id'
               });
 
             if (upsertError) {
               console.error(`[CRITICAL_ALERT] Failed to record reconciliation issue for payment ${payment.id}:`, upsertError);
+            }
+
+            // PagerDuty Alerting
+            if (ledgerMismatch) {
+              const delta = Math.abs(ledgerPaise - gatewayPaise);
+              if (delta > 0) {
+                await triggerPagerDutyAlert(payment.id, delta);
+              }
             }
           }
         } catch (gatewayErr: any) {
@@ -186,5 +211,37 @@ async function sendLedgerImbalanceAlert(imbalances: any[]) {
     });
   } catch (alertErr) {
     console.error('[reconciliation-job] Failed to send Slack ledger imbalance alert:', alertErr);
+  }
+}
+
+async function triggerPagerDutyAlert(paymentId: string, delta: number) {
+  const integrationKey = process.env.PAGERDUTY_INTEGRATION_KEY;
+  if (!integrationKey) {
+    console.warn('[reconciliation-job] PagerDuty integration key not set. Skipping PagerDuty alert.');
+    return;
+  }
+
+  try {
+    await fetch('https://events.pagerduty.com/v2/enqueue', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        routing_key: integrationKey,
+        event_action: 'trigger',
+        payload: {
+          summary: `CRITICAL RECONCILIATION LEAK: Payment ID ${paymentId} has ledger variance of ${delta} paise`,
+          source: 'gorentls-reconciliation',
+          severity: 'critical',
+          component: 'payout-engine',
+          custom_details: {
+            payment_id: paymentId,
+            delta_paise: delta
+          }
+        }
+      })
+    });
+    console.info(`[reconciliation-job] PagerDuty alert successfully triggered for payment ID ${paymentId}`);
+  } catch (err) {
+    console.error('[reconciliation-job] Failed to send PagerDuty alert:', err);
   }
 }
