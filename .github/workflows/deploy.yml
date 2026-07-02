@@ -33,6 +33,35 @@ jobs:
         working-directory: ./gorentals-frontend
         run: npm run build
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://snxcehmbwdqrsyxjhene.supabase.co' }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNueGNlaG1id2RxcnN5eGpoZW5lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkyNTg5NzMsImV4cCI6MjA5NDgzNDk3M30.VuvyW9EEcADMcZ_IWl4hGOuVPtoISVSW0e28EYCorJU' }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           SKIP_ENV_VALIDATION: 'true'
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: GORENTALS
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build and run tests
+        run: chmod +x mvnw && ./mvnw clean verify -Dspring.profiles.active=test
+        env:
+          JWT_SECRET: test-secret-value-for-ci-minimum-32-chars
+          DB_URL: ${{ secrets.TEST_DB_URL }}
+          DB_USERNAME: ${{ secrets.TEST_DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.TEST_DB_PASSWORD }}
+          RAZORPAY_KEY_ID: rzp_test_fake
+          RAZORPAY_KEY_SECRET: fake_secret_for_tests
+          RAZORPAY_WEBHOOK_SECRET: fake_webhook_secret_32chars_padded
+          CORS_ALLOWED_ORIGINS: http://localhost:3000

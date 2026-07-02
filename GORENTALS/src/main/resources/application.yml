@@ -35,7 +35,6 @@ spring:
 
   flyway:
     enabled: ${FLYWAY_ENABLED:true}
-    repair-on-migrate: true
     out-of-order: true
     baseline-on-migrate: true
     baseline-version: 25

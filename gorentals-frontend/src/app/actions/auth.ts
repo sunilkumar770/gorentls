@@ -101,7 +101,7 @@ export async function deleteTokenAction() {
   cookieStore.set('gorentals_token', '', {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    sameSite: 'strict',
     expires: new Date(0),
     path: '/',
     domain: process.env.NODE_ENV === 'production' ? 'gorentls.com' : undefined,

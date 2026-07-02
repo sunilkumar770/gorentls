@@ -9,7 +9,8 @@ const REQUIRED_ENV_VARS = [
   'RAZORPAY_KEY_SECRET',
   'RAZORPAY_WEBHOOK_SECRET',
   'SUPABASE_SERVICE_ROLE_KEY',
-  'SUPABASE_JWT_SECRET'
+  'SUPABASE_JWT_SECRET',
+  'CRON_SECRET'
 ] as const;
 
 const missingVars = REQUIRED_ENV_VARS.filter(v => !process.env[v]);
@@ -79,10 +80,10 @@ const nextConfig: NextConfig = {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://checkout.razorpay.com",
+              "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com",
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https://*.supabase.co https://images.unsplash.com",
-              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com",
+              "img-src 'self' data: blob: https://*.supabase.co https://images.unsplash.com https://*.unsplash.com https://res.cloudinary.com",
+              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://api.gorentls.com https://gorentals-backend.onrender.com http://localhost:8080",
               "frame-src https://api.razorpay.com",
               "font-src 'self' data:",
             ].join('; ')

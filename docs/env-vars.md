@@ -6,9 +6,9 @@ The following variables are required to be set in Vercel to secure payment actio
 
 | Variable Name | Environment | Description | Example / Value | Source |
 |:---|:---|:---|:---|:---|
-| `RAZORPAY_WEBHOOK_SECRET` | Production | Secret key used to verify HMAC signature of inbound Razorpay webhook callbacks. | `pjMGDypSnDKbdfoBbgPDnbvf` | Razorpay Dashboard > Webhooks |
-| `CRON_SECRET` | Production | Secret token sent in headers to authorize Next.js background cron jobs. | `cr_sec_gorentls_2026_prod_job_secret` | Random secure string |
-| `RAZORPAYX_ACCOUNT_NUMBER` | Production | Your RazorpayX merchant account number used for payouts. | `456090001234` | RazorpayX Dashboard |
+| `RAZORPAY_WEBHOOK_SECRET` | Production | Secret key used to verify HMAC signature of inbound Razorpay webhook callbacks. | `<generate-from-razorpay-dashboard>` | Razorpay Dashboard > Webhooks |
+| `CRON_SECRET` | Production | Secret token sent in headers to authorize Next.js background cron jobs. | `<openssl rand -hex 32>` | Random secure string |
+| `RAZORPAYX_ACCOUNT_NUMBER` | Production | Your RazorpayX merchant account number used for payouts. | `<your-razorpayx-account-number>` | RazorpayX Dashboard |
 
 ## Instructions to configure in Vercel
 

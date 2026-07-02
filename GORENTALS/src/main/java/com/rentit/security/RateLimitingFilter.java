@@ -44,7 +44,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         
         // Only apply rate limiting to auth endpoints, and skip OPTIONS requests
         if (path.startsWith("/api/auth/") && !request.getMethod().equalsIgnoreCase("OPTIONS")) {
-            String ip = request.getRemoteAddr();
+            String ip = getClientIp(request);
             Bucket bucket = buckets.computeIfAbsent(ip, k -> createNewBucket());
 
             if (bucket.tryConsume(1)) {
@@ -56,5 +56,17 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         } else {
             filterChain.doFilter(request, response);
         }
+    }
+
+    private String getClientIp(HttpServletRequest request) {
+        String xForwardedFor = request.getHeader("X-Forwarded-For");
+        if (xForwardedFor != null && !xForwardedFor.isBlank()) {
+            return xForwardedFor.split(",")[0].trim();
+        }
+        String xRealIp = request.getHeader("X-Real-IP");
+        if (xRealIp != null && !xRealIp.isBlank()) {
+            return xRealIp.trim();
+        }
+        return request.getRemoteAddr();
     }
 }

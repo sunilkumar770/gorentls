@@ -19,6 +19,9 @@ import java.util.UUID;
 import com.rentit.model.enums.BookingStatus;
 import com.rentit.model.enums.EscrowStatus;
 
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -26,6 +29,8 @@ import com.rentit.model.enums.EscrowStatus;
 @Builder
 @Entity
 @Table(name = "bookings")
+@SQLDelete(sql = "UPDATE bookings SET is_deleted = true WHERE id = ? AND version = ?")
+@SQLRestriction("is_deleted = false")
 public class Booking {
     
     @Id
@@ -137,6 +142,13 @@ public class Booking {
     @Version
     @Column(name = "version")
     private Long version = 0L;
+
+    @Column(name = "is_deleted", nullable = false)
+    @Builder.Default
+    private Boolean isDeleted = false;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
     public String getIdempotencyKey() {
         return idempotencyKey;

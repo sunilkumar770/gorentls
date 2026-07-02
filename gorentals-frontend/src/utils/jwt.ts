@@ -119,11 +119,7 @@ export async function verifyAndParseToken(
   const isDev = process.env.NODE_ENV === 'development';
 
   if (!jwtSecret) {
-    if (isDev) {
-      console.error(`[SECURITY WARNING] [${new Date().toISOString()}] SUPABASE_JWT_SECRET is not set! Using unverified token decode for local development. This fallback is strictly forbidden in production.`);
-      return parseToken(token);
-    }
-    throw new Error('SUPABASE_JWT_SECRET is not configured. Token verification is required in non-development environments.');
+    throw new Error('SUPABASE_JWT_SECRET is not configured. Token verification is required.');
   }
   
   // Decode header to inspect algorithm and key ID
@@ -140,10 +136,6 @@ export async function verifyAndParseToken(
   } catch (e) {}
 
   if (alg !== 'HS256' && alg !== 'ES256') {
-    if (isDev) {
-      console.warn(`[DEV ONLY] Unsupported JWT algorithm: ${alg}. Falling back to unverified decode for local testing.`);
-      return parseToken(token);
-    }
     throw new Error(`Unsupported JWT algorithm: ${alg}. Only HS256 and ES256 are accepted.`);
   }
 

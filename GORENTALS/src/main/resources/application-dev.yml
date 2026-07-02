@@ -3,6 +3,8 @@ app:
     enabled: false
 
 spring:
+  flyway:
+    repair-on-migrate: true
   data:
     redis:
       repositories:
