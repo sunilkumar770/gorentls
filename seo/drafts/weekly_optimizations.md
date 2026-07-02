@@ -1,10 +1,9 @@
-# Weekly SEO Optimizations — GoRentls
-*Generated: 2026-07-02 | Based on daily rank scan and competitor crawls*
+# Weekly SEO Optimizations & Playbook — GoRentls
+*Generated: 2026-07-02 22:54:05 | Orchestrated Multi-Agent SEO Pipeline*
 
 ---
 
-## 🎯 Priority URLs with Ranking/CTR Decline
-
+## 🎯 Priority URLs with Ranking Decline
 | URL | Primary Keywords | SerpBear Rank Change | Drop | Status |
 |-----|------------------|----------------------|------|--------|
 | None | None | None | None | ✅ **No drops detected** |
@@ -12,29 +11,27 @@
 
 ---
 
-## 1. https://gorentls.com/cars
-**Cluster:** Cars | **Intent:** Transactional + Local
-* **Meta Title Draft:** `Local Car Rentals Near You – Self-Drive & P2P | GoRentls`
-* **Meta Description Draft:** `Book local car rentals in minutes. Self-drive & peer-to-peer options from verified local hosts. No hidden fees. Compare & reserve now.`
-* **Content Recommendations:**
-  1. Add above-the-fold location search widget.
-  2. Implement FAQ schema regarding security deposits and driver license requirements.
+## 📋 Technical Audit Issues
+| Page Path | Word Count | Schema Structured Data | Issues & Warnings |
+|-----------|------------|------------------------|-------------------|
+| `/` | 474 | ❌ No | Title length (66 chars) should be between 30 and 60 chars (Title: 'GoRentls India - Rent Cars, Bikes... |
+| `/rentals` | 38 | ❌ No | Description length (195 chars) should be between 70 and 160 chars, Low word count (38 words). Target... |
+| `/about` | 404 | ❌ No | No schema/JSON-LD structured data detected, Low internal link count (0 internal links found)... |
 
-## 2. https://gorentls.com/bikes
-**Cluster:** Bikes | **Intent:** Transactional + Local
-* **Meta Title Draft:** `Local Bike & Scooter Rentals Near You — Hourly & Daily | GoRentls`
-* **Meta Description Draft:** `Rent bikes & scooters by the hour or day. Verified local hosts, instant booking, and zero membership deposit. Find a ride near you.`
-
-## 3. https://gorentls.com/cameras
-**Cluster:** Cameras | **Intent:** Transactional + Informational
-* **Meta Title Draft:** `Rent Professional Cameras & Lenses — Canon, Sony, Nikon | GoRentls`
-* **Meta Description Draft:** `Rent cinema cameras, mirrorless bodies, and lenses from verified local creators. Doorstep delivery and damage protection included.`
 
 ---
 
-## 📋 Implementation Checklist
+## 🧠 Self-Improving Strategy & AI Insights
+### Proven High-CTR Title Patterns:
+1. `Rent {item} in {city} | GoRentls` (Estimated CTR Lift: +0.0%)
+2. `Best {item} Rental {city} - GoRentls` (Estimated CTR Lift: +0.0%)
 
-- [ ] Deploy updated Meta Titles and Descriptions to page metadata.
-- [ ] Add FAQPage schema to `/cars` and `/bikes` routes.
-- [ ] Verify pages build and compile successfully with `npm run build`.
-- [ ] Commit metadata updates to main branch.
+
+---
+
+## 🛠️ Execution Checklist
+- [ ] Review priority URLs and compare with crawled competitor markdown in `seo/competitors/`.
+- [ ] Address meta descriptions or thin content warnings on flagged routes.
+- [ ] Deploy generated programmatic city pages inside `seo/drafts/pseo_pages/`.
+- [ ] Deploy new `seo/drafts/llms.txt` to production root to improve AI agent discoverability.
+- [ ] Run `git add` and push modifications to production branch.
