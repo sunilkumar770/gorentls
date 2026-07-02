@@ -19,30 +19,43 @@ export async function POST(req: Request) {
   try {
     const rawBody = await req.text();
     const signature = req.headers.get('x-razorpay-signature');
-    const webhookSecretRaw = process.env.RAZORPAY_WEBHOOK_SECRET;
+    const webhookSecretRawPrimary = process.env.RAZORPAY_WEBHOOK_SECRET_PRIMARY || process.env.RAZORPAY_WEBHOOK_SECRET;
+    const webhookSecretRawSecondary = process.env.RAZORPAY_WEBHOOK_SECRET_SECONDARY;
 
-    if (!webhookSecretRaw) {
-      console.error('[CRITICAL_ALERT] Webhook Secret Unconfigured: RAZORPAY_WEBHOOK_SECRET environment variable is not configured.');
+    if (!webhookSecretRawPrimary) {
+      console.error('[CRITICAL_ALERT] Webhook Secret Unconfigured: Neither RAZORPAY_WEBHOOK_SECRET_PRIMARY nor RAZORPAY_WEBHOOK_SECRET environment variables are configured.');
       return new Response('Webhook Secret Unconfigured', { status: 500 });
     }
-
-    const webhookSecret = webhookSecretRaw.trim().replace(/\\n/g, '').replace(/\\r/g, '');
 
     if (!signature) {
       return new Response('Missing signature header', { status: 400 });
     }
 
-    // 1. Verify cryptographic HMAC signature
-    const expectedSignature = crypto
-      .createHmac('sha256', webhookSecret)
-      .update(rawBody)
-      .digest('hex');
+    const secretsToTry = [webhookSecretRawPrimary];
+    if (webhookSecretRawSecondary) {
+      secretsToTry.push(webhookSecretRawSecondary);
+    }
 
-    const sigBuffer = Buffer.from(signature, 'hex');
-    const expectedBuffer = Buffer.from(expectedSignature, 'hex');
+    let isValidSignature = false;
 
-    if (sigBuffer.length !== expectedBuffer.length || 
-        !crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
+    for (const secretRaw of secretsToTry) {
+      const webhookSecret = secretRaw.trim().replace(/\\n/g, '').replace(/\\r/g, '');
+      const expectedSignature = crypto
+        .createHmac('sha256', webhookSecret)
+        .update(rawBody)
+        .digest('hex');
+
+      const sigBuffer = Buffer.from(signature, 'hex');
+      const expectedBuffer = Buffer.from(expectedSignature, 'hex');
+
+      if (sigBuffer.length === expectedBuffer.length && 
+          crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
+        isValidSignature = true;
+        break;
+      }
+    }
+
+    if (!isValidSignature) {
       console.warn('[CRITICAL_ALERT] Webhook Signature Mismatch: Razorpay payload signature is invalid.');
       return new Response('Invalid Signature', { status: 400 });
     }
@@ -165,6 +178,14 @@ export async function POST(req: Request) {
         }
 
         console.info(`[webhook] Captured payment applied successfully for booking ${bookingId}`);
+
+        // Trigger automated PDF invoice generation & uploading asynchronously
+        try {
+          const { generateAndUploadInvoice } = await import('@/services/invoicing');
+          await generateAndUploadInvoice(bookingId);
+        } catch (invoiceErr: any) {
+          console.error(`[webhook] Automated invoice generation failed for booking ${bookingId}:`, invoiceErr.message);
+        }
         break;
       }
 

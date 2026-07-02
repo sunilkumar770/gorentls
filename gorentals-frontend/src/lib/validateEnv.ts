@@ -9,7 +9,7 @@ const REQUIRED: string[] = [
   'TURNSTILE_SECRET_KEY',
   'RESEND_API_KEY',
 ];
-const OPTIONAL_WARN: string[] = ['SLACK_WEBHOOK_URL', 'PAGERDUTY_INTEGRATION_KEY'];
+const OPTIONAL_WARN: string[] = ['SLACK_WEBHOOK_URL', 'PAGERDUTY_INTEGRATION_KEY', 'RAZORPAY_WEBHOOK_SECRET_PRIMARY', 'RAZORPAY_WEBHOOK_SECRET_SECONDARY'];
 
 export function validateEnv(context: string): void {
   if (process.env.SKIP_ENV_VALIDATION === 'true' || process.env.NEXT_PHASE === 'phase-production-build') {
