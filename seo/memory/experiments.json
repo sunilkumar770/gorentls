@@ -323,5 +323,44 @@
     "id": "exp_20260703_054950_237608",
     "started_at": "2026-07-03T05:49:50.237637",
     "status": "running"
+  },
+  {
+    "target": "/cars",
+    "keyword": "self drive car rental",
+    "change_type": "on_page_optimization",
+    "change_description": "Optimized title tag length, meta description, H1, and added Product schema structure.",
+    "before_metrics": {
+      "position": 12.0,
+      "ctr": 4.2
+    },
+    "id": "exp_20260703_060124_551484",
+    "started_at": "2026-07-03T06:01:24.551529",
+    "status": "running"
+  },
+  {
+    "target": "/cameras",
+    "keyword": "rent professional camera",
+    "change_type": "on_page_optimization",
+    "change_description": "Aligned title with top-performing patterns, updated meta description, and added Product schema.",
+    "before_metrics": {
+      "position": 12.0,
+      "ctr": 3.3
+    },
+    "id": "exp_20260703_060124_553552",
+    "started_at": "2026-07-03T06:01:24.553574",
+    "status": "running"
+  },
+  {
+    "target": "/",
+    "keyword": "rental store near me",
+    "change_type": "on_page_optimization",
+    "change_description": "Shortened title/meta description to fit SERP limits, added H1 matching search intent, and injected LocalBusiness schema.",
+    "before_metrics": {
+      "position": 13.0,
+      "ctr": 7.5
+    },
+    "id": "exp_20260703_060124_555549",
+    "started_at": "2026-07-03T06:01:24.555569",
+    "status": "running"
   }
 ]
