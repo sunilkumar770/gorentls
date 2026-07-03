@@ -1,5 +1,5 @@
 # Weekly SEO Optimizations & Playbook — GoRentls
-*Generated: 2026-07-02 22:54:05 | Orchestrated Multi-Agent SEO Pipeline*
+*Generated: 2026-07-03 05:39:22 | Orchestrated Multi-Agent SEO Pipeline*
 
 ---
 
@@ -25,6 +25,9 @@
 ### Proven High-CTR Title Patterns:
 1. `Rent {item} in {city} | GoRentls` (Estimated CTR Lift: +0.0%)
 2. `Best {item} Rental {city} - GoRentls` (Estimated CTR Lift: +0.0%)
+
+### Queued Auto-Healing Actions:
+- **[Publisher]** regenerate_llmstxt: llms.txt issue: ["llms.txt exists but does not reference brand 'gorentls'"]
 
 
 ---

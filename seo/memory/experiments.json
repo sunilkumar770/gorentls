@@ -128,5 +128,135 @@
     "id": "exp_20260702_225405_264674",
     "started_at": "2026-07-02T22:54:05.264698",
     "status": "running"
+  },
+  {
+    "target": "/rent-bike-in-delhi",
+    "keyword": "bike rental delhi",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Bike in Delhi | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_053546_709434",
+    "started_at": "2026-07-03T05:35:46.709505",
+    "status": "running"
+  },
+  {
+    "target": "/rent-bike-in-pune",
+    "keyword": "bike rental pune",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Bike in Pune | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_053546_714132",
+    "started_at": "2026-07-03T05:35:46.714169",
+    "status": "running"
+  },
+  {
+    "target": "/rent-camera-in-hyderabad",
+    "keyword": "camera rental hyderabad",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Camera in Hyderabad | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_053546_718494",
+    "started_at": "2026-07-03T05:35:46.718524",
+    "status": "running"
+  },
+  {
+    "target": "/rent-camera-in-bangalore",
+    "keyword": "camera rental bangalore",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Camera in Bangalore | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_053546_724898",
+    "started_at": "2026-07-03T05:35:46.724936",
+    "status": "running"
+  },
+  {
+    "target": "/rent-camera-in-mumbai",
+    "keyword": "camera rental mumbai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Camera in Mumbai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_053546_730093",
+    "started_at": "2026-07-03T05:35:46.730129",
+    "status": "running"
+  },
+  {
+    "target": "/rent-camera-in-chennai",
+    "keyword": "camera rental chennai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Camera in Chennai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_053922_132594",
+    "started_at": "2026-07-03T05:39:22.132634",
+    "status": "running"
+  },
+  {
+    "target": "/rent-camera-in-delhi",
+    "keyword": "camera rental delhi",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Camera in Delhi | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_053922_135643",
+    "started_at": "2026-07-03T05:39:22.135669",
+    "status": "running"
+  },
+  {
+    "target": "/rent-camera-in-pune",
+    "keyword": "camera rental pune",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Camera in Pune | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_053922_139659",
+    "started_at": "2026-07-03T05:39:22.139703",
+    "status": "running"
+  },
+  {
+    "target": "/rent-projector-in-hyderabad",
+    "keyword": "projector rental hyderabad",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Projector in Hyderabad | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_053922_144267",
+    "started_at": "2026-07-03T05:39:22.144292",
+    "status": "running"
+  },
+  {
+    "target": "/rent-projector-in-bangalore",
+    "keyword": "projector rental bangalore",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Projector in Bangalore | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_053922_147464",
+    "started_at": "2026-07-03T05:39:22.147483",
+    "status": "running"
   }
 ]
