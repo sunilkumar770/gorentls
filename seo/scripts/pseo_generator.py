@@ -199,7 +199,9 @@ def run_pseo(max_pages: int = 5):
         "covered_pages": len(generated_slugs),
         "coverage_pct": coverage_pct
     }
+    print("###SEO_JSON_START###")
     print(json.dumps(output))
+    print("###SEO_JSON_END###")
 
 
 if __name__ == "__main__":

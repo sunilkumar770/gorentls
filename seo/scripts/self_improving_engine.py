@@ -333,7 +333,25 @@ if __name__ == "__main__":
         print(json.dumps(learnings, indent=2))
         sys.exit(0)
 
-    # Dry run
+    # Check if input is coming from stdin (pipeline execution)
+    if not sys.stdin.isatty():
+        try:
+            stdin_data = sys.stdin.read().strip()
+            if stdin_data:
+                input_data = json.loads(stdin_data)
+                scan_data = input_data.get("scan_data", {})
+                audit_data = input_data.get("audit_data", None)
+                res = run_evolution_cycle(scan_data, audit_data)
+                print("###SEO_JSON_START###")
+                print(json.dumps(res))
+                print("###SEO_JSON_END###")
+                sys.exit(0)
+        except Exception as e:
+            sys.stderr.write(f"Error parsing stdin in self_improving_engine.py: {e}\n")
+
+    # Fallback/Dry run
     dry_run_scan = {"drops": [], "tracked_keywords": 0, "total_keywords": 0, "untracked_keywords": []}
     res = run_evolution_cycle(dry_run_scan)
-    print(json.dumps(res, indent=2))
+    print("###SEO_JSON_START###")
+    print(json.dumps(res))
+    print("###SEO_JSON_END###")

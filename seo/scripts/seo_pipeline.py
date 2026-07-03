@@ -11,7 +11,26 @@ import requests
 from datetime import datetime
 from pathlib import Path
 
+import re
 from config import CONFIG, log_debug
+
+def write_ranking_log(report_lines, today_date_str):
+    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    new_content = "\n".join(report_lines) + "\n"
+    day_only = today_date_str.split(" ")[0]
+    day_header_pattern = r"## Scan Date: " + re.escape(day_only) + r"[^\n]*"
+    if REPORT_PATH.exists():
+        existing = REPORT_PATH.read_text(encoding="utf-8")
+        if re.search(day_header_pattern, existing):
+            block_pattern = day_header_pattern + r".*?(?=\n## Scan Date:|$)"
+            existing = re.sub(block_pattern, new_content.strip(), existing, count=1, flags=re.DOTALL)
+            REPORT_PATH.write_text(existing.rstrip() + "\n", encoding="utf-8")
+            return
+        with open(REPORT_PATH, "a", encoding="utf-8") as f:
+            f.write(new_content)
+    else:
+        header = "# GoRentls SEO Rankings Log\n\nThis file logs daily rankings reconciled with Google Search Console data.\n"
+        REPORT_PATH.write_text(header + new_content, encoding="utf-8")
 
 TARGET_KEYWORDS_PATH = CONFIG["SEO_DIR"] / "target_keywords.md" if "SEO_DIR" in CONFIG else Path(__file__).resolve().parent.parent.parent / "seo" / "target_keywords.md"
 GSC_CSV_PATH = CONFIG["SEO_DIR"] / "data" / "gsc_queries.csv" if "SEO_DIR" in CONFIG else Path(__file__).resolve().parent.parent.parent / "seo" / "data" / "gsc_queries.csv"
@@ -352,17 +371,9 @@ def reconcile_and_log():
 
         report_lines.append(f"| {cluster} | {keyword} | {pos} | {prev_pos} | {gsc_pos:.1f} | {clicks} | {impr} | {ctr:.1f}% | {note} |")
 
-    # Write report
-    report_content = "\n".join(report_lines) + "\n"
+    # Write report with deduplication
     try:
-        REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-        if REPORT_PATH.exists():
-            with open(REPORT_PATH, "a", encoding="utf-8") as f:
-                f.write(report_content)
-        else:
-            header = "# GoRentls SEO Rankings Log\n\nThis file logs daily rankings reconciled with Google Search Console data.\n"
-            with open(REPORT_PATH, "w", encoding="utf-8") as f:
-                f.write(header + report_content)
+        write_ranking_log(report_lines, today_str)
         log_debug(f"Ranking log updated at {REPORT_PATH}")
     except Exception as e:
         log_debug(f"Failed to write ranking log: {e}")
@@ -378,7 +389,9 @@ def reconcile_and_log():
         "scanned_at": datetime.now().isoformat()
     }
 
+    print("###SEO_JSON_START###")
     print(json.dumps(output_data))
+    print("###SEO_JSON_END###")
     sys.exit(2 if notable_drops else 0)
 
 

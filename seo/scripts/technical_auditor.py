@@ -178,7 +178,9 @@ def run_audit():
             "issues": llms_issues
         }
     }
+    print("###SEO_JSON_START###")
     print(json.dumps(summary))
+    print("###SEO_JSON_END###")
     sys.exit(0)
 
 

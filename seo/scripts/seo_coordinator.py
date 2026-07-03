@@ -71,7 +71,18 @@ def _run_subprocess_json(script_path: Path, args: list = None, stdin_data: str =
         if not stdout:
             return {"status": "error", "error": "Empty stdout"}, res.returncode
 
-        # Attempt to parse JSON block from stdout
+        # Attempt to parse JSON block from stdout using markers
+        if "###SEO_JSON_START###" in stdout and "###SEO_JSON_END###" in stdout:
+            start = stdout.find("###SEO_JSON_START###") + len("###SEO_JSON_START###")
+            end = stdout.find("###SEO_JSON_END###")
+            try:
+                parsed = json.loads(stdout[start:end].strip())
+                return parsed, res.returncode
+            except json.JSONDecodeError as e:
+                log_to_coordinator(f"Failed to parse marked JSON from {script_path.name}: {e}")
+                return {"status": "error", "error": "JSON parse error", "raw_stdout": stdout}, res.returncode
+
+        # Fallback to old brace-matching for scripts not yet updated
         if "{" in stdout and "}" in stdout:
             try:
                 start = stdout.find("{")
@@ -99,7 +110,8 @@ def run_scan() -> tuple:
     if code in (0, 2) and data.get("status") != "error":
         log_to_coordinator(f"Scan finished. Status: {data.get('status')}. Total keywords: {data.get('total_keywords')}. Tracked: {data.get('tracked_keywords')}. Drops: {data.get('drops_count')}")
     else:
-        log_to_coordinator(f"Scan failed: {data.get('error', 'unknown error')}")
+        log_to_coordinator(f"CRITICAL: Scan FAILED — {data.get('error', 'unknown error')}. Downstream stages will run in degraded mode.")
+        data["_scan_failed"] = True
     return data, code
 
 
@@ -156,6 +168,10 @@ def generate_optimizations(scan_data: dict, audit_data: dict = None, evolution_d
 
     today_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
+    scan_failure_banner = ""
+    if scan_data.get("_scan_failed"):
+        scan_failure_banner = "\n> ⚠️ **WARNING: Rank scan FAILED this run.** Data below may be stale or incomplete. Check SerpBear connectivity before trusting this report.\n"
+
     # Format the drops table
     drops_list = scan_data.get("drops", [])
     drops_rows = ""
@@ -193,7 +209,7 @@ def generate_optimizations(scan_data: dict, audit_data: dict = None, evolution_d
 
     template = f"""# Weekly SEO Optimizations & Playbook — GoRentls
 *Generated: {today_str} | Orchestrated Multi-Agent SEO Pipeline*
-
+{scan_failure_banner}
 ---
 
 ## 🎯 Priority URLs with Ranking Decline
@@ -294,10 +310,13 @@ def main():
     elif args.full:
         # 1. Scout Rank Scan
         scan_data, code = run_scan()
+        scan_failed = scan_data.get("_scan_failed", False)
 
         # 2. Competitor Crawler (if drops detected)
         crawl_data = None
-        if code == 2:
+        if scan_failed:
+            log_to_coordinator("Rank scan FAILED. Skipping competitor crawler stage due to invalid scan data.")
+        elif code == 2:
             log_to_coordinator("Rank drops detected. Initiating competitor crawling stage...")
             crawl_data = run_crawl(scan_data.get("drops", []))
         else:
@@ -315,8 +334,15 @@ def main():
         # 6. Generate Weekly Checklist & Optimizations report
         generate_optimizations(scan_data, audit_data, evolution_data)
 
-    if not args.no_push:
+    # Push to Git logic based on success
+    scan_failed_overall = False
+    if 'scan_data' in locals() and scan_data.get("_scan_failed"):
+        scan_failed_overall = True
+
+    if not args.no_push and not scan_failed_overall:
         push_to_git()
+    elif scan_failed_overall:
+        log_to_coordinator("Skipping Git push because the rank scan failed — avoiding pushing degraded data.")
 
     log_to_coordinator("=== SEO Coordinator Run Complete ===")
 

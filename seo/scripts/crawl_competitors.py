@@ -281,7 +281,9 @@ async def main():
         "errors": crawl_errors,
         "crawled_at": datetime.now().isoformat()
     }
+    print("###SEO_JSON_START###")
     print(json.dumps(output))
+    print("###SEO_JSON_END###")
     sys.exit(0)
 
 
