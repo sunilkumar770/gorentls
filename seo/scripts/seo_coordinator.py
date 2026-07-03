@@ -24,6 +24,7 @@ AUDITOR_SCRIPT = SCRIPT_DIR / "technical_auditor.py"
 PSEO_SCRIPT = SCRIPT_DIR / "pseo_generator.py"
 EVOLUTION_SCRIPT = SCRIPT_DIR / "self_improving_engine.py"
 GSC_DISCOVER_SCRIPT = SCRIPT_DIR / "discover_keywords_from_gsc.py"
+GSC_EXPORT_SCRIPT = SCRIPT_DIR / "export_gsc_data.py"
 
 COORDINATOR_LOG = SEO_DIR / "reports" / "coordinator_log.md"
 OPTIMIZATIONS_PATH = SEO_DIR / "drafts" / "weekly_optimizations.md"
@@ -175,6 +176,15 @@ def run_gsc_discovery() -> list:
     new_candidates = data.get("candidates", []) or []
     log_to_coordinator(f"GSC discovery found {len(new_candidates)} new candidate queries.")
     return new_candidates
+
+
+def run_gsc_export():
+    log_to_coordinator("Exporting fresh GSC search analytics data...")
+    data, code = _run_subprocess_json(GSC_EXPORT_SCRIPT)
+    if code == 0 and data.get("status") == "complete":
+        log_to_coordinator(f"GSC export complete. Rows exported: {data.get('rows_exported')}")
+    else:
+        log_to_coordinator(f"GSC export skipped or failed: {data.get('error', 'no credentials key configured yet')}")
 
 
 def generate_optimizations(scan_data: dict, audit_data: dict = None, evolution_data: dict = None, new_keywords: list = None):
@@ -397,6 +407,7 @@ def main():
         pseo_data = run_pseo(max_pages=args.max_pseo_pages, focus_item=focus_item, focus_city=focus_city)
 
         # 6. Run GSC Keyword Discovery
+        run_gsc_export()
         new_keywords = run_gsc_discovery()
 
         # 7. Generate Weekly Checklist & Optimizations report

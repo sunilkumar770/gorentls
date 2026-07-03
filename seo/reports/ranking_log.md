@@ -72,7 +72,7 @@ This file logs daily rankings reconciled with Google Search Console data.
 
 **Summary:** 3/3 competitors successfully crawled for keyword "local car rentals" (cars cluster). Content saved for competitive analysis.
 
-## Scan Date: 2026-07-03 05:48:14
+## Scan Date: 2026-07-03 06:35:04
 
 | Cluster | Keyword | SerpBear Pos | Prev Pos | GSC Avg Pos | Clicks | Impressions | CTR | Note |
 |---------|---------|--------------|----------|-------------|--------|-------------|-----|------|
@@ -85,3 +85,6 @@ This file logs daily rankings reconciled with Google Search Console data.
 | cameras | camera rental shop | 0 | 0 | 7.8 | 8 | 110 | 7.3% | ❌ Scraper failed (position=0) |
 | local | peer to peer rental platform | 0 | 0 | 4.2 | 30 | 400 | 7.5% | ❌ Scraper failed (position=0) |
 | local | rental store near me | 0 | 0 | 1.8 | 150 | 2000 | 7.5% | ❌ Scraper failed (position=0) |
+| laptops | laptop rental bangalore | — | — | — | — | — | — | ❌ Not tracked in SerpBear |
+| electronics | projector rental chennai | — | — | — | — | — | — | ❌ Not tracked in SerpBear |
+| furniture | sofa rental mumbai | — | — | — | — | — | — | ❌ Not tracked in SerpBear |

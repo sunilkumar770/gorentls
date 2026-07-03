@@ -8,16 +8,41 @@
       {
         "pattern": "Best {item} Rental {city} - GoRentls",
         "avg_ctr_lift": 0.0
+      },
+      {
+        "pattern": "{Keyword} in {City} | Rent Online | GoRentls",
+        "avg_ctr_lift": 0.0
+      },
+      {
+        "pattern": "Rent {Item} in {City} | Best Rates | GoRentls India",
+        "avg_ctr_lift": 0.0
+      },
+      {
+        "pattern": "{Keyword} - Daily & Monthly Rentals | GoRentls",
+        "avg_ctr_lift": 0.0
       }
-    ]
+    ],
+    "avg_ctr_lift": 0.0,
+    "total_experiments": 0
   },
-  "content_length_optimal": 350,
-  "keyword_density_target": 1.5,
+  "content_length_optimal": {
+    "min_words": 300,
+    "target_words": 600,
+    "evidence": "baseline_best_practice"
+  },
+  "keyword_density_target": {
+    "primary_keyword": "1-2%",
+    "evidence": "baseline_best_practice"
+  },
   "schema_types_that_help": {
     "types": [
       "Product",
-      "LocalBusiness"
-    ]
+      "FAQPage",
+      "LocalBusiness",
+      "Organization"
+    ],
+    "evidence": "baseline_best_practice"
   },
-  "city_pages_performance": {}
+  "city_pages_performance": {},
+  "last_updated": "2026-07-03"
 }

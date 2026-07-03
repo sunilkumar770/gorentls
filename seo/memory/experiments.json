@@ -362,5 +362,135 @@
     "id": "exp_20260703_060124_555549",
     "started_at": "2026-07-03T06:01:24.555569",
     "status": "running"
+  },
+  {
+    "target": "/rent-laptop-in-bangalore",
+    "keyword": "laptop rental bangalore",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Laptop in Bangalore | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_061925_775085",
+    "started_at": "2026-07-03T06:19:25.775118",
+    "status": "running"
+  },
+  {
+    "target": "/rent-laptop-in-mumbai",
+    "keyword": "laptop rental mumbai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Laptop in Mumbai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_061925_777879",
+    "started_at": "2026-07-03T06:19:25.777900",
+    "status": "running"
+  },
+  {
+    "target": "/rent-laptop-in-chennai",
+    "keyword": "laptop rental chennai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Laptop in Chennai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_061925_780358",
+    "started_at": "2026-07-03T06:19:25.780379",
+    "status": "running"
+  },
+  {
+    "target": "/rent-laptop-in-delhi",
+    "keyword": "laptop rental delhi",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Laptop in Delhi | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_061925_782728",
+    "started_at": "2026-07-03T06:19:25.782748",
+    "status": "running"
+  },
+  {
+    "target": "/rent-laptop-in-pune",
+    "keyword": "laptop rental pune",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Laptop in Pune | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_061925_786313",
+    "started_at": "2026-07-03T06:19:25.786335",
+    "status": "running"
+  },
+  {
+    "target": "/rent-furniture-in-hyderabad",
+    "keyword": "furniture rental hyderabad",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Furniture in Hyderabad | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_063640_246792",
+    "started_at": "2026-07-03T06:36:40.246835",
+    "status": "running"
+  },
+  {
+    "target": "/rent-furniture-in-bangalore",
+    "keyword": "furniture rental bangalore",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Furniture in Bangalore | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_063640_250194",
+    "started_at": "2026-07-03T06:36:40.250215",
+    "status": "running"
+  },
+  {
+    "target": "/rent-furniture-in-mumbai",
+    "keyword": "furniture rental mumbai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Furniture in Mumbai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_063640_254347",
+    "started_at": "2026-07-03T06:36:40.254370",
+    "status": "running"
+  },
+  {
+    "target": "/rent-furniture-in-chennai",
+    "keyword": "furniture rental chennai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Furniture in Chennai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_063640_257168",
+    "started_at": "2026-07-03T06:36:40.257195",
+    "status": "running"
+  },
+  {
+    "target": "/rent-furniture-in-delhi",
+    "keyword": "furniture rental delhi",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Furniture in Delhi | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_063640_259875",
+    "started_at": "2026-07-03T06:36:40.259896",
+    "status": "running"
   }
 ]

@@ -1,5 +1,5 @@
 # Weekly SEO Optimizations & Playbook — GoRentls
-*Generated: 2026-07-03 06:19:25 | Orchestrated Multi-Agent SEO Pipeline*
+*Generated: 2026-07-03 06:36:40 | Orchestrated Multi-Agent SEO Pipeline*
 
 ---
 
@@ -17,15 +17,7 @@ _No winnable opportunities found in positions 4-15 (or rank scan failed)._
 ---
 
 ## 📈 New Keyword Opportunities from GSC
-- **Query:** laptop rental bangalore
-  - Impressions: 150 | CTR: 13.3% | Avg Position: 5.4
-  - Suggested category/cluster: (to be assigned)
-- **Query:** projector rental chennai
-  - Impressions: 95 | CTR: 15.7% | Avg Position: 6.2
-  - Suggested category/cluster: (to be assigned)
-- **Query:** sofa rental mumbai
-  - Impressions: 70 | CTR: 11.4% | Avg Position: 9.1
-  - Suggested category/cluster: (to be assigned)
+_No new untracked high-value GSC keywords found._
 
 ---
 
@@ -43,8 +35,10 @@ _No winnable opportunities found in positions 4-15 (or rank scan failed)._
 ### Proven High-CTR Title Patterns:
 1. `Rent {item} in {city} | GoRentls` (Estimated CTR Lift: +0.0%)
 2. `Best {item} Rental {city} - GoRentls` (Estimated CTR Lift: +0.0%)
+3. `{Keyword} in {City} | Rent Online | GoRentls` (Estimated CTR Lift: +0.0%)
 
 ### Queued Auto-Healing Actions:
+- **[Publisher]** sync_keywords_serpbear: Need to insert target keywords: ['laptop rental bangalore', 'projector rental chennai', 'sofa rental mumbai']
 - **[Publisher]** regenerate_llmstxt: llms.txt issue: ["llms.txt exists but does not reference brand 'gorentls'"]
 
 

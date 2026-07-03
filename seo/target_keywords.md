@@ -11,3 +11,7 @@
 | camera rental shop | cameras | https://gorentls.com/cameras |
 | peer to peer rental platform | local | https://gorentls.com/ |
 | rental store near me | local | https://gorentls.com/ |
+| laptop rental bangalore | laptops | https://gorentls.com/rent-laptop-in-bangalore |
+| projector rental chennai | electronics | https://gorentls.com/rent-projector-in-chennai |
+| sofa rental mumbai | furniture | https://gorentls.com/rent-sofa-in-mumbai |
+
