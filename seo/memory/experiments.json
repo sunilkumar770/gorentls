@@ -258,5 +258,70 @@
     "id": "exp_20260703_053922_147464",
     "started_at": "2026-07-03T05:39:22.147483",
     "status": "running"
+  },
+  {
+    "target": "/rent-projector-in-mumbai",
+    "keyword": "projector rental mumbai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Projector in Mumbai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_054950_221727",
+    "started_at": "2026-07-03T05:49:50.221780",
+    "status": "running"
+  },
+  {
+    "target": "/rent-projector-in-chennai",
+    "keyword": "projector rental chennai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Projector in Chennai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_054950_225669",
+    "started_at": "2026-07-03T05:49:50.225696",
+    "status": "running"
+  },
+  {
+    "target": "/rent-projector-in-delhi",
+    "keyword": "projector rental delhi",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Projector in Delhi | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_054950_229313",
+    "started_at": "2026-07-03T05:49:50.229347",
+    "status": "running"
+  },
+  {
+    "target": "/rent-projector-in-pune",
+    "keyword": "projector rental pune",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Projector in Pune | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_054950_233710",
+    "started_at": "2026-07-03T05:49:50.233751",
+    "status": "running"
+  },
+  {
+    "target": "/rent-laptop-in-hyderabad",
+    "keyword": "laptop rental hyderabad",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Laptop in Hyderabad | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260703_054950_237608",
+    "started_at": "2026-07-03T05:49:50.237637",
+    "status": "running"
   }
 ]

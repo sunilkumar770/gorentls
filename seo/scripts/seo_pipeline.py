@@ -329,6 +329,7 @@ def reconcile_and_log():
 
     notable_drops = []
     untracked_keywords = []
+    all_rankings = []
 
     for kw_key, info in targets.items():
         keyword = info["keyword"]
@@ -371,6 +372,18 @@ def reconcile_and_log():
 
         report_lines.append(f"| {cluster} | {keyword} | {pos} | {prev_pos} | {gsc_pos:.1f} | {clicks} | {impr} | {ctr:.1f}% | {note} |")
 
+        all_rankings.append({
+            "keyword": keyword,
+            "cluster": cluster,
+            "url": info.get("url", ""),
+            "current_position": pos,
+            "previous_position": prev_pos,
+            "clicks": clicks,
+            "impressions": impr,
+            "ctr": ctr,
+            "gsc_position": gsc_pos
+        })
+
     # Write report with deduplication
     try:
         write_ranking_log(report_lines, today_str)
@@ -386,6 +399,7 @@ def reconcile_and_log():
         "untracked_keywords": untracked_keywords,
         "drops_count": len(notable_drops),
         "drops": notable_drops,
+        "all_rankings": all_rankings,
         "scanned_at": datetime.now().isoformat()
     }
 

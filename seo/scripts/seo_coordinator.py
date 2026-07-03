@@ -135,9 +135,12 @@ def run_audit() -> dict:
     return data
 
 
-def run_pseo(max_pages: int = 5) -> dict:
+def run_pseo(max_pages: int = 5, focus_item: str = None, focus_city: str = None) -> dict:
     log_to_coordinator(f"Triggering programmatic SEO page generation (limit: {max_pages} pages)...")
-    data, code = _run_subprocess_json(PSEO_SCRIPT, args=["--max-pages", str(max_pages)])
+    args = ["--max-pages", str(max_pages)]
+    if focus_item and focus_city:
+        args.extend(["--focus-item", focus_item, "--focus-city", focus_city])
+    data, code = _run_subprocess_json(PSEO_SCRIPT, args=args)
     if code == 0 and data.get("status") != "error":
         log_to_coordinator(f"Publisher finished. Pages generated: {data.get('pages_generated')}. Coverage: {data.get('coverage_pct')}%")
     else:
@@ -207,6 +210,21 @@ def generate_optimizations(scan_data: dict, audit_data: dict = None, evolution_d
             for act in healing_actions:
                 strategy_summary += f"- **[{act['agent']}]** {act['action']}: {act.get('details', '')}\n"
 
+    # Format high impact ranking targets
+    targets_rows = ""
+    if evolution_data and evolution_data.get("daily_targets"):
+        for t in evolution_data["daily_targets"]:
+            targets_rows += f"- **Keyword:** {t['keyword']} (Cluster: {t['cluster']})\n"
+            targets_rows += f"  - **URL:** `{t['url']}`\n"
+            targets_rows += f"  - **Current position:** {t['current_position']} (prev {t['previous_position']})\n"
+            targets_rows += f"  - **Impressions:** {t['impressions']} / **CTR:** {t['ctr']:.1f}%\n"
+            targets_rows += f"  - **Recommended actions:**\n"
+            targets_rows += f"    - Improve title tag using best-performing patterns from strategy.json (e.g. `Rent {{item}} in {{city}} | GoRentls`)\n"
+            targets_rows += f"    - Refresh H1 and first paragraph content to align with direct search intent\n"
+            targets_rows += f"    - Add 1-2 contextual internal links from related pages\n\n"
+    if not targets_rows:
+        targets_rows = "_No winnable opportunities found in positions 4-15 (or rank scan failed)._\n"
+
     template = f"""# Weekly SEO Optimizations & Playbook — GoRentls
 *Generated: {today_str} | Orchestrated Multi-Agent SEO Pipeline*
 {scan_failure_banner}
@@ -217,6 +235,10 @@ def generate_optimizations(scan_data: dict, audit_data: dict = None, evolution_d
 |-----|------------------|----------------------|------|--------|
 {drops_rows}
 
+---
+
+## 🎯 High-Impact Ranking Targets (Next Actions)
+{targets_rows}
 ---
 
 ## 📋 Technical Audit Issues
@@ -325,11 +347,28 @@ def main():
         # 3. Technical Audit
         audit_data = run_audit()
 
-        # 4. Programmatic SEO Generation
-        pseo_data = run_pseo(max_pages=args.max_pseo_pages)
-
-        # 5. Run Self-Improving Engine Cycle
+        # 4. Run Self-Improving Evolution Cycle
         evolution_data = run_evolution(scan_data, audit_data)
+
+        # 5. Programmatic SEO Generation (with targeted prioritization)
+        focus_item = None
+        focus_city = None
+        if evolution_data and evolution_data.get("daily_targets"):
+            for t in evolution_data["daily_targets"]:
+                url = t.get("url", "")
+                if url.startswith("/rent-") and "-in-" in url:
+                    try:
+                        parts = url.strip("/").split("-in-")
+                        item_part = parts[0].replace("rent-", "")
+                        city_part = parts[1]
+                        focus_item = item_part
+                        focus_city = city_part
+                        log_to_coordinator(f"Selected target ranking opportunity: {focus_item} rental in {focus_city}. Prioritizing in programmatic SEO publisher.")
+                        break
+                    except Exception:
+                        pass
+
+        pseo_data = run_pseo(max_pages=args.max_pseo_pages, focus_item=focus_item, focus_city=focus_city)
 
         # 6. Generate Weekly Checklist & Optimizations report
         generate_optimizations(scan_data, audit_data, evolution_data)

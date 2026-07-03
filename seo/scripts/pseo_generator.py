@@ -142,16 +142,22 @@ We offer zero-deposit options for verified recurring customers. First-time users
     return slug, title, description
 
 
-def run_pseo(max_pages: int = 5):
+def run_pseo(max_pages: int = 5, focus_item: str = None, focus_city: str = None):
     log_debug("Starting programmatic SEO generation...")
     state = load_state()
     generated_slugs = state["generated_slugs"]
 
-    # Deduplicate list of combinations
+    # Deduplicate list of combinations, prioritizing the focus combo if provided
     all_combos = []
+    if focus_item and focus_city:
+        focus_slug = f"rent-{focus_item.lower()}-in-{focus_city.lower()}"
+        all_combos.append((focus_item.lower(), focus_city.lower(), focus_slug))
+
     for item in ITEM_CATEGORIES:
         for city in CITY_TARGETS:
             slug = f"rent-{item}-in-{city}"
+            if focus_item and focus_city and item == focus_item.lower() and city == focus_city.lower():
+                continue
             all_combos.append((item, city, slug))
 
     total_matrix_size = len(all_combos)
@@ -209,6 +215,8 @@ if __name__ == "__main__":
     parser.add_argument("--max-pages", type=int, default=5, help="Maximum number of pages to generate in this rotation")
     parser.add_argument("--item", type=str, help="Generate a specific item page")
     parser.add_argument("--city", type=str, help="Generate for a specific city")
+    parser.add_argument("--focus-item", type=str, help="Prioritize a specific item page in rotation")
+    parser.add_argument("--focus-city", type=str, help="Prioritize a specific city in rotation")
     parser.add_argument("--llms-txt-only", action="store_true", help="Only generate llms.txt file")
     args = parser.parse_args()
 
@@ -221,4 +229,4 @@ if __name__ == "__main__":
         print(f"Generated single page: {slug} (Title: {title})")
         sys.exit(0)
 
-    run_pseo(max_pages=args.max_pages)
+    run_pseo(max_pages=args.max_pages, focus_item=args.focus_item, focus_city=args.focus_city)

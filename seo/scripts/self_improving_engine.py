@@ -20,6 +20,7 @@ EXPERIMENTS_PATH = MEMORY_DIR / "experiments.json"
 LEARNINGS_PATH = MEMORY_DIR / "learnings.json"
 STRATEGY_PATH = MEMORY_DIR / "strategy.json"
 ANOMALIES_PATH = MEMORY_DIR / "anomalies.json"
+SEO_GOALS_PATH = MEMORY_DIR / "seo_goals.json"
 
 
 def log_debug(msg: str):
@@ -262,6 +263,93 @@ def self_heal(scan_data: dict, audit_data: dict = None) -> list:
     return actions
 
 
+def get_seo_goals():
+    if not SEO_GOALS_PATH.exists():
+        default = {
+            "primary_goal": "Maximize revenue-driving organic traffic by moving winnable keywords into positions 1-3 on Google.",
+            "target_position": 1,
+            "target_band": [1, 3],
+            "max_position_to_chase": 15,
+            "min_impressions_for_focus": 50,
+            "min_clicks_for_focus": 5
+        }
+        try:
+            SEO_GOALS_PATH.parent.mkdir(parents=True, exist_ok=True)
+            with open(SEO_GOALS_PATH, "w", encoding="utf-8") as f:
+                json.dump(default, f, indent=2)
+        except Exception:
+            pass
+        return default
+    try:
+        with open(SEO_GOALS_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def select_daily_targets(scan_data, max_targets=5):
+    goals = get_seo_goals()
+    min_impr = goals.get("min_impressions_for_focus", 50)
+    min_clicks = goals.get("min_clicks_for_focus", 5)
+    max_pos = goals.get("max_position_to_chase", 15)
+    target_band = goals.get("target_band", [1, 3])
+
+    rankings_list = scan_data.get("all_rankings", []) or []
+    
+    # Fallback to drops if all_rankings is missing
+    if not rankings_list:
+        rankings_list = scan_data.get("drops", []) or []
+
+    targets = []
+    drop_keywords = {d["keyword"].lower() for d in scan_data.get("drops", []) or []}
+
+    for d in rankings_list:
+        pos = d.get("current_position", 0) or 0
+        prev = d.get("previous_position", 0) or 0
+        impr = d.get("impressions", 0) or d.get("gsc", {}).get("impressions", 0) or 0
+        clicks = d.get("clicks", 0) or d.get("gsc", {}).get("clicks", 0) or 0
+        ctr = d.get("ctr", 0.0) or d.get("gsc", {}).get("ctr", 0.0) or 0.0
+
+        if pos == 0 or pos > max_pos:
+            continue
+        
+        # Don't focus if it's already in the target band
+        if target_band[0] <= pos <= target_band[1]:
+            continue
+
+        score = 0
+        if 4 <= pos <= 10:
+            score += 5
+        elif 11 <= pos <= 15:
+            score += 2
+            
+        if impr >= min_impr * 2:
+            score += 3
+        elif impr >= min_impr:
+            score += 1
+            
+        if ctr < 5.0:
+            score += 2
+            
+        if d.get("keyword", "").lower() in drop_keywords:
+            score += 2
+            
+        targets.append({
+            "keyword": d.get("keyword"),
+            "url": d.get("url"),
+            "cluster": d.get("cluster"),
+            "current_position": pos,
+            "previous_position": prev,
+            "impressions": impr,
+            "clicks": clicks,
+            "ctr": ctr,
+            "score": score
+        })
+
+    targets.sort(key=lambda x: (x["score"], x["impressions"]), reverse=True)
+    return targets[:max_targets]
+
+
 def run_evolution_cycle(scan_data: dict, audit_data: dict = None) -> dict:
     """Run a complete Evolution cycle."""
     init_memory()
@@ -285,6 +373,8 @@ def run_evolution_cycle(scan_data: dict, audit_data: dict = None) -> dict:
 
     strategy = load_json(STRATEGY_PATH)
     learnings = load_json(LEARNINGS_PATH)
+    goals = get_seo_goals()
+    daily_targets = select_daily_targets(scan_data, max_targets=5)
 
     return {
         "status": "success",
@@ -292,7 +382,9 @@ def run_evolution_cycle(scan_data: dict, audit_data: dict = None) -> dict:
         "anomalies": anomalies,
         "healing_actions": healing_actions,
         "learnings_count": len(learnings),
-        "best_title_patterns": strategy.get("title_tag_patterns", {}).get("best_patterns", [])
+        "best_title_patterns": strategy.get("title_tag_patterns", {}).get("best_patterns", []),
+        "seo_goals": goals,
+        "daily_targets": daily_targets
     }
 
 
