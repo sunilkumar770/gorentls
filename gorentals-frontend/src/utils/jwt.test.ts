@@ -30,7 +30,7 @@ describe('verifyAndParseToken Security Hardening Tests', () => {
     it('should throw an error if SUPABASE_JWT_SECRET is missing', async () => {
       delete process.env.SUPABASE_JWT_SECRET;
       await expect(verifyAndParseToken(hs256Token)).rejects.toThrow(
-        'SUPABASE_JWT_SECRET is not configured. Token verification is required in non-development environments.'
+        'SUPABASE_JWT_SECRET is not configured. Token verification is required.'
       );
     });
 
@@ -75,34 +75,18 @@ describe('verifyAndParseToken Security Hardening Tests', () => {
       (process.env as any).NODE_ENV = 'development';
     });
 
-    it('should not throw and fallback to unverified decoding if SUPABASE_JWT_SECRET is missing', async () => {
+    it('should throw an error if SUPABASE_JWT_SECRET is missing', async () => {
       delete process.env.SUPABASE_JWT_SECRET;
-      
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const result = await verifyAndParseToken(hs256Token);
-      
-      expect(result).not.toBeNull();
-      expect(result?.sub).toBe('user_123');
-      expect(result?.role).toBe('ADMIN');
-      expect(errorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('SUPABASE_JWT_SECRET is not set! Using unverified token decode for local development')
+      await expect(verifyAndParseToken(hs256Token)).rejects.toThrow(
+        'SUPABASE_JWT_SECRET is not configured. Token verification is required.'
       );
-      errorSpy.mockRestore();
     });
 
-    it('should not throw and fallback to unverified decoding for non-HS256 algorithms', async () => {
+    it('should throw an error for non-HS256 algorithms', async () => {
       process.env.SUPABASE_JWT_SECRET = 'test_secret_key_1234567890_test_secret_key_1234567890';
-      
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const result = await verifyAndParseToken(rs256Token);
-      
-      expect(result).not.toBeNull();
-      expect(result?.sub).toBe('user_123');
-      expect(result?.role).toBe('ADMIN');
-      expect(warnSpy).toHaveBeenCalledWith(
-        expect.stringContaining('[DEV ONLY] Unsupported JWT algorithm: RS256. Falling back to unverified decode for local testing.')
+      await expect(verifyAndParseToken(rs256Token)).rejects.toThrow(
+        'Unsupported JWT algorithm: RS256. Only HS256 and ES256 are accepted.'
       );
-      warnSpy.mockRestore();
     });
   });
 });
