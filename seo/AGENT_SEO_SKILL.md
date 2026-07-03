@@ -24,18 +24,24 @@ Move winnable keywords into positions 1–3 on Google and AI search engines for 
    - Impressions >= 50
    - CTR < 5%
 
-2. For each target:
-   - Inspect competitor pages crawled under seo/competitors/
-   - Propose concrete on-page changes:
-     - Title pattern
-     - H1 & intro
-     - Section headings
-     - FAQ & schema
+2. Discover new keyword opportunities from GSC:
+   - Read the "New Keyword Opportunities from GSC" section in `weekly_optimizations.md`.
+   - For each candidate query, decide whether to map it to an existing URL (homepage, `/cars`, `/cameras`) or generate a new pSEO page.
+   - Propose adding high-value queries to `target_keywords.md` and syncing them to SerpBear via `insert_target_keywords.py`.
 
-3. Use pSEO generator and technical auditor to:
-   - Generate or improve landing pages for item × city
+3. For each target:
+   - Inspect competitor pages crawled under `seo/competitors/`
+   - Propose concrete on-page changes:
+     - Title pattern (e.g., using best patterns in `strategy.json`)
+     - H1 & intro paragraph
+     - Section headings & copy (aim for >=350 words)
+     - FAQ & schema (e.g., FAQPage, Product, LocalBusiness)
+
+4. Use pSEO generator and technical auditor to:
+   - Generate or improve landing pages for item × city (prioritize focus combo targets first)
    - Fix any high/critical technical issues impacting ranking
 
-4. Log every change as an experiment via self_improving_engine.py so future runs learn what worked.
+5. Log every change as an experiment via `self_improving_engine.py` so future runs learn what worked.
 
 Always explain how a proposed change is expected to improve ranking (position or CTR) based on past learnings and competitor evidence.
+

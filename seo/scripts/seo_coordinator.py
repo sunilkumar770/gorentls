@@ -23,6 +23,7 @@ CRAWLER_SCRIPT = SCRIPT_DIR / "crawl_competitors.py"
 AUDITOR_SCRIPT = SCRIPT_DIR / "technical_auditor.py"
 PSEO_SCRIPT = SCRIPT_DIR / "pseo_generator.py"
 EVOLUTION_SCRIPT = SCRIPT_DIR / "self_improving_engine.py"
+GSC_DISCOVER_SCRIPT = SCRIPT_DIR / "discover_keywords_from_gsc.py"
 
 COORDINATOR_LOG = SEO_DIR / "reports" / "coordinator_log.md"
 OPTIMIZATIONS_PATH = SEO_DIR / "drafts" / "weekly_optimizations.md"
@@ -165,7 +166,18 @@ def run_evolution(scan_data: dict, audit_data: dict = None) -> dict:
     return data
 
 
-def generate_optimizations(scan_data: dict, audit_data: dict = None, evolution_data: dict = None):
+def run_gsc_discovery() -> list:
+    log_to_coordinator("Running GSC keyword discovery...")
+    data, code = _run_subprocess_json(GSC_DISCOVER_SCRIPT)
+    if code != 0 or data.get("status") != "complete":
+        log_to_coordinator(f"GSC discovery failed: {data.get('error', 'unknown error')}")
+        return []
+    new_candidates = data.get("candidates", []) or []
+    log_to_coordinator(f"GSC discovery found {len(new_candidates)} new candidate queries.")
+    return new_candidates
+
+
+def generate_optimizations(scan_data: dict, audit_data: dict = None, evolution_data: dict = None, new_keywords: list = None):
     log_to_coordinator("Generating weekly plan and optimizations draft...")
     OPTIMIZATIONS_PATH.parent.mkdir(parents=True, exist_ok=True)
 
@@ -225,6 +237,16 @@ def generate_optimizations(scan_data: dict, audit_data: dict = None, evolution_d
     if not targets_rows:
         targets_rows = "_No winnable opportunities found in positions 4-15 (or rank scan failed)._\n"
 
+    # Format GSC new keyword candidates
+    new_kw_rows = ""
+    if new_keywords:
+        for q in new_keywords:
+            new_kw_rows += f"- **Query:** {q['query']}\n"
+            new_kw_rows += f"  - Impressions: {q['impressions']:.0f} | CTR: {q['ctr']:.1f}% | Avg Position: {q['position']:.1f}\n"
+            new_kw_rows += f"  - Suggested category/cluster: (to be assigned)\n"
+    else:
+        new_kw_rows = "_No new untracked high-value GSC keywords found._\n"
+
     template = f"""# Weekly SEO Optimizations & Playbook — GoRentls
 *Generated: {today_str} | Orchestrated Multi-Agent SEO Pipeline*
 {scan_failure_banner}
@@ -239,6 +261,10 @@ def generate_optimizations(scan_data: dict, audit_data: dict = None, evolution_d
 
 ## 🎯 High-Impact Ranking Targets (Next Actions)
 {targets_rows}
+---
+
+## 📈 New Keyword Opportunities from GSC
+{new_kw_rows}
 ---
 
 ## 📋 Technical Audit Issues
@@ -370,8 +396,11 @@ def main():
 
         pseo_data = run_pseo(max_pages=args.max_pseo_pages, focus_item=focus_item, focus_city=focus_city)
 
-        # 6. Generate Weekly Checklist & Optimizations report
-        generate_optimizations(scan_data, audit_data, evolution_data)
+        # 6. Run GSC Keyword Discovery
+        new_keywords = run_gsc_discovery()
+
+        # 7. Generate Weekly Checklist & Optimizations report
+        generate_optimizations(scan_data, audit_data, evolution_data, new_keywords)
 
     # Push to Git logic based on success
     scan_failed_overall = False

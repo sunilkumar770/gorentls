@@ -1,5 +1,5 @@
 # Weekly SEO Optimizations & Playbook — GoRentls
-*Generated: 2026-07-03 05:49:50 | Orchestrated Multi-Agent SEO Pipeline*
+*Generated: 2026-07-03 06:19:25 | Orchestrated Multi-Agent SEO Pipeline*
 
 ---
 
@@ -13,6 +13,19 @@
 
 ## 🎯 High-Impact Ranking Targets (Next Actions)
 _No winnable opportunities found in positions 4-15 (or rank scan failed)._
+
+---
+
+## 📈 New Keyword Opportunities from GSC
+- **Query:** laptop rental bangalore
+  - Impressions: 150 | CTR: 13.3% | Avg Position: 5.4
+  - Suggested category/cluster: (to be assigned)
+- **Query:** projector rental chennai
+  - Impressions: 95 | CTR: 15.7% | Avg Position: 6.2
+  - Suggested category/cluster: (to be assigned)
+- **Query:** sofa rental mumbai
+  - Impressions: 70 | CTR: 11.4% | Avg Position: 9.1
+  - Suggested category/cluster: (to be assigned)
 
 ---
 
