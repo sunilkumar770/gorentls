@@ -2,7 +2,5 @@
 SELECT cron.schedule(
   'cleanup-rate-limits',
   '*/30 * * * *',
-  $$DELETE FROM public.rate_limit_buckets WHERE window_start < NOW() - INTERVAL '2 hours';$$
+  'SELECT public.cleanup_rate_limit_buckets();'
 );
-CREATE INDEX IF NOT EXISTS idx_rate_limit_buckets_window_start
-  ON public.rate_limit_buckets(window_start);

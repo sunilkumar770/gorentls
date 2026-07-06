@@ -9,7 +9,32 @@ on:
     - cron: "0 2 * * *"
 
 jobs:
+  schema-drift-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify no pending migrations on production
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          npx supabase link --project-ref snxcehmbwdqrsyxjhene -p "$SUPABASE_DB_PASSWORD"
+          PENDING=$(npx supabase migration list --linked | grep -c "Not applied" || true)
+          if [ "$PENDING" -gt 0 ]; then
+            echo "❌ Deploy blocked: $PENDING migration(s) not applied to production."
+            npx supabase migration list --linked
+            exit 1
+          fi
+          echo "✅ All migrations applied to production."
+
   frontend:
+    needs: schema-drift-check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,6 +63,7 @@ jobs:
           SKIP_ENV_VALIDATION: 'true'
 
   backend:
+    needs: schema-drift-check
     runs-on: ubuntu-latest
     defaults:
       run:

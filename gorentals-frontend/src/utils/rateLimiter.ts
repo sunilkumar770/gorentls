@@ -4,6 +4,7 @@
 // Handles IP-based and User-based request limiting in serverless environments.
 // ─────────────────────────────────────────────────────────────────────────────
 import { createClient } from '@supabase/supabase-js';
+import { SENSITIVE_ROUTES } from '@/lib/rateLimitConfig';
 
 interface LimitRule {
   limit: number;
@@ -30,6 +31,19 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
+// Circuit-breaker state
+let dbFailureCount = 0;
+let circuitOpenUntil = 0;
+
+function circuitBreakerFallback(isSensitive: boolean, rule: LimitRule): RateLimitResult {
+  return {
+    isBlocked: isSensitive, // fail-closed for sensitive routes during DB down, fail-open for others
+    limit: rule.limit,
+    remaining: 0,
+    retryAfterSeconds: isSensitive ? 30 : 0,
+  };
+}
+
 /**
  * Perform distributed rate limit check for a given request via Supabase RPC.
  * 
@@ -54,7 +68,12 @@ export async function checkRateLimit(
 
   // Identify client using User ID first (if authenticated) or IP address as fallback
   const clientKey = userId ? `user:${userId}:${ruleKey}` : `ip:${ip}:${ruleKey}`;
-  const windowStart = new Date(Date.now() - rule.windowMs).toISOString();
+  const isSensitive = SENSITIVE_ROUTES.some(route => pathname.startsWith(route) || pathname === route);
+
+  // Check if circuit breaker is open (DB was recently unavailable)
+  if (Date.now() < circuitOpenUntil) {
+    return circuitBreakerFallback(isSensitive, rule);
+  }
 
   // Initialize service client
   const supabase = createClient(
@@ -64,33 +83,24 @@ export async function checkRateLimit(
   );
 
   try {
+    const windowSeconds = Math.ceil(rule.windowMs / 1000);
     const { data, error } = await supabase.rpc('check_and_increment_rate_limit', {
       p_key: clientKey,
       p_limit: rule.limit,
-      p_window_start: windowStart,
+      p_window_seconds: windowSeconds,
     });
 
-    if (error || !data) {
-      console.error('[RateLimiter] Database rate limiting RPC failed:', error);
-      const isSensitive = pathname.startsWith('/login') ||
-                          pathname.startsWith('/signup') ||
-                          pathname.startsWith('/api/auth') ||
-                          pathname.startsWith('/otp') ||
-                          pathname.startsWith('/checkout') ||
-                          pathname.startsWith('/api/payments');
-      // Fail-closed for sensitive endpoints (prevent brute force/abuse), fail-open for others
-      return {
-        isBlocked: isSensitive,
-        limit: rule.limit,
-        remaining: 0,
-        retryAfterSeconds: isSensitive ? 60 : 0,
-      };
+    if (error || !data || data.length === 0) {
+      throw error || new Error('No data returned from rate limiter RPC');
     }
 
-    const allowed = data.allowed as boolean;
-    const count = data.count as number;
+    dbFailureCount = 0; // Reset failure counter on success
+
+    const result = data[0];
+    const allowed = !result.is_blocked;
+    const count = result.current_count;
     const remaining = Math.max(0, rule.limit - count);
-    const retryAfterSeconds = allowed ? 0 : Math.max(1, Math.ceil(rule.windowMs / 1000));
+    const retryAfterSeconds = allowed ? 0 : windowSeconds;
 
     if (!allowed) {
       console.warn(
@@ -105,19 +115,14 @@ export async function checkRateLimit(
       retryAfterSeconds,
     };
   } catch (err) {
-    console.error('[RateLimiter] Unexpected error:', err);
-    const isSensitive = pathname.startsWith('/login') ||
-                        pathname.startsWith('/signup') ||
-                        pathname.startsWith('/api/auth') ||
-                        pathname.startsWith('/otp') ||
-                        pathname.startsWith('/checkout') ||
-                        pathname.startsWith('/api/payments');
-    // Fail-closed for sensitive endpoints (prevent brute force/abuse), fail-open for others
-    return {
-      isBlocked: isSensitive,
-      limit: rule.limit,
-      remaining: 0,
-      retryAfterSeconds: isSensitive ? 60 : 0,
-    };
+    dbFailureCount++;
+    console.error(`[RateLimiter] Database rate limiting RPC failed (fail count: ${dbFailureCount}):`, err);
+
+    if (dbFailureCount >= 3) {
+      circuitOpenUntil = Date.now() + 30000; // Open circuit for 30 seconds
+      console.warn('[RateLimiter] Circuit breaker opened! Falling back to circuitBreakerFallback for 30s.');
+    }
+
+    return circuitBreakerFallback(isSensitive, rule);
   }
 }

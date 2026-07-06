@@ -6,7 +6,7 @@ import Link from "next/link"
 import { Mail, Lock, AlertCircle, ArrowRight, Key, ShieldCheck } from "lucide-react"
 import { useAuth } from "@/hooks/useAuth"
 import { Alert } from "@/components/ui/Alert"
-import { signIn, buildProfile } from "@/services/auth"
+import { buildProfile } from "@/services/auth"
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton"
 import { LogoMark } from "@/components/ui/Logo"
 import { Turnstile } from "@/components/ui/Turnstile"
@@ -74,40 +74,26 @@ function LoginForm() {
       return;
     }
 
-    if (turnstileToken) {
-      try {
-        const verifyRes = await signInAction(email, password, turnstileToken);
-        if (verifyRes?.error) {
-          setError(verifyRes.error);
-          setIsLoading(false);
-          return;
-        }
-      } catch (err) {
-        setError("Security verification service unavailable.");
-        setIsLoading(false);
+    try {
+      const result = await signInAction(email, password, turnstileToken);
+
+      if (result?.error) {
+        setError(result.error);
         return;
       }
-    }
 
-    try {
-      const { data, error: apiError } = await signIn(email, password)
+      if (result?.data) {
+        const profile = buildProfile(result.data);
+        login(result.data.accessToken, profile);
 
-      if (apiError) {
-        setError(apiError)
-        return
-      }
-
-      if (data) {
-        const profile = buildProfile(data)
-        login(data.accessToken, profile)
-
-        const redirectPath = params.get('redirect') || params.get('from') || (profile.role === 'OWNER' ? '/owner' : '/dashboard')
-        router.push(redirectPath)
+        const redirectPath = params.get('redirect') || params.get('from') || (profile.role === 'OWNER' ? '/owner' : '/dashboard');
+        router.push(redirectPath);
+        router.refresh();
       }
     } catch {
-      setError("An unexpected error occurred. Please try again.")
+      setError("An unexpected error occurred. Please try again.");
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
   }
 

@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { Alert } from '@/components/ui/Alert'
-import { buildProfile, signUp } from '@/services/auth'
+import { buildProfile } from '@/services/auth'
 import GoogleAuthButton from '@/components/auth/GoogleAuthButton'
 import { LogoMark } from '@/components/ui/Logo'
 import { User, Mail, Phone, Lock, ArrowRight, Star } from 'lucide-react'
@@ -77,61 +77,39 @@ export default function SignupPage() {
       return;
     }
 
-    if (turnstileToken) {
-      try {
-        const verifyRes = await signUpAction(formData.email, formData.password, turnstileToken);
-        if (verifyRes?.error) {
-          setError(verifyRes.error);
-          setIsLoading(false);
-          return;
-        }
-      } catch (err) {
-        setError("Security verification service unavailable.");
-        setIsLoading(false);
-        return;
-      }
-    }
-
     try {
-      const { data, error: apiError } = await signUp(
+      const result = await signUpAction(
         formData.email,
         formData.password,
         formData.fullName,
         formData.phone,
-        formData.userType
-      )
+        formData.userType,
+        turnstileToken
+      );
 
-      if (apiError) {
-        // Distinguish duplicate-account error from email-verification message
-        if (apiError.includes('already exists')) {
-          setEmailExists(true)
-          setError(null)
-        } else if (apiError.includes('Account created') || apiError.includes('check your email')) {
-          setSuccessMessage(apiError)
-          setError(null)
+      if (result?.error) {
+        if (result.error.includes('already exists')) {
+          setEmailExists(true);
+          setError(null);
+        } else if (result.error.includes('Account created') || result.error.includes('check your email')) {
+          setSuccessMessage(result.error);
+          setError(null);
         } else {
-          setError(apiError)
+          setError(result.error);
         }
-        return
+        return;
       }
 
-      if (data) {
-        const profile = buildProfile(data)
-        login(data.accessToken, profile)
-        router.push(formData.userType === 'OWNER' ? '/owner' : '/dashboard')
-        router.refresh()
+      if (result?.data) {
+        const profile = buildProfile(result.data);
+        login(result.data.accessToken, profile);
+        router.push(formData.userType === 'OWNER' ? '/owner' : '/dashboard');
+        router.refresh();
       }
-    } catch (err: unknown) {
-      const anyErr = err as { response?: { data?: { message?: string; errors?: Record<string, string> } }; message?: string }
-      const backendError = anyErr.response?.data
-      if (backendError?.errors) {
-        const messages = Object.values(backendError.errors).join('. ')
-        setError(messages || backendError.message || 'Validation failed')
-      } else {
-        setError(backendError?.message || anyErr.message || 'Connection error. Please try again.')
-      }
+    } catch (err: any) {
+      setError('Connection error. Please try again.');
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
   }
 

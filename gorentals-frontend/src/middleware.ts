@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, NextRequest } from 'next/server'
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt'
 import { checkRateLimit } from '@/utils/rateLimiter'
+import { RATE_LIMIT_EXCLUDED } from '@/lib/rateLimitConfig'
 
 // Protected paths matching
 const PROTECTED_PATHS = [
@@ -60,7 +61,8 @@ export async function baseMiddleware(request: NextRequest) {
     '/contact',
     '/otp'
   ];
-  const shouldRateLimit = rateLimitRoutes.some(route => pathname.startsWith(route) || pathname === route);
+  const isExcluded = RATE_LIMIT_EXCLUDED.some(route => pathname.startsWith(route) || pathname === route);
+  const shouldRateLimit = !isExcluded && rateLimitRoutes.some(route => pathname.startsWith(route) || pathname === route);
 
   if (shouldRateLimit) {
     const ip = (request as any).ip || request.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
