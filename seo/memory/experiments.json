@@ -492,5 +492,18 @@
     "id": "exp_20260703_063640_259875",
     "started_at": "2026-07-03T06:36:40.259896",
     "status": "running"
+  },
+  {
+    "target": "/rent-furniture-in-pune",
+    "keyword": "furniture rental pune",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Furniture in Pune | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20260708_175813_949929",
+    "started_at": "2026-07-08T17:58:13.949985",
+    "status": "running"
   }
 ]
