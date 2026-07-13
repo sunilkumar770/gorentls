@@ -23,6 +23,7 @@ const OWNER_NAV = [
   { href: '/owner',               label: 'Overview',  icon: '🏠' },
   { href: '/owner/listings',      label: 'Listings',  icon: '🏷️' },
   { href: '/owner/bookings',      label: 'Bookings',  icon: '📋' },
+  { href: '/owner/payouts',       label: 'Payouts',   icon: '💰' },
   { href: '/dashboard/messages',  label: 'Messages',  icon: '💬' },
   { href: '/dashboard/profile',   label: 'Profile',   icon: '👤' },
 ]

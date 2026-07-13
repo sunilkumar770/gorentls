@@ -460,10 +460,12 @@ export default function ListingDetailClient({
                   <ShieldCheck className="w-4 h-4 text-trust-gold fill-trust-gold/15" />
                   <span>Verified Elite Listing</span>
                 </div>
-                <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-primary">
-                  <ShieldCheck className="w-4 h-4 text-brand-primary fill-brand-primary/10" />
-                  <span>Damage Protection Available</span>
-                </div>
+                {listing.security_deposit && Number(listing.security_deposit) > 0 ? (
+                  <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-primary">
+                    <ShieldCheck className="w-4 h-4 text-brand-primary fill-brand-primary/10" />
+                    <span>Damage Protection Available</span>
+                  </div>
+                ) : null}
               </div>
             </div>
 

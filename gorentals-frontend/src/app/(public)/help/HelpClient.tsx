@@ -55,43 +55,43 @@ const FAQ_SECTIONS = [
 ];
 
 function FAQItem({ q, a }: { q: string; a: string }) {
-  const [open, setOpen] = useState(false);
   const [helpful, setHelpful] = useState<boolean | null>(null);
 
   return (
-    <div className="border-b border-[var(--border)] last:border-0">
-      <button
-        onClick={() => setOpen(!open)}
-        className="w-full flex justify-between items-center py-5 text-left gap-6"
-      >
+    <details className="group border-b border-[var(--border)] last:border-0">
+      <summary className="w-full flex justify-between items-center py-5 text-left gap-6 list-none cursor-pointer [&::-webkit-details-marker]:hidden">
         <span className="font-semibold text-[var(--text)] text-sm leading-snug">{q}</span>
-        <ChevronDown className={`w-4 h-4 text-[var(--primary)] shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div className="pb-5 space-y-4">
-          <p className="text-[var(--text-muted)] leading-relaxed text-sm">{a}</p>
-          <div className="flex items-center gap-3 text-xs text-[var(--text-faint)]">
-            <span>Was this helpful?</span>
-            <Button
-              variant={helpful === true ? 'secondary' : 'ghost'}
-              size="sm"
-              onClick={() => setHelpful(true)}
-              className={`h-8 px-3 rounded-full ${helpful === true ? 'bg-[var(--primary-light)] text-[var(--primary)] border-[var(--primary)]' : ''}`}
-            >
-              <ThumbsUp className="w-3 h-3 mr-1.5" /> Yes
-            </Button>
-            <Button
-              variant={helpful === false ? 'secondary' : 'ghost'}
-              size="sm"
-              onClick={() => setHelpful(false)}
-              className={`h-8 px-3 rounded-full ${helpful === false ? 'bg-red-50 text-red-600 border-red-100' : ''}`}
-            >
-              <ThumbsDown className="w-3 h-3 mr-1.5" /> No
-            </Button>
-          </div>
+        <ChevronDown className="w-4 h-4 text-[var(--primary)] shrink-0 transition-transform duration-200 group-open:rotate-180" />
+      </summary>
+      <div className="pb-5 space-y-4">
+        <p className="text-[var(--text-muted)] leading-relaxed text-sm">{a}</p>
+        <div className="flex items-center gap-3 text-xs text-[var(--text-faint)]">
+          <span>Was this helpful?</span>
+          <Button
+            variant={helpful === true ? 'secondary' : 'ghost'}
+            size="sm"
+            onClick={(e) => {
+              e.preventDefault();
+              setHelpful(true);
+            }}
+            className={`h-8 px-3 rounded-full ${helpful === true ? 'bg-[var(--primary-light)] text-[var(--primary)] border-[var(--primary)]' : ''}`}
+          >
+            <ThumbsUp className="w-3 h-3 mr-1.5" /> Yes
+          </Button>
+          <Button
+            variant={helpful === false ? 'secondary' : 'ghost'}
+            size="sm"
+            onClick={(e) => {
+              e.preventDefault();
+              setHelpful(false);
+            }}
+            className={`h-8 px-3 rounded-full ${helpful === false ? 'bg-red-50 text-red-600 border-red-100' : ''}`}
+          >
+            <ThumbsDown className="w-3 h-3 mr-1.5" /> No
+          </Button>
         </div>
-      )}
-    </div>
+      </div>
+    </details>
   );
 }
 

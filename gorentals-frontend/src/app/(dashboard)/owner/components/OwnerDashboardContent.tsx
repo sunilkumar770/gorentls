@@ -93,6 +93,7 @@ export function OwnerDashboardContent() {
           icon={<DollarSign className="w-5 h-5" />} 
           description="Net wallet cash available" 
           trend={metrics?.grossEarnings && metrics.grossEarnings > 0 ? { value: '+14.5%', isPositive: true, label: 'vs last month' } : null}
+          href="/owner/payouts"
         />
       </div>
 
@@ -129,21 +130,20 @@ interface TrendProps {
   label: string;
 }
 
-function MetricDisplayCard({ 
-  title, 
-  value, 
-  icon, 
-  description,
-  trend 
-}: { 
+interface MetricDisplayCardProps {
   title: string; 
   value: string | number; 
   icon: React.ReactNode; 
   description: string;
   trend?: TrendProps | null;
-}) {
-  return (
-    <div className="bg-surface-lowest p-6 rounded-[2rem] border border-border-subtle/40 shadow-sm space-y-4 hover:shadow-md transition-shadow flex flex-col justify-between">
+  href?: string;
+}
+
+function MetricDisplayCard({ 
+  title, value, icon, description, trend, href 
+}: MetricDisplayCardProps) {
+  const content = (
+    <>
       <div>
         <div className="flex items-center justify-between mb-4">
           <span className="text-[10px] font-black uppercase tracking-widest text-text-muted">{title}</span>
@@ -167,6 +167,22 @@ function MetricDisplayCard({
           <span className="text-text-tertiary text-[10px] font-medium">No change data yet</span>
         </div>
       )}
+    </>
+  );
+
+  const cardStyles = "bg-surface-lowest p-6 rounded-[2rem] border border-border-subtle/40 shadow-sm space-y-4 hover:shadow-md transition-all flex flex-col justify-between hover:scale-[1.01] active:scale-[0.99] text-left w-full";
+
+  if (href) {
+    return (
+      <Link href={href} className={cardStyles}>
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <div className={cardStyles}>
+      {content}
     </div>
   );
 }

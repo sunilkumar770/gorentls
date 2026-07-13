@@ -1071,6 +1071,17 @@ export async function approveKYCAction(userId: string) {
 
     if (profileErr) throw profileErr;
 
+    // Update user_type to OWNER on users table
+    const { error: userErr } = await supabaseAdmin
+      .from('users')
+      .update({
+        user_type: 'OWNER',
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', userId);
+
+    if (userErr) throw userErr;
+
     // Send notifications, revalidate
     revalidatePath('/admin');
     return { success: true };
@@ -1095,6 +1106,17 @@ export async function rejectKYCAction(userId: string, reason: string) {
       .eq('user_id', userId);
 
     if (profileErr) throw profileErr;
+
+    // Reset user_type to RENTER on users table
+    const { error: userErr } = await supabaseAdmin
+      .from('users')
+      .update({
+        user_type: 'RENTER',
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', userId);
+
+    if (userErr) throw userErr;
 
     revalidatePath('/admin');
     return { success: true };
