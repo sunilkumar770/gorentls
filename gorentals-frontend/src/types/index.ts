@@ -13,7 +13,8 @@ export type BookingStatus =
   | 'COMPLETED'
   | 'CANCELLED'
   | 'NO_SHOW'
-  | 'DISPUTED';
+  | 'DISPUTED'
+  | 'EXPIRED';
 
 
 export type PaymentStatus =

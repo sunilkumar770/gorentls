@@ -57,6 +57,15 @@ export function useNotifications(userId: string | undefined) {
     fetchUnreadCountDirect().finally(() => {
       setLoading(false);
     });
+
+    const handleReadEvent = () => {
+      fetchUnreadCountDirect();
+    };
+
+    window.addEventListener('notifications_read', handleReadEvent);
+    return () => {
+      window.removeEventListener('notifications_read', handleReadEvent);
+    };
   }, [userId, fetchUnreadCountDirect]);
 
   // ── Real-time Supabase Postgres Changes Channel (Live Badge & Feed Updates) ──

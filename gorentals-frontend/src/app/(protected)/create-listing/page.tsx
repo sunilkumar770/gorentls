@@ -229,6 +229,11 @@ export default function CreateListingWizard() {
 
   const handleSubmit = async () => {
     if (images.length > 5) { toast.error("Maximum 5 images allowed."); return; }
+    const depositAmount = form.securityDeposit ? Number(form.securityDeposit) : 0;
+    if (form.category?.toLowerCase() === 'cameras' && depositAmount <= 0) {
+      toast.error("Camera listings require a security deposit greater than ₹0 when damage protection is active.");
+      return;
+    }
     setLoading(true);
     try {
       let imageUrls = await uploadImages();
@@ -427,15 +432,16 @@ export default function CreateListingWizard() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-[var(--text)] mb-1.5 opacity-50">Security Deposit (₹)</label>
+                  <label className="block text-sm font-semibold text-[var(--text)] mb-1.5">Security Deposit (₹)</label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-faint)] font-bold opacity-50">₹</span>
-                    <input type="number" min="0" value="0" disabled
-                      className="w-full pl-8 pr-4 py-3.5 bg-[var(--bg-subtle)] border border-[var(--border)] rounded-[var(--r-md)] text-[var(--text-muted)] text-lg font-bold shadow-sm cursor-not-allowed opacity-60"
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-faint)] font-bold">₹</span>
+                    <input type="number" min="0" value={form.securityDeposit}
+                      onChange={(e) => updateForm({ securityDeposit: e.target.value })}
+                      className="w-full pl-8 pr-4 py-3.5 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--r-md)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-all text-[var(--text)] text-lg font-bold shadow-sm"
                       placeholder="0" />
                   </div>
                   <p className="text-xs text-amber-600 dark:text-amber-400 mt-2 font-medium">
-                    ⚠️ Security deposits are temporarily frozen to ₹0. Future updates will enable deposits strictly for verified (KYC approved) owners, and the amount must be less than the daily rental price.
+                    ⚠️ Camera listings require a security deposit greater than ₹0 when damage protection is active.
                   </p>
                 </div>
               </div>

@@ -226,9 +226,9 @@ export async function getListing(id: string): Promise<Listing | null> {
           .eq('user_id', mapped.owner_id)
           .maybeSingle(),
         supabase
-          .from('user_profiles')
+          .from('users_public')
           .select('kyc_status')
-          .eq('user_id', mapped.owner_id)
+          .eq('id', mapped.owner_id)
           .maybeSingle()
       ]);
 

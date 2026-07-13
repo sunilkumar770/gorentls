@@ -92,6 +92,11 @@ export default function EditListingPage() {
     e.preventDefault();
     if (!form.title.trim()) { toast.error('Title is required'); return; }
     if (form.pricePerDay <= 0) { toast.error('Price must be greater than ₹0'); return; }
+    const depositAmount = Number(form.securityDeposit) || 0;
+    if (form.category?.toLowerCase() === 'cameras' && depositAmount <= 0) {
+      toast.error('Camera listings require a security deposit greater than ₹0 when damage protection is active.');
+      return;
+    }
 
     try {
       setIsSaving(true);
@@ -247,21 +252,17 @@ export default function EditListingPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground/80 opacity-50">
+              <label className="text-sm font-semibold text-foreground/80">
                 Security deposit (₹)
               </label>
               <Input
                 type="number"
                 name="securityDeposit"
-                value={0}
-                disabled
+                value={form.securityDeposit}
+                onChange={handleChange}
                 min={0}
                 placeholder="0"
-                className="bg-muted text-muted-foreground cursor-not-allowed"
               />
-              <p className="text-xs text-amber-600 dark:text-amber-400 font-medium mt-1">
-                ⚠️ Security deposits are temporarily frozen to ₹0.
-              </p>
             </div>
           </div>
 

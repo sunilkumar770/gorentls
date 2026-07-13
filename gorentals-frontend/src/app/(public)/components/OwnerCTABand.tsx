@@ -44,7 +44,7 @@ export function OwnerCTABand() {
             </h2>
             <p className="text-white/80 text-body-md leading-relaxed">
               List your cameras, drones, tools, or vehicles on GoRentls.
-              Reach thousands of verified renters in Hyderabad — earn securely with escrow protection.
+              Reach verified renters in Hyderabad — earn securely with escrow protection.
             </p>
             <div className="pt-2">
               <Link

@@ -69,9 +69,9 @@ export function TrustScoreCard({ userId, className, score: propScore, isSelf: pr
             .eq("user_id", targetUserId)
             .maybeSingle(),
           supabase
-            .from("user_profiles")
+            .from("users_public")
             .select("kyc_status")
-            .eq("user_id", targetUserId)
+            .eq("id", targetUserId)
             .maybeSingle()
         ]);
 

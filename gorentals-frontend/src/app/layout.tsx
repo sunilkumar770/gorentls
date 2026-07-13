@@ -7,6 +7,7 @@ import './globals.css';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { PwaRegister } from '@/components/providers/PwaRegister';
 import { AnalyticsTracker } from '@/components/providers/AnalyticsTracker';
+import { CookieConsent } from '@/components/layout/CookieConsent';
 
 const inter   = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope' });
@@ -155,6 +156,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </div>
               )}
               {children}
+              <CookieConsent />
               <Toaster
                 position="top-center"
                 toastOptions={{

@@ -11,7 +11,7 @@ const STATUS_STYLES: Record<string, string> = {
   REJECTED:  'bg-status-danger-bg text-status-danger-text',
   PENDING:   'bg-status-warning-bg text-status-warning-text',
   PENDING_PAYMENT: 'bg-status-warning-bg text-status-warning-text',
-  EXPIRED:   'bg-status-muted-bg text-status-muted-text border border-border-subtle/50',
+  EXPIRED:   'bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800/40 dark:text-slate-400 dark:border-slate-700/50',
 }
 
 export function BookingCard({ booking }: { booking: any }) {
@@ -72,6 +72,11 @@ export function BookingCard({ booking }: { booking: any }) {
         <p className="text-xs text-black dark:text-text-secondary mt-0.5">
           {startDate} – {endDate}
         </p>
+        {booking.status === 'EXPIRED' && (
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold mt-1">
+            Owner didn&apos;t confirm in time — no charge was made.
+          </p>
+        )}
       </div>
 
       {/* Status + price */}

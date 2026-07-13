@@ -355,7 +355,7 @@ export default function PricingPage() {
               Ready to start earning?
             </h2>
             <p className="text-indigo-100 mb-10 max-w-md mx-auto text-lg">
-              Join thousands of owners on GoRentls and turn your unused gear into regular income.
+              Join our growing owner community on GoRentls and turn your unused gear into regular income.
             </p>
             <Link
               href={getCtaDetails('/signup?role=OWNER', 'Start listing free').href}

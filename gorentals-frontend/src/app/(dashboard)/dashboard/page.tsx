@@ -251,6 +251,7 @@ async function RenterDashboardContent({
   // Map backend statuses to dashboard categories
   const activeBookings = (bookings || []).filter((b: Booking) => b.status === 'IN_USE');
   const upcomingBookings = (bookings || []).filter((b: Booking) => ['PENDING', 'CONFIRMED'].includes(b.status));
+  const visibleBookings = (bookings || []).filter((b: Booking) => b.status !== 'EXPIRED');
 
   return (
     <>
@@ -291,7 +292,7 @@ async function RenterDashboardContent({
               See all
             </Link>
           </div>
-          {bookings.length === 0 ? (
+          {visibleBookings.length === 0 ? (
             <EmptyState
               icon="📦"
               title="No bookings found"
@@ -300,7 +301,7 @@ async function RenterDashboardContent({
             />
           ) : (
             <div className="space-y-3">
-              {bookings.slice(0, 4).map((booking: Booking) => (
+              {visibleBookings.slice(0, 4).map((booking: Booking) => (
                 <BookingCard key={booking.id} booking={booking} />
               ))}
             </div>
@@ -341,7 +342,7 @@ async function RenterDashboardContent({
           <div className="relative z-10 text-center md:text-left">
             <Typography variant="h3" className="text-white font-manrope font-black tracking-tight">List your own gear</Typography>
             <p className="text-indigo-100/90 mt-2 max-w-sm font-sans text-sm leading-relaxed">
-              Join thousands of owners earning passive income from their cameras, tools, and equipment.
+              Join our growing owner community earning passive income from their cameras, tools, and equipment.
             </p>
           </div>
           <Button asChild variant="secondary" size="lg" className="relative z-10 bg-white text-brand-primary hover:bg-brand-50 border-none rounded-full font-bold px-8 shadow-md hover:shadow-lg transition-all duration-200">

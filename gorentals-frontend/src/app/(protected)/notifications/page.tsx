@@ -233,6 +233,9 @@ export default function NotificationsPage() {
         
         await markAllAsRead();
         setUnread(0);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('notifications_read'));
+        }
       } catch (e) {
         console.error('Notifications init error:', e);
       } finally {
@@ -248,6 +251,9 @@ export default function NotificationsPage() {
       await markAsRead(id);
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
       setUnread(u => Math.max(0, u - 1));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('notifications_read'));
+      }
     } catch (e) { console.error(e); }
     finally { setBusy(null); }
   };
@@ -269,6 +275,9 @@ export default function NotificationsPage() {
       await markAllAsRead();
       setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
       setUnread(0);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('notifications_read'));
+      }
     } catch (e) { console.error(e); }
     finally { setMarkingAll(false); }
   };

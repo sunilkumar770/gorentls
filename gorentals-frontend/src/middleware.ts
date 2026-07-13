@@ -266,7 +266,7 @@ export async function baseMiddleware(request: NextRequest) {
     if (isOwnerPath && !['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
       console.error(`[Proxy] Access denied for owner path ${pathname}: Role is ${role}`);
       const dashUrl = request.nextUrl.clone();
-      dashUrl.pathname = '/dashboard';
+      dashUrl.pathname = '/owner-verification';
       dashUrl.search = '';
       return NextResponse.redirect(dashUrl);
     }
