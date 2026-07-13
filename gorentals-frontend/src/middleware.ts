@@ -56,7 +56,6 @@ export async function baseMiddleware(request: NextRequest) {
     '/api/auth',
     '/api/payments',
     '/api/disputes',
-    '/api/webhooks',
     '/api/jobs',
     '/contact',
     '/otp'

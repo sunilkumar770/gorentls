@@ -784,11 +784,13 @@ BEGIN
     CREATE EXTENSION IF NOT EXISTS pg_cron;
     
     -- Unschedule existing jobs to avoid duplicates during schema re-runs
-    IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'payout-engine-job') THEN
-      PERFORM cron.unschedule('payout-engine-job');
-    END IF;
-    IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'refund-retry-job') THEN
-      PERFORM cron.unschedule('refund-retry-job');
+    IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'cron' AND c.relname = 'job') THEN
+      IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'payout-engine-job') THEN
+        PERFORM cron.unschedule('payout-engine-job');
+      END IF;
+      IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'refund-retry-job') THEN
+        PERFORM cron.unschedule('refund-retry-job');
+      END IF;
     END IF;
 
     -- Schedule payout engine every 15 minutes using $job$ quoting

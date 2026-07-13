@@ -141,7 +141,7 @@ public class PayoutTaskService {
 
     @Transactional
     public Payout startPayoutProcessing(UUID payoutId) {
-        Payout payout = payoutRepo.findById(payoutId)
+        Payout payout = payoutRepo.findByIdWithLock(payoutId)
             .orElseThrow(() -> new IllegalStateException("Payout not found: " + payoutId));
 
         if (payout.getStatus() == PayoutStatus.PROCESSING
@@ -187,6 +187,17 @@ public class PayoutTaskService {
 
         payout.markFailed(truncate(error, 255));
         payoutRepo.save(payout);
+    }
+
+    @Transactional
+    public void recoverStuckPayout(UUID payoutId) {
+        Payout payout = payoutRepo.findByIdWithLock(payoutId)
+            .orElseThrow(() -> new IllegalStateException("Payout not found: " + payoutId));
+        if (payout.getStatus() == PayoutStatus.PROCESSING) {
+            log.warn("[Task] Recovering stuck PROCESSING payoutId={} by marking it FAILED", payoutId);
+            payout.markFailed("Stuck in PROCESSING state for over 2 hours");
+            payoutRepo.save(payout);
+        }
     }
 
     private String truncate(String s, int maxLen) {

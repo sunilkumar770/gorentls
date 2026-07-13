@@ -352,7 +352,7 @@ public class BookingEscrowService {
         BigDecimal securityDeposit = booking.getSecurityDeposit() != null ? booking.getSecurityDeposit() : BigDecimal.ZERO;
         BigDecimal advanceAmount = booking.getAdvanceAmount() != null ? booking.getAdvanceAmount() : BigDecimal.ZERO;
         BigDecimal remainingAmount = booking.getRemainingAmount() != null ? booking.getRemainingAmount() : BigDecimal.ZERO;
-        BigDecimal totalHeld = (booking.getEscrowStatus() == EscrowStatus.FULL_HELD) ? (advanceAmount.add(remainingAmount).add(securityDeposit)) : advanceAmount;
+        BigDecimal totalHeld = (booking.getEscrowStatus() == EscrowStatus.FULL_HELD) ? (advanceAmount.add(remainingAmount)) : advanceAmount;
         
         BigDecimal cancellationFee = totalHeld.subtract(refundAmount).max(BigDecimal.ZERO);
 

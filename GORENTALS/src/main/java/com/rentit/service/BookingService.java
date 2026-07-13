@@ -433,22 +433,30 @@ public class BookingService {
         EscrowStatus escrow = booking.getEscrowStatus();
         if (escrow == EscrowStatus.ADVANCE_HELD || escrow == EscrowStatus.FULL_HELD) {
             BigDecimal refundAmount;
+            
+            BigDecimal securityDeposit = booking.getSecurityDeposit() != null ? booking.getSecurityDeposit() : BigDecimal.ZERO;
+            BigDecimal advanceAmount = booking.getAdvanceAmount() != null ? booking.getAdvanceAmount() : BigDecimal.ZERO;
+            BigDecimal remainingAmount = booking.getRemainingAmount() != null ? booking.getRemainingAmount() : BigDecimal.ZERO;
+            
+            // advanceAmount includes securityDeposit. Subtract it to isolate the rental portion.
+            BigDecimal advanceRental = advanceAmount.subtract(securityDeposit).max(BigDecimal.ZERO);
+            BigDecimal paidRental = (escrow == EscrowStatus.FULL_HELD) 
+                ? advanceRental.add(remainingAmount) 
+                : advanceRental;
+            BigDecimal totalHeld = (escrow == EscrowStatus.FULL_HELD)
+                ? advanceAmount.add(remainingAmount)
+                : advanceAmount;
+
             if (isRenter) {
                 // Renter cancellation time-bands:
-                // >72h: 100% advance refund + 100% deposit
-                // 24-72h: 50% advance refund + 100% deposit
-                // <24h: 0% advance refund + 100% deposit
+                // >72h: 100% rental refund + 100% deposit
+                // 24-72h: 50% rental refund + 100% deposit
+                // <24h: 0% rental refund + 100% deposit
                 long hoursUntilStart = java.time.temporal.ChronoUnit.HOURS.between(
                     LocalDateTime.now(), 
                     booking.getStartDate().atStartOfDay()
                 );
                 
-                BigDecimal advanceAmount = booking.getAdvanceAmount() != null ? booking.getAdvanceAmount() : BigDecimal.ZERO;
-                BigDecimal securityDeposit = (escrow == EscrowStatus.FULL_HELD && booking.getSecurityDeposit() != null) 
-                    ? booking.getSecurityDeposit() : BigDecimal.ZERO;
-                BigDecimal remainingAmount = (escrow == EscrowStatus.FULL_HELD && booking.getRemainingAmount() != null) 
-                    ? booking.getRemainingAmount() : BigDecimal.ZERO;
-
                 BigDecimal advanceRefundFraction;
                 if (hoursUntilStart >= 72) {
                     advanceRefundFraction = BigDecimal.ONE;
@@ -458,18 +466,13 @@ public class BookingService {
                     advanceRefundFraction = BigDecimal.ZERO;
                 }
 
-                BigDecimal advanceRefund = advanceAmount.multiply(advanceRefundFraction).setScale(2, RoundingMode.HALF_UP);
-                refundAmount = advanceRefund.add(securityDeposit).add(remainingAmount);
-                log.info("Renter cancellation: hoursUntilStart={}, advanceAmount=₹{}, refundAmount=₹{}",
-                    hoursUntilStart, advanceAmount, refundAmount);
+                BigDecimal rentalRefund = paidRental.multiply(advanceRefundFraction).setScale(2, RoundingMode.HALF_UP);
+                refundAmount = rentalRefund.add(securityDeposit);
+                log.info("Renter cancellation: hoursUntilStart={}, paidRental=₹{}, refundAmount=₹{}",
+                    hoursUntilStart, paidRental, refundAmount);
             } else {
-                // Owner/Admin/System cancel: 100% refund
-                BigDecimal advanceAmount = booking.getAdvanceAmount() != null ? booking.getAdvanceAmount() : BigDecimal.ZERO;
-                BigDecimal securityDeposit = (escrow == EscrowStatus.FULL_HELD && booking.getSecurityDeposit() != null) 
-                    ? booking.getSecurityDeposit() : BigDecimal.ZERO;
-                BigDecimal remainingAmount = (escrow == EscrowStatus.FULL_HELD && booking.getRemainingAmount() != null) 
-                    ? booking.getRemainingAmount() : BigDecimal.ZERO;
-                refundAmount = advanceAmount.add(securityDeposit).add(remainingAmount);
+                // Owner/Admin/System cancel: 100% refund of all paid amounts
+                refundAmount = totalHeld;
             }
             
             if (booking.getRazorpayPaymentId() != null && refundAmount.compareTo(BigDecimal.ZERO) > 0) {

@@ -219,17 +219,22 @@ $$;
 
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'expire-pending-bookings') THEN
-    PERFORM cron.unschedule('expire-pending-bookings');
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'cron' AND c.relname = 'job') THEN
+      IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'expire-pending-bookings') THEN
+        PERFORM cron.unschedule('expire-pending-bookings');
+      END IF;
+    END IF;
+
+    PERFORM cron.schedule(
+      'expire-pending-bookings',
+      '*/5 * * * *',
+      'SELECT public.expire_pending_bookings();'
+    );
+  ELSE
+    RAISE NOTICE 'pg_cron extension not found, skipping expire-pending-bookings scheduling';
   END IF;
 END $$;
-
-
-SELECT cron.schedule(
-  'expire-pending-bookings',
-  '*/5 * * * *',
-  'SELECT public.expire_pending_bookings();'
-);
 
 -- ─────────────────────────────────────────────────
 -- 6. Immediately clean up existing ghost bookings

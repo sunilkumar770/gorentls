@@ -23,7 +23,7 @@ export default function RenterBookingsPage() {
   }, [authLoading, user, router])
 
   const filteredBookings = (bookings || []).filter((b: any) => {
-    if (filter === 'ALL') return true;
+    if (filter === 'ALL') return b.status !== 'EXPIRED';
     if (filter === 'UPCOMING') return ['CONFIRMED', 'IN_USE', 'RETURNED'].includes(b.status);
     if (filter === 'PENDING') return ['PENDING', 'PENDING_PAYMENT'].includes(b.status);
     if (filter === 'COMPLETED') return b.status === 'COMPLETED';

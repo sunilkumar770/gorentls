@@ -54,6 +54,16 @@ public interface PayoutRepository extends JpaRepository<Payout, UUID> {
         """)
     List<Payout> findFailedForRetry(@Param("now") Instant now);
 
+    /**
+     * Recovery query — returns payouts stuck in PROCESSING status for too long.
+     */
+    @Query("""
+        SELECT p FROM Payout p
+        WHERE  p.status    = com.rentit.model.enums.PayoutStatus.PROCESSING
+          AND  p.updatedAt <= :threshold
+        """)
+    List<Payout> findStuckProcessingPayouts(@Param("threshold") Instant threshold);
+
     // ── Lookup queries ────────────────────────────────────────────────────────
 
     /**

@@ -33,8 +33,10 @@ CREATE POLICY admin_update_reconciliation_issues ON public.payment_reconciliatio
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'pg_cron') THEN
-    IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'daily-reconciliation-job') THEN
-      PERFORM cron.unschedule('daily-reconciliation-job');
+    IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'cron' AND c.relname = 'job') THEN
+      IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'daily-reconciliation-job') THEN
+        PERFORM cron.unschedule('daily-reconciliation-job');
+      END IF;
     END IF;
 
     PERFORM cron.schedule(

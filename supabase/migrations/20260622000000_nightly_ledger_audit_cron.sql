@@ -48,28 +48,33 @@ END $$;
 -- 6. Schedule pg_cron job (Unschedule first if exists to prevent duplicates)
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'nightly-ledger-audit') THEN
-        PERFORM cron.unschedule('nightly-ledger-audit');
+    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+        IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'cron' AND c.relname = 'job') THEN
+            IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'nightly-ledger-audit') THEN
+                PERFORM cron.unschedule('nightly-ledger-audit');
+            END IF;
+        END IF;
+
+        PERFORM cron.schedule(
+            'nightly-ledger-audit',
+            '30 17 * * *',
+            $$
+            INSERT INTO public.ledger_audit_alerts (booking_id, net_imbalance_paise, notes)
+            SELECT 
+                booking_id, 
+                (SUM(CASE WHEN direction = 'CREDIT' THEN amount ELSE -amount END) * 100)::BIGINT AS net_imbalance_paise,
+                'Nightly cron audit detected ledger imbalance'
+            FROM public.ledger_transactions
+            GROUP BY booking_id
+            HAVING SUM(CASE WHEN direction = 'CREDIT' THEN amount ELSE -amount END) != 0
+               AND NOT EXISTS (
+                   SELECT 1 FROM public.ledger_audit_alerts 
+                   WHERE ledger_audit_alerts.booking_id = ledger_transactions.booking_id 
+                     AND resolved_at IS NULL
+               );
+            $$
+        );
+    ELSE
+        RAISE NOTICE 'pg_cron extension not found, skipping nightly-ledger-audit scheduling';
     END IF;
 END $$;
-
--- Run nightly at 23:00 IST (17:30 UTC)
-SELECT cron.schedule(
-    'nightly-ledger-audit',
-    '30 17 * * *',
-    $$
-    INSERT INTO public.ledger_audit_alerts (booking_id, net_imbalance_paise, notes)
-    SELECT 
-        booking_id, 
-        (SUM(CASE WHEN direction = 'CREDIT' THEN amount ELSE -amount END) * 100)::BIGINT AS net_imbalance_paise,
-        'Nightly cron audit detected ledger imbalance'
-    FROM public.ledger_transactions
-    GROUP BY booking_id
-    HAVING SUM(CASE WHEN direction = 'CREDIT' THEN amount ELSE -amount END) != 0
-       AND NOT EXISTS (
-           SELECT 1 FROM public.ledger_audit_alerts 
-           WHERE ledger_audit_alerts.booking_id = ledger_transactions.booking_id 
-             AND resolved_at IS NULL
-       );
-    $$
-);

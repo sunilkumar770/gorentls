@@ -221,7 +221,26 @@ export default function NotificationsPage() {
     } catch { /* non-critical */ }
   }, []);
 
-  useEffect(() => { load(0); refreshCount(); }, []);  // eslint-disable-line
+  useEffect(() => {
+    const init = async () => {
+      setLoading(true);
+      try {
+        const data = await getNotifications(0, 20);
+        setNotifications(data.content.map(n => ({ ...n, isRead: true })));
+        setTotalPages(data.totalPages);
+        setTotalElements(data.totalElements);
+        setPage(0);
+        
+        await markAllAsRead();
+        setUnread(0);
+      } catch (e) {
+        console.error('Notifications init error:', e);
+      } finally {
+        setLoading(false);
+      }
+    };
+    init();
+  }, []);
 
   const handleRead = async (id: string) => {
     setBusy(id);

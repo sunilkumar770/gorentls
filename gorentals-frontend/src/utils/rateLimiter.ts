@@ -18,7 +18,6 @@ const ROUTE_RULES: Record<string, LimitRule> = {
   '/api/auth':         { limit: 5,  windowMs: 60 * 1000 },
   '/api/payments':     { limit: 10, windowMs: 60 * 1000 },
   '/api/disputes':     { limit: 5,  windowMs: 60 * 1000 },
-  '/api/webhooks':     { limit: 30, windowMs: 60 * 1000 },
   '/contact':          { limit: 3,  windowMs: 60 * 1000 },
   '/otp':              { limit: 3,  windowMs: 60 * 1000 },
   'default':           { limit: 60, windowMs: 60 * 1000 },

@@ -136,6 +136,28 @@ public class PayoutEngine {
         }
     }
 
+    // ── Job 3: Recover stuck PROCESSING payouts ──────────────────────────────
+
+    @Scheduled(fixedDelay = 60 * 60 * 1000, initialDelay = 10 * 60 * 1000) // Every 1 hour
+    @SchedulerLock(name = "PayoutEngine_recoverStuckPayouts",
+                   lockAtLeastFor = "PT55M", lockAtMostFor = "PT55M")
+    public void recoverStuckPayouts() {
+        Instant threshold = Instant.now().minusSeconds(7200L); // 2 hours
+        log.info("PayoutEngine: scanning for stuck PROCESSING payouts updated before {}", threshold);
+
+        List<Payout> stuckPayouts = payoutRepo.findStuckProcessingPayouts(threshold);
+        log.info("PayoutEngine: found {} stuck PROCESSING payouts", stuckPayouts.size());
+
+        for (Payout payout : stuckPayouts) {
+            try {
+                payoutTaskService.recoverStuckPayout(payout.getId());
+            } catch (Exception e) {
+                log.error("PayoutEngine: error recovering stuck payoutId={} error={}",
+                    payout.getId(), e.getMessage(), e);
+            }
+        }
+    }
+
     private Instant currentFinancialYearStart() {
         java.time.ZonedDateTime now = java.time.ZonedDateTime.now(
             java.time.ZoneId.of("Asia/Kolkata")
