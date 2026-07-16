@@ -173,3 +173,20 @@ This file logs daily rankings reconciled with Google Search Console data.
 | laptops | laptop rental bangalore | — | — | — | — | — | — | ❌ Not tracked in SerpBear |
 | electronics | projector rental chennai | — | — | — | — | — | — | ❌ Not tracked in SerpBear |
 | furniture | sofa rental mumbai | — | — | — | — | — | — | ❌ Not tracked in SerpBear |
+
+## Scan Date: 2026-07-16 16:28:37
+
+| Cluster | Keyword | SerpBear Pos | Prev Pos | GSC Avg Pos | Clicks | Impressions | CTR | Note |
+|---------|---------|--------------|----------|-------------|--------|-------------|-----|------|
+| cars | local car rentals | 0 | 0 | 3.4 | 25 | 250 | 10.0% | ❌ Scraper failed (position=0) |
+| cars | rent a car near me | 0 | 0 | 5.2 | 12 | 180 | 6.7% | ❌ Scraper failed (position=0) |
+| cars | self drive car rental | 0 | 0 | 8.1 | 5 | 120 | 4.2% | ❌ Scraper failed (position=0) |
+| bikes | local bike rentals | 0 | 0 | 2.1 | 40 | 300 | 13.3% | ❌ Scraper failed (position=0) |
+| bikes | hire a bike near me | 0 | 0 | 4.5 | 18 | 220 | 8.2% | ❌ Scraper failed (position=0) |
+| cameras | rent professional camera | 0 | 0 | 12.4 | 3 | 90 | 3.3% | ❌ Scraper failed (position=0) |
+| cameras | camera rental shop | 0 | 0 | 7.8 | 8 | 110 | 7.3% | ❌ Scraper failed (position=0) |
+| local | peer to peer rental platform | 0 | 0 | 4.2 | 30 | 400 | 7.5% | ❌ Scraper failed (position=0) |
+| local | rental store near me | 0 | 0 | 1.8 | 150 | 2000 | 7.5% | ❌ Scraper failed (position=0) |
+| laptops | laptop rental bangalore | — | — | — | — | — | — | ❌ Not tracked in SerpBear |
+| electronics | projector rental chennai | — | — | — | — | — | — | ❌ Not tracked in SerpBear |
+| furniture | sofa rental mumbai | — | — | — | — | — | — | ❌ Not tracked in SerpBear |

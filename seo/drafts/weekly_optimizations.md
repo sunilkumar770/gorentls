@@ -1,5 +1,5 @@
 # Weekly SEO Optimizations & Playbook — GoRentls
-*Generated: 2026-07-13 10:59:19 | Orchestrated Multi-Agent SEO Pipeline*
+*Generated: 2026-07-16 16:30:28 | Orchestrated Multi-Agent SEO Pipeline*
 
 ---
 
@@ -24,9 +24,9 @@ _No new untracked high-value GSC keywords found._
 ## 📋 Technical Audit Issues
 | Page Path | Word Count | Schema Structured Data | Issues & Warnings |
 |-----------|------------|------------------------|-------------------|
-| `/` | 474 | ❌ No | Title length (66 chars) should be between 30 and 60 chars (Title: 'GoRentls India - Rent Cars, Bikes... |
-| `/rentals` | 38 | ❌ No | Description length (195 chars) should be between 70 and 160 chars, Low word count (38 words). Target... |
-| `/about` | 404 | ❌ No | No schema/JSON-LD structured data detected, Low internal link count (0 internal links found)... |
+| `/` | 505 | ❌ No | Title length (66 chars) should be between 30 and 60 chars (Title: 'GoRentls India - Rent Cars, Bikes... |
+| `/rentals` | 75 | ❌ No | Description length (195 chars) should be between 70 and 160 chars, Low word count (75 words). Target... |
+| `/about` | 441 | ❌ No | No schema/JSON-LD structured data detected, Low internal link count (0 internal links found)... |
 
 
 ---
@@ -39,7 +39,6 @@ _No new untracked high-value GSC keywords found._
 
 ### Queued Auto-Healing Actions:
 - **[Publisher]** sync_keywords_serpbear: Need to insert target keywords: ['laptop rental bangalore', 'projector rental chennai', 'sofa rental mumbai']
-- **[Publisher]** regenerate_llmstxt: llms.txt issue: ["llms.txt exists but does not reference brand 'gorentls'"]
 
 
 ---
