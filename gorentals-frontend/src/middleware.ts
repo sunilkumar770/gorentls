@@ -61,7 +61,14 @@ export async function baseMiddleware(request: NextRequest) {
     '/otp'
   ];
   const isExcluded = RATE_LIMIT_EXCLUDED.some(route => pathname.startsWith(route) || pathname === route);
-  const shouldRateLimit = !isExcluded && rateLimitRoutes.some(route => pathname.startsWith(route) || pathname === route);
+  const isPrefetch = request.headers.get('x-middleware-prefetch') === '1' || 
+                     request.headers.get('purpose') === 'prefetch';
+  const isPageGet = request.method === 'GET' && !pathname.startsWith('/api/');
+
+  const shouldRateLimit = !isExcluded && 
+                          !isPrefetch && 
+                          !isPageGet && 
+                          rateLimitRoutes.some(route => pathname.startsWith(route) || pathname === route);
 
   if (shouldRateLimit) {
     const ip = (request as any).ip || request.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';

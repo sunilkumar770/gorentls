@@ -14,12 +14,13 @@ const FOOTER_LINKS = {
   Company: [
     { href: '/about',    label: 'About Us'    },
     { href: '/contact',  label: 'Contact Us'  },
+    { href: '/pricing',  label: 'Pricing Plans' },
     { href: '/trust',    label: 'Trust Center'},
   ],
   Policies: [
     { href: '/terms',              label: 'Terms of Service' },
     { href: '/privacy',            label: 'Privacy Policy'   },
-    { href: '/refund',             label: 'Cancellation & Refund' },
+    { href: '/cancellation-policy', label: 'Cancellation & Refund' },
     { href: '/rental-agreement',   label: 'Rental Agreement' },
     { href: '/damage-policy',      label: 'Damage Policy'    },
     { href: '/dispute-policy',     label: 'Dispute Policy'   },

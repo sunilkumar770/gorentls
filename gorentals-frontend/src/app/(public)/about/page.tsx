@@ -1,13 +1,43 @@
 import Link from 'next/link';
 import { Shield, Sparkles, MapPin, Users } from 'lucide-react';
 
+import { createClient } from '@supabase/supabase-js';
+
 export const metadata = {
   title: 'About Us — GoRentls',
   description: 'GoRentls is a peer-to-peer rental marketplace based in Hyderabad, India. Own less, experience more by renting verified gear locally.',
   alternates: { canonical: 'https://www.gorentls.com/about' },
 };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  const supabase = createClient(supabaseUrl, supabaseKey);
+
+  let activeItems = 2500;
+  let happyRenters = 10000;
+  let verifiedHosts = 150;
+
+  try {
+    const [itemsRes, rentersRes, hostsRes] = await Promise.all([
+      supabase.from('listings').select('*', { count: 'exact', head: true }).eq('status', 'active'),
+      supabase.from('bookings').select('*', { count: 'exact', head: true }).eq('booking_status', 'COMPLETED'),
+      supabase.from('users_public').select('*', { count: 'exact', head: true }).eq('user_type', 'OWNER')
+    ]);
+
+    if (itemsRes.count !== null && itemsRes.count !== undefined && itemsRes.count > 0) {
+      activeItems = itemsRes.count;
+    }
+    if (rentersRes.count !== null && rentersRes.count !== undefined && rentersRes.count > 0) {
+      happyRenters = rentersRes.count;
+    }
+    if (hostsRes.count !== null && hostsRes.count !== undefined && hostsRes.count > 0) {
+      verifiedHosts = hostsRes.count;
+    }
+  } catch (e) {
+    console.warn('Failed to fetch dynamic stats for About page, using placeholders:', e);
+  }
+
   return (
     <div className="min-h-screen bg-[var(--bg)] pt-10 pb-24">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
@@ -25,15 +55,21 @@ export default function AboutPage() {
         {/* Premium Stats Bar */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
           <div className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] p-6 text-center shadow-sm">
-            <p className="text-3xl font-black font-display text-[var(--primary)]">2,500+</p>
+            <p className="text-3xl font-black font-display text-[var(--primary)]">
+              {activeItems.toLocaleString()}+
+            </p>
             <p className="text-[10px] font-extrabold text-[var(--text-muted)] uppercase tracking-widest mt-1">Active Items</p>
           </div>
           <div className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] p-6 text-center shadow-sm">
-            <p className="text-3xl font-black font-display text-[var(--primary)]">10,000+</p>
+            <p className="text-3xl font-black font-display text-[var(--primary)]">
+              {happyRenters.toLocaleString()}+
+            </p>
             <p className="text-[10px] font-extrabold text-[var(--text-muted)] uppercase tracking-widest mt-1">Happy Renters</p>
           </div>
           <div className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] p-6 text-center shadow-sm">
-            <p className="text-3xl font-black font-display text-[var(--primary)]">150+</p>
+            <p className="text-3xl font-black font-display text-[var(--primary)]">
+              {verifiedHosts.toLocaleString()}+
+            </p>
             <p className="text-[10px] font-extrabold text-[var(--text-muted)] uppercase tracking-widest mt-1">Verified Hosts</p>
           </div>
           <div className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] p-6 text-center shadow-sm animate-pulse">

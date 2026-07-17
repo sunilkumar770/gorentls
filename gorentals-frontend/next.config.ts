@@ -63,6 +63,11 @@ const nextConfig: NextConfig = {
         destination: '/search',
         permanent: true,
       },
+      {
+        source: '/refund',
+        destination: '/cancellation-policy',
+        permanent: true,
+      },
     ];
   },
   async headers() {
