@@ -59,10 +59,12 @@ export async function getConversations(currentUserId: string): Promise<Conversat
 
     return data.map((c: any) => {
       const isOwner = c.owner_id === currentUserId;
-      const renterProfile = Array.isArray(c.renter?.user_profiles) ? c.renter?.user_profiles[0] : c.renter?.user_profiles;
-      const ownerProfile = Array.isArray(c.owner?.user_profiles) ? c.owner?.user_profiles[0] : c.owner?.user_profiles;
+      const renterData = Array.isArray(c.renter) ? c.renter[0] : c.renter;
+      const ownerData = Array.isArray(c.owner) ? c.owner[0] : c.owner;
+      const renterProfile = renterData ? (Array.isArray(renterData.user_profiles) ? renterData.user_profiles[0] : renterData.user_profiles) : null;
+      const ownerProfile = ownerData ? (Array.isArray(ownerData.user_profiles) ? ownerData.user_profiles[0] : ownerData.user_profiles) : null;
       
-      const participantName = isOwner ? c.renter?.full_name : c.owner?.full_name;
+      const participantName = isOwner ? renterData?.full_name : ownerData?.full_name;
       const participantAvatarUrl = isOwner ? renterProfile?.profile_picture : ownerProfile?.profile_picture;
       
       let listingImage = '';
@@ -161,10 +163,12 @@ export async function getConversation(conversationId: string, currentUserId: str
 
     const c = data;
     const isOwner = c.owner_id === currentUserId;
-    const renterProfile = Array.isArray(c.renter?.user_profiles) ? c.renter?.user_profiles[0] : c.renter?.user_profiles;
-    const ownerProfile = Array.isArray(c.owner?.user_profiles) ? c.owner?.user_profiles[0] : c.owner?.user_profiles;
+    const renterData = Array.isArray(c.renter) ? c.renter[0] : c.renter;
+    const ownerData = Array.isArray(c.owner) ? c.owner[0] : c.owner;
+    const renterProfile = renterData ? (Array.isArray(renterData.user_profiles) ? renterData.user_profiles[0] : renterData.user_profiles) : null;
+    const ownerProfile = ownerData ? (Array.isArray(ownerData.user_profiles) ? ownerData.user_profiles[0] : ownerData.user_profiles) : null;
     
-    const participantName = isOwner ? c.renter?.full_name : c.owner?.full_name;
+    const participantName = isOwner ? renterData?.full_name : ownerData?.full_name;
     const participantAvatarUrl = isOwner ? renterProfile?.profile_picture : ownerProfile?.profile_picture;
     
     let listingImage = '';

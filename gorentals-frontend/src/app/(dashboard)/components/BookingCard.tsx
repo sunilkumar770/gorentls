@@ -18,17 +18,29 @@ export function BookingCard({ booking }: { booking: any }) {
   const startDate = new Date(booking.startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
   const endDate = new Date(booking.endDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  
+  let computedStatus = booking.status
+  if (booking.endDate && booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED' && booking.status !== 'EXPIRED') {
+    const end = new Date(booking.endDate)
+    end.setHours(0, 0, 0, 0)
+    if (end < today) {
+      computedStatus = 'EXPIRED'
+    }
+  }
+
   let startsToday = false;
   try {
     const startD = new Date(booking.startDate);
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = today.toISOString().split('T')[0];
     const startStr = startD.toISOString().split('T')[0];
-    startsToday = (booking.status === 'CONFIRMED' || booking.status === 'IN_USE') && startStr === todayStr;
+    startsToday = (computedStatus === 'CONFIRMED' || computedStatus === 'IN_USE') && startStr === todayStr;
   } catch (e) {
     // ignore
   }
 
-  const displayStatus = booking.status === 'PENDING' ? 'Awaiting Approval' : (booking.status === 'PENDING_PAYMENT' ? 'Payment Pending' : booking.status);
+  const displayStatus = computedStatus === 'PENDING' ? 'Awaiting Approval' : (computedStatus === 'PENDING_PAYMENT' ? 'Payment Pending' : computedStatus);
 
   return (
     <Link
@@ -72,7 +84,7 @@ export function BookingCard({ booking }: { booking: any }) {
         <p className="text-xs text-black dark:text-text-secondary mt-0.5">
           {startDate} – {endDate}
         </p>
-        {booking.status === 'EXPIRED' && (
+        {computedStatus === 'EXPIRED' && (
           <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold mt-1">
             Owner didn&apos;t confirm in time — no charge was made.
           </p>
@@ -87,7 +99,7 @@ export function BookingCard({ booking }: { booking: any }) {
               Starts Today! 🔥
             </span>
           )}
-          <span className={`inline-block text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${STATUS_STYLES[booking.status] ?? 'bg-status-muted-bg text-status-muted-text'}`}>
+          <span className={`inline-block text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${STATUS_STYLES[computedStatus] ?? 'bg-status-muted-bg text-status-muted-text'}`}>
             {displayStatus}
           </span>
         </div>

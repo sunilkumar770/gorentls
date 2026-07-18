@@ -100,7 +100,7 @@ export function DashboardNav({
           <Logo />
 
           {/* Nav items — horizontal on desktop */}
-          <div className="hidden md:flex items-center gap-1">
+          <div className="hidden md:flex items-center gap-1 overflow-x-auto scrollbar-hide max-w-[45%] lg:max-w-[60%] xl:max-w-none flex-nowrap shrink-0">
             {nav.map((item) => {
               const isMessages = item.label === 'Messages'
               return (
@@ -108,7 +108,7 @@ export function DashboardNav({
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    'relative flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-medium transition-all min-h-[40px] active:scale-[0.98] duration-100 ease-in-out transform',
+                    'relative shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-medium transition-all min-h-[40px] active:scale-[0.98] duration-100 ease-in-out transform',
                     pathname === item.href
                       ? 'bg-brand-selected text-brand-600 border border-brand-selected-border/30'
                       : 'text-text-secondary hover:bg-surface-subtle hover:text-text-primary'

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { toast } from 'react-hot-toast';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -173,6 +174,11 @@ export default function ListingDetailClient({
       if (cal) {
         cal.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
+      return;
+    }
+
+    if (selectedRange.from.toDateString() === selectedRange.to.toDateString()) {
+      toast.error('Return date must be after pickup date. Please select at least 2 days.');
       return;
     }
 

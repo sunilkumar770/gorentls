@@ -156,9 +156,10 @@ export default function StoresPage() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                 {filtered.map((store, idx) => (
-                  <div
+                  <Link
                     key={store.id}
-                    className="bg-surface-base border border-border-subtle rounded-3xl p-7 hover:shadow-[0_20px_40px_rgb(0,0,0,0.05)] transition-all duration-300 hover:-translate-y-0.5 flex flex-col hover:border-brand-300"
+                    href={`/stores/${store.name ? store.name.toLowerCase().replace(/[^a-z0-9]/g, '') : store.id}`}
+                    className="bg-surface-base border border-border-subtle rounded-3xl p-7 hover:shadow-[0_20px_40px_rgb(0,0,0,0.05)] transition-all duration-300 hover:-translate-y-0.5 flex flex-col hover:border-brand-300 cursor-pointer"
                   >
                     {/* Avatar + KYC badge */}
                     <div className="flex items-start gap-4 mb-5">
@@ -204,13 +205,12 @@ export default function StoresPage() {
                       </div>
                     </div>
 
-                    <Link
-                      href={`/stores/${store.name ? store.name.toLowerCase().replace(/[^a-z0-9]/g, '') : store.id}`}
+                    <div
                       className="mt-auto w-full py-3 bg-brand-600 hover:bg-brand-700 text-white rounded-2xl text-sm font-bold transition-colors text-center shadow-md shadow-indigo-50"
                     >
                       Visit Store
-                    </Link>
-                  </div>
+                    </div>
+                  </Link>
                 ))}
               </div>
             )}
