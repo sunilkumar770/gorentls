@@ -213,14 +213,14 @@ function SignupForm() {
                     : 'text-[#464555] hover:text-[#0b1c30]'
                 }`}
               >
-                {role === 'RENTER' ? '🔑 I want to Rent' : '📦 I want to List'}
+                {role === 'RENTER' ? '🔑 I want to Rent' : '📦 I want to Rental Store Owner'}
               </button>
             ))}
           </div>
 
           {/* Google Sign Up */}
           <div className="mb-4">
-            <GoogleAuthButton label="Sign up with Google" />
+            <GoogleAuthButton label="Sign up with Google" role={formData.userType} />
           </div>
 
           {/* Divider */}

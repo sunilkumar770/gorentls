@@ -9,6 +9,8 @@ interface GoogleAuthButtonProps {
   label?: string;
   /** Optional extra class names */
   className?: string;
+  /** Optional target role for sign in/up */
+  role?: string;
 }
 
 /**
@@ -20,12 +22,13 @@ interface GoogleAuthButtonProps {
 export default function GoogleAuthButton({
   label = 'Continue with Google',
   className = '',
+  role,
 }: GoogleAuthButtonProps) {
   const [loading, setLoading] = useState(false);
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
-    const { error } = await signInWithGoogle();
+    const { error } = await signInWithGoogle(role);
     if (error) {
       toast.error(error);
       setLoading(false);

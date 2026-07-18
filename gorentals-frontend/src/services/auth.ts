@@ -278,7 +278,7 @@ export const authService = {
  * Initiates Google OAuth sign-in via Supabase.
  * Supabase will redirect the user to Google, then back to /auth/callback.
  */
-export async function signInWithGoogle(): Promise<{ error?: string }> {
+export async function signInWithGoogle(role?: string): Promise<{ error?: string }> {
   try {
     let origin =
       typeof window !== 'undefined'
@@ -289,10 +289,14 @@ export async function signInWithGoogle(): Promise<{ error?: string }> {
       origin = 'https://www.gorentls.com';
     }
 
+    const redirectUrl = role 
+      ? `${origin}/auth/callback?role=${encodeURIComponent(role)}` 
+      : `${origin}/auth/callback`;
+
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${origin}/auth/callback`,
+        redirectTo: redirectUrl,
         queryParams: {
           access_type: 'offline',
           prompt: 'consent',

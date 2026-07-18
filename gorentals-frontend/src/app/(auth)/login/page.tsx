@@ -160,7 +160,7 @@ function LoginForm() {
 
           {/* Google Sign In */}
           <div className="mb-4">
-            <GoogleAuthButton label="Continue with Google" />
+            <GoogleAuthButton label="Continue with Google" role={params.get('role') || undefined} />
           </div>
 
           {/* Divider */}

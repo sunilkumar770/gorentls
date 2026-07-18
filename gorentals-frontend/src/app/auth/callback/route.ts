@@ -53,45 +53,43 @@ export async function GET(request: Request) {
           domain: origin.includes('gorentls.com') ? 'gorentls.com' : undefined,
         })
 
-        // Check user type for RBAC redirection
-        const { data: userData } = await supabase
-          .from('users')
-          .select('id, email, full_name, user_type')
-          .eq('id', session.user.id)
-          .maybeSingle()
+        const roleParam = searchParams.get('role')
+        const targetRole = roleParam === 'OWNER' ? 'OWNER' : undefined
 
-        let userRecord = userData
+        const googleUser = session.user
+        const fullName =
+          googleUser.user_metadata?.full_name ||
+          googleUser.user_metadata?.name ||
+          googleUser.email?.split('@')[0] ||
+          'GoRentls User'
 
-        // Sync fresh user if missing in public.users
-        if (!userRecord) {
-          const googleUser = session.user
-          const fullName =
-            googleUser.user_metadata?.full_name ||
-            googleUser.user_metadata?.name ||
-            googleUser.email?.split('@')[0] ||
-            'GoRentls User'
-
-          try {
-            const { syncGoogleUser } = await import('@/app/actions/auth')
-            await syncGoogleUser({
-              id: googleUser.id,
-              email: googleUser.email!,
-              full_name: fullName
-            })
-          } catch (syncErr) {
-            console.error('[auth/callback] Error syncing Google user to public.users:', syncErr)
-          }
-
-          userRecord = {
+        let finalUserType: 'RENTER' | 'OWNER' = 'RENTER'
+        try {
+          const { syncGoogleUser } = await import('@/app/actions/auth')
+          const syncResult = await syncGoogleUser({
             id: googleUser.id,
             email: googleUser.email!,
             full_name: fullName,
-            user_type: 'RENTER'
+            user_type: targetRole
+          })
+          if (syncResult && syncResult.user_type) {
+            finalUserType = syncResult.user_type as 'RENTER' | 'OWNER'
+          }
+        } catch (syncErr) {
+          console.error('[auth/callback] Error syncing Google user to public.users:', syncErr)
+          // Fallback check if sync action fails
+          const { data: userData } = await supabase
+            .from('users')
+            .select('user_type')
+            .eq('id', googleUser.id)
+            .maybeSingle()
+          if (userData) {
+            finalUserType = userData.user_type as 'RENTER' | 'OWNER'
           }
         }
 
         const isPasswordReset = next.includes('forgot-password')
-        const redirectPath = (userRecord.user_type === 'OWNER' && !isPasswordReset) ? '/owner' : next
+        const redirectPath = (finalUserType === 'OWNER' && !isPasswordReset) ? '/owner' : next
         
         return NextResponse.redirect(new URL(redirectPath, origin))
       }

@@ -17,27 +17,85 @@ const adminAuthClient = createClient(supabaseUrl, supabaseServiceKey, {
   }
 });
 
-export async function syncGoogleUser(googleUser: { id: string, email: string, full_name?: string }) {
+export async function syncGoogleUser(googleUser: { 
+  id: string; 
+  email: string; 
+  full_name?: string;
+  user_type?: 'RENTER' | 'OWNER';
+}) {
   if (!supabaseUrl || !supabaseServiceKey) {
     throw new Error('Supabase environment variables missing');
   }
 
   const fullName = googleUser.full_name || googleUser.email.split('@')[0] || 'GoRentls User';
+  const targetRole = googleUser.user_type || 'RENTER';
 
-  // 1. Upsert public.users
-  const { error: userError } = await adminAuthClient.from('users').upsert({
+  // 1. Check if user already exists
+  const { data: existingUser, error: fetchError } = await adminAuthClient
+    .from('users')
+    .select('id, user_type')
+    .eq('id', googleUser.id)
+    .maybeSingle();
+
+  if (existingUser) {
+    if (targetRole === 'OWNER' && existingUser.user_type === 'RENTER') {
+      // Upgrade existing Renter to Owner
+      const { error: updateError } = await adminAuthClient
+        .from('users')
+        .update({ user_type: 'OWNER' })
+        .eq('id', googleUser.id);
+      
+      if (updateError) {
+        console.error('[syncGoogleUser] Failed to upgrade user to OWNER:', updateError);
+        throw new Error('Failed to upgrade user role');
+      }
+
+      // Sync auth metadata to prevent JWT claim staleness
+      await adminAuthClient.auth.admin.updateUserById(googleUser.id, {
+        user_metadata: { user_type: 'OWNER' },
+        app_metadata: { user_type: 'OWNER', role: 'OWNER' }
+      });
+
+      // Write audit log
+      const headersList = await headers();
+      const clientIp = headersList.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
+      await adminAuthClient.from('admin_audit_logs').insert({
+        action: 'USER_ROLE_UPGRADE',
+        entity_type: 'users',
+        entity_id: googleUser.id,
+        description: `User ${googleUser.email} self-upgraded role from RENTER to OWNER during Google OAuth flow.`,
+        ip_address: clientIp,
+        before_state: JSON.stringify({ user_type: 'RENTER' }),
+        after_state: JSON.stringify({ user_type: 'OWNER' })
+      });
+
+      return { success: true, user_type: 'OWNER' };
+    }
+    return { success: true, user_type: existingUser.user_type };
+  }
+
+  // 2. Insert new user
+  const { error: userError } = await adminAuthClient.from('users').insert({
     id: googleUser.id,
     email: googleUser.email,
     full_name: fullName,
-    user_type: 'RENTER',
-  }, { onConflict: 'id', ignoreDuplicates: true });
+    user_type: targetRole,
+  });
 
   if (userError) {
-    console.error('[syncGoogleUser] Failed to upsert user:', userError);
+    console.error('[syncGoogleUser] Failed to insert user:', userError);
     throw new Error('Failed to create user record');
   }
 
-  // 2. Upsert user_profiles
+  // Upgrade new user's auth metadata if OWNER
+  if (targetRole === 'OWNER') {
+    await adminAuthClient.auth.admin.updateUserById(googleUser.id, {
+      user_metadata: { user_type: 'OWNER' },
+      app_metadata: { user_type: 'OWNER', role: 'OWNER' }
+    });
+  }
+
+  // 3. Upsert user_profiles
   const { error: profileError } = await adminAuthClient.from('user_profiles').upsert({
     user_id: googleUser.id,
     kyc_status: 'PENDING',
@@ -48,7 +106,7 @@ export async function syncGoogleUser(googleUser: { id: string, email: string, fu
     throw new Error('Failed to create user profile');
   }
 
-  // 3. Upsert user_settings
+  // 4. Upsert user_settings
   const { error: settingsError } = await adminAuthClient.from('user_settings').upsert({
     user_id: googleUser.id,
   }, { onConflict: 'user_id', ignoreDuplicates: true });
@@ -58,7 +116,7 @@ export async function syncGoogleUser(googleUser: { id: string, email: string, fu
     throw new Error('Failed to create user settings');
   }
 
-  return { success: true, user_type: 'RENTER' };
+  return { success: true, user_type: targetRole };
 }
 
 export async function signInAction(email: string, password: string, turnstileToken: string) {
