@@ -373,8 +373,23 @@ export async function upgradeToOwnerAction() {
       throw authUpdateError;
     }
 
-    // 3. Log audit trail entry in public.admin_audit_logs
     const headersList = await headers();
+
+    // 2.5 Refresh the user session on the server to generate a new JWT with updated claims
+    const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+    if (refreshError) {
+      console.error('[upgradeToOwnerAction] Failed to refresh session on server:', refreshError);
+    } else if (refreshData?.session) {
+      const host = headersList.get('host') || '';
+      cookieStore.set('gorentals_token', refreshData.session.access_token, {
+        path: '/',
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        domain: host.includes('gorentls.com') ? 'gorentls.com' : undefined,
+      });
+    }
+
+    // 3. Log audit trail entry in public.admin_audit_logs
     const clientIp = headersList.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
 
     await adminAuthClient.from('admin_audit_logs').insert({
