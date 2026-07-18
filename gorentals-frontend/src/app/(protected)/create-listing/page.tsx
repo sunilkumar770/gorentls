@@ -161,9 +161,15 @@ export default function CreateListingWizard() {
             </p>
             <button
               onClick={() => router.push('/owner/kyc')}
-              className="w-full rounded-lg bg-amber-600 hover:bg-amber-500 py-3 text-sm font-semibold text-white transition"
+              className="w-full rounded-lg bg-amber-600 hover:bg-amber-500 py-3 text-sm font-semibold text-white transition mb-3"
             >
               Complete KYC Onboarding
+            </button>
+            <button
+              onClick={() => router.back()}
+              className="text-xs text-gray-400 hover:text-white font-medium underline transition"
+            >
+              ← Go Back
             </button>
           </div>
         </div>

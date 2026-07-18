@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { getLightweightUser } from '@/lib/auth'
+import { getLightweightUser, getCurrentUserFull } from '@/lib/auth'
 
 export const preferredRegion = 'bom1'; // Pin serverless execution to Mumbai (Asia-Pacific)
 export const maxDuration = 15;        // Prevent long server execution hangs
@@ -357,7 +357,11 @@ async function RenterDashboardContent({
   );
 }
 
-export default async function RenterDashboardPage() {
+interface PageProps {
+  searchParams: Promise<{ mode?: string }>;
+}
+
+export default async function RenterDashboardPage({ searchParams }: PageProps) {
   const cookieStore = await cookies();
   const token = cookieStore.get('gorentals_token')?.value ?? '';
   
@@ -377,13 +381,16 @@ export default async function RenterDashboardPage() {
   // Pre-fetch auth and renter data in parallel to defeat waterfalls
   const renterDataPromise = getRenterData(userId, token);
 
-  const user = await getLightweightUser();
+  const user = await getCurrentUserFull();
   if (!user) {
     redirect('/login?clear=true&from=/dashboard');
   }
 
-  if (user.role === 'OWNER' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') {
-    redirect('/owner');
+  const resolvedParams = await searchParams;
+  if (resolvedParams?.mode !== 'renter') {
+    if (user.role === 'OWNER' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') {
+      redirect('/owner');
+    }
   }
 
   if (dbUser?.full_name) {

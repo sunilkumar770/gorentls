@@ -11,10 +11,14 @@ import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
 
+import { supabase } from '@/lib/supabase'
+import { CheckCircle2, Circle } from 'lucide-react'
+
 export default function OwnerListingsPage() {
   const { user, loading: authLoading } = useAuth()
   const [listings, setListings] = useState<Listing[]>([])
   const [loading, setLoading] = useState(true)
+  const [isBankLinked, setIsBankLinked] = useState(false)
 
   useEffect(() => {
     if (!authLoading && user) {
@@ -22,6 +26,15 @@ export default function OwnerListingsPage() {
         setListings(data)
         setLoading(false)
       })
+
+      supabase
+        .from('owner_payout_accounts')
+        .select('status')
+        .eq('owner_id', user.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          setIsBankLinked(data?.status === 'VERIFIED')
+        })
     }
   }, [user, authLoading])
 
@@ -31,6 +44,20 @@ export default function OwnerListingsPage() {
   const actionPath = isKycApproved ? '/create-listing' : '/owner/kyc'
   const actionLabel = isKycApproved ? 'Create Listing' : 'Complete KYC to List'
   const headerLabel = isKycApproved ? '+ Add Item' : 'Verify KYC to List'
+
+  // Onboarding steps check
+  const kycStatus = user?.kycStatus || 'PENDING'
+  const isKycSubmitted = ['PENDING_REVIEW', 'SUBMITTED', 'APPROVED'].includes(kycStatus)
+
+  const steps = [
+    { id: 1, label: 'Email Verified', isComplete: !!user?.email, description: 'Confirm your registered email address.' },
+    { id: 2, label: 'KYC Submitted', isComplete: isKycSubmitted, description: 'Provide identity details (PAN/Aadhaar).' },
+    { id: 3, label: 'KYC Approved', isComplete: isKycApproved, description: 'Administrative verification of submitted documents.' },
+    { id: 4, label: 'Bank Account Linked', isComplete: isBankLinked, description: 'Secure RazorpayX payout details verified.' },
+    { id: 5, label: 'First Listing Published', isComplete: listings.length > 0, description: 'Publish at least one listing to start earning.' }
+  ]
+
+  const completedCount = steps.filter(s => s.isComplete).length
 
   return (
     <div className="space-y-6">
@@ -42,12 +69,57 @@ export default function OwnerListingsPage() {
       </div>
 
       {listings.length === 0 ? (
-        <EmptyState
-          icon="🏷️"
-          title="No active listings"
-          description="You haven't listed any items yet."
-          action={<Button asChild variant="secondary"><Link href={actionPath}>{actionLabel}</Link></Button>}
-        />
+        <div className="space-y-6">
+          <EmptyState
+            icon="🏷️"
+            title="No active listings"
+            description="You haven't listed any items yet."
+            action={<Button asChild variant="secondary"><Link href={actionPath}>{actionLabel}</Link></Button>}
+          />
+
+          <div className="bg-[#0f1115]/50 dark:bg-slate-900/30 border border-gray-800 rounded-3xl p-6 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-gray-800 pb-3">
+              <div>
+                <Typography variant="h4" className="text-white font-bold">
+                  Onboarding Checklist
+                </Typography>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  Complete these steps to unlock active listing permissions and payouts.
+                </p>
+              </div>
+              <div className="px-3 py-1 bg-gray-900 border border-gray-800 rounded-full text-xs font-bold text-white font-mono shrink-0">
+                {completedCount}/5 Steps Done
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-3.5">
+              {steps.map((step) => (
+                <div 
+                  key={step.id} 
+                  className={`p-3.5 rounded-xl border transition ${
+                    step.isComplete 
+                      ? 'bg-emerald-950/5 border-emerald-900/25' 
+                      : 'bg-gray-900/40 border-gray-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 mb-1.5">
+                    {step.isComplete ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                    ) : (
+                      <Circle className="h-4 w-4 text-gray-600 shrink-0" />
+                    )}
+                    <span className={`text-xs font-bold ${step.isComplete ? 'text-emerald-400' : 'text-gray-300'}`}>
+                      {step.label}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-gray-500 leading-normal">
+                    {step.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {listings.map(item => (

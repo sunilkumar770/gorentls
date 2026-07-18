@@ -86,7 +86,7 @@ export function DashboardNav({
   // Append View Switcher for Owners
   if (isOwner) {
     if (activeMode === 'owner') {
-      nav = [...nav, { href: '/dashboard', label: 'Switch to Renter', icon: '🔄' }];
+      nav = [...nav, { href: '/dashboard?mode=renter', label: 'Switch to Renter', icon: '🔄' }];
     } else {
       nav = [...nav, { href: '/owner', label: 'Switch to Owner', icon: '🔄' }];
     }

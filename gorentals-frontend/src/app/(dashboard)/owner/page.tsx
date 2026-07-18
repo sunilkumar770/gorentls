@@ -9,22 +9,12 @@ import { AutoApproveToggle } from '@/app/(dashboard)/components/AutoApproveToggl
 import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
 import { AlertCircle, ShieldCheck, Loader2, CheckCircle2, Circle } from 'lucide-react';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseServerClientCached } from '@/lib/supabase';
+import { cookies } from 'next/headers';
 
 export const preferredRegion = 'bom1'; // Pin execution directly to Vercel Mumbai data hub
 export const maxDuration = 15;
 export const dynamic = 'force-dynamic';
-
-function getSupabaseAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-  return createClient(supabaseUrl, supabaseKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
-}
 
 export default async function OwnerDashboardPage() {
   const user = await getCurrentUserFull();
@@ -32,13 +22,15 @@ export default async function OwnerDashboardPage() {
   if (!user) redirect('/login?clear=true&from=/owner');
   if (user.role !== 'OWNER' && user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') redirect('/dashboard');
 
-  const supabaseAdmin = getSupabaseAdminClient();
+  const cookieStore = await cookies();
+  const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value || '';
+  const supabase = getSupabaseServerClientCached(token);
 
-  // 1. Fetch Email verification from auth schema (admin API)
+  // 1. Fetch Email verification from auth schema
   let isEmailVerified = false;
   try {
-    const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(user.id);
-    isEmailVerified = !!authUser?.user?.email_confirmed_at;
+    const { data: { user: authUser } } = await supabase.auth.getUser();
+    isEmailVerified = !!authUser?.email_confirmed_at;
   } catch (err) {
     console.error('Error fetching auth user for email check:', err);
   }
@@ -51,7 +43,7 @@ export default async function OwnerDashboardPage() {
   // 3. Fetch Payout Account status
   let isBankLinked = false;
   try {
-    const { data: payoutAcct } = await supabaseAdmin
+    const { data: payoutAcct } = await supabase
       .from('owner_payout_accounts')
       .select('status')
       .eq('owner_id', user.id)
@@ -64,7 +56,7 @@ export default async function OwnerDashboardPage() {
   // 4. Fetch First Listing Published
   let isListingPublished = false;
   try {
-    const { count: listingsCount } = await supabaseAdmin
+    const { count: listingsCount } = await supabase
       .from('listings')
       .select('id', { count: 'exact', head: true })
       .eq('owner_id', user.id)
