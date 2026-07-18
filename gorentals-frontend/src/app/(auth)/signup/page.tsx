@@ -1,17 +1,21 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { Alert } from '@/components/ui/Alert'
 import { buildProfile } from '@/services/auth'
 import GoogleAuthButton from '@/components/auth/GoogleAuthButton'
 import { LogoMark } from '@/components/ui/Logo'
-import { User, Mail, Phone, Lock, ArrowRight, Star } from 'lucide-react'
+import { User, Mail, Phone, Lock, ArrowRight, Star, AlertCircle } from 'lucide-react'
 import { Turnstile } from '@/components/ui/Turnstile'
 import { signUpAction } from '@/app/actions/auth'
 
-export default function SignupPage() {
+function SignupForm() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const roleParam = searchParams.get('role')
+
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -19,6 +23,17 @@ export default function SignupPage() {
     password: '',
     userType: 'RENTER' as 'RENTER' | 'OWNER'
   })
+
+  // Synchronize role toggle with the role URL parameter
+  useEffect(() => {
+    if (roleParam) {
+      const normalizedRole = roleParam.toUpperCase()
+      if (normalizedRole === 'OWNER' || normalizedRole === 'RENTER') {
+        setFormData(prev => ({ ...prev, userType: normalizedRole as 'RENTER' | 'OWNER' }))
+      }
+    }
+  }, [roleParam])
+
   const [error, setError] = useState<string | null>(null)
   const [emailExists, setEmailExists] = useState(false)
   const [emailCheckLoading, setEmailCheckLoading] = useState(false)
@@ -26,7 +41,6 @@ export default function SignupPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [redirecting, setRedirecting] = useState(false)
   const [turnstileToken, setTurnstileToken] = useState("")
-  const router = useRouter()
   const { login, user, isLoading: authLoading } = useAuth()
 
   // Redirect already-authenticated users away from signup
@@ -172,6 +186,19 @@ export default function SignupPage() {
             </div>
             <p className="text-sm text-[#464555] mt-1">Join Hyderabad&apos;s trusted rental community</p>
           </div>
+
+          {/* Owner Role Indicator Banner */}
+          {formData.userType === 'OWNER' && (
+            <div className="mb-5 flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200/60 text-amber-900 shadow-sm animate-fadeIn">
+              <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+              <div className="text-xs">
+                <span className="font-bold">Registering as Rental Store Owner</span>
+                <p className="text-amber-800/80 mt-0.5 leading-relaxed">
+                  You are setting up an Owner account to list gear and receive payouts.
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Role Toggle */}
           <div className="flex p-1 bg-[#e5eeff] rounded-full mb-6 border border-[#E2E8F0]">
@@ -345,5 +372,17 @@ export default function SignupPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function SignupPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[#f8f9ff] flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-4 border-[#e5eeff] border-t-[#3525cd] animate-spin" />
+      </div>
+    }>
+      <SignupForm />
+    </Suspense>
   )
 }

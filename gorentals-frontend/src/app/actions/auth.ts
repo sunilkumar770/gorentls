@@ -4,6 +4,7 @@ import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies, headers } from 'next/headers';
 import { verifyTurnstileToken } from '@/lib/turnstile';
+import { parseToken, isTokenExpired } from '@/utils/jwt';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -252,4 +253,76 @@ export async function deleteTokenAction() {
     path: '/',
     domain: process.env.NODE_ENV === 'production' ? 'gorentls.com' : undefined,
   });
+}
+
+export async function upgradeToOwnerAction() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get('gorentals_token')?.value;
+
+  if (!token) {
+    return { error: 'Authentication required' };
+  }
+
+  const claims = parseToken(token);
+  if (!claims || isTokenExpired(claims)) {
+    return { error: 'Session expired. Please sign in again.' };
+  }
+
+  const userId = claims.sub;
+  const userEmail = claims.email || '';
+
+  try {
+    const { data: userData, error: userError } = await adminAuthClient
+      .from('users')
+      .select('id, user_type')
+      .eq('id', userId)
+      .single();
+
+    if (userError || !userData) {
+      throw new Error(userError?.message || 'Failed to fetch user record');
+    }
+
+    if (userData.user_type === 'OWNER' || userData.user_type === 'ADMIN' || userData.user_type === 'SUPER_ADMIN') {
+      return { success: true, message: 'Already an owner' };
+    }
+
+    // 1. Update public.users
+    const { error: updateError } = await adminAuthClient
+      .from('users')
+      .update({ user_type: 'OWNER' })
+      .eq('id', userId);
+
+    if (updateError) {
+      throw updateError;
+    }
+
+    // 2. Update auth.users metadata for custom JWT claims
+    const { error: authUpdateError } = await adminAuthClient.auth.admin.updateUserById(userId, {
+      user_metadata: { user_type: 'OWNER' },
+      app_metadata: { user_type: 'OWNER', role: 'OWNER' }
+    });
+
+    if (authUpdateError) {
+      throw authUpdateError;
+    }
+
+    // 3. Log audit trail entry in public.admin_audit_logs
+    const headersList = await headers();
+    const clientIp = headersList.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
+
+    await adminAuthClient.from('admin_audit_logs').insert({
+      action: 'USER_ROLE_UPGRADE',
+      entity_type: 'users',
+      entity_id: userId,
+      description: `User ${userEmail} self-upgraded role from RENTER to OWNER via Renter Dashboard Upgrade flow.`,
+      ip_address: clientIp,
+      before_state: JSON.stringify({ user_type: 'RENTER' }),
+      after_state: JSON.stringify({ user_type: 'OWNER' })
+    });
+
+    return { success: true };
+  } catch (err: any) {
+    console.error('[upgradeToOwnerAction] Failed to upgrade user:', err);
+    return { error: err.message || 'Failed to upgrade account' };
+  }
 }

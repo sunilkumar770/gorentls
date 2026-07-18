@@ -70,7 +70,7 @@ export function Navbar() {
             {!isLoading && (
               <>
                 {!user ? (
-                  <NavLink href="/signup?role=OWNER" label="Become an Owner" active={pathname === '/signup'} />
+                  <NavLink href="/signup?role=OWNER" label="Become a Rental Store Owner" active={pathname === '/signup'} />
                 ) : user.role === 'RENTER' ? (
                   <NavLink href="/create-listing" label="List Your Gear" active={pathname === '/create-listing'} />
                 ) : (
@@ -224,7 +224,7 @@ export function Navbar() {
               {!isLoading && (
                 <>
                   {!user ? (
-                    <MobileNavLink href="/signup?role=OWNER" label="Become an Owner" active={pathname === '/signup'} onClick={() => setMobileMenuOpen(false)} />
+                    <MobileNavLink href="/signup?role=OWNER" label="Become a Rental Store Owner" active={pathname === '/signup'} onClick={() => setMobileMenuOpen(false)} />
                   ) : user.role === 'RENTER' ? (
                     <MobileNavLink href="/create-listing" label="List Your Gear" active={pathname === '/create-listing'} onClick={() => setMobileMenuOpen(false)} />
                   ) : (
