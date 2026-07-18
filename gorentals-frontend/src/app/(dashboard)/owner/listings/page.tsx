@@ -27,12 +27,17 @@ export default function OwnerListingsPage() {
 
   if (loading || authLoading) return <div className="p-8 text-center text-text-tertiary">Loading listings...</div>
 
+  const isKycApproved = user?.kycStatus === 'APPROVED'
+  const actionPath = isKycApproved ? '/create-listing' : '/owner/kyc'
+  const actionLabel = isKycApproved ? 'Create Listing' : 'Complete KYC to List'
+  const headerLabel = isKycApproved ? '+ Add Item' : 'Verify KYC to List'
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <Typography variant="h2">My Inventory</Typography>
         <Button asChild variant="primary">
-          <Link href="/create-listing">+ Add Item</Link>
+          <Link href={actionPath}>{headerLabel}</Link>
         </Button>
       </div>
 
@@ -41,7 +46,7 @@ export default function OwnerListingsPage() {
           icon="🏷️"
           title="No active listings"
           description="You haven't listed any items yet."
-          action={<Button asChild variant="secondary"><Link href="/create-listing">Create Listing</Link></Button>}
+          action={<Button asChild variant="secondary"><Link href={actionPath}>{actionLabel}</Link></Button>}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

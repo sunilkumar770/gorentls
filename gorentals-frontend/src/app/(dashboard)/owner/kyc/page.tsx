@@ -521,7 +521,7 @@ export default function OwnerKYCPage() {
             {/* Actions */}
             <div className="flex gap-4 items-center justify-end">
               <Button asChild variant="outline" className="rounded-full px-6">
-                <Link href="/owner">Cancel</Link>
+                <Link href="/owner/listings">Cancel</Link>
               </Button>
               <Button type="submit" variant="primary" loading={submitting} className="rounded-full px-8 bg-brand-primary text-white shadow-md font-semibold active:scale-95 duration-100">
                 Submit KYC Application

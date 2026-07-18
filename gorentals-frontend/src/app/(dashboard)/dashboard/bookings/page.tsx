@@ -22,12 +22,22 @@ export default function RenterBookingsPage() {
     }
   }, [authLoading, user, router])
 
-  const filteredBookings = (bookings || []).filter((b: any) => {
+  // Client-side deduplication to prevent showing concurrent sandbox creations
+  const seenBookings = new Set()
+  const uniqueBookings = (bookings || []).filter((b: any) => {
+    const key = `${b.listing?.id || b.listing_id}-${b.startDate || b.start_date}-${b.endDate || b.end_date}-${b.status}`
+    if (seenBookings.has(key)) return false
+    seenBookings.add(key)
+    return true
+  })
+
+  const filteredBookings = uniqueBookings.filter((b: any) => {
+    const isPast = b.endDate ? new Date(b.endDate + 'T23:59:59') < new Date() : false;
     if (filter === 'ALL') return b.status !== 'EXPIRED';
-    if (filter === 'UPCOMING') return ['CONFIRMED', 'IN_USE', 'RETURNED'].includes(b.status);
-    if (filter === 'PENDING') return ['PENDING', 'PENDING_PAYMENT'].includes(b.status);
-    if (filter === 'COMPLETED') return b.status === 'COMPLETED';
-    if (filter === 'EXPIRED') return b.status === 'EXPIRED';
+    if (filter === 'UPCOMING') return ['CONFIRMED', 'IN_USE', 'RETURNED'].includes(b.status) && !isPast;
+    if (filter === 'PENDING') return ['PENDING', 'PENDING_PAYMENT'].includes(b.status) && !isPast;
+    if (filter === 'COMPLETED') return b.status === 'COMPLETED' || (['CONFIRMED', 'IN_USE', 'RETURNED'].includes(b.status) && isPast);
+    if (filter === 'EXPIRED') return b.status === 'EXPIRED' || (['PENDING', 'PENDING_PAYMENT'].includes(b.status) && isPast);
     if (filter === 'CANCELLED') return ['CANCELLED', 'REJECTED'].includes(b.status);
     return true;
   })

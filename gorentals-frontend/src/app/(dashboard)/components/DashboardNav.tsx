@@ -1,6 +1,7 @@
 // src/app/(dashboard)/components/DashboardNav.tsx
 'use client'
 
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
@@ -23,6 +24,7 @@ const OWNER_NAV = [
   { href: '/owner',               label: 'Overview',  icon: '🏠' },
   { href: '/owner/listings',      label: 'Listings',  icon: '🏷️' },
   { href: '/owner/bookings',      label: 'Bookings',  icon: '📋' },
+  { href: '/owner/kyc',           label: 'Verify Store', icon: '🛡️' },
   { href: '/owner/payouts',       label: 'Payouts',   icon: '💰' },
   { href: '/dashboard/messages',  label: 'Messages',  icon: '💬' },
   { href: '/dashboard/profile',   label: 'Profile',   icon: '👤' },
@@ -43,10 +45,29 @@ export function DashboardNav({
   const totalUnread = unreadMessages !== undefined ? unreadMessages : chatUnread
   const isOwner = user.role === 'OWNER' || ['ADMIN', 'SUPER_ADMIN'].includes(user.role || '');
   
-  // Resolve baseNav dynamically based on current path prefix
+  const [activeMode, setActiveMode] = useState<'renter' | 'owner'>('renter')
+
+  useEffect(() => {
+    if (pathname.startsWith('/owner')) {
+      localStorage.setItem('dashboard_mode', 'owner')
+      setActiveMode('owner')
+    } else if (pathname === '/dashboard') {
+      localStorage.setItem('dashboard_mode', 'renter')
+      setActiveMode('renter')
+    } else {
+      const savedMode = localStorage.getItem('dashboard_mode') as 'renter' | 'owner' | null
+      if (savedMode) {
+        setActiveMode(savedMode)
+      } else {
+        setActiveMode(isOwner ? 'owner' : 'renter')
+      }
+    }
+  }, [pathname, isOwner])
+
+  // Resolve baseNav dynamically based on current mode
   let baseNav = RENTER_NAV;
   if (isOwner) {
-    if (pathname.startsWith('/owner')) {
+    if (activeMode === 'owner') {
       baseNav = OWNER_NAV;
     } else {
       baseNav = RENTER_NAV;
@@ -64,7 +85,7 @@ export function DashboardNav({
 
   // Append View Switcher for Owners
   if (isOwner) {
-    if (pathname.startsWith('/owner')) {
+    if (activeMode === 'owner') {
       nav = [...nav, { href: '/dashboard', label: 'Switch to Renter', icon: '🔄' }];
     } else {
       nav = [...nav, { href: '/owner', label: 'Switch to Owner', icon: '🔄' }];
@@ -153,7 +174,10 @@ export function DashboardNav({
                 )}
               >
                 <span className="text-base" aria-hidden="true">{item.icon}</span>
-                {item.label}
+                {item.label === 'Switch to Renter' ? 'Renter Mode' :
+                 item.label === 'Switch to Owner' ? 'Owner Mode' :
+                 item.label === 'Verify Store' ? 'Verify' :
+                 item.label}
                 {isMessages && totalUnread > 0 && (
                   <span className="absolute top-1 right-2 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-surface-base">
                     {totalUnread > 9 ? '9+' : totalUnread}

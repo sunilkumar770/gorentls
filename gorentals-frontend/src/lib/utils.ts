@@ -116,6 +116,9 @@ export function resolveImageUrl(path: string | null | undefined): string | null 
   if (cleanPath.startsWith('storage/v1/object/public/')) {
     return `${supabaseUrl}/${cleanPath}`;
   }
+  if (cleanPath.startsWith('listing-images/')) {
+    return `${supabaseUrl}/storage/v1/object/public/${cleanPath}`;
+  }
   return `${supabaseUrl}/storage/v1/object/public/listing-images/${cleanPath}`;
 }
 

@@ -55,6 +55,24 @@ export default function ListingDetailClient({
   const { user } = useAuth();
   const [listing] = useState<Listing>(initialListing);
   const [blockedRanges, setBlockedRanges] = useState<BlockedRange[]>(initialBlockedRanges);
+  const [isMobileCalendarVisible, setIsMobileCalendarVisible] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsMobileCalendarVisible(entry.isIntersecting);
+      },
+      { threshold: 0.1 }
+    );
+
+    const el = document.getElementById('booking-calendar-mobile');
+    if (el) observer.observe(el);
+
+    return () => {
+      if (el) observer.unobserve(el);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -917,25 +935,27 @@ export default function ListingDetailClient({
       </div>
 
       {/* Mobile Sticky Booking Action Bar */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border lg:hidden z-40 flex items-center gap-3 safe-bottom shadow-[0_-8px_30px_rgba(11,28,48,0.05)]">
-        <button 
-          onClick={handleBookNow}
-          disabled={listing.is_available === false}
-          className="flex-1 h-12 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
-        >
-          <Zap className="h-4 w-4 fill-white" />
-          {(!selectedRange?.from || !selectedRange?.to) 
-            ? '⚡ Select Dates & Book' 
-            : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
-        </button>
-        <button 
-          onClick={handleChat}
-          className="h-12 w-12 border border-border bg-background hover:bg-surface-subtle text-text-primary rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
-          aria-label="Message Owner"
-        >
-          <MessageSquare className="h-5 w-5" />
-        </button>
-      </div>
+      {!isMobileCalendarVisible && (
+        <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border lg:hidden z-40 flex items-center gap-3 safe-bottom shadow-[0_-8px_30px_rgba(11,28,48,0.05)]">
+          <button 
+            onClick={handleBookNow}
+            disabled={listing.is_available === false}
+            className="flex-1 h-12 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
+          >
+            <Zap className="h-4 w-4 fill-white" />
+            {(!selectedRange?.from || !selectedRange?.to) 
+              ? '⚡ Select Dates & Book' 
+              : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
+          </button>
+          <button 
+            onClick={handleChat}
+            className="h-12 w-12 border border-border bg-background hover:bg-surface-subtle text-text-primary rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
+            aria-label="Message Owner"
+          >
+            <MessageSquare className="h-5 w-5" />
+          </button>
+        </div>
+      )}
 
       <ProtectionExplainer isOpen={showProtection} onClose={() => setShowProtection(false)} />
     </div>

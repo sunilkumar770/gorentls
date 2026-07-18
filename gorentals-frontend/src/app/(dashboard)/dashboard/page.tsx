@@ -382,6 +382,10 @@ export default async function RenterDashboardPage() {
     redirect('/login?clear=true&from=/dashboard');
   }
 
+  if (user.role === 'OWNER' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') {
+    redirect('/owner');
+  }
+
   if (dbUser?.full_name) {
     user.fullName = dbUser.full_name;
   }

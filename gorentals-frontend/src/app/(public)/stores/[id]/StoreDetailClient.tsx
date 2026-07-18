@@ -56,31 +56,52 @@ export default function StoreDetailPage() {
     }
   };
 
-  useEffect(() => {
-    if (!id) return;
-    setLoading(true);
-    getListingsByOwner(id)
-      .then(data => {
-        setAllListings(data);
-        const profile = deriveStoreProfile(data, id);
-        trackEvent('store_view', {
-          store_id: id,
-          store_name: profile?.name || 'Verified Owner',
-          city: profile?.city || 'Unknown',
-        });
-      })
-      .catch(() => setError('Failed to load store data.'))
-      .finally(() => setLoading(false));
-  }, [id]);
+  const [resolvedId, setResolvedId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id) return;
-    
-    const loadReputationData = async () => {
+
+    const resolveAndLoad = async () => {
+      setLoading(true);
       try {
+        const IS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        let uuid = id;
+
+        if (!IS_UUID.test(id)) {
+          // Resolve slug from users table
+          const { data: usersData, error: usersErr } = await supabase
+            .from('users')
+            .select('id, full_name');
+          if (usersErr || !usersData) {
+            throw new Error('Failed to fetch user list');
+          }
+          const matched = usersData.find(u => {
+            const slug = (u.full_name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            return slug === id.toLowerCase();
+          });
+          if (matched) {
+            uuid = matched.id;
+          } else {
+            throw new Error('Store owner slug not found');
+          }
+        }
+
+        setResolvedId(uuid);
+
+        // Fetch listings
+        const listings = await getListingsByOwner(uuid);
+        setAllListings(listings);
+        const profile = deriveStoreProfile(listings, uuid);
+        trackEvent('store_view', {
+          store_id: uuid,
+          store_name: profile?.name || 'Verified Owner',
+          city: profile?.city || 'Unknown',
+        });
+
+        // Load reputation data
         const [scoreData, reviewsData] = await Promise.all([
-          getOwnerTrustScore(id),
-          getOwnerReviews(id)
+          getOwnerTrustScore(uuid),
+          getOwnerReviews(uuid)
         ]);
         setTrustScore(scoreData);
         setOwnerReviews(reviewsData.filter(r => r.moderationStatus === 'APPROVED'));
@@ -89,14 +110,14 @@ export default function StoreDetailPage() {
         const { data: userData } = await supabase
           .from('users')
           .select('email, phone, user_profiles(kyc_status)')
-          .eq('id', id)
+          .eq('id', uuid)
           .maybeSingle();
 
         // Fetch owner payout account details
         const { data: payoutData } = await supabase
           .from('owner_payout_accounts')
           .select('status')
-          .eq('owner_id', id)
+          .eq('owner_id', uuid)
           .eq('status', 'VERIFIED')
           .maybeSingle();
 
@@ -112,26 +133,46 @@ export default function StoreDetailPage() {
         });
 
       } catch (err) {
+        console.error('[StoreDetail] Error loading store:', err);
+        setError('Failed to load store data.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    resolveAndLoad();
+  }, [id]);
+
+  useEffect(() => {
+    if (!resolvedId) return;
+
+    const loadReputationData = async () => {
+      try {
+        const [scoreData, reviewsData] = await Promise.all([
+          getOwnerTrustScore(resolvedId),
+          getOwnerReviews(resolvedId)
+        ]);
+        setTrustScore(scoreData);
+        setOwnerReviews(reviewsData.filter(r => r.moderationStatus === 'APPROVED'));
+      } catch (err) {
         console.warn('[StoreDetail] Error loading reputation data:', err);
       }
     };
-    
-    loadReputationData();
 
     const scoreChannel = supabase
-      .channel(`owner-score-${id}`)
+      .channel(`owner-score-${resolvedId}`)
       .on('postgres_changes', {
         event: 'UPDATE',
         schema: 'public',
         table: 'trust_scores',
-        filter: `user_id=eq.${id}`
+        filter: `user_id=eq.${resolvedId}`
       }, () => {
         loadReputationData();
       })
       .subscribe();
 
     const reviewChannel = supabase
-      .channel(`owner-reviews-${id}`)
+      .channel(`owner-reviews-${resolvedId}`)
       .on('postgres_changes', {
         event: '*',
         schema: 'public',
@@ -145,7 +186,7 @@ export default function StoreDetailPage() {
       supabase.removeChannel(scoreChannel);
       supabase.removeChannel(reviewChannel);
     };
-  }, [id]);
+  }, [resolvedId]);
 
   if (loading) {
     return (
@@ -156,7 +197,7 @@ export default function StoreDetailPage() {
     );
   }
 
-  const store = id ? deriveStoreProfile(allListings, id) : null;
+  const store = resolvedId ? deriveStoreProfile(allListings, resolvedId) : null;
 
   if (error || !store) {
     return (

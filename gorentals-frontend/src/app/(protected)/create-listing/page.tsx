@@ -160,7 +160,7 @@ export default function CreateListingWizard() {
               To maintain marketplace safety and enable secure RazorpayX payouts, you must complete identity verification and register a payout account before creating listings.
             </p>
             <button
-              onClick={() => router.push('/owner-verification')}
+              onClick={() => router.push('/owner/kyc')}
               className="w-full rounded-lg bg-amber-600 hover:bg-amber-500 py-3 text-sm font-semibold text-white transition"
             >
               Complete KYC Onboarding

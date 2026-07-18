@@ -315,19 +315,28 @@ export async function deleteTokenAction() {
 
 export async function upgradeToOwnerAction() {
   const cookieStore = await cookies();
-  const token = cookieStore.get('gorentals_token')?.value;
+  const supabase = createServerClient(supabaseUrl, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll();
+      },
+      setAll(cookiesToSet) {
+        try {
+          cookiesToSet.forEach(({ name, value, options }) =>
+            cookieStore.set(name, value, options)
+          );
+        } catch {}
+      },
+    },
+  });
 
-  if (!token) {
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) {
     return { error: 'Authentication required' };
   }
 
-  const claims = parseToken(token);
-  if (!claims || isTokenExpired(claims)) {
-    return { error: 'Session expired. Please sign in again.' };
-  }
-
-  const userId = claims.sub;
-  const userEmail = claims.email || '';
+  const userId = user.id;
+  const userEmail = user.email || '';
 
   try {
     const { data: userData, error: userError } = await adminAuthClient

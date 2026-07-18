@@ -55,7 +55,7 @@ function CustomDayButton(props: DayButtonProps & { blockedRanges: BlockedRange[]
   const isBlocked = !!blockReason || isPast;
 
   const getDayStyles = () => {
-    if (isPast) return 'text-gray-300 cursor-not-allowed bg-gray-50 opacity-50 disabled:text-gray-300 disabled:bg-gray-50 disabled:opacity-50';
+    if (isPast) return '!bg-slate-100 dark:!bg-slate-800/40 !text-slate-400 dark:!text-slate-600 !opacity-40 !cursor-not-allowed !pointer-events-none';
     if (blockReason === 'BOOKING') return 'day-blocked';
     if (blockReason === 'MANUAL') return 'day-manual-blocked';
 

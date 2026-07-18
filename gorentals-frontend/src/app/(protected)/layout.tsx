@@ -1,6 +1,7 @@
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { MobileTopBar } from "@/components/layout/MobileTopBar";
 import { BottomNav } from "@/components/layout/BottomNav";
+import { Navbar } from '@/components/layout/Navbar';
 import { getLightweightUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 
@@ -23,6 +24,9 @@ export default async function ProtectedLayout({
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
+      <div className="hidden md:block">
+        <Navbar />
+      </div>
       <MobileTopBar showBack isAuthenticated={!!user} />
       <main className="flex-1 pb-20 md:pb-0">
         <ErrorBoundary>
