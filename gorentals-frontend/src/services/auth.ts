@@ -289,9 +289,13 @@ export async function signInWithGoogle(role?: string): Promise<{ error?: string 
       origin = 'https://www.gorentls.com';
     }
 
-    const redirectUrl = role 
-      ? `${origin}/auth/callback?role=${encodeURIComponent(role)}` 
-      : `${origin}/auth/callback`;
+    if (role && typeof window !== 'undefined') {
+      const secure = origin.startsWith('https') ? '; Secure' : '';
+      const domain = origin.includes('gorentls.com') ? '; domain=.gorentls.com' : '';
+      document.cookie = `gorentals_oauth_role=${encodeURIComponent(role)}; path=/; max-age=300; SameSite=Lax${secure}${domain}`;
+    }
+
+    const redirectUrl = `${origin}/auth/callback`;
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',

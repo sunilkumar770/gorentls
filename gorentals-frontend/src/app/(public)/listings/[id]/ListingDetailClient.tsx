@@ -549,8 +549,8 @@ export default function ListingDetailClient({
                   <MessageSquare className="w-4 h-4" />
                   Chat
                 </button>
-                <Link 
-                  href={listing.owner_id ? `/stores/${listing.owner_id}` : (listing.stores?.id ? `/stores/${listing.stores.id}` : '/stores')} 
+                 <Link 
+                  href={listing.owner?.fullName ? `/stores/${listing.owner.fullName.toLowerCase().replace(/[^a-z0-9]/g, '')}` : (listing.owner_id ? `/stores/${listing.owner_id}` : '/stores')} 
                   className="flex-1 sm:flex-initial px-6 py-3.5 bg-surface-subtle hover:bg-brand-50 text-text-primary text-sm font-bold rounded-full transition-all active:scale-95 text-center"
                 >
                   Store

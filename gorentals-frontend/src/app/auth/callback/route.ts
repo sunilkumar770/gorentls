@@ -53,8 +53,13 @@ export async function GET(request: Request) {
           domain: origin.includes('gorentls.com') ? 'gorentls.com' : undefined,
         })
 
-        const roleParam = searchParams.get('role')
+        const oauthRoleCookie = cookieStore.get('gorentals_oauth_role')?.value
+        const roleParam = searchParams.get('role') || oauthRoleCookie
         const targetRole = roleParam === 'OWNER' ? 'OWNER' : undefined
+
+        if (oauthRoleCookie) {
+          cookieStore.set('gorentals_oauth_role', '', { maxAge: 0, path: '/' })
+        }
 
         const googleUser = session.user
         const fullName =

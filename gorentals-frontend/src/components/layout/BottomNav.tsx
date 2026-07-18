@@ -44,8 +44,7 @@ export function BottomNav({
         { href: "/owner", label: "Overview", icon: LayoutDashboard },
         { href: "/owner/listings", label: "Listings", icon: Package },
         { href: "/owner/bookings", label: "Bookings", icon: CalendarCheck },
-        { href: "/dashboard/messages", label: "Inbox", icon: MessageCircle, badge: totalUnreadMessages },
-        { href: "/notifications", label: "Alerts", icon: Bell, badge: totalUnreadNotifications },
+        { href: "/dashboard/messages", label: "Inbox", icon: MessageCircle, badge: (totalUnreadMessages || 0) + (totalUnreadNotifications || 0) },
         { href: "/dashboard/profile", label: "Profile", icon: User },
       ]
     : [

@@ -205,7 +205,7 @@ export default function StoresPage() {
                     </div>
 
                     <Link
-                      href={`/stores/${store.id}`}
+                      href={`/stores/${store.name ? store.name.toLowerCase().replace(/[^a-z0-9]/g, '') : store.id}`}
                       className="mt-auto w-full py-3 bg-brand-600 hover:bg-brand-700 text-white rounded-2xl text-sm font-bold transition-colors text-center shadow-md shadow-indigo-50"
                     >
                       Visit Store

@@ -7,10 +7,10 @@ import type { Booking } from '@/types';
 import { resolveImageUrl } from '@/lib/utils';
 
 function mapBooking(data: any): Booking {
-  const listingData = data.listings;
-  const renterData = data.renter;
-  const ownerData = listingData?.users;
-  const rawImages = Array.isArray(listingData?.images) ? listingData.images : [];
+  const listingData = Array.isArray(data.listings) ? data.listings[0] : data.listings;
+  const renterData = Array.isArray(data.renter) ? data.renter[0] : data.renter;
+  const ownerData = listingData ? (Array.isArray(listingData.users) ? listingData.users[0] : listingData.users) : undefined;
+  const rawImages = listingData ? (Array.isArray(listingData.images) ? listingData.images : []) : [];
   const listingImages = rawImages.map(resolveImageUrl).filter(Boolean) as string[];
 
   return {

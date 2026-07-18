@@ -414,8 +414,10 @@ export async function getHomepageTestimonials(limit = 6): Promise<Review[]> {
           id,
           full_name
         ),
-        listing:listings!reviews_listing_id_fkey (
-          title
+        booking:bookings!reviews_booking_id_fkey (
+          listing:listings (
+            title
+          )
         )
       `)
       .gte('rating', 4)
@@ -425,22 +427,27 @@ export async function getHomepageTestimonials(limit = 6): Promise<Review[]> {
 
     // Filter reviews locally to find high-quality comments (e.g. length > 50 characters)
     const filtered = (data || [])
-      .map((item: any) => ({
-        id:          item.id,
-        listing_id:  item.listing_id,
-        reviewer_id: item.reviewer_id,
-        booking_id:  item.booking_id,
-        rating:      item.rating,
-        comment:     item.comment ?? '',
-        created_at:  item.created_at,
-        reviewer: item.reviewer ? {
-          id:        item.reviewer.id,
-          full_name: item.reviewer.full_name || 'Verified Renter',
-        } : undefined,
-        listing: item.listing ? {
-          title: item.listing.title
-        } : undefined,
-      }))
+      .map((item: any) => {
+        const bookingData = Array.isArray(item.booking) ? item.booking[0] : item.booking;
+        const listingData = bookingData ? (Array.isArray(bookingData.listing) ? bookingData.listing[0] : bookingData.listing) : null;
+        
+        return {
+          id:          item.id,
+          listing_id:  item.listing_id,
+          reviewer_id: item.reviewer_id,
+          booking_id:  item.booking_id,
+          rating:      item.rating,
+          comment:     item.comment ?? '',
+          created_at:  item.created_at,
+          reviewer: item.reviewer ? {
+            id:        item.reviewer.id,
+            full_name: item.reviewer.full_name || 'Verified Renter',
+          } : undefined,
+          listing: listingData ? {
+            title: listingData.title
+          } : undefined,
+        };
+      })
       .filter((r: Review) => r.comment && r.comment.trim().length > 50)
       .slice(0, limit);
 

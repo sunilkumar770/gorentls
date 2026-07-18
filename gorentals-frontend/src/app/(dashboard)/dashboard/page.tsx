@@ -346,7 +346,7 @@ async function RenterDashboardContent({
             </p>
           </div>
           <Button asChild variant="secondary" size="lg" className="relative z-10 bg-white text-brand-primary hover:bg-brand-50 border-none rounded-full font-bold px-8 shadow-md hover:shadow-lg transition-all duration-200">
-            <Link href="/create-listing">Become a Rental Store Owner</Link>
+            <Link href="/create-listing">📦 I want to Rental Store Owner</Link>
           </Button>
           {/* Abstract decoration */}
           <div className="absolute top-0 right-0 w-64 h-64 bg-white/15 rounded-full -mr-20 -mt-20 blur-3xl" />

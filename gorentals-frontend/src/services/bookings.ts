@@ -18,11 +18,11 @@ export interface CreateBookingRequest {
 import { resolveImageUrl } from '@/lib/utils';
 
 function mapBookingResponse(data: any): Booking {
-  const listingData = data.listings;
-  const renterData = data.renter;
-  const ownerData = listingData?.users;
+  const listingData = Array.isArray(data.listings) ? data.listings[0] : data.listings;
+  const renterData = Array.isArray(data.renter) ? data.renter[0] : data.renter;
+  const ownerData = listingData ? (Array.isArray(listingData.users) ? listingData.users[0] : listingData.users) : undefined;
 
-  const rawImages = Array.isArray(listingData?.images) ? listingData.images : [];
+  const rawImages = listingData ? (Array.isArray(listingData.images) ? listingData.images : []) : [];
   const resolvedImages = rawImages.map(resolveImageUrl).filter(Boolean) as string[];
 
   return {
