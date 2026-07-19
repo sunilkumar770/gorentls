@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { ChevronDown, Search, MessageCircle, ShieldCheck, CreditCard, Package, ThumbsUp, ThumbsDown, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -98,12 +98,16 @@ function FAQItem({ q, a, forceOpen }: { q: string; a: string; forceOpen: boolean
 export default function HelpPage() {
   const [search, setSearch] = useState('');
 
-  const filtered = FAQ_SECTIONS.map(s => ({
-    ...s,
-    faqs: s.faqs.filter(f =>
-      !search || f.q.toLowerCase().includes(search.toLowerCase()) || f.a.toLowerCase().includes(search.toLowerCase())
-    ),
-  })).filter(s => s.faqs.length > 0);
+  const filtered = useMemo(() => {
+    return FAQ_SECTIONS.map(s => ({
+      ...s,
+      faqs: s.faqs.filter(f =>
+        !search || 
+        f.q.toLowerCase().includes(search.toLowerCase()) || 
+        f.a.toLowerCase().includes(search.toLowerCase())
+      ),
+    })).filter(s => s.faqs.length > 0);
+  }, [search]);
 
   return (
     <div className="min-h-screen bg-[var(--bg)] pt-10 pb-24">

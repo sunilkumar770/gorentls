@@ -66,7 +66,7 @@ export default function RenterBookingsPage() {
         </div>
 
         <div className="relative max-w-full overflow-hidden">
-          <div className="flex items-center gap-2 bg-surface-base p-1.5 rounded-2xl border border-border-subtle shadow-sm overflow-x-auto scrollbar-hide">
+          <div className="flex items-center gap-2 bg-surface-base p-1.5 rounded-2xl border border-border-subtle shadow-sm overflow-x-auto scrollbar-hide flex-nowrap">
             {[
               { key: 'ALL', label: 'All' },
               { key: 'UPCOMING', label: 'Upcoming' },

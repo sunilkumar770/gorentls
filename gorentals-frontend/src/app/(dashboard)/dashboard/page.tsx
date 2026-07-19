@@ -374,7 +374,7 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
   const supabase = getSupabaseServerClientCached(token);
   const { data: dbUser } = await supabase
     .from('users')
-    .select('full_name')
+    .select('full_name, user_type')
     .eq('id', userId)
     .single();
 
@@ -384,6 +384,10 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
   const user = await getCurrentUserFull();
   if (!user) {
     redirect('/login?clear=true&from=/dashboard');
+  }
+
+  if (dbUser?.user_type) {
+    user.role = dbUser.user_type;
   }
 
   const resolvedParams = await searchParams;

@@ -64,6 +64,23 @@ export function DashboardNav({
     }
   }, [pathname, isOwner])
 
+  const handleSwitchRole = async (e: React.MouseEvent<HTMLAnchorElement>, label: string, href: string) => {
+    if (label.startsWith('Switch to')) {
+      e.preventDefault();
+      const targetRole = label.includes('Owner') ? 'owner' : 'renter';
+      try {
+        await fetch('/api/auth/switch-role', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: targetRole }),
+        });
+      } catch (err) {
+        console.error('Role switch failed:', err);
+      }
+      window.location.href = href;
+    }
+  };
+
   // Resolve baseNav dynamically based on current mode
   let baseNav = RENTER_NAV;
   if (isOwner) {
@@ -107,6 +124,7 @@ export function DashboardNav({
                 <Link
                   key={item.href}
                   href={item.href}
+                  onClick={(e) => handleSwitchRole(e, item.label, item.href)}
                   className={cn(
                     'relative shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-medium transition-all min-h-[40px] active:scale-[0.98] duration-100 ease-in-out transform',
                     pathname === item.href
@@ -159,13 +177,14 @@ export function DashboardNav({
         </div>
 
         {/* Mobile bottom nav */}
-        <div className="md:hidden flex items-center gap-1.5 pb-2 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:-mx-6 sm:px-6 scroll-smooth">
+        <div className="md:hidden flex items-center gap-1.5 pb-2 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:-mx-6 sm:px-6 scroll-smooth flex-nowrap">
           {nav.map((item) => {
             const isMessages = item.label === 'Messages'
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={(e) => handleSwitchRole(e, item.label, item.href)}
                 className={cn(
                   'relative shrink-0 flex flex-col items-center gap-0.5 px-4 py-2 rounded-full text-[10px] font-bold transition-all min-h-[44px] justify-center active:scale-[0.98] duration-100 ease-in-out transform',
                   pathname === item.href
