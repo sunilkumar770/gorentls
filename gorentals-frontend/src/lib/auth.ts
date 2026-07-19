@@ -428,3 +428,8 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
     throw new Error('Our profile data storage cluster is temporarily recovering. Your active login state is untouched.');
   }
 });
+
+export function clearAuthCache() {
+  userCache.clear();
+  userFullCache.clear();
+}

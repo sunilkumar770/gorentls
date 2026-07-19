@@ -285,8 +285,8 @@ export default function NotificationsPage() {
   const hasUnread = notifications.some(n => !n.isRead);
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-2xl mx-auto px-4 py-8">
+    <div className="min-h-screen bg-gray-50 pt-20 md:pt-24 pb-8">
+      <div className="max-w-2xl mx-auto px-4">
 
         {/* Header */}
         <div className="flex items-center justify-between mb-6">

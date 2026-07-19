@@ -54,11 +54,11 @@ const FAQ_SECTIONS = [
   },
 ];
 
-function FAQItem({ q, a }: { q: string; a: string }) {
+function FAQItem({ q, a, forceOpen }: { q: string; a: string; forceOpen: boolean }) {
   const [helpful, setHelpful] = useState<boolean | null>(null);
 
   return (
-    <details className="group border-b border-[var(--border)] last:border-0">
+    <details open={forceOpen || undefined} className="group border-b border-[var(--border)] last:border-0">
       <summary className="w-full flex justify-between items-center py-5 text-left gap-6 list-none cursor-pointer [&::-webkit-details-marker]:hidden">
         <span className="font-semibold text-[var(--text)] text-sm leading-snug">{q}</span>
         <ChevronDown className="w-4 h-4 text-[var(--primary)] shrink-0 transition-transform duration-200 group-open:rotate-180" />
@@ -147,7 +147,7 @@ export default function HelpPage() {
                   <h2 className="text-lg font-display font-bold text-[var(--text)]">{section.title}</h2>
                 </div>
                 <div>
-                  {section.faqs.map(faq => <FAQItem key={faq.q} q={faq.q} a={faq.a} />)}
+                  {section.faqs.map(faq => <FAQItem key={faq.q} q={faq.q} a={faq.a} forceOpen={!!search} />)}
                 </div>
               </div>
             );

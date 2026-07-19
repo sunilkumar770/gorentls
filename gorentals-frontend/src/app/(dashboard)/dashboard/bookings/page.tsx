@@ -65,27 +65,30 @@ export default function RenterBookingsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-surface-base p-1.5 rounded-2xl border border-border-subtle shadow-sm overflow-x-auto scrollbar-hide max-w-full">
-          {[
-            { key: 'ALL', label: 'All' },
-            { key: 'UPCOMING', label: 'Upcoming' },
-            { key: 'PENDING', label: 'Awaiting Approval' },
-            { key: 'COMPLETED', label: 'Completed' },
-            { key: 'EXPIRED', label: 'Expired' },
-            { key: 'CANCELLED', label: 'Cancelled' }
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setFilter(tab.key)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all uppercase tracking-wider whitespace-nowrap ${
-                filter === tab.key
-                  ? 'bg-brand-primary text-white shadow-lg shadow-brand-500/20'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="relative max-w-full overflow-hidden">
+          <div className="flex items-center gap-2 bg-surface-base p-1.5 rounded-2xl border border-border-subtle shadow-sm overflow-x-auto scrollbar-hide">
+            {[
+              { key: 'ALL', label: 'All' },
+              { key: 'UPCOMING', label: 'Upcoming' },
+              { key: 'PENDING', label: 'Awaiting Approval' },
+              { key: 'COMPLETED', label: 'Completed' },
+              { key: 'EXPIRED', label: 'Expired' },
+              { key: 'CANCELLED', label: 'Cancelled' }
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setFilter(tab.key)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all uppercase tracking-wider whitespace-nowrap ${
+                  filter === tab.key
+                    ? 'bg-brand-primary text-white shadow-lg shadow-brand-500/20'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-background to-transparent pointer-events-none z-10" />
         </div>
       </div>
 

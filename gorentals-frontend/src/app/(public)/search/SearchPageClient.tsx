@@ -508,12 +508,15 @@ function SearchPageContent() {
       </main>
 
       {/* ── Floating Map FAB ─────────────────────────────────────── */}
-      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 md:bottom-8">
-        <button className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 px-5 py-3 rounded-full flex items-center gap-2 shadow-[0_8px_30px_rgba(0,0,0,0.15)] transition-transform active:scale-95 duration-150">
-          <span className="text-sm font-medium tracking-wide">Map</span>
-          <Map className="w-4 h-4" />
-        </button>
-      </div>
+      {/* TODO: Map view not yet implemented */}
+      {false && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 md:bottom-8">
+          <button className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 px-5 py-3 rounded-full flex items-center gap-2 shadow-[0_8px_30px_rgba(0,0,0,0.15)] transition-transform active:scale-95 duration-150">
+            <span className="text-sm font-medium tracking-wide">Map</span>
+            <Map className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

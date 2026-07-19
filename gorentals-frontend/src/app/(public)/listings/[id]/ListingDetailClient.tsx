@@ -301,13 +301,13 @@ export default function ListingDetailClient({
             </li>
             <li className="text-text-muted/40" aria-hidden="true">/</li>
             <li>
-              <Link href={`/rent/${listing.category?.toLowerCase()}`} className="hover:text-brand-primary transition-colors capitalize">
+              <Link href={`/search?category=${encodeURIComponent((listing.category || '').toLowerCase())}`} className="hover:text-brand-primary transition-colors capitalize">
                 {listing.category}
               </Link>
             </li>
             <li className="text-text-muted/40" aria-hidden="true">/</li>
             <li>
-              <Link href={`/rent/${listing.category?.toLowerCase()}/${(listing.city || 'Hyderabad').toLowerCase()}`} className="hover:text-brand-primary transition-colors capitalize">
+              <Link href={`/search?category=${encodeURIComponent((listing.category || '').toLowerCase())}&city=${encodeURIComponent(listing.city || 'Hyderabad')}`} className="hover:text-brand-primary transition-colors capitalize">
                 {listing.city || 'Hyderabad'}
               </Link>
             </li>

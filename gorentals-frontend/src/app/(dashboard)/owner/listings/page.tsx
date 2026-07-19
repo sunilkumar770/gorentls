@@ -41,9 +41,9 @@ export default function OwnerListingsPage() {
   if (loading || authLoading) return <div className="p-8 text-center text-text-tertiary">Loading listings...</div>
 
   const isKycApproved = user?.kycStatus === 'APPROVED'
-  const actionPath = isKycApproved ? '/create-listing' : '/owner/kyc'
-  const actionLabel = isKycApproved ? 'Create Listing' : 'Complete KYC to List'
-  const headerLabel = isKycApproved ? '+ Add Item' : 'Verify KYC to List'
+  const actionPath = '/create-listing'
+  const actionLabel = 'Create Listing'
+  const headerLabel = '+ Add Item'
 
   // Onboarding steps check
   const kycStatus = user?.kycStatus || 'PENDING'
@@ -67,6 +67,29 @@ export default function OwnerListingsPage() {
           <Link href={actionPath}>{headerLabel}</Link>
         </Button>
       </div>
+
+      {listings.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-[#0f1115]/50 border border-gray-800 rounded-3xl p-5">
+          <div className="space-y-1">
+            <p className="text-xs text-gray-400 font-bold uppercase tracking-wider">Total Listings</p>
+            <p className="text-2xl font-black text-white">{listings.length}</p>
+          </div>
+          <div className="space-y-1">
+            <p className="text-xs text-emerald-500 font-bold uppercase tracking-wider">Live Listings</p>
+            <p className="text-2xl font-black text-emerald-400">{listings.filter(l => l.is_published).length}</p>
+          </div>
+          <div className="space-y-1">
+            <p className="text-xs text-amber-500 font-bold uppercase tracking-wider">Draft Listings</p>
+            <p className="text-2xl font-black text-amber-400">{listings.filter(l => !l.is_published).length}</p>
+          </div>
+          <div className="space-y-1">
+            <p className="text-xs text-indigo-400 font-bold uppercase tracking-wider">KYC Onboarding</p>
+            <p className={`text-sm font-black ${isKycApproved ? 'text-emerald-400' : 'text-amber-400'}`}>
+              {kycStatus.replace('_', ' ')}
+            </p>
+          </div>
+        </div>
+      )}
 
       {listings.length === 0 ? (
         <div className="space-y-6">

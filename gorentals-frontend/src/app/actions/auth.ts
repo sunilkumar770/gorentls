@@ -5,6 +5,8 @@ import { createClient } from '@supabase/supabase-js';
 import { cookies, headers } from 'next/headers';
 import { verifyTurnstileToken } from '@/lib/turnstile';
 import { parseToken, isTokenExpired } from '@/utils/jwt';
+import { clearAuthCache } from '@/lib/auth';
+import { revalidatePath } from 'next/cache';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -401,6 +403,10 @@ export async function upgradeToOwnerAction() {
       before_state: JSON.stringify({ user_type: 'RENTER' }),
       after_state: JSON.stringify({ user_type: 'OWNER' })
     });
+
+    clearAuthCache();
+    revalidatePath('/dashboard', 'layout');
+    revalidatePath('/owner', 'layout');
 
     return { success: true };
   } catch (err: any) {

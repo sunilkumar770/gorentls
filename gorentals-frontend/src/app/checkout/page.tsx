@@ -21,7 +21,8 @@ import {
   Loader2,
   Zap,
   MessageCircle,
-  AlertTriangle
+  AlertTriangle,
+  Check
 } from 'lucide-react';
 import { getListing } from '@/services/listings';
 import { createBooking } from '@/services/bookings';
@@ -636,22 +637,48 @@ function CheckoutContent() {
                 }`}
                 style={termsError ? { animation: 'shake 0.5s ease-in-out' } : undefined}
               >
-                <h3 className="text-lg font-bold text-text-primary">Legal Terms & Liability Acknowledgement</h3>
-                <div className="flex gap-3">
-                  <input 
-                    type="checkbox" 
-                    id="consentCheckbox"
+                <h3 className="text-lg font-bold text-text-primary mb-3">Legal Terms & Liability Acknowledgement</h3>
+                <div 
+                  onClick={() => {
+                    setAcceptTerms(!acceptTerms);
+                    if (!acceptTerms) setTermsError(false);
+                  }}
+                  className="flex gap-3 items-start cursor-pointer group select-none"
+                  role="checkbox"
+                  aria-checked={acceptTerms}
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault();
+                      setAcceptTerms(!acceptTerms);
+                      if (!acceptTerms) setTermsError(false);
+                    }
+                  }}
+                >
+                  <div className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+                    acceptTerms 
+                      ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' 
+                      : termsError 
+                        ? 'border-red-500 bg-red-500/10' 
+                        : 'border-slate-300 dark:border-slate-600 hover:border-indigo-500 bg-surface-lowest'
+                  }`}>
+                    {acceptTerms && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                  </div>
+                  <input
+                    type="checkbox"
+                    className="sr-only"
                     checked={acceptTerms}
-                    onChange={(e) => { setAcceptTerms(e.target.checked); if (e.target.checked) setTermsError(false); }}
-                    className={`w-5 h-5 mt-1 flex-shrink-0 cursor-pointer ${
-                      termsError ? 'accent-red-500' : 'accent-brand-primary'
-                    }`}
+                    onChange={(e) => {
+                      setAcceptTerms(e.target.checked);
+                      if (e.target.checked) setTermsError(false);
+                    }}
+                    tabIndex={-1}
                   />
-                  <label htmlFor="consentCheckbox" className={`text-xs font-medium leading-relaxed cursor-pointer select-none ${
+                  <span className={`text-xs font-medium leading-relaxed ${
                     termsError ? 'text-red-500' : 'text-text-secondary'
                   }`}>
                     I accept the Digital P2P Lease terms. I acknowledge that GoRentls acts strictly as a payment facilitator and intermediary under the IT Act, and is not liable for any asset damages, theft, or wear. I consent to secure identity verification matching my booking profile.
-                  </label>
+                  </span>
                 </div>
                 {termsError && (
                   <p className="text-red-500 text-xs font-semibold mt-1">⚠ You must accept the terms to proceed.</p>
@@ -831,17 +858,36 @@ function CheckoutContent() {
                 </div>
               </div>
 
-              <div className="flex gap-3 p-4 bg-surface-subtle/40 border border-border-subtle/50 rounded-2xl">
+              <div 
+                onClick={() => setAcceptTerms(!acceptTerms)}
+                className="flex gap-3 p-4 bg-surface-subtle/40 border border-border-subtle/50 rounded-2xl cursor-pointer select-none group"
+                role="checkbox"
+                aria-checked={acceptTerms}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    setAcceptTerms(!acceptTerms);
+                  }
+                }}
+              >
+                <div className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+                  acceptTerms 
+                    ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' 
+                    : 'border-slate-300 dark:border-slate-600 hover:border-indigo-500 bg-surface-lowest'
+                }`}>
+                  {acceptTerms && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                </div>
                 <input 
                   type="checkbox" 
-                  id="consentCheckboxMobile"
+                  className="sr-only"
                   checked={acceptTerms}
                   onChange={(e) => setAcceptTerms(e.target.checked)}
-                  className="w-5 h-5 accent-brand-primary mt-0.5 flex-shrink-0 cursor-pointer"
+                  tabIndex={-1}
                 />
-                <label htmlFor="consentCheckboxMobile" className="text-xs text-text-secondary font-semibold leading-relaxed cursor-pointer select-none">
+                <span className="text-xs text-text-secondary font-semibold leading-relaxed">
                   I accept the Digital P2P Lease terms. I acknowledge that GoRentals acts strictly as a neutral payment facilitator under the IT Act, and consent to identity verification matching my profile.
-                </label>
+                </span>
               </div>
 
               {activeMode !== 'production_enabled' && (

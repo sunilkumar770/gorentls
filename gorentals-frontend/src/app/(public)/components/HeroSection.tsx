@@ -44,7 +44,7 @@ export function HeroSection() {
             <div className="relative grid grid-cols-2 gap-4 max-w-[480px] mx-auto lg:max-w-none">
               
               {/* Card 1: Camera */}
-              <div className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-md border border-white/20 group hover:scale-[1.02] hover:rotate-[-1deg] transition-all duration-300">
+              <Link href="/search?category=cameras" className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-md border border-white/20 group hover:scale-[1.02] hover:rotate-[-1deg] transition-all duration-300 cursor-pointer block">
                 <Image
                   src="/assets/images/hero/camera.jpg"
                   alt="Cameras for rent in Hyderabad"
@@ -57,10 +57,10 @@ export function HeroSection() {
                   <span className="text-[9px] font-black text-amber-300 uppercase tracking-widest">Capture</span>
                   <h3 className="text-sm font-bold text-white leading-tight">DSLR Cameras</h3>
                 </div>
-              </div>
+              </Link>
 
               {/* Card 2: Bike */}
-              <div className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-md border border-white/20 group hover:scale-[1.02] hover:rotate-[1deg] transition-all duration-300 mt-4 lg:mt-8">
+              <Link href="/search?category=bikes" className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-md border border-white/20 group hover:scale-[1.02] hover:rotate-[1deg] transition-all duration-300 mt-4 lg:mt-8 cursor-pointer block">
                 <Image
                   src="/assets/images/hero/bike.jpg"
                   alt="Bikes for rent in Hyderabad"
@@ -73,10 +73,10 @@ export function HeroSection() {
                   <span className="text-[9px] font-black text-amber-300 uppercase tracking-widest">Ride</span>
                   <h3 className="text-sm font-bold text-white leading-tight">Premium Bikes</h3>
                 </div>
-              </div>
+              </Link>
 
               {/* Card 3: Car */}
-              <div className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-md border border-white/20 group hover:scale-[1.02] hover:rotate-[1deg] transition-all duration-300 -mt-4 lg:-mt-8">
+              <Link href="/search?category=cars" className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-md border border-white/20 group hover:scale-[1.02] hover:rotate-[1deg] transition-all duration-300 -mt-4 lg:-mt-8 cursor-pointer block">
                 <Image
                   src="/assets/images/hero/car.jpg"
                   alt="Cars for rent in Hyderabad"
@@ -88,10 +88,10 @@ export function HeroSection() {
                   <span className="text-[9px] font-black text-amber-300 uppercase tracking-widest">Drive</span>
                   <h3 className="text-sm font-bold text-white leading-tight">Verified Cars</h3>
                 </div>
-              </div>
+              </Link>
 
               {/* Card 4: Event Equipment */}
-              <div className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-md border border-white/20 group hover:scale-[1.02] hover:rotate-[-1deg] transition-all duration-300">
+              <Link href="/search?category=events" className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-md border border-white/20 group hover:scale-[1.02] hover:rotate-[-1deg] transition-all duration-300 cursor-pointer block">
                 <Image
                   src="/assets/images/hero/events.jpg"
                   alt="Event gear for rent in Hyderabad"
@@ -103,7 +103,7 @@ export function HeroSection() {
                   <span className="text-[9px] font-black text-amber-300 uppercase tracking-widest">Host</span>
                   <h3 className="text-sm font-bold text-white leading-tight">Event Equipment</h3>
                 </div>
-              </div>
+              </Link>
 
             </div>
           </div>

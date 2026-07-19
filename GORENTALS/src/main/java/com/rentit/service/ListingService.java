@@ -151,13 +151,18 @@ public class ListingService {
         boolean isKycApproved = owner.getProfile() != null &&
                                 owner.getProfile().getKycStatus() == UserProfile.KYCStatus.APPROVED;
 
-        boolean requestedPublish = request.getIsPublished() != null ? request.getIsPublished() : Boolean.TRUE;
-
-        if (requestedPublish && !isKycApproved) {
-            throw BusinessException.badRequest(
-                "Your identity verification (KYC) must be APPROVED before you can publish listings. Please complete your profile verification.",
-                "KYC_NOT_APPROVED"
-            );
+        boolean requestedPublish;
+        if (request.getIsPublished() != null) {
+            requestedPublish = request.getIsPublished();
+            if (requestedPublish && !isKycApproved) {
+                throw BusinessException.badRequest(
+                    "Your identity verification (KYC) must be APPROVED before you can publish listings. Please complete your profile verification.",
+                    "KYC_NOT_APPROVED"
+                );
+            }
+        } else {
+            // Default to true if KYC is approved, otherwise force false (draft)
+            requestedPublish = isKycApproved;
         }
 
         listing.setIsPublished(requestedPublish);
@@ -247,9 +252,9 @@ public class ListingService {
         boolean kycApproved = user.getProfile() != null
             && user.getProfile().getKycStatus() == UserProfile.KYCStatus.APPROVED;
         if (!kycApproved) {
-            throw BusinessException.unprocessable(
-                "KYC verification must be approved before publishing a listing",
-                "KYC_REQUIRED"
+            throw BusinessException.badRequest(
+                "You cannot publish this listing because your identity verification is not APPROVED.",
+                "KYC_NOT_APPROVED"
             );
         }
 

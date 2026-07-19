@@ -118,7 +118,7 @@ export function Footer() {
             <span aria-hidden="true">·</span>
             <Link href="/terms"   className="hover:text-text-secondary transition-colors">Terms</Link>
             <span aria-hidden="true">·</span>
-            <Link href="/sitemap.xml" className="hover:text-text-secondary transition-colors">Sitemap</Link>
+            <Link href="/sitemap" className="hover:text-text-secondary transition-colors">Sitemap</Link>
           </div>
         </div>
       </div>
