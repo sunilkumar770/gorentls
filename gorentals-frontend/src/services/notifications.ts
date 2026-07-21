@@ -18,18 +18,25 @@ export async function getNotifications(
     const from = page * size;
     const to = from + size - 1;
 
-    // Fetch paginated notifications directly from Supabase
-    const { data, count, error } = await supabase
-      .from('notifications')
-      .select('*', { count: 'exact' })
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .range(from, to);
+    // Run paginated fetch + unread count in parallel — single auth call shared
+    const [paginatedResult, unreadResult] = await Promise.all([
+      supabase
+        .from('notifications')
+        .select('*', { count: 'exact' })
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .range(from, to),
+      supabase
+        .from('notifications')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .eq('is_read', false),
+    ]);
 
-    if (error) throw error;
+    if (paginatedResult.error) throw paginatedResult.error;
 
     // Map database snake_case fields to frontend camelCase type contract
-    const content: Notification[] = (data || []).map((n: any) => ({
+    const content: Notification[] = (paginatedResult.data || []).map((n: any) => ({
       id: String(n.id),
       userId: String(n.user_id),
       title: n.title || '',
@@ -40,16 +47,15 @@ export async function getNotifications(
       createdAt: n.created_at || new Date().toISOString()
     }));
 
-    const totalElements = count || 0;
+    const totalElements = paginatedResult.count || 0;
     const totalPages = Math.ceil(totalElements / size);
-    const unreadCount = await getUnreadCount();
 
     return {
       content,
       totalPages,
       totalElements,
       number: page,
-      unreadCount,
+      unreadCount: unreadResult.count || 0,
     };
   } catch (error: any) {
     console.error('[notifications] getNotifications failed:', error.message || error);

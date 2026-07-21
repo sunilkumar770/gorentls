@@ -229,6 +229,31 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
 
     revalidatePath('/my-rentals');
     revalidatePath(`/checkout/${data.bookingId}`);
+
+    // Notify both renter and owner on payment confirmation
+    try {
+      const notifClient = getSupabaseAdminClient();
+      await notifClient.from('notifications').insert([
+        {
+          user_id: user.id,
+          title: 'Payment Confirmed',
+          message: `Your advance payment of ₹${paymentAmount.toLocaleString('en-IN')} for booking #${data.bookingId.slice(0, 8)} was received. Awaiting owner approval.`,
+          type: 'PAYMENT',
+          is_read: false,
+        },
+        {
+          user_id: booking.listing.owner_id,
+          title: 'Payment Received — Action Required',
+          message: `Advance payment of ₹${paymentAmount.toLocaleString('en-IN')} received for "${booking.listing.title}". Please accept or decline within 24 hours.`,
+          type: 'BOOKING',
+          is_read: false,
+        },
+      ]);
+    } catch (notifErr) {
+      // Non-blocking: payment was confirmed successfully, notification is best-effort
+      console.warn('[confirmPaymentAction] Notification insert failed:', notifErr);
+    }
+
     return { success: true, data: rpcResult };
   } catch (err) {
     console.error('[confirmPaymentAction] Unexpected error:', err);

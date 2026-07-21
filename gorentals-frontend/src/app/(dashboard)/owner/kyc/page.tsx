@@ -269,7 +269,7 @@ export default function OwnerKYCPage() {
                 Store KYC Submitted successfully!
               </Typography>
               <p className="mt-3 text-text-secondary max-w-lg leading-relaxed text-sm font-sans mx-auto">
-                Within **48 hours**, we will contact you on your registered details to conduct a brief video call verification. 
+                Within <strong>48 hours</strong>, we will contact you on your registered details to conduct a brief video call verification. 
                 Please keep your products visible and be present inside the store during the verification call.
               </p>
             </div>
