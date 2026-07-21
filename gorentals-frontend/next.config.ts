@@ -68,6 +68,16 @@ const nextConfig: NextConfig = {
         destination: '/cancellation-policy',
         permanent: true,
       },
+      {
+        source: '/auth/login',
+        destination: '/login',
+        permanent: true,
+      },
+      {
+        source: '/auth/signup',
+        destination: '/signup',
+        permanent: true,
+      },
     ];
   },
   async headers() {

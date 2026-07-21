@@ -96,6 +96,30 @@ export async function createBookingAction(request: {
     }
 
     revalidatePath('/my-rentals');
+
+    // Notify the listing owner about the new booking request
+    try {
+      const adminClient = getSupabaseAdminClient();
+      const { data: listingData } = await adminClient
+        .from('listings')
+        .select('owner_id, title')
+        .eq('id', request.listingId)
+        .maybeSingle();
+
+      if (listingData?.owner_id) {
+        await adminClient.from('notifications').insert({
+          user_id: listingData.owner_id,
+          title: 'New Booking Request',
+          message: `A renter has initiated a booking for "${listingData.title}". Awaiting payment confirmation.`,
+          type: 'BOOKING',
+          is_read: false,
+        });
+      }
+    } catch (notifErr) {
+      // Non-blocking: booking was created successfully, notification is best-effort
+      console.warn('[createBookingAction] Notification insert failed:', notifErr);
+    }
+
     return { success: true, data };
   } catch (err) {
     console.error('[createBookingAction] Unexpected error:', err);

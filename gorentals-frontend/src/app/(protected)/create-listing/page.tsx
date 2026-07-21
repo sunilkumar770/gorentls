@@ -450,12 +450,7 @@ export default function CreateListingWizard() {
 
           {step < TOTAL && (
             <button onClick={handleNextStep}
-              disabled={
-                (step === 1 && (!form.title?.trim() || !form.description?.trim())) ||
-                (step === 2 && (!form.location?.trim() || !form.city?.trim() || !form.state?.trim())) ||
-                (step === 3 && images.length === 0)
-              }
-              className="flex items-center gap-2 bg-brand-primary hover:bg-brand-hover text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-md active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
+              className="flex items-center gap-2 bg-brand-primary hover:bg-brand-hover text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-md active:scale-[0.98]">
               Continue <ArrowRight className="w-4 h-4" />
             </button>
           )}

@@ -170,6 +170,13 @@ function CheckoutContent() {
     };
   }, []);
 
+  // Pre-warm Razorpay SDK so the checkout modal opens instantly
+  useEffect(() => {
+    loadRazorpayScript().catch(() => {
+      console.warn('[checkout] Razorpay SDK preload failed — will retry on submit');
+    });
+  }, []);
+
   useEffect(() => {
     if (isMobileDrawerOpen && closeBtnRef.current) {
       closeBtnRef.current.focus();
@@ -573,7 +580,7 @@ function CheckoutContent() {
 
               {/* Renter compliance checklist */}
               <div className="bg-surface-lowest rounded-3xl p-6 md:p-8 border border-border-subtle/50 shadow-md space-y-6">
-                <h3 className="text-xl font-bold text-text-primary tracking-tight">Mumbai Intermediary Safe Harbor Consent</h3>
+                <h3 className="text-xl font-bold text-text-primary tracking-tight">{listing?.city || 'India'} Intermediary Safe Harbor Consent</h3>
                 <p className="text-xs text-text-secondary leading-relaxed font-medium">
                   GoRentls operates strictly as an intermediary under Section 79 of the Information Technology Act. We provide automated escrow-based safety holds. By proceeding, you confirm compliance with the terms below.
                 </p>
