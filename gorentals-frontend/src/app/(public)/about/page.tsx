@@ -142,13 +142,52 @@ export default async function AboutPage() {
           </div>
         </div>
 
-        {/* CTA and Help links */}
-        <div className="mt-12 flex flex-col sm:flex-row gap-4 items-center justify-between text-sm">
-          <Link href="/contact" className="text-[var(--primary)] font-semibold hover:underline">
-            Get in touch with us →
-          </Link>
+        {/* JSON-LD Structured Data Schema */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'AboutPage',
+              name: 'About GoRentls',
+              url: 'https://www.gorentls.com/about',
+              description: 'GoRentls is a peer-to-peer rental marketplace in India enabling users to rent cars, bikes, cameras, and equipment locally.',
+              mainEntity: {
+                '@type': 'Organization',
+                name: 'GoRentls',
+                url: 'https://www.gorentls.com',
+                logo: 'https://www.gorentls.com/logo.png',
+                foundingDate: '2026',
+                founder: {
+                  '@type': 'Person',
+                  name: 'Sunil',
+                },
+                address: {
+                  '@type': 'PostalAddress',
+                  addressLocality: 'Hyderabad',
+                  addressRegion: 'Telangana',
+                  addressCountry: 'IN',
+                },
+              },
+            }),
+          }}
+        />
+
+        {/* CTA and Internal Links */}
+        <div className="mt-12 flex flex-col sm:flex-row gap-4 items-center justify-between text-sm pt-6 border-t border-[var(--border)]">
+          <div className="flex flex-wrap gap-4 items-center">
+            <Link href="/search" className="text-[var(--primary)] font-semibold hover:underline">
+              Browse Rental Items →
+            </Link>
+            <Link href="/stores" className="text-[var(--primary)] font-semibold hover:underline">
+              Explore Stores →
+            </Link>
+            <Link href="/terms" className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors">
+              Terms & Safety Policies
+            </Link>
+          </div>
           <Link href="/help" className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors">
-            Have questions? Visit Help Center
+            Visit Help Center
           </Link>
         </div>
       </div>

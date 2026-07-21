@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import SearchPage from './SearchPageClient'
 
 export const metadata: Metadata = {
-  title: 'Search Rentals — Find Cars, Bikes, Cameras & Event Gear',
+  title: 'Find a Rental Store Near Me — Cars, Bikes, Cameras & Gear',
   description:
-    'Search and discover verified rental listings near you on GoRentls. Filter by category, city, price range, and availability to find the perfect gear.',
+    'Search verified rental stores near you on GoRentls. Find self-drive cars, superbikes, cameras, and event equipment with instant escrow booking and zero deposits.',
   alternates: { canonical: 'https://www.gorentls.com/search' },
 }
 
