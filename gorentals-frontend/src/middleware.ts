@@ -331,15 +331,15 @@ export async function middleware(request: NextRequest) {
   if (isPage && response) {
     const isCheckout = pathname.startsWith('/checkout') || pathname.startsWith('/book');
     const scriptCsp = isCheckout 
-      ? `script-src 'self' 'unsafe-eval' 'nonce-${nonce}' https://checkout.razorpay.com https://challenges.cloudflare.com`
-      : `script-src 'self' 'nonce-${nonce}' https://checkout.razorpay.com https://challenges.cloudflare.com`;
+      ? `script-src 'self' 'unsafe-eval' 'nonce-${nonce}' https://checkout.razorpay.com https://challenges.cloudflare.com https://maps.googleapis.com`
+      : `script-src 'self' 'nonce-${nonce}' https://checkout.razorpay.com https://challenges.cloudflare.com https://maps.googleapis.com`;
 
     const cspHeader = [
       "default-src 'self'",
       scriptCsp,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "img-src 'self' blob: data: https://res.cloudinary.com https://*.supabase.co https://images.unsplash.com https://*.unsplash.com https://lh3.googleusercontent.com",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://api.gorentls.com https://gorentals-backend.onrender.com http://localhost:8080",
+      "img-src 'self' blob: data: https://res.cloudinary.com https://*.supabase.co https://images.unsplash.com https://*.unsplash.com https://lh3.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://*.ggpht.com",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://api.gorentls.com https://gorentals-backend.onrender.com http://localhost:8080 https://*.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       "frame-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com",
       "object-src 'none'",
