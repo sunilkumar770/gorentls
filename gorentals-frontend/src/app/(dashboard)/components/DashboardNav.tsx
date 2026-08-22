@@ -64,23 +64,6 @@ export function DashboardNav({
     }
   }, [pathname, isOwner])
 
-  const handleSwitchRole = async (e: React.MouseEvent<HTMLAnchorElement>, label: string, href: string) => {
-    if (label.startsWith('Switch to')) {
-      e.preventDefault();
-      const targetRole = label.includes('Owner') ? 'owner' : 'renter';
-      try {
-        await fetch('/api/auth/switch-role', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role: targetRole }),
-        });
-      } catch (err) {
-        console.error('Role switch failed:', err);
-      }
-      window.location.href = href;
-    }
-  };
-
   // Resolve baseNav dynamically based on current mode
   let baseNav = RENTER_NAV;
   if (isOwner) {
@@ -98,16 +81,7 @@ export function DashboardNav({
     ];
   }
   
-  let nav = [...baseNav];
-
-  // Append View Switcher for Owners
-  if (isOwner) {
-    if (activeMode === 'owner') {
-      nav = [...nav, { href: '/dashboard?mode=renter', label: 'Switch to Renter', icon: '🔄' }];
-    } else {
-      nav = [...nav, { href: '/owner', label: 'Switch to Owner', icon: '🔄' }];
-    }
-  }
+  const nav = [...baseNav];
 
   return (
     <nav className="border-b border-border-subtle bg-surface-base sticky top-0 z-50">
@@ -124,7 +98,6 @@ export function DashboardNav({
                 <Link
                   key={item.href}
                   href={item.href}
-                  onClick={(e) => handleSwitchRole(e, item.label, item.href)}
                   className={cn(
                     'relative shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-medium transition-all min-h-[40px] active:scale-[0.98] duration-100 ease-in-out transform',
                     pathname === item.href
@@ -184,7 +157,6 @@ export function DashboardNav({
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={(e) => handleSwitchRole(e, item.label, item.href)}
                 className={cn(
                   'relative shrink-0 flex flex-col items-center gap-0.5 px-4 py-2 rounded-full text-[10px] font-bold transition-all min-h-[44px] justify-center active:scale-[0.98] duration-100 ease-in-out transform',
                   pathname === item.href
@@ -193,10 +165,7 @@ export function DashboardNav({
                 )}
               >
                 <span className="text-base" aria-hidden="true">{item.icon}</span>
-                {item.label === 'Switch to Renter' ? 'Renter Mode' :
-                 item.label === 'Switch to Owner' ? 'Owner Mode' :
-                 item.label === 'Verify Store' ? 'Verify' :
-                 item.label}
+                {item.label === 'Verify Store' ? 'Verify' : item.label}
                 {isMessages && totalUnread > 0 && (
                   <span className="absolute top-1 right-2 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-surface-base">
                     {totalUnread > 9 ? '9+' : totalUnread}

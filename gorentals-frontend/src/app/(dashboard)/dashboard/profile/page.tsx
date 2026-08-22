@@ -23,6 +23,37 @@ export default function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false)
   const [isKYCOpen, setIsKYCOpen] = useState(false)
 
+  const [isSwitchingRole, setIsSwitchingRole] = useState(false)
+
+  const handleRoleSwitch = async (targetRole: 'owner' | 'renter') => {
+    setIsSwitchingRole(true)
+    try {
+      const res = await fetch('/api/auth/switch-role', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: targetRole }),
+      })
+      const data = await res.json()
+      if (!res.ok || data.error) {
+        toast.error(data.error || 'Failed to switch role')
+        return
+      }
+
+      localStorage.setItem('dashboard_mode', targetRole)
+      toast.success(`Switched account mode to ${targetRole.toUpperCase()}!`)
+
+      if (targetRole === 'owner') {
+        window.location.href = '/owner'
+      } else {
+        window.location.href = '/dashboard'
+      }
+    } catch (err) {
+      toast.error('Network error while switching role')
+    } finally {
+      setIsSwitchingRole(false)
+    }
+  }
+
   const maxDobDate = (() => {
     const today = new Date();
     today.setFullYear(today.getFullYear() - 18);
@@ -349,6 +380,57 @@ export default function ProfilePage() {
             <p className="text-xs text-text-tertiary mt-2 text-center">
               You will be logged out of all devices.
             </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Account Role & Dashboard Mode Switcher (Exclusively at the Bottom of Profile Page) */}
+      <div className="mt-8 bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 md:p-8 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="space-y-1.5 max-w-xl">
+            <div className="flex items-center gap-2">
+              <span className="text-xl">🔄</span>
+              <Typography variant="h4" className="text-text-primary font-bold tracking-tight">
+                Account Role & Mode Settings
+              </Typography>
+            </div>
+            <p className="text-xs text-text-secondary leading-relaxed font-medium">
+              Switch your active view between <strong className="text-text-primary">Renter Mode</strong> (browse and rent items) and <strong className="text-text-primary">Owner Mode</strong> (manage listings, requests, and payouts).
+            </p>
+            <div className="inline-flex items-center gap-2 pt-2">
+              <span className="text-xs text-text-tertiary font-semibold">Active Mode:</span>
+              <span className="text-xs font-extrabold uppercase px-3 py-1 rounded-full bg-brand-selected text-brand-600 border border-brand-selected-border/30">
+                {(profile?.userType || user?.role || 'RENTER')} MODE
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0 w-full md:w-auto">
+            {profile?.userType === 'OWNER' || user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN' ? (
+              <Button
+                onClick={() => handleRoleSwitch(profile?.userType === 'OWNER' ? 'renter' : 'owner')}
+                disabled={isSwitchingRole}
+                variant={profile?.userType === 'OWNER' ? 'outline' : 'primary'}
+                className="w-full md:w-auto rounded-full font-bold px-6 h-11 active:scale-95 shadow-sm"
+              >
+                {isSwitchingRole ? (
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                ) : profile?.userType === 'OWNER' ? (
+                  '🛒 Switch to Renter Mode'
+                ) : (
+                  '🏪 Switch to Owner Mode'
+                )}
+              </Button>
+            ) : (
+              <Button
+                onClick={() => handleRoleSwitch('owner')}
+                disabled={isSwitchingRole}
+                variant="primary"
+                className="w-full md:w-auto rounded-full font-bold px-6 h-11 active:scale-95 shadow-md"
+              >
+                {isSwitchingRole ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : '🚀 Become a Rental Store Owner'}
+              </Button>
+            )}
           </div>
         </div>
       </div>
