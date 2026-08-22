@@ -21,7 +21,7 @@ const RENTER_NAV = [
 ]
 
 const OWNER_NAV = [
-  { href: '/owner',               label: 'Listings',  icon: '🏠' },
+  { href: '/owner',               label: 'Overview',  icon: '🏠' },
   { href: '/owner/listings',      label: 'Listings',  icon: '🏷️' },
   { href: '/owner/bookings',      label: 'Bookings',  icon: '📋' },
   { href: '/owner/kyc',           label: 'Verify Store', icon: '🛡️' },
