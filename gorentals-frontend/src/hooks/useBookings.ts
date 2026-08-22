@@ -134,7 +134,7 @@ export function useOwnerBookings() {
       const { data, error: err } = await supabase
         .from('bookings')
         .select(OWNER_BOOKING_QUERY)
-        .or(`renter_id.eq.${user.id},owner_id.eq.${user.id}`)
+        .eq('listings.owner_id', user.id)
         .order('created_at', { ascending: false });
       if (err) throw err;
       setBookings((data || []).map(mapBooking));
