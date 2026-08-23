@@ -33,6 +33,7 @@ import ProtectionExplainer from '@/components/trust/ProtectionExplainer';
 import { getAvailability } from '@/services/listings';
 import { PRICING_CONFIG } from '@/lib/pricing';
 import TrustBadge, { getOwnerTrustVariant } from '@/components/trust/TrustBadge';
+import OwnerTrustCard, { OwnerTrustData } from '@/components/OwnerTrustCard';
 import { trackEvent } from '@/lib/analytics';
 import { supabase } from '@/lib/supabase';
 import { TrustScoreCard } from '@/components/profile/TrustScoreCard';
@@ -562,6 +563,19 @@ export default function ListingDetailClient({
                   Store
                 </Link>
               </div>
+            </div>
+
+            {/* Trusted Owner Details Section */}
+            <div className="mx-4 sm:mx-0">
+              <OwnerTrustCard
+                data={{
+                  kycVerified: listing.owner?.kycStatus === 'APPROVED',
+                  onTimeReturnRate: (listing.owner as any)?.onTimeReturnRate ?? 100,
+                  completionRate: (listing.owner as any)?.completionRate ?? 100,
+                  avgRating: reviewCount > 0 ? averageRating : null,
+                  totalCompletedRentals: (listing.owner as any)?.totalCompletedRentals ?? (reviewCount || 0),
+                }}
+              />
             </div>
 
             <TrustScoreCard 
