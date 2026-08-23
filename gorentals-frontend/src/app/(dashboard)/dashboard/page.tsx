@@ -340,13 +340,13 @@ async function RenterDashboardContent({
       {user.role === 'RENTER' && (
         <div className="bg-gradient-to-r from-brand-600 via-indigo-600 to-violet-700 p-8 text-white flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden relative rounded-3xl shadow-[0px_12px_32px_rgba(79,70,229,0.15)] border border-brand-500/10">
           <div className="relative z-10 text-center md:text-left">
-            <Typography variant="h3" className="text-white font-manrope font-black tracking-tight">List your own gear</Typography>
-            <p className="text-indigo-100/90 mt-2 max-w-sm font-sans text-sm leading-relaxed">
-              Join our growing owner community earning passive income from their cameras, tools, and equipment.
+            <Typography variant="h3" className="text-white font-manrope font-black tracking-tight">Become a Rental Store Owner</Typography>
+            <p className="text-indigo-100/90 mt-2 max-w-md font-sans text-sm leading-relaxed">
+              Join our growing owner community earning passive income from your gear. Switch your account mode to Owner in Profile Settings.
             </p>
           </div>
           <Button asChild variant="secondary" size="lg" className="relative z-10 bg-white text-brand-primary hover:bg-brand-50 border-none rounded-full font-bold px-8 shadow-md hover:shadow-lg transition-all duration-200">
-            <Link href="/create-listing">📦 I want to Rental Store Owner</Link>
+            <Link href="/dashboard/profile">⚙️ Account & Role Settings</Link>
           </Button>
           {/* Abstract decoration */}
           <div className="absolute top-0 right-0 w-64 h-64 bg-white/15 rounded-full -mr-20 -mt-20 blur-3xl" />

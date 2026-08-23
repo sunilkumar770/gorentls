@@ -225,11 +225,9 @@ export function Navbar() {
                 <>
                   {!user ? (
                     <MobileNavLink href="/signup?role=OWNER" label="Become a Rental Store Owner" active={pathname === '/signup'} onClick={() => setMobileMenuOpen(false)} />
-                  ) : user.role === 'RENTER' ? (
-                    <MobileNavLink href="/create-listing" label="List Your Gear" active={pathname === '/create-listing'} onClick={() => setMobileMenuOpen(false)} />
-                  ) : (
+                  ) : (user.role === 'OWNER' || ['ADMIN', 'SUPER_ADMIN'].includes(user.role || '')) ? (
                     <MobileNavLink href="/create-listing" label="Add Listing" active={pathname === '/create-listing'} onClick={() => setMobileMenuOpen(false)} />
-                  )}
+                  ) : null}
                 </>
               )}
               {user && ['ADMIN', 'SUPER_ADMIN'].includes(user.role || '') && (

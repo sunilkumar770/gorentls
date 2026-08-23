@@ -46,8 +46,8 @@ export function ListingGrid({ listings, emptyStateDescription }: { listings: Lis
           description={emptyStateDescription ?? "Be the first to list cameras, vehicles, or equipment on GoRentls in Hyderabad and earn secure payouts."}
           size="lg"
           cta={{
-            label: "List Your Equipment",
-            href: "/create-listing",
+            label: "Become a Store Owner",
+            href: "/signup?role=OWNER",
             variant: "primary"
           }}
         />

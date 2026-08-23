@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Avatar } from '@/components/ui/Avatar'
-import KYCModal from '@/components/profile/KYCModal'
 import { toast } from 'react-hot-toast'
 import type { Profile } from '@/types'
 
@@ -21,7 +20,6 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
-  const [isKYCOpen, setIsKYCOpen] = useState(false)
 
   const [isSwitchingRole, setIsSwitchingRole] = useState(false)
 
@@ -143,31 +141,14 @@ export default function ProfilePage() {
   return (
     <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 px-4 md:px-0">
       
-      {/* Title Header with dynamic verified badges */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-surface-lowest dark:bg-surface-subtle p-6 md:p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 shadow-[0_4px_25px_rgba(11,28,48,0.03)]">
-        <div>
-          <Typography variant="h2" className="text-text-primary font-manrope font-black tracking-tight leading-tight">
-            Account Settings
-          </Typography>
-          <Typography variant="body-sm" className="text-text-secondary font-semibold mt-1">
-            Manage your credentials, storefront information, and identity trust status
-          </Typography>
-        </div>
-        
-        {/* Dynamic Verification Action */}
-        <div className="flex items-center gap-3 shrink-0">
-          <Badge status={profile?.kycStatus || 'NOT_SUBMITTED'} />
-          {profile?.kycStatus !== 'APPROVED' && (
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={() => setIsKYCOpen(true)}
-              className="rounded-full border-brand-primary/20 text-brand-primary hover:bg-brand-primary/5 dark:text-brand-400 dark:border-brand-400/20 font-bold px-5 active:scale-95"
-            >
-              {profile?.kycStatus === 'REJECTED' ? 'Retry KYC' : 'Complete KYC'}
-            </Button>
-          )}
-        </div>
+      {/* Title Header */}
+      <div className="bg-surface-lowest dark:bg-surface-subtle p-6 md:p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 shadow-[0_4px_25px_rgba(11,28,48,0.03)]">
+        <Typography variant="h2" className="text-text-primary font-manrope font-black tracking-tight leading-tight">
+          Account Settings
+        </Typography>
+        <Typography variant="body-sm" className="text-text-secondary font-semibold mt-1">
+          Manage your credentials, contact information, and personal details
+        </Typography>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -216,40 +197,6 @@ export default function ProfilePage() {
             <div className="space-y-4 pt-1">
               <StatusItem label="Email Account Verified" status={true} />
               <StatusItem label="Phone Verified" status={!!profile?.phone} />
-              <StatusItem label="Escrow Trust Standard" status={profile?.kycStatus === 'APPROVED'} />
-            </div>
-          </Card>
-
-          <Card variant="default" className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 space-y-5 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
-            <Typography variant="h4" className="text-text-primary font-bold tracking-tight">Verification & Documents</Typography>
-            <div className="space-y-4 pt-1">
-              <div className="flex justify-between items-center text-sm py-0.5">
-                <span className="font-semibold text-text-secondary">KYC Status</span>
-                <span className="font-bold">
-                  {profile?.kycStatus === 'APPROVED' && <span className="text-emerald-600 dark:text-emerald-400">VERIFIED ✓</span>}
-                  {profile?.kycStatus === 'PENDING' && <span className="text-amber-600 dark:text-amber-400 font-bold">UNDER REVIEW</span>}
-                  {profile?.kycStatus === 'REJECTED' && <span className="text-rose-600 dark:text-rose-400">ACTION REQUIRED</span>}
-                  {profile?.kycStatus === 'NOT_SUBMITTED' && <span className="text-slate-500">UNVERIFIED</span>}
-                </span>
-              </div>
-              
-              {profile?.kycStatus !== 'APPROVED' && (
-                <div className="pt-2 border-t border-border-subtle/20 mt-2">
-                  <p className="text-xs text-text-tertiary mb-3">
-                    {profile?.kycStatus === 'REJECTED' 
-                      ? 'Your previous verification failed. Please re-submit valid identity proof.'
-                      : 'Please upload identity proof (Aadhaar/PAN/Passport) to secure your account.'}
-                  </p>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    onClick={() => setIsKYCOpen(true)}
-                    className="w-full rounded-full border-brand-primary/20 text-brand-primary hover:bg-brand-primary/5 dark:text-brand-400 dark:border-brand-400/20 font-bold active:scale-95"
-                  >
-                    {profile?.kycStatus === 'REJECTED' ? 'Re-submit Documents' : 'Upload Documents'}
-                  </Button>
-                </div>
-              )}
             </div>
           </Card>
         </div>
@@ -434,35 +381,7 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
-
-      <KYCModal 
-        isOpen={isKYCOpen} 
-        onClose={() => setIsKYCOpen(false)} 
-        onSuccess={fetchProfile}
-      />
     </div>
-  )
-}
-
-function Badge({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    APPROVED: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 border border-emerald-200/50',
-    PENDING: 'bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400 border border-amber-200/50',
-    REJECTED: 'bg-rose-100 text-rose-700 dark:bg-rose-950/30 dark:text-rose-400 border border-rose-200/50',
-    NOT_SUBMITTED: 'bg-slate-100 text-slate-700 dark:bg-slate-900/30 dark:text-slate-400 border border-slate-200/50',
-  }
-
-  const labels: Record<string, string> = {
-    APPROVED: 'Verified Account',
-    PENDING: 'KYC Under Review',
-    REJECTED: 'Verification Failed',
-    NOT_SUBMITTED: 'Account Unverified',
-  }
-
-  return (
-    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${styles[status] || styles.NOT_SUBMITTED}`}>
-      {labels[status] || labels.NOT_SUBMITTED}
-    </span>
   )
 }
 
