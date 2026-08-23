@@ -278,6 +278,16 @@ export async function baseMiddleware(request: NextRequest) {
       return NextResponse.redirect(dashUrl);
     }
 
+    // RBAC check for listing creation route
+    const isCreateListingPath = pathname.startsWith('/create-listing');
+    if (isCreateListingPath && !['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
+      console.error(`[Proxy] Access denied for create-listing path ${pathname}: Role is ${role}`);
+      const dashUrl = request.nextUrl.clone();
+      dashUrl.pathname = '/dashboard';
+      dashUrl.search = '';
+      return NextResponse.redirect(dashUrl);
+    }
+
     // Inject identity headers for downstream Server Components & Server Actions
     request.headers.set('x-user-id', userId);
     request.headers.set('x-user-role', role);

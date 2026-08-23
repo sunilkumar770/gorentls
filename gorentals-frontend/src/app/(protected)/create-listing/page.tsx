@@ -143,11 +143,16 @@ export default function CreateListingWizard() {
   const [images, setImages] = useState<File[]>([]);
   const [form, setForm] = useState<FormData>(INITIAL_FORM);
 
-  // ✅ FIX P0: isKycApproved declared BEFORE handleSubmit — eliminates Temporal Dead Zone crash
-  const isOwner = user?.userType === "OWNER" || user?.userType === "ADMIN";
+  const isOwner = user?.userType === "OWNER" || user?.userType === "ADMIN" || user?.role === "OWNER" || user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
   const isKycApproved = user?.kycStatus === "APPROVED";
 
-  if (!isOwner) return <UpgradeOwnerCard />;
+  useEffect(() => {
+    if (user && !isOwner) {
+      router.replace("/dashboard");
+    }
+  }, [user, isOwner, router]);
+
+  if (!isOwner) return null;
 
 
 
