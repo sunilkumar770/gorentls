@@ -16,6 +16,7 @@ import { Listing } from '@/types';
 import Link from 'next/link';
 import { MobileSheet } from '@/components/layout/MobileSheet';
 import { SheetClose } from '@/components/ui/sheet';
+import { WishlistButton } from '@/components/listing/WishlistButton';
 
 const SORT_OPTIONS = [
   { value: 'newest',     label: 'Newest' },
@@ -71,13 +72,9 @@ function SearchListingCard({ listing, isAvailable = true }: { listing: Listing; 
             sizes="(max-width:768px) 100vw, (max-width:1200px) 50vw, 33vw"
           />
           {/* Favorite button */}
-          <button
-            aria-label="Save"
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); setSaved(!saved); }}
-            className="absolute top-3 right-3 p-2 rounded-full bg-[var(--surface-base)]/80 backdrop-blur text-[var(--text-secondary)] hover:text-red-500 transition-colors shadow-sm z-10"
-          >
-            <Heart className={cn('w-4 h-4', saved && 'fill-red-500 text-red-500')} />
-          </button>
+          <div className="absolute top-3 right-3 z-10">
+            <WishlistButton listingId={listing.id} size="sm" />
+          </div>
           
           {/* Availability Status Badge */}
           {!isAvailable ? (
