@@ -55,6 +55,11 @@ export interface RealOwnerRatingSummary {
   averageRating: number | null;
   totalReviews: number;
   label: string;
+  ratingSource?: 'PLATFORM' | 'GOOGLE' | 'NONE';
+  googleRating?: number | null;
+  googleReviewCount?: number | null;
+  platformReviewCount?: number;
+  platformAvgRating?: number | null;
 }
 
 export const submitReview = submitCompletedBookingReview;
@@ -167,39 +172,76 @@ export async function disputeReview(reviewId: string, disputeReason: string): Pr
 }
 
 /**
- * Calculates real average rating & review count for an owner derived strictly from renter reviews
+ * Calculates Two-Phase rating & review summary for an owner:
+ * - Phase 1: If platform reviews count === 0, show Google rating (if provided via KYC) labeled "via Google Maps".
+ * - Phase 2: If platform reviews count >= 1, permanently switch to GoRentls platform reviews and hide Google rating.
  */
 export async function getOwnerRenterRatingSummary(ownerId: string): Promise<RealOwnerRatingSummary> {
   try {
-    const { data, error } = await supabase
+    const { data: platformReviews, error: reviewsError } = await supabase
       .from('reviews')
       .select('rating')
       .or(`owner_id.eq.${ownerId},reviewee_id.eq.${ownerId}`)
       .eq('moderation_status', 'APPROVED');
 
-    if (error || !data || data.length === 0) {
+    const platformReviewCount = platformReviews?.length || 0;
+
+    // PHASE 2: Owner has at least 1 platform review -> 100% GoRentls Platform Rating
+    if (platformReviewCount >= 1 && platformReviews) {
+      const sum = platformReviews.reduce((acc, curr) => acc + (curr.rating || 0), 0);
+      const platformAvgRating = Math.round((sum / platformReviewCount) * 10) / 10;
+
       return {
-        averageRating: null,
-        totalReviews: 0,
-        label: 'New Owner — no reviews yet'
+        averageRating: platformAvgRating,
+        totalReviews: platformReviewCount,
+        ratingSource: 'PLATFORM',
+        label: `${platformAvgRating.toFixed(1)} ★ (${platformReviewCount} review${platformReviewCount > 1 ? 's' : ''})`,
+        platformReviewCount,
+        platformAvgRating,
       };
     }
 
-    const totalReviews = data.length;
-    const sum = data.reduce((acc, curr) => acc + (curr.rating || 0), 0);
-    const averageRating = Math.round((sum / totalReviews) * 10) / 10;
+    // PHASE 1: Owner is brand new on platform (0 platform reviews) -> Check for Google Maps seed rating
+    const { data: kycData } = await supabase
+      .from('owner_kyc_applications')
+      .select('google_rating, google_review_count')
+      .eq('user_id', ownerId)
+      .maybeSingle();
 
+    if (kycData?.google_rating && Number(kycData.google_rating) > 0) {
+      const gRating = Math.round(Number(kycData.google_rating) * 10) / 10;
+      const gCount = Number(kycData.google_review_count || 0);
+
+      return {
+        averageRating: gRating,
+        totalReviews: gCount,
+        ratingSource: 'GOOGLE',
+        label: `★ ${gRating.toFixed(1)} (${gCount} Google reviews) — via Google Maps`,
+        googleRating: gRating,
+        googleReviewCount: gCount,
+        platformReviewCount: 0,
+        platformAvgRating: null,
+      };
+    }
+
+    // PHASE 1 Fallback: 0 platform reviews & no Google rating
     return {
-      averageRating,
-      totalReviews,
-      label: `${averageRating.toFixed(1)} ★ (${totalReviews} review${totalReviews > 1 ? 's' : ''})`
+      averageRating: null,
+      totalReviews: 0,
+      ratingSource: 'NONE',
+      label: 'New Owner — no reviews yet',
+      platformReviewCount: 0,
+      platformAvgRating: null,
     };
   } catch (err) {
     console.error('[reviews] getOwnerRenterRatingSummary failed:', err);
     return {
       averageRating: null,
       totalReviews: 0,
-      label: 'New Owner — no reviews yet'
+      ratingSource: 'NONE',
+      label: 'New Owner — no reviews yet',
+      platformReviewCount: 0,
+      platformAvgRating: null,
     };
   }
 }

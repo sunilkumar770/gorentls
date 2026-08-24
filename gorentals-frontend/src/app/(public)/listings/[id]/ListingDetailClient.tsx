@@ -36,7 +36,7 @@ import TrustBadge, { getOwnerTrustVariant } from '@/components/trust/TrustBadge'
 import OwnerTrustCard, { OwnerTrustData } from '@/components/OwnerTrustCard';
 import { trackEvent } from '@/lib/analytics';
 import { supabase } from '@/lib/supabase';
-import { getListingReviewsPaginated, Review, submitCompletedBookingReview, disputeReview } from '@/services/reviews';
+import { getListingReviewsPaginated, Review, submitCompletedBookingReview, disputeReview, getOwnerRenterRatingSummary, RealOwnerRatingSummary } from '@/services/reviews';
 
 const CONDITION_COLORS: Record<string, string> = { 
   'New': 'bg-brand-600 text-white', 
@@ -57,6 +57,13 @@ export default function ListingDetailClient({
   const [listing] = useState<Listing>(initialListing);
   const [blockedRanges, setBlockedRanges] = useState<BlockedRange[]>(initialBlockedRanges);
   const [isMobileCalendarVisible, setIsMobileCalendarVisible] = useState(false);
+  const [ratingSummary, setRatingSummary] = useState<RealOwnerRatingSummary | null>(null);
+
+  useEffect(() => {
+    if (listing.owner_id) {
+      getOwnerRenterRatingSummary(listing.owner_id).then(setRatingSummary);
+    }
+  }, [listing.owner_id]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -566,8 +573,11 @@ export default function ListingDetailClient({
                   kycVerified: listing.owner?.kycStatus === 'APPROVED',
                   onTimeReturnRate: (listing.owner as any)?.onTimeReturnRate ?? 100,
                   completionRate: (listing.owner as any)?.completionRate ?? 100,
-                  avgRating: reviewCount > 0 ? averageRating : null,
-                  totalCompletedRentals: (listing.owner as any)?.totalCompletedRentals ?? (reviewCount || 0),
+                  avgRating: ratingSummary?.platformAvgRating ?? (reviewCount > 0 ? averageRating : null),
+                  totalCompletedRentals: ratingSummary?.platformReviewCount ?? (listing.owner as any)?.totalCompletedRentals ?? (reviewCount || 0),
+                  ratingSource: ratingSummary?.ratingSource,
+                  googleRating: ratingSummary?.googleRating,
+                  googleReviewCount: ratingSummary?.googleReviewCount,
                 }}
               />
             </div>

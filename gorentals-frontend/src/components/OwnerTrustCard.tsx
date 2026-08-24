@@ -7,6 +7,9 @@ export interface OwnerTrustData {
   completionRate: number;
   avgRating: number | null;
   totalCompletedRentals: number;
+  ratingSource?: 'PLATFORM' | 'GOOGLE' | 'NONE';
+  googleRating?: number | null;
+  googleReviewCount?: number | null;
 }
 
 function computeTrustScore(data: OwnerTrustData): number {
@@ -51,9 +54,11 @@ function StarRow({ value }: { value: number }) {
 }
 
 export default function OwnerTrustCard({ data }: { data: OwnerTrustData }) {
-  const isNew = data.totalCompletedRentals === 0;
-  const score = isNew ? null : computeTrustScore(data);
-  const label = isNew ? "New Owner" : trustLabel(score!, data.totalCompletedRentals);
+  const isPlatform = data.ratingSource === 'PLATFORM' || (data.totalCompletedRentals > 0 && data.avgRating !== null);
+  const isGoogle = data.ratingSource === 'GOOGLE' || (!isPlatform && data.googleRating && Number(data.googleRating) > 0);
+  
+  const score = isPlatform ? (data.avgRating ?? computeTrustScore(data)) : (isGoogle ? Number(data.googleRating) : null);
+  const label = isPlatform ? trustLabel(score!, data.totalCompletedRentals) : (isGoogle ? "Google Verified Store" : "New Owner");
 
   return (
     <div className="rounded-2xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5 max-w-md w-full">
@@ -63,11 +68,7 @@ export default function OwnerTrustCard({ data }: { data: OwnerTrustData }) {
       </div>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">Verified and reliable on GoRentls</p>
 
-      {isNew ? (
-        <p className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-4">
-          New Owner — no reviews yet
-        </p>
-      ) : (
+      {isPlatform ? (
         <>
           <div className="flex items-center gap-3 mb-1">
             <StarRow value={score!} />
@@ -78,6 +79,23 @@ export default function OwnerTrustCard({ data }: { data: OwnerTrustData }) {
             Based on {data.totalCompletedRentals} completed rental{data.totalCompletedRentals > 1 ? 's' : ''}
           </p>
         </>
+      ) : isGoogle ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2.5 mb-1">
+            <StarRow value={score!} />
+            <span className="font-semibold text-gray-900 dark:text-gray-100">{score!.toFixed(1)}</span>
+            <span className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-2.5 py-0.5 rounded-full border border-blue-200/50">
+              via Google Maps
+            </span>
+          </div>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-4 font-medium">
+            ★ {score!.toFixed(1)} ({data.googleReviewCount ?? 0} Google reviews) — via Google Maps
+          </p>
+        </>
+      ) : (
+        <p className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-4">
+          New Owner — no reviews yet
+        </p>
       )}
 
       <div className="space-y-2 mb-4">
@@ -85,7 +103,7 @@ export default function OwnerTrustCard({ data }: { data: OwnerTrustData }) {
           <ShieldCheck className="w-4 h-4 text-emerald-500 flex-shrink-0" />
           {data.kycVerified ? "Identity verified" : "Identity not verified"}
         </div>
-        {!isNew && (
+        {isPlatform && (
           <>
             <div className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">
               <Clock className="w-4 h-4 text-emerald-500 flex-shrink-0" />

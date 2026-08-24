@@ -35,6 +35,9 @@ interface StoreKYCApplication {
   aadhaar_back_url: string | null;
   store_bill_url: string | null;
   store_photo_url: string | null;
+  google_business_url?: string | null;
+  google_rating?: number | null;
+  google_review_count?: number | null;
   status: 'SUBMITTED' | 'VIDEO_CALL_SCHEDULED' | 'APPROVED' | 'REJECTED';
   video_call_scheduled_at: string | null;
   video_call_link: string | null;
@@ -70,6 +73,9 @@ export default function AdminKYCStoresPage() {
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [loadingUrls, setLoadingUrls] = useState(false);
   const [notes, setNotes] = useState('');
+  const [googleUrl, setGoogleUrl] = useState('');
+  const [googleRatingInput, setGoogleRatingInput] = useState('');
+  const [googleReviewCountInput, setGoogleReviewCountInput] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
 
   // Scheduling call state
@@ -193,8 +199,16 @@ export default function AdminKYCStoresPage() {
       }
     };
 
-    setNotes(selectedApp.admin_notes || '');
     fetchUrls();
+  }, [selectedApp]);
+
+  useEffect(() => {
+    if (selectedApp) {
+      setNotes(selectedApp.admin_notes || '');
+      setGoogleUrl(selectedApp.google_business_url || '');
+      setGoogleRatingInput(selectedApp.google_rating ? String(selectedApp.google_rating) : '');
+      setGoogleReviewCountInput(selectedApp.google_review_count ? String(selectedApp.google_review_count) : '');
+    }
   }, [selectedApp]);
 
   // Export current page rows to CSV
@@ -254,17 +268,32 @@ export default function AdminKYCStoresPage() {
     if (!selectedApp) return;
     setSavingNotes(true);
     try {
+      const gRating = googleRatingInput ? parseFloat(googleRatingInput) : null;
+      const gCount = googleReviewCountInput ? parseInt(googleReviewCountInput, 10) : 0;
+
       const { error } = await supabase
         .from('owner_kyc_applications')
-        .update({ admin_notes: notes, updated_at: new Date().toISOString() })
+        .update({ 
+          admin_notes: notes,
+          google_business_url: googleUrl || null,
+          google_rating: gRating,
+          google_review_count: gCount,
+          updated_at: new Date().toISOString() 
+        })
         .eq('id', selectedApp.id);
 
       if (error) throw error;
-      toast.success('Admin notes updated');
+      toast.success('Admin notes & Google verification signal updated');
       
       // Update local state
-      setApplications(prev => prev.map(a => a.id === selectedApp.id ? { ...a, admin_notes: notes } : a));
-      setSelectedApp(prev => prev ? { ...prev, admin_notes: notes } : null);
+      const updatedFields = {
+        admin_notes: notes,
+        google_business_url: googleUrl || null,
+        google_rating: gRating,
+        google_review_count: gCount,
+      };
+      setApplications(prev => prev.map(a => a.id === selectedApp.id ? { ...a, ...updatedFields } : a));
+      setSelectedApp(prev => prev ? { ...prev, ...updatedFields } : null);
     } catch (err) {
       console.error(err);
       toast.error('Failed to update notes');
