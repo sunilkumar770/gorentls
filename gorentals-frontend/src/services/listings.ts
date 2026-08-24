@@ -108,6 +108,23 @@ function mapListingResponse(data: any): Listing {
   };
 }
 
+export async function fetchLiveReviewStats(listingIds: string[]): Promise<Record<string, { count: number; total: number }>> {
+  const { data: reviewStats } = await supabase
+    .from('reviews')
+    .select('listing_id, rating')
+    .in('listing_id', listingIds)
+    .eq('moderation_status', 'APPROVED');
+
+  const statsMap: Record<string, { count: number; total: number }> = {};
+  for (const row of reviewStats || []) {
+    if (!row.listing_id) continue;
+    if (!statsMap[row.listing_id]) statsMap[row.listing_id] = { count: 0, total: 0 };
+    statsMap[row.listing_id].count += 1;
+    statsMap[row.listing_id].total += Number(row.rating) || 0;
+  }
+  return statsMap;
+}
+
 export async function getListings(filters: SearchFilters = {}): Promise<Listing[]> {
   try {
     let query = supabase
@@ -167,7 +184,8 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
       sortBy = 'created_at';
       ascending = false;
     } else if (filters.sort === 'rating') {
-      sortBy = 'total_ratings';
+      // PostgREST cannot sort by a live aggregate — fall back to newest and let live stats display correctly
+      sortBy = 'created_at';
       ascending = false;
     }
     query = query.order(sortBy, { ascending });
@@ -183,7 +201,24 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
 
     const { data, error } = await query;
     if (error) throw error;
-    return (data || []).map(mapListingResponse);
+
+    const listings = (data || []).map(mapListingResponse);
+
+    // ── Live Review Stats Override ──────────────────────────────────────────────
+    if (listings.length > 0) {
+      const listingIds = listings.map(l => l.id);
+      const statsMap = await fetchLiveReviewStats(listingIds);
+
+      for (const listing of listings) {
+        const live = statsMap[listing.id];
+        // Always override with live data — even if there are 0 reviews,
+        // set to 0 so stale seed values in the DB don't leak through.
+        listing.rating_count  = live?.count  ?? 0;
+        listing.total_ratings = live?.total  ?? 0;
+      }
+    }
+
+    return listings;
   } catch (err: unknown) {
     console.error('[listings] getListings failed:', err);
     return [];
