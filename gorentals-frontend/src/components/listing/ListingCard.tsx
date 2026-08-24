@@ -10,6 +10,7 @@ import { MapPin, Camera, Gamepad2, Wrench, Tent, Music, Package, ArrowRight, Sta
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { getListing, getAvailability } from '@/services/listings';
 import TrustBadge, { getOwnerTrustVariant } from '@/components/trust/TrustBadge';
+import { WishlistButton } from '@/components/listing/WishlistButton';
 
 // ── Category icon map ─────────────────────
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
@@ -98,11 +99,16 @@ export function ListingCard({ listing }: { listing: Listing }) {
           )}
 
           {/* Category pill — with dark scrim for legibility on any image */}
-          <div className="absolute top-3 left-3">
+          <div className="absolute top-3 left-3 z-10">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold rounded-full bg-black/40 text-white backdrop-blur-sm border border-white/10">
               <Icon className="w-3 h-3" strokeWidth={2} />
               {categoryLabel}
             </span>
+          </div>
+
+          {/* Favorite button */}
+          <div className="absolute top-3 right-3 z-20" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+            <WishlistButton listingId={listing.id} size="sm" />
           </div>
 
           {/* Hover CTA */}

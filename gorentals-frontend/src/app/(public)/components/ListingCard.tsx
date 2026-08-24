@@ -4,6 +4,7 @@ import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getListing, getAvailability } from '@/services/listings';
+import { WishlistButton } from '@/components/listing/WishlistButton';
 
 interface ListingCardProps {
   listing?: any;
@@ -52,6 +53,9 @@ export function ListingCard({ listing, item }: ListingCardProps) {
           priority={false}
           className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
         />
+        <div className="absolute top-3 left-3 z-10">
+          <WishlistButton listingId={activeListing.id} size="sm" />
+        </div>
         <div className="absolute top-4 right-4 z-10 rounded-full bg-[var(--surface-base)]/80 px-3 py-1.5 text-xs font-black tracking-tight text-[var(--text-primary)] backdrop-blur-md">
           ₹{dailyRate.toLocaleString('en-IN')} <span className="text-[var(--text-tertiary)] font-medium">/ day</span>
         </div>
