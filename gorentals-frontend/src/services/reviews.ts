@@ -51,33 +51,59 @@ export interface ReviewSummary {
   ratingDistribution: Record<number, number>;
 }
 
-export async function submitReview(bookingId: string, rating: number, reviewText: string): Promise<ReviewResponse> {
-  // Fetch booking details first to identify renter and owner
-  const { data: booking, error: bookingError } = await supabase
-    .from('bookings')
-    .select('id, renter_id, listing:listings(owner_id)')
-    .eq('id', bookingId)
-    .single();
+export interface RealOwnerRatingSummary {
+  averageRating: number | null;
+  totalReviews: number;
+  label: string;
+}
 
-  if (bookingError || !booking) {
-    throw new Error('Failed to find booking details for review eligibility validation.');
-  }
+export const submitReview = submitCompletedBookingReview;
 
+/**
+ * Submit a review for a completed booking
+ * Restricts review submission strictly to renters who completed that specific rental.
+ */
+export async function submitCompletedBookingReview(
+  bookingId: string,
+  rating: number,
+  comment: string
+): Promise<ReviewResponse> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
     throw new Error('User must be authenticated to submit reviews.');
   }
 
-  const reviewerId = user.id;
-  const ownerId = (booking.listing as any)?.owner_id;
-  let revieweeId = '';
+  // Fetch booking details and validate completion status
+  const { data: booking, error: bookingError } = await supabase
+    .from('bookings')
+    .select('id, renter_id, status, listing_id, listing:listings(owner_id)')
+    .eq('id', bookingId)
+    .single();
 
-  if (reviewerId === booking.renter_id) {
-    revieweeId = ownerId;
-  } else if (reviewerId === ownerId) {
-    revieweeId = booking.renter_id;
-  } else {
-    throw new Error('Unauthorized: Reviewer must be the renter or owner of the booking.');
+  if (bookingError || !booking) {
+    throw new Error('Failed to find booking details for review validation.');
+  }
+
+  if (booking.renter_id !== user.id) {
+    throw new Error('Only the renter who completed this booking can leave a review.');
+  }
+
+  if (booking.status !== 'COMPLETED') {
+    throw new Error('Only renters with a completed booking can leave a review.');
+  }
+
+  const ownerId = (booking.listing as any)?.owner_id;
+  const listingId = booking.listing_id;
+
+  // Check for duplicate review
+  const { data: existingReview } = await supabase
+    .from('reviews')
+    .select('id')
+    .eq('booking_id', bookingId)
+    .maybeSingle();
+
+  if (existingReview) {
+    throw new Error('You have already submitted a review for this completed rental.');
   }
 
   // Insert review
@@ -85,44 +111,97 @@ export async function submitReview(bookingId: string, rating: number, reviewText
     .from('reviews')
     .insert({
       booking_id: bookingId,
-      reviewer_id: reviewerId,
-      reviewee_id: revieweeId,
+      reviewer_id: user.id,
+      reviewee_id: ownerId,
+      owner_id: ownerId,
+      listing_id: listingId,
       rating,
-      review_text: reviewText,
-      moderation_status: 'APPROVED' // Default to approved unless auto-flagged
+      comment: comment || '',
+      review_text: comment || '',
+      moderation_status: 'APPROVED'
     })
     .select()
     .single();
 
   if (insertError || !review) {
-    throw new Error(insertError?.message || 'Failed to submit review directly on Supabase.');
+    throw new Error(insertError?.message || 'Failed to submit review.');
   }
-
-  // Fetch names for result
-  const { data: reviewerProfile } = await supabase
-    .from('users_public')
-    .select('full_name')
-    .eq('id', reviewerId)
-    .maybeSingle();
-
-  const { data: revieweeProfile } = await supabase
-    .from('users_public')
-    .select('full_name')
-    .eq('id', revieweeId)
-    .maybeSingle();
 
   return {
     id: review.id,
     bookingId: review.booking_id,
     reviewerId: review.reviewer_id,
-    reviewerName: (reviewerProfile as any)?.full_name || 'GoRentls Renter',
-    revieweeId: review.reviewee_id,
-    revieweeName: (revieweeProfile as any)?.full_name || 'GoRentls Owner',
+    reviewerName: user.user_metadata?.full_name || user.email || 'Verified Renter',
+    revieweeId: ownerId,
+    revieweeName: 'Store Owner',
     rating: review.rating,
-    reviewText: review.review_text,
+    reviewText: review.comment || review.review_text || '',
     moderationStatus: review.moderation_status,
     createdAt: review.created_at,
   };
+}
+
+/**
+ * Flag / Dispute a review (for store owners)
+ */
+export async function disputeReview(reviewId: string, disputeReason: string): Promise<boolean> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    throw new Error('User must be authenticated to dispute reviews.');
+  }
+
+  const { error } = await supabase
+    .from('reviews')
+    .update({
+      moderation_status: 'DISPUTED',
+      dispute_reason: disputeReason,
+      disputed_at: new Date().toISOString()
+    })
+    .eq('id', reviewId);
+
+  if (error) {
+    throw new Error(error.message || 'Failed to flag review for dispute.');
+  }
+
+  return true;
+}
+
+/**
+ * Calculates real average rating & review count for an owner derived strictly from renter reviews
+ */
+export async function getOwnerRenterRatingSummary(ownerId: string): Promise<RealOwnerRatingSummary> {
+  try {
+    const { data, error } = await supabase
+      .from('reviews')
+      .select('rating')
+      .or(`owner_id.eq.${ownerId},reviewee_id.eq.${ownerId}`)
+      .eq('moderation_status', 'APPROVED');
+
+    if (error || !data || data.length === 0) {
+      return {
+        averageRating: null,
+        totalReviews: 0,
+        label: 'New Owner — no reviews yet'
+      };
+    }
+
+    const totalReviews = data.length;
+    const sum = data.reduce((acc, curr) => acc + (curr.rating || 0), 0);
+    const averageRating = Math.round((sum / totalReviews) * 10) / 10;
+
+    return {
+      averageRating,
+      totalReviews,
+      label: `${averageRating.toFixed(1)} ★ (${totalReviews} review${totalReviews > 1 ? 's' : ''})`
+    };
+  } catch (err) {
+    console.error('[reviews] getOwnerRenterRatingSummary failed:', err);
+    return {
+      averageRating: null,
+      totalReviews: 0,
+      label: 'New Owner — no reviews yet'
+    };
+  }
 }
 
 export async function getListingReviews(listingId: string): Promise<ReviewResponse[]> {

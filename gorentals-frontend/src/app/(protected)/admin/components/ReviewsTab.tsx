@@ -14,7 +14,10 @@ interface ReviewWithDetails {
   reviewee_id: string;
   rating: number;
   review_text: string;
-  moderation_status: 'APPROVED' | 'PENDING_REVIEW' | 'HIDDEN' | 'ARCHIVED';
+  comment?: string;
+  moderation_status: 'APPROVED' | 'PENDING_REVIEW' | 'DISPUTED' | 'HIDDEN' | 'ARCHIVED' | 'REJECTED';
+  dispute_reason?: string;
+  disputed_at?: string;
   created_at: string;
   reviewer: { id: string; full_name: string; email: string } | null;
   reviewee: { id: string; full_name: string; email: string } | null;
@@ -23,7 +26,7 @@ interface ReviewWithDetails {
 export default function ReviewsTab() {
   const [reviews, setReviews] = useState<ReviewWithDetails[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [filter, setFilter] = useState<'ALL' | 'PENDING_REVIEW' | 'APPROVED' | 'HIDDEN_ARCHIVED'>('ALL');
+  const [filter, setFilter] = useState<'ALL' | 'DISPUTED' | 'PENDING_REVIEW' | 'APPROVED' | 'HIDDEN_ARCHIVED'>('ALL');
   const [submittingId, setSubmittingId] = useState<string | null>(null);
 
   const fetchReviews = useCallback(async () => {
@@ -52,12 +55,11 @@ export default function ReviewsTab() {
     fetchReviews();
   }, [fetchReviews]);
 
-  const handleModerate = async (reviewId: string, status: 'APPROVED' | 'HIDDEN' | 'ARCHIVED') => {
+  const handleModerate = async (reviewId: string, status: 'APPROVED' | 'HIDDEN' | 'ARCHIVED' | 'REJECTED') => {
     try {
       setSubmittingId(reviewId);
       await moderateReview(reviewId, status);
       toast.success(`Review ${status.toLowerCase()} successfully.`);
-      // Update local state instead of full reload for snappy UX
       setReviews(prev => prev.map(r => r.id === reviewId ? { ...r, moderation_status: status } : r));
     } catch (err: any) {
       console.error('[ReviewsTab] Error moderating review:', err);
@@ -69,9 +71,10 @@ export default function ReviewsTab() {
 
   const filteredReviews = reviews.filter(r => {
     if (filter === 'ALL') return true;
+    if (filter === 'DISPUTED') return r.moderation_status === 'DISPUTED';
     if (filter === 'PENDING_REVIEW') return r.moderation_status === 'PENDING_REVIEW';
     if (filter === 'APPROVED') return r.moderation_status === 'APPROVED';
-    if (filter === 'HIDDEN_ARCHIVED') return r.moderation_status === 'HIDDEN' || r.moderation_status === 'ARCHIVED';
+    if (filter === 'HIDDEN_ARCHIVED') return r.moderation_status === 'HIDDEN' || r.moderation_status === 'ARCHIVED' || r.moderation_status === 'REJECTED';
     return true;
   });
 
@@ -86,9 +89,11 @@ export default function ReviewsTab() {
 
   const STATUS_BADGES: Record<string, string> = {
     APPROVED: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+    DISPUTED: 'bg-rose-100 text-rose-800 border border-rose-300 font-extrabold',
     PENDING_REVIEW: 'bg-amber-50 text-amber-700 border border-amber-200',
     HIDDEN: 'bg-slate-100 text-slate-700 border border-slate-200',
     ARCHIVED: 'bg-rose-50 text-rose-700 border border-rose-200',
+    REJECTED: 'bg-red-100 text-red-800 border border-red-200',
   };
 
   return (
@@ -101,22 +106,22 @@ export default function ReviewsTab() {
           <p className="text-xs text-[#8c7164] font-medium mt-0.5">Manage renter and owner reviews and enforce safety policies.</p>
         </div>
         <div className="flex gap-4">
+          <div className="text-center bg-rose-500/10 px-4 py-2.5 rounded-2xl min-w-[80px]">
+            <p className="text-xl font-black text-rose-600">
+              {reviews.filter(r => r.moderation_status === 'DISPUTED').length}
+            </p>
+            <p className="text-[10px] text-rose-700 font-bold uppercase tracking-wider">Disputed</p>
+          </div>
           <div className="text-center bg-[#251913]/5 dark:bg-slate-800/40 px-4 py-2.5 rounded-2xl min-w-[80px]">
             <p className="text-xl font-black text-[#251913] dark:text-white">{reviews.length}</p>
             <p className="text-[10px] text-[#8c7164] font-bold uppercase tracking-wider">Total</p>
-          </div>
-          <div className="text-center bg-amber-500/10 px-4 py-2.5 rounded-2xl min-w-[80px]">
-            <p className="text-xl font-black text-amber-600">
-              {reviews.filter(r => r.moderation_status === 'PENDING_REVIEW').length}
-            </p>
-            <p className="text-[10px] text-amber-700 font-bold uppercase tracking-wider">Pending</p>
           </div>
         </div>
       </div>
 
       {/* Filter Bar */}
       <div className="flex flex-wrap gap-2">
-        {(['ALL', 'PENDING_REVIEW', 'APPROVED', 'HIDDEN_ARCHIVED'] as const).map(f => (
+        {(['ALL', 'DISPUTED', 'PENDING_REVIEW', 'APPROVED', 'HIDDEN_ARCHIVED'] as const).map(f => (
           <button
             key={f}
             onClick={() => setFilter(f)}
@@ -127,6 +132,7 @@ export default function ReviewsTab() {
             }`}
           >
             {f === 'ALL' && 'All'}
+            {f === 'DISPUTED' && '🚨 Owner Disputed'}
             {f === 'PENDING_REVIEW' && 'Pending Approval'}
             {f === 'APPROVED' && 'Approved'}
             {f === 'HIDDEN_ARCHIVED' && 'Hidden & Archived'}
@@ -178,8 +184,19 @@ export default function ReviewsTab() {
 
                 {/* Review Text */}
                 <p className="text-sm font-semibold text-text-primary dark:text-slate-300 bg-surface-subtle dark:bg-slate-800/40 p-4 rounded-2xl border border-border-subtle/10 dark:border-slate-800/20 italic">
-                  "{rev.review_text}"
+                  "{rev.review_text || rev.comment}"
                 </p>
+
+                {/* Owner Dispute Reason Callout */}
+                {rev.dispute_reason && (
+                  <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 p-3.5 rounded-2xl text-xs">
+                    <p className="font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1.5 mb-1">
+                      <ShieldAlert className="w-4 h-4 shrink-0" />
+                      Owner Dispute Reason ({rev.disputed_at ? new Date(rev.disputed_at).toLocaleDateString('en-IN') : 'Recent'})
+                    </p>
+                    <p className="text-rose-900 dark:text-rose-200 font-medium">{rev.dispute_reason}</p>
+                  </div>
+                )}
 
                 {/* Review details */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">

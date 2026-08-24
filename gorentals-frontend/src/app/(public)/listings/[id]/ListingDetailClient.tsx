@@ -36,8 +36,7 @@ import TrustBadge, { getOwnerTrustVariant } from '@/components/trust/TrustBadge'
 import OwnerTrustCard, { OwnerTrustData } from '@/components/OwnerTrustCard';
 import { trackEvent } from '@/lib/analytics';
 import { supabase } from '@/lib/supabase';
-import { TrustScoreCard } from '@/components/profile/TrustScoreCard';
-import { getListingReviewsPaginated, Review } from '@/services/reviews';
+import { getListingReviewsPaginated, Review, submitCompletedBookingReview, disputeReview } from '@/services/reviews';
 
 const CONDITION_COLORS: Record<string, string> = { 
   'New': 'bg-brand-600 text-white', 
@@ -577,14 +576,6 @@ export default function ListingDetailClient({
                 }}
               />
             </div>
-
-            <TrustScoreCard 
-              userId={listing.owner_id} 
-              score={listing.owner?.trustScore}
-              kycVerified={listing.owner?.kycVerified}
-              isSelf={false}
-              className="mx-4 sm:mx-0" 
-            />
 
             {/* Dynamic specs Grid */}
             <div className="px-4 sm:px-0 flex flex-col gap-4">
