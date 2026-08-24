@@ -417,7 +417,7 @@ export default function ListingDetailClient({
               {/* Category, Rating, Location Pill Band */}
               <div className="flex flex-wrap items-center gap-3 text-caption font-bold text-text-secondary">
                 <span className="px-4 py-1.5 bg-brand-50 dark:bg-brand-950/20 text-brand-600 dark:text-brand-300 text-xs font-bold rounded-full uppercase tracking-wider">
-                  {listing.category}
+                  {listing.category} • {condition} Condition
                 </span>
                 
                 {reviewCount > 0 ? (
@@ -479,10 +479,10 @@ export default function ListingDetailClient({
               </div>
 
               {/* Trust Badging Line */}
-              <div className="flex flex-wrap gap-3 py-5 border-y border-border-subtle/40">
+              <div className="flex flex-wrap gap-3 py-4 border-y border-border-subtle/40">
                 <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-primary">
-                  <ShieldCheck className="w-4 h-4 text-trust-gold fill-trust-gold/15" />
-                  <span>Verified Elite Listing</span>
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 fill-emerald-600/15" />
+                  <span>GoRentls Verified Listing</span>
                 </div>
                 {listing.security_deposit && Number(listing.security_deposit) > 0 ? (
                   <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-primary">
@@ -505,7 +505,7 @@ export default function ListingDetailClient({
                     className="object-cover rounded-2xl" 
                   />
                 ) : (
-                  listing.stores?.store_name?.[0] || 'O'
+                  <span className="select-none">{(listing.stores?.store_name?.[0] || listing.owner?.fullName?.[0] || 'O').toUpperCase()}</span>
                 )}
                 {/* Verified Owner Bubble */}
                 {listing.owner?.kycStatus === 'APPROVED' && (
@@ -519,29 +519,24 @@ export default function ListingDetailClient({
               <div className="flex-1 flex flex-col justify-center text-center sm:text-left gap-1">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-center sm:justify-start">
                   <h3 className="text-body-lg font-bold text-text-primary leading-tight">
-                    {listing.stores?.store_name || 'Verified Owner'}
+                    {listing.stores?.store_name || listing.owner?.fullName || 'Verified Owner'}
                   </h3>
                   <TrustBadge variant={getOwnerTrustVariant(listing.owner?.kycStatus, undefined)} size="sm" />
                 </div>
-                <div className="text-caption font-semibold text-black dark:text-slate-400 mt-1 flex items-center gap-1.5 justify-center sm:justify-start">
+                <div className="text-caption font-semibold text-text-secondary dark:text-slate-400 mt-1 flex items-center gap-1.5 justify-center sm:justify-start">
                   <span>Chat Available</span>
-                  {reviewCount > 0 ? (
+                  {reviewCount > 0 && (
                     <>
                       <span>•</span>
-                      <span className="flex items-center gap-0.5">
+                      <span className="flex items-center gap-0.5 font-bold text-text-primary dark:text-white">
                         {averageRating.toFixed(1)} 
                         <Star className="w-3 h-3 fill-trust-gold text-trust-gold inline" /> 
                         ({reviewCount} {reviewCount > 1 ? 'Reviews' : 'Review'})
                       </span>
                     </>
-                  ) : (
-                    <>
-                      <span>•</span>
-                      <span>No reviews yet</span>
-                    </>
                   )}
                 </div>
-                <p className="text-xs text-black dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-text-tertiary dark:text-slate-400 mt-0.5">
                   {listing.owner?.kycStatus === 'APPROVED' ? 'KYC Identity Verified' : 'KYC Verification Pending'}
                 </p>
               </div>
@@ -603,11 +598,11 @@ export default function ListingDetailClient({
 
                 <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
                   <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center">
-                    <Wallet className="w-5 h-5" />
+                    <MapPin className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider mb-0.5">Security Deposit</p>
-                    <p className="font-bold text-text-primary text-sm">{formatCurrency(deposit)}</p>
+                    <p className="text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider mb-0.5">Location</p>
+                    <p className="font-bold text-text-primary text-sm">{listing.stores?.store_city || listing.city || 'Hyderabad'}</p>
                   </div>
                 </div>
 

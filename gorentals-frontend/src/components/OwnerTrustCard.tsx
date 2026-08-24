@@ -51,9 +51,9 @@ function StarRow({ value }: { value: number }) {
 }
 
 export default function OwnerTrustCard({ data }: { data: OwnerTrustData }) {
-  const score = computeTrustScore(data);
-  const label = trustLabel(score, data.totalCompletedRentals);
   const isNew = data.totalCompletedRentals === 0;
+  const score = isNew ? null : computeTrustScore(data);
+  const label = isNew ? "New Owner" : trustLabel(score!, data.totalCompletedRentals);
 
   return (
     <div className="rounded-2xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5 max-w-md w-full">
@@ -63,28 +63,40 @@ export default function OwnerTrustCard({ data }: { data: OwnerTrustData }) {
       </div>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">Verified and reliable on GoRentls</p>
 
-      <div className="flex items-center gap-3 mb-1">
-        <StarRow value={score} />
-        <span className="font-semibold text-gray-900 dark:text-gray-100">{score.toFixed(1)}</span>
-        <span className="text-sm text-gray-600 dark:text-gray-400">{label}</span>
-      </div>
-      <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">
-        {isNew ? "No completed rentals yet" : `Based on ${data.totalCompletedRentals} completed rentals`}
-      </p>
+      {isNew ? (
+        <p className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-4">
+          New Owner — no reviews yet
+        </p>
+      ) : (
+        <>
+          <div className="flex items-center gap-3 mb-1">
+            <StarRow value={score!} />
+            <span className="font-semibold text-gray-900 dark:text-gray-100">{score!.toFixed(1)}</span>
+            <span className="text-sm text-gray-600 dark:text-gray-400">{label}</span>
+          </div>
+          <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">
+            Based on {data.totalCompletedRentals} completed rental{data.totalCompletedRentals > 1 ? 's' : ''}
+          </p>
+        </>
+      )}
 
       <div className="space-y-2 mb-4">
         <div className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
           <ShieldCheck className="w-4 h-4 text-emerald-500 flex-shrink-0" />
           {data.kycVerified ? "Identity verified" : "Identity not verified"}
         </div>
-        <div className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-          <Clock className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-          {data.onTimeReturnRate}% on-time handovers
-        </div>
-        <div className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-          <PackageCheck className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-          {data.completionRate === 100 ? "No cancellations" : `${data.completionRate}% completion rate`}
-        </div>
+        {!isNew && (
+          <>
+            <div className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">
+              <Clock className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+              <span className="whitespace-nowrap">{data.onTimeReturnRate}% on-time handovers</span>
+            </div>
+            <div className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">
+              <PackageCheck className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+              <span className="whitespace-nowrap">{data.completionRate === 100 ? "No cancellations" : `${data.completionRate}% completion rate`}</span>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="flex items-center gap-2 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs rounded-lg px-3 py-2">
