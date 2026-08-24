@@ -71,11 +71,9 @@ export function Navbar() {
               <>
                 {!user ? (
                   <NavLink href="/signup?role=OWNER" label="Become a Rental Store Owner" active={pathname === '/signup'} />
-                ) : user.role === 'RENTER' ? (
-                  <NavLink href="/create-listing" label="List Your Gear" active={pathname === '/create-listing'} />
-                ) : (
+                ) : (user.role === 'OWNER' || ['ADMIN', 'SUPER_ADMIN'].includes(user.role || '')) ? (
                   <NavLink href="/create-listing" label="Add Listing" active={pathname === '/create-listing'} />
-                )}
+                ) : null}
               </>
             )}
           </div>
