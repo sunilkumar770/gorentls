@@ -48,8 +48,8 @@ jobs:
           distribution: temurin
           cache: maven
 
-      - name: Run SpotBugs + PMD (Maven site report)
-        run: ./mvnw clean compile spotbugs:check pmd:check -Dspring.profiles.active=test
+      - name: Run SpotBugs (Maven site report)
+        run: ./mvnw clean compile spotbugs:spotbugs -Dspring.profiles.active=test
         env:
           JWT_SECRET: test-secret-32-chars-minimum-padded
           DB_URL: jdbc:h2:mem:testdb

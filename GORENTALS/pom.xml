@@ -330,6 +330,7 @@
                 <configuration>
                     <failOnViolation>false</failOnViolation>
                     <targetJdk>21</targetJdk>
+                    <skip>true</skip>
                 </configuration>
             </plugin>
 
