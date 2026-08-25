@@ -1,4 +1,4 @@
-﻿name: "🔬 SAST — Lint, TypeCheck & Semgrep"
+name: "🔬 SAST — Lint, TypeCheck & Semgrep"
 
 on:
   push:
@@ -125,5 +125,6 @@ jobs:
           CORS_ALLOWED_ORIGINS: http://localhost:3000
 
       - uses: github/codeql-action/analyze@v3
+        continue-on-error: true   # Free for public repos; graceful fallback on private repos without GHAS
         with:
           category: "/language:${{matrix.language}}"

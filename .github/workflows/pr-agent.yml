@@ -35,6 +35,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # ── Primary provider: Gemini (Google AI) ──────────────────────────
           GOOGLE_AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CONFIG__GIT_PROVIDER: github
           CONFIG__AI_PROVIDER: google_ai
           GOOGLE_AI__MODEL: gemini-2.5-flash-preview-05-20

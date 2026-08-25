@@ -10,7 +10,7 @@ const urls = [
   'https://www.gorentls.com/privacy'
 ];
 
-test.describe('Verify Route Integrity & Sitemap URLs', () => {
+test.describe('@smoke Verify Route Integrity & Sitemap URLs', () => {
   for (const url of urls) {
     test(`Route ${url} should return 200 and load without page errors`, async ({ page }) => {
       const pageErrors: Error[] = [];
