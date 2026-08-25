@@ -22,17 +22,23 @@ public class RequestResponseLoggingFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
 
-        // Log incoming request
-        logger.info("METHOD: {} | PATH: {} | REMOTE_IP: {}", 
-                   request.getMethod(), 
-                   request.getRequestURI(),
-                   getClientIp(request));
+        // Log incoming request (sanitized to prevent CRLF log injection)
+        String method = sanitizeLog(request.getMethod());
+        String path = sanitizeLog(request.getRequestURI());
+        String clientIp = sanitizeLog(getClientIp(request));
+
+        logger.info("METHOD: {} | PATH: {} | REMOTE_IP: {}", method, path, clientIp);
 
         // Continue filter chain
         filterChain.doFilter(request, response);
 
         // Log response status
-        logger.info("RESPONSE_STATUS: {} | PATH: {}", response.getStatus(), request.getRequestURI());
+        logger.info("RESPONSE_STATUS: {} | PATH: {}", response.getStatus(), path);
+    }
+
+    private String sanitizeLog(String input) {
+        if (input == null) return "null";
+        return input.replaceAll("[\r\n]", "_");
     }
 
     private String getClientIp(HttpServletRequest request) {

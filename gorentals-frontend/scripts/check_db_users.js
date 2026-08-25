@@ -1,7 +1,7 @@
 const { createClient } = require('@supabase/supabase-js');
 
-const supabaseUrl = 'https://snxcehmbwdqrsyxjhene.supabase.co';
-const serviceRoleKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNueGNlaG1id2RxcnN5eGpoZW5lIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTI1ODk3MywiZXhwIjoyMDk0ODM0OTczfQ.oYtpBojo6bClUcVF7S-7coeNwNYMBHuSZDiLgUKwxx8';
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://snxcehmbwdqrsyxjhene.supabase.co';
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
 const supabase = createClient(supabaseUrl, serviceRoleKey, {
   auth: {

@@ -1,16 +1,17 @@
 import psycopg2
 import sys
+import os
 
 def purge_db():
     conn = None
     try:
-        # DB Configuration
+        # DB Configuration (reads from env or defaults to local dev container)
         conn = psycopg2.connect(
-            dbname="gorentals",
-            user="postgres",
-            password="postgres",
-            host="localhost",
-            port="5432"
+            dbname=os.getenv("PGDATABASE", "gorentals"),
+            user=os.getenv("PGUSER", "postgres"),
+            password=os.getenv("PGPASSWORD", "postgres"),
+            host=os.getenv("PGHOST", "localhost"),
+            port=os.getenv("PGPORT", "5432")
         )
         cur = conn.cursor()
 

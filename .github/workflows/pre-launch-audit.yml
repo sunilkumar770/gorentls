@@ -54,9 +54,11 @@ jobs:
           GOPATH: ${{ runner.temp }}/go
 
       - name: Run Nuclei (info + medium + high + critical)
+        env:
+          TARGET_URL: ${{ github.event.inputs.target_url || 'https://www.gorentls.com' }}
         run: |
           nuclei \
-            -u "${{ github.event.inputs.target_url || 'https://www.gorentls.com' }}" \
+            -u "$TARGET_URL" \
             -severity medium,high,critical \
             -tags owasp,cve,exposure \
             -o nuclei-report.txt \
@@ -124,17 +126,23 @@ jobs:
         uses: actions/download-artifact@v4
 
       - name: Generate summary
+        env:
+          TARGET_URL: ${{ github.event.inputs.target_url || 'https://www.gorentls.com' }}
+          ZAP_RESULT: ${{ needs.zap-dast.result }}
+          NUCLEI_RESULT: ${{ needs.nuclei.result }}
+          SEMGREP_RESULT: ${{ needs.full-sast-sweep.result }}
+          GITLEAKS_RESULT: ${{ needs.gitleaks-full.result }}
         run: |
           echo "# 🛡️ GoRentls Pre-Launch Audit Summary" >> $GITHUB_STEP_SUMMARY
           echo "**Date:** $(date -u '+%Y-%m-%d %H:%M UTC')" >> $GITHUB_STEP_SUMMARY
-          echo "**Target:** ${{ github.event.inputs.target_url || 'https://www.gorentls.com' }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Target:** $TARGET_URL" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Job | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|-----|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| ZAP DAST | ${{ needs.zap-dast.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Nuclei | ${{ needs.nuclei.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Semgrep Full Sweep | ${{ needs.full-sast-sweep.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Gitleaks | ${{ needs.gitleaks-full.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| ZAP DAST | $ZAP_RESULT |" >> $GITHUB_STEP_SUMMARY
+          echo "| Nuclei | $NUCLEI_RESULT |" >> $GITHUB_STEP_SUMMARY
+          echo "| Semgrep Full Sweep | $SEMGREP_RESULT |" >> $GITHUB_STEP_SUMMARY
+          echo "| Gitleaks | $GITLEAKS_RESULT |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "> Reports are attached as workflow artifacts above." >> $GITHUB_STEP_SUMMARY
 

@@ -52,14 +52,20 @@ jobs:
             This is a Next.js 16 + Spring Boot + Supabase rental marketplace (GoRentls).
             Pay special attention to: auth/role checks (RENTER vs OWNER), Razorpay payment flows,
             Supabase RLS policies, and any place where user-supplied data is used in DB queries.
+          # ── Shell injection defense: map context variables to env ─────────
+          EVENT_NAME: ${{ github.event_name }}
+          PR_HTML_URL: ${{ github.event.pull_request.html_url }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPOSITORY: ${{ github.repository }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
         run: |
-          if [ "${{ github.event_name }}" == "pull_request" ]; then
-            python -m pr_agent.cli --pr_url "${{ github.event.pull_request.html_url }}" describe
-            python -m pr_agent.cli --pr_url "${{ github.event.pull_request.html_url }}" review
-            python -m pr_agent.cli --pr_url "${{ github.event.pull_request.html_url }}" improve
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            python -m pr_agent.cli --pr_url "$PR_HTML_URL" describe
+            python -m pr_agent.cli --pr_url "$PR_HTML_URL" review
+            python -m pr_agent.cli --pr_url "$PR_HTML_URL" improve
           else
             python -m pr_agent.cli \
-              --pr_url "https://github.com/${{ github.repository }}/pull/${{ github.event.issue.number }}" \
-              "${{ github.event.comment.body }}"
+              --pr_url "https://github.com/$REPOSITORY/pull/$ISSUE_NUMBER" \
+              "$COMMENT_BODY"
           fi
 

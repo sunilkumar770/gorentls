@@ -3,12 +3,12 @@ const path = require('path');
 const { Client } = require('./gorentals-frontend/node_modules/pg');
 
 const dbConfig = {
-  user: 'postgres.snxcehmbwdqrsyxjhene',
-  password: 'GoRentals@2026#Supabase',
-  host: 'aws-1-ap-south-1.pooler.supabase.com',
-  port: 5432,
-  database: 'postgres',
-  ssl: { rejectUnauthorized: false }
+  user: process.env.SUPABASE_DB_USER || 'postgres.snxcehmbwdqrsyxjhene',
+  password: process.env.SUPABASE_DB_PASSWORD || '',
+  host: process.env.SUPABASE_DB_HOST || 'aws-1-ap-south-1.pooler.supabase.com',
+  port: parseInt(process.env.SUPABASE_DB_PORT || '5432', 10),
+  database: process.env.SUPABASE_DB_NAME || 'postgres',
+  ssl: process.env.SUPABASE_SSL_REJECT_UNAUTHORIZED === 'false' ? { rejectUnauthorized: false } : true
 };
 
 async function main() {

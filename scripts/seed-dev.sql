@@ -3,14 +3,16 @@
 
 BEGIN;
 
--- Owners
+-- Owners (Test Password: Password@123)
+-- nosemgrep: generic.secrets.security.detected-bcrypt-hash
 INSERT INTO users (id, email, password_hash, full_name, user_type, is_active)
 VALUES
   ('11111111-1111-1111-1111-111111111111', 'owner1@test.com', '$2a$10$F91o7qidDXtXWzGI29hpkuMQdSDJg6uKETFF6h6X1V5swcm1wcK3C', 'Alice Owner', 'OWNER', true),
   ('22222222-2222-2222-2222-222222222222', 'owner2@test.com', '$2a$10$F91o7qidDXtXWzGI29hpkuMQdSDJg6uKETFF6h6X1V5swcm1wcK3C', 'Bob Owner', 'OWNER', true)
 ON CONFLICT (email) DO NOTHING;
 
--- Renters
+-- Renters (Test Password: Password@123)
+-- nosemgrep: generic.secrets.security.detected-bcrypt-hash
 INSERT INTO users (id, email, password_hash, full_name, user_type, is_active)
 VALUES
   ('33333333-3333-3333-3333-333333333333', 'renter1@test.com', '$2a$10$F91o7qidDXtXWzGI29hpkuMQdSDJg6uKETFF6h6X1V5swcm1wcK3C', 'Charlie Renter', 'RENTER', true),

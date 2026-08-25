@@ -85,7 +85,7 @@ export default async function ListingDetailPage({ params }: Props) {
     <>
       <script 
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema).replace(/</g, '\\u003c') }}
       />
       <ListingDetailClient 
         initialListing={listing} 
