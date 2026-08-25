@@ -1,4 +1,4 @@
-﻿name: "🤖 AI PR Review — PR-Agent"
+name: "🤖 AI PR Review — PR-Agent"
 
 on:
   pull_request:
@@ -28,31 +28,37 @@ jobs:
           python-version: "3.11"
 
       - name: Install PR-Agent
-        run: pip install pr-agent
+        run: pip install pr-agent litellm
 
       - name: Run PR-Agent (auto review + describe on new PRs)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Gemini as primary LLM provider
+          # ── Primary provider: Gemini (Google AI) ──────────────────────────
           GOOGLE_AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CONFIG__GIT_PROVIDER: github
           CONFIG__AI_PROVIDER: google_ai
-          # Model: gemini-2.5-flash is fast and cheap; swap to gemini-2.5-pro for deeper analysis
           GOOGLE_AI__MODEL: gemini-2.5-flash-preview-05-20
-          # Auto-behaviours on new PR
+          # ── Fallback: OpenRouter (Ox Alpha / any model) ────────────────────
+          # To switch to OpenRouter, change CONFIG__AI_PROVIDER to "litellm"
+          # and CONFIG__MODEL to "openrouter/<model-name>"
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # ── Review behaviours ─────────────────────────────────────────────
           PR_DESCRIPTION__PUSH_DESCRIPTION: "true"
           PR_REVIEWER__REQUIRE_FOCUSED_REVIEW: "true"
           PR_REVIEWER__NUM_CODE_SUGGESTIONS: 5
           PR_REVIEWER__INLINE_CODE_COMMENTS: "true"
+          PR_REVIEWER__EXTRA_INSTRUCTIONS: >
+            This is a Next.js 16 + Spring Boot + Supabase rental marketplace (GoRentls).
+            Pay special attention to: auth/role checks (RENTER vs OWNER), Razorpay payment flows,
+            Supabase RLS policies, and any place where user-supplied data is used in DB queries.
         run: |
           if [ "${{ github.event_name }}" == "pull_request" ]; then
-            # Auto-describe + auto-review every new/updated PR
             python -m pr_agent.cli --pr_url "${{ github.event.pull_request.html_url }}" describe
             python -m pr_agent.cli --pr_url "${{ github.event.pull_request.html_url }}" review
             python -m pr_agent.cli --pr_url "${{ github.event.pull_request.html_url }}" improve
           else
-            # Respond to slash commands in PR comments
             python -m pr_agent.cli \
               --pr_url "https://github.com/${{ github.repository }}/pull/${{ github.event.issue.number }}" \
               "${{ github.event.comment.body }}"
           fi
+
