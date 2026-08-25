@@ -1,0 +1,14 @@
+﻿# .semgrepignore — exclude from SAST scanning
+.next/
+node_modules/
+dist/
+build/
+target/
+coverage/
+playwright-report/
+test-results/
+**/__tests__/**
+**/*.test.ts
+**/*.test.tsx
+**/*.spec.ts
+**/*.spec.tsx

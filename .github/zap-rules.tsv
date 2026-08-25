@@ -1,0 +1,9 @@
+﻿# ZAP Rules Configuration for GoRentls
+# Format: rule_id	IGNORE|WARN|FAIL	comment
+10015	IGNORE	Incomplete or No Cache-control Header — handled by Vercel CDN
+10016	IGNORE	Web Browser XSS Protection Not Enabled — deprecated header
+10017	IGNORE	Cross-Domain JavaScript Source File Inclusion — expected for Supabase/Razorpay
+10020	WARN	X-Frame-Options Header — Vercel sets this but ZAP may not detect it
+10021	WARN	X-Content-Type-Options Header Missing — set at Vercel level
+10035	IGNORE	Strict-Transport-Security Header Not Set — Vercel enforces HTTPS
+90003	IGNORE	Sub Resource Integrity Attribute Missing — CDN loaded scripts

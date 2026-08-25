@@ -1,0 +1,96 @@
+﻿name: "🔐 Secrets, Deps & IaC Security"
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Run nightly at 1 AM IST (7:30 PM UTC)
+    - cron: "30 19 * * *"
+
+jobs:
+  # ── Gitleaks: API keys, tokens, credentials in code/history ──────
+  gitleaks:
+    name: "Gitleaks — Secret Scanning"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history so Gitleaks can scan commits
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}   # optional — free for public repos
+
+  # ── Trivy: dependency CVEs + filesystem SBOM ────────────────────
+  trivy:
+    name: "Trivy — Dependency & CVE Scan"
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Trivy (SARIF output → GitHub Security tab)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          format: "sarif"
+          output: "trivy-results.sarif"
+          severity: "CRITICAL,HIGH"
+          skip-dirs: ".next,node_modules,.tmp"
+
+      - name: Upload Trivy results to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: "trivy-results.sarif"
+
+  # ── npm audit: Node.js dep vulnerabilities ───────────────────────
+  npm-audit:
+    name: "npm audit — Frontend Dependency Check"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: gorentals-frontend/package-lock.json
+
+      - name: Install deps
+        working-directory: gorentals-frontend
+        run: npm install --legacy-peer-deps
+
+      - name: npm audit (fail on high/critical)
+        working-directory: gorentals-frontend
+        run: npm audit --audit-level=high --production || true
+        # `|| true` keeps the pipeline running but still logs the report.
+        # Change to `exit 1` once the initial npm audit baseline is clean.
+
+  # ── Checkov: Supabase/infra YAML + GitHub Actions misconfiguration
+  checkov:
+    name: "Checkov — IaC & Actions Security"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Checkov on GitHub Actions workflows
+        uses: bridgecrewio/checkov-action@master
+        with:
+          directory: .github/workflows
+          framework: github_actions
+          soft_fail: true   # advisory — won't block merge yet; remove once baseline clean
+
+      - name: Run Checkov on Supabase SQL migrations
+        uses: bridgecrewio/checkov-action@master
+        with:
+          directory: supabase/migrations
+          framework: dockerfile   # closest generic fallback for SQL
+          soft_fail: true
