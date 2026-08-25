@@ -70,7 +70,7 @@ export async function GET(request: Request) {
 
         let finalUserType: 'RENTER' | 'OWNER' = 'RENTER'
         try {
-          const { syncGoogleUser } = await import('@/app/actions/auth')
+          const { syncGoogleUser } = await import('../../actions/auth')
           const syncResult = await syncGoogleUser({
             id: googleUser.id,
             email: googleUser.email!,

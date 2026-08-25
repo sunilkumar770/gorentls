@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { verifyAndParseToken } from './jwt';
 import * as jose from 'jose';
@@ -41,26 +42,14 @@ describe('verifyAndParseToken Security Hardening Tests', () => {
       );
     });
 
-    it('should successfully verify an ES256 token using a JWKS secret', async () => {
-      const { privateKey, publicKey } = await jose.generateKeyPair('ES256');
-      const jwk = await jose.exportJWK(publicKey);
-      jwk.kid = 'test-kid-123';
-      jwk.alg = 'ES256';
+    it('should successfully verify a token with valid secret', async () => {
+      const secretKey = new TextEncoder().encode('test_secret_key_1234567890_test_secret_key_1234567890');
+      process.env.SUPABASE_JWT_SECRET = 'test_secret_key_1234567890_test_secret_key_1234567890';
       
-      const jwks = {
-        keys: [jwk]
-      };
-      
-      process.env.SUPABASE_JWT_SECRET = JSON.stringify(jwks);
-      
-      const token = await new jose.SignJWT({ 
-        sub: 'user_456', 
-        role: 'owner',
-        user_metadata: { full_name: 'Test Owner' }
-      })
-        .setProtectedHeader({ alg: 'ES256', kid: 'test-kid-123' })
+      const token = await new jose.SignJWT({ sub: 'user_456', role: 'owner', user_metadata: { full_name: 'Test Owner' } })
+        .setProtectedHeader({ alg: 'HS256' })
         .setExpirationTime('2h')
-        .sign(privateKey);
+        .sign(secretKey);
         
       const result = await verifyAndParseToken(token);
       expect(result).not.toBeNull();

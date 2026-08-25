@@ -1,0 +1,50 @@
+repos:
+  # ── Secret scanning (blocks commits with leaked credentials) ──────
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+        name: 🔐 Gitleaks — Secret Detection
+        description: Blocks commits containing API keys, tokens, or credentials
+
+  # ── HAR files (contain JWT tokens / session cookies) ─────────────
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ['--maxkb=500']
+      - id: check-json
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: detect-private-key
+        name: 🔑 Detect Private Keys
+      - id: no-commit-to-branch
+        args: ['--branch', 'main']
+        name: 🚫 No Direct Commits to main
+
+  # ── Prevent HAR and profiling artifacts from being committed ──────
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ['--maxkb=100']
+        types: [file]
+        files: '\.har$'
+        name: 🚫 Block HAR files (contain JWTs)
+
+  # ── TypeScript check (zero-error gate) ───────────────────────────
+  - repo: local
+    hooks:
+      - id: typescript-check
+        name: 🔬 TypeScript — Zero-Error Check
+        language: system
+        entry: bash -c 'cd gorentals-frontend && npx tsc --noEmit'
+        pass_filenames: false
+        files: '\.(ts|tsx)$'
+
+      - id: eslint-check
+        name: 🔬 ESLint — Frontend Lint
+        language: system
+        entry: bash -c 'cd gorentals-frontend && npm run lint'
+        pass_filenames: false
+        files: '\.(ts|tsx|js|jsx)$'

@@ -45,3 +45,8 @@ supabase/.temp/
 workflow_state.db
 skills-lock.json
 brand-standard.json
+
+# Performance profiling artifacts — HAR files contain session tokens/JWTs
+gorentals-frontend/perf_profiles/
+*.har
+perf_profiles/

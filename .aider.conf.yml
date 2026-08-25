@@ -1,0 +1,41 @@
+# Aider configuration for GoRentls
+# https://aider.chat/docs/config/aider_conf.html
+
+# ── Model routing ──────────────────────────────────────────────────
+# Default: Gemini 2.5 Flash (fast, 1M ctx, free tier)
+model: gemini/gemini-2.5-flash-preview-05-20
+
+# For architect mode (complex refactors):
+#   aider --architect --model openrouter/deepseek/deepseek-chat --editor-model gemini/gemini-2.5-flash-preview-05-20
+
+# ── Auto behaviours ────────────────────────────────────────────────
+auto-commits: true
+auto-lint: true
+auto-test: true
+dark-mode: true
+map-tokens: 4096
+map-refresh: files
+
+# ── Lint & test commands ───────────────────────────────────────────
+lint-cmd: "cd gorentals-frontend && npx tsc --noEmit && npm run lint"
+test-cmd: "cd gorentals-frontend && npm run test -- --run"
+
+# ── Git settings ───────────────────────────────────────────────────
+attribute-author: false
+attribute-committer: false
+gitignore: true
+
+# ── Files to always include in context ────────────────────────────
+read:
+  - gorentals-frontend/src/types/index.ts
+  - gorentals-frontend/src/hooks/useAuth.ts
+
+# ── Exclusions ────────────────────────────────────────────────────
+exclude:
+  - node_modules/
+  - .next/
+  - target/
+  - scratch/
+  - perf_profiles/
+  - "*.har"
+  - "*.json"
