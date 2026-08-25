@@ -69,22 +69,22 @@ export default function OwnerListingsPage() {
       </div>
 
       {listings.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-[#0f1115]/50 border border-gray-800 rounded-3xl p-5">
-          <div className="space-y-1">
-            <p className="text-xs text-gray-400 font-bold uppercase tracking-wider">Total Listings</p>
-            <p className="text-2xl font-black text-white">{listings.length}</p>
+        <div className="grid grid-cols-4 border border-black bg-white rounded-3xl p-5 divide-x divide-black text-black">
+          <div className="space-y-1 pr-2">
+            <p className="text-xs font-bold uppercase tracking-wider">Total Listings</p>
+            <p className="text-2xl font-black">{listings.length}</p>
           </div>
-          <div className="space-y-1">
-            <p className="text-xs text-emerald-500 font-bold uppercase tracking-wider">Live Listings</p>
-            <p className="text-2xl font-black text-emerald-400">{listings.filter(l => l.is_published).length}</p>
+          <div className="space-y-1 pl-4 pr-2">
+            <p className="text-xs font-bold uppercase tracking-wider">Live Listings</p>
+            <p className="text-2xl font-black">{listings.filter(l => l.is_published).length}</p>
           </div>
-          <div className="space-y-1">
-            <p className="text-xs text-amber-500 font-bold uppercase tracking-wider">Draft Listings</p>
-            <p className="text-2xl font-black text-amber-400">{listings.filter(l => !l.is_published).length}</p>
+          <div className="space-y-1 pl-4 pr-2">
+            <p className="text-xs font-bold uppercase tracking-wider">Draft Listings</p>
+            <p className="text-2xl font-black">{listings.filter(l => !l.is_published).length}</p>
           </div>
-          <div className="space-y-1">
-            <p className="text-xs text-indigo-400 font-bold uppercase tracking-wider">KYC Onboarding</p>
-            <p className={`text-sm font-black ${isKycApproved ? 'text-emerald-400' : 'text-amber-400'}`}>
+          <div className="space-y-1 pl-4">
+            <p className="text-xs font-bold uppercase tracking-wider">KYC Onboarding</p>
+            <p className="text-sm font-black uppercase">
               {kycStatus.replace('_', ' ')}
             </p>
           </div>
