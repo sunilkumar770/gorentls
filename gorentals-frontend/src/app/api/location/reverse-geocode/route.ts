@@ -108,21 +108,63 @@ export async function POST(req: Request) {
     let resolvedData: NormalizedLocationData | null = null;
     const apiKey = process.env.GOOGLE_MAPS_SERVER_API_KEY || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
-    // 2. Primary Provider: Google Maps Geocoding API + Places Nearby API in Parallel
+    // 2. Primary Provider: Google Maps Geocoding API + Places API (New) in Parallel
+    let googleStatus = 'NOT_ATTEMPTED';
+    let placesStatus = 'NOT_ATTEMPTED';
+    let fallbackReason = '';
+
     if (apiKey) {
       try {
         const resultTypeFilter = 'result_type=street_address|sublocality|postal_code|route';
         const googleUrl = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&language=${locale}&${resultTypeFilter}&key=${apiKey}`;
-        const placesUrl = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=150&type=establishment|point_of_interest|transit_station&key=${apiKey}`;
+        
+        // Google Places API (New) POST searchNearby URL & Headers
+        const placesNewUrl = `https://places.googleapis.com/v1/places:searchNearby`;
+        const placesNewBody = {
+          locationRestriction: {
+            circle: {
+              center: { latitude: lat, longitude: lng },
+              radius: 150.0,
+            },
+          },
+          includedTypes: ['establishment', 'point_of_interest', 'transit_station'],
+          maxResultCount: 5,
+        };
 
-        // PARALLEL EXECUTION: Eliminates HTTP waterfall latency (~800ms -> ~200ms)
+        // PARALLEL EXECUTION: Geocoding API + Places API (New)
         const [geocodeRes, placesRes] = await Promise.allSettled([
           fetch(googleUrl, { signal: AbortSignal.timeout(4000) }).then((r) => r.json()),
-          fetch(placesUrl, { signal: AbortSignal.timeout(3000) }).then((r) => r.json()),
+          fetch(placesNewUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Goog-Api-Key': apiKey,
+              'X-Goog-FieldMask': 'places.displayName,places.types',
+            },
+            body: JSON.stringify(placesNewBody),
+            signal: AbortSignal.timeout(3000),
+          }).then((r) => r.json()),
         ]);
 
         const googleJson = geocodeRes.status === 'fulfilled' ? geocodeRes.value : null;
-        const placesJson = placesRes.status === 'fulfilled' ? placesRes.value : null;
+        let placesJson = placesRes.status === 'fulfilled' ? placesRes.value : null;
+
+        googleStatus = googleJson?.status || (geocodeRes.status === 'rejected' ? 'FETCH_ERROR' : 'UNKNOWN');
+        placesStatus = placesJson?.places ? 'OK' : placesJson?.error?.status || placesJson?.status || 'NO_RESULTS';
+
+        // Legacy Places Nearby Search Fallback if Places API (New) was not returned
+        if (!placesJson?.places && (!placesJson || placesJson.error || placesJson.status === 'REQUEST_DENIED')) {
+          try {
+            const legacyUrl = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=150&type=establishment|point_of_interest|transit_station&key=${apiKey}`;
+            const legacyRes = await fetch(legacyUrl, { signal: AbortSignal.timeout(2000) }).then((r) => r.json());
+            if (legacyRes.status === 'OK' && legacyRes.results) {
+              placesJson = { places: legacyRes.results.map((p: any) => ({ displayName: { text: p.name }, types: p.types })) };
+              placesStatus = 'OK_LEGACY';
+            }
+          } catch {
+            // Ignore secondary fallback errors
+          }
+        }
 
         if (googleJson && googleJson.status === 'OK' && googleJson.results && googleJson.results.length > 0) {
           // Select best result preferring precise ROOFTOP or RANGE_INTERPOLATED matches
@@ -158,15 +200,19 @@ export async function POST(req: Request) {
             }
           }
 
-          // Extract Prominent Landmark from Parallel Places API Result
+          // Extract Prominent Landmark from Places API (New or Legacy)
           let landmark = '';
-          if (placesJson && placesJson.status === 'OK' && placesJson.results && placesJson.results.length > 0) {
-            const validLandmark = placesJson.results.find((p: any) =>
-              p.name && !p.types?.includes('locality') && !p.types?.includes('political')
-            );
-            if (validLandmark?.name) {
-              landmark = validLandmark.name;
-              if (!locality) locality = validLandmark.name;
+          const placesList = placesJson?.places || placesJson?.results || [];
+          if (placesList.length > 0) {
+            const validLandmark = placesList.find((p: any) => {
+              const name = p.displayName?.text || p.name;
+              const types = p.types || [];
+              return name && !types.includes('locality') && !types.includes('political');
+            });
+            const name = validLandmark?.displayName?.text || validLandmark?.name;
+            if (name) {
+              landmark = name;
+              if (!locality) locality = name;
             }
           }
 

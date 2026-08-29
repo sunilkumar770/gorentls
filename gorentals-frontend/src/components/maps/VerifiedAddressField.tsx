@@ -437,7 +437,7 @@ export function VerifiedAddressField({
       };
 
       if (data.confidence === 'high') {
-        setState('saved');
+        setState('resolved_high_confidence');
         emitAddressUpdate(baseLoc);
         logLocationEvent('location_reverse_geocode_success', { requestId, confidence: 'high', resolutionType: data.resolutionType });
         toast.success('High-precision location verified!');
@@ -767,7 +767,7 @@ export function VerifiedAddressField({
                    state === 'resolved_medium_confidence' ? 'Approximate Area' : 'Approximate GPS'}
                 </span>
                 <span className="text-xs text-[var(--text-muted)]">
-                  {pendingLocation.provider === 'google' ? 'Google Maps Verified' : 'GPS Triangulation'}
+                  {pendingLocation.provider === 'google' ? 'Google Maps Verified' : 'OpenStreetMap Fallback (Coarse)'}
                 </span>
               </div>
             </div>
