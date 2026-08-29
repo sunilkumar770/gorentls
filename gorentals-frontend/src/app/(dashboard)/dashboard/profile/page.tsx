@@ -12,7 +12,11 @@ import { toast } from 'react-hot-toast'
 import type { Profile } from '@/types'
 
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { Loader2, ShieldCheck, Mail, Phone, Calendar, User, MapPin, CheckCircle2, LogOut } from 'lucide-react'
+import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField'
+import { validateVerifiedAddress } from '@/lib/addressValidation'
+import type { VerifiedAddress } from '@/types'
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -71,6 +75,14 @@ export default function ProfilePage() {
     city: '',
     state: '',
     pincode: '',
+    formatted_address: '',
+    place_id: '',
+    latitude: null as number | null,
+    longitude: null as number | null,
+    locality: '',
+    landmark: '',
+    address_source: 'manual',
+    is_address_verified: false,
     dateOfBirth: '',
   })
 
@@ -90,6 +102,14 @@ export default function ProfilePage() {
         city: data.city || '',
         state: data.state || '',
         pincode: data.pincode || '',
+        formatted_address: data.formatted_address || '',
+        place_id: data.place_id || '',
+        latitude: data.latitude ?? null,
+        longitude: data.longitude ?? null,
+        locality: data.locality || '',
+        landmark: data.landmark || '',
+        address_source: data.address_source || 'manual',
+        is_address_verified: data.is_address_verified === true,
         dateOfBirth: data.dateOfBirth || '',
       })
     } catch (error) {
@@ -105,8 +125,52 @@ export default function ProfilePage() {
     setFormData(prev => ({ ...prev, [name]: value }))
   }
 
+  const handleAddressChange = (addr: VerifiedAddress) => {
+    setFormData(prev => ({
+      ...prev,
+      address: addr.addressLine,
+      city: addr.city,
+      state: addr.state,
+      pincode: addr.postalCode,
+      formatted_address: addr.formattedAddress,
+      place_id: addr.placeId,
+      latitude: addr.lat || null,
+      longitude: addr.lng || null,
+      locality: addr.locality,
+      landmark: addr.landmark || addr.addressLine2 || '',
+      address_source: addr.source,
+      is_address_verified: addr.isVerified,
+    }))
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    // Owners must have a Google-verified address; renters can use manual fallback
+    const isOwner = user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
+    if (formData.address || formData.city || formData.state || formData.pincode || isOwner) {
+      const validation = validateVerifiedAddress({
+        addressLine: formData.address,
+        city: formData.city,
+        state: formData.state,
+        postalCode: formData.pincode,
+        lat: formData.latitude || 0,
+        lng: formData.longitude || 0,
+        isVerified: formData.is_address_verified,
+      }, {
+        requirePostalCode: true,
+        requireVerification: isOwner,
+        allowManualFallback: !isOwner,
+      });
+
+      if (!validation.isValid) {
+        toast.error(validation.error || (isOwner
+          ? 'Owners must provide a Google Maps verified address to list items.'
+          : 'Please provide a valid address'));
+        return;
+      }
+    }
+
     try {
       setIsSaving(true)
       const data = await authService.updateProfile(formData)
@@ -142,13 +206,21 @@ export default function ProfilePage() {
     <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 px-4 md:px-0">
       
       {/* Title Header */}
-      <div className="bg-surface-lowest dark:bg-surface-subtle p-6 md:p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 shadow-[0_4px_25px_rgba(11,28,48,0.03)]">
-        <Typography variant="h2" className="text-text-primary font-manrope font-black tracking-tight leading-tight">
-          Account Settings
-        </Typography>
-        <Typography variant="body-sm" className="text-text-secondary font-semibold mt-1">
-          Manage your credentials, contact information, and personal details
-        </Typography>
+      <div className="bg-surface-lowest dark:bg-surface-subtle p-6 md:p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 shadow-[0_4px_25px_rgba(11,28,48,0.03)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <Typography variant="h2" className="text-text-primary font-manrope font-black tracking-tight leading-tight">
+            Account Settings
+          </Typography>
+          <Typography variant="body-sm" className="text-text-secondary font-semibold mt-1">
+            Manage your credentials, contact information, and verified address
+          </Typography>
+        </div>
+
+        {(profile?.userType === 'OWNER' || user?.role === 'OWNER') && (
+          <Button asChild variant="primary" size="md" className="rounded-full shadow-sm">
+            <Link href="/owner/profile">🏪 Manage Store Profile & Location →</Link>
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -237,53 +309,32 @@ export default function ProfilePage() {
                   />
                 </div>
  
-                <div className="space-y-2 md:col-span-2">
-                  <label className="text-sm font-bold text-text-primary flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Address Details
-                  </label>
-                  <Input 
-                    name="address"
-                    value={formData.address}
-                    onChange={handleInputChange}
-                    placeholder="123 Street Name, Area"
-                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
+                <div className="md:col-span-2 pt-2 border-t border-border-subtle/50 dark:border-border-subtle/20">
+                  <VerifiedAddressField
+                    value={{
+                      addressLine: formData.address,
+                      city: formData.city,
+                      state: formData.state,
+                      postalCode: formData.pincode,
+                      formattedAddress: formData.formatted_address,
+                      placeId: formData.place_id,
+                      lat: formData.latitude || 0,
+                      lng: formData.longitude || 0,
+                      locality: formData.locality,
+                      landmark: formData.landmark,
+                      source: (formData.address_source as any) || 'manual',
+                      isVerified: formData.is_address_verified,
+                    }}
+                    onChange={handleAddressChange}
+                    requirePostalCode={true}
+                    showDetectLocation={true}
+                    alwaysShowDetect={true}
+                    addressLabel="Address Details *"
+                    addressPlaceholder="Search your locality, street, or landmark..."
                   />
                 </div>
- 
-                <div className="space-y-2">
-                  <label className="text-sm font-bold text-text-primary">City</label>
-                  <Input 
-                    name="city"
-                    value={formData.city}
-                    onChange={handleInputChange}
-                    placeholder="e.g. Mumbai"
-                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
-                  />
-                </div>
- 
-                <div className="space-y-2">
-                  <label className="text-sm font-bold text-text-primary">State</label>
-                  <Input 
-                    name="state"
-                    value={formData.state}
-                    onChange={handleInputChange}
-                    placeholder="e.g. Maharashtra"
-                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
-                  />
-                </div>
- 
-                <div className="space-y-2">
-                  <label className="text-sm font-bold text-text-primary">Pincode</label>
-                  <Input 
-                    name="pincode"
-                    value={formData.pincode}
-                    onChange={handleInputChange}
-                    placeholder="400001"
-                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
-                  />
-                </div>
- 
-                <div className="space-y-2">
+
+                <div className="space-y-2 md:col-span-2 pt-2 border-t border-border-subtle/50 dark:border-border-subtle/20">
                   <label className="text-sm font-bold text-text-primary flex items-center gap-1.5">
                     <Calendar className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Date of Birth
                   </label>

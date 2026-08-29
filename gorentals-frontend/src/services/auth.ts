@@ -45,6 +45,20 @@ export function buildProfile(data: any, profileDetails?: any): Profile {
     city:            (resolvedProfileDetails?.city as string) ?? (data.city as string) ?? '',
     state:           (resolvedProfileDetails?.state as string) ?? (data.state as string) ?? '',
     pincode:         (resolvedProfileDetails?.pincode as string) ?? (data.pincode as string) ?? '',
+    postal_code:     (resolvedProfileDetails?.postal_code as string) ?? (resolvedProfileDetails?.pincode as string) ?? (data.pincode as string) ?? '',
+    formatted_address: (resolvedProfileDetails?.formatted_address as string) ?? (data.formatted_address as string) ?? '',
+    place_id:        (resolvedProfileDetails?.place_id as string) ?? (data.place_id as string) ?? '',
+    latitude:        resolvedProfileDetails?.latitude !== undefined && resolvedProfileDetails?.latitude !== null ? Number(resolvedProfileDetails.latitude) : null,
+    longitude:       resolvedProfileDetails?.longitude !== undefined && resolvedProfileDetails?.longitude !== null ? Number(resolvedProfileDetails.longitude) : null,
+    locality:        (resolvedProfileDetails?.locality as string) ?? '',
+    unit_number:     (resolvedProfileDetails?.unit_number as string) ?? '',
+    building_name:   (resolvedProfileDetails?.building_name as string) ?? '',
+    landmark:        (resolvedProfileDetails?.landmark as string) ?? '',
+    address_source:  (resolvedProfileDetails?.address_source as string) ?? 'manual',
+    trust_level:     (resolvedProfileDetails?.trust_level as string) ?? 'UNVERIFIED',
+    accuracy_meters: resolvedProfileDetails?.accuracy_meters !== undefined && resolvedProfileDetails?.accuracy_meters !== null ? Number(resolvedProfileDetails.accuracy_meters) : null,
+    is_address_verified: resolvedProfileDetails?.is_address_verified === true,
+    address_verified_at: (resolvedProfileDetails?.address_verified_at as string) ?? null,
     createdAt:       (data.created_at as string) ?? (data.createdAt as string) ?? new Date().toISOString(),
     updatedAt:       (data.updated_at as string) ?? (data.updatedAt as string) ?? new Date().toISOString(),
   } as Profile;
@@ -239,6 +253,24 @@ export const authService = {
     if ('city' in data) profileFields.city = data.city;
     if ('state' in data) profileFields.state = data.state;
     if ('pincode' in data) profileFields.pincode = data.pincode;
+    if ('postal_code' in data) profileFields.postal_code = data.postal_code;
+    if ('formatted_address' in data) profileFields.formatted_address = data.formatted_address;
+    if ('place_id' in data) profileFields.place_id = data.place_id;
+    if ('latitude' in data) profileFields.latitude = data.latitude;
+    if ('longitude' in data) profileFields.longitude = data.longitude;
+    if ('locality' in data) profileFields.locality = data.locality;
+    if ('unit_number' in data) profileFields.unit_number = data.unit_number;
+    if ('building_name' in data) profileFields.building_name = data.building_name;
+    if ('landmark' in data) profileFields.landmark = data.landmark;
+    if ('address_source' in data) profileFields.address_source = data.address_source;
+    if ('trust_level' in data) profileFields.trust_level = data.trust_level;
+    if ('accuracy_meters' in data) profileFields.accuracy_meters = data.accuracy_meters;
+    if ('is_address_verified' in data) {
+      profileFields.is_address_verified = data.is_address_verified;
+      if (data.is_address_verified) {
+        profileFields.address_verified_at = new Date().toISOString();
+      }
+    }
 
     if (Object.keys(userFields).length > 0) {
       const { error: uErr } = await supabase

@@ -13,6 +13,9 @@ import { getListing, updateListing } from '@/services/listings';
 import type { Listing } from '@/types';
 import { CATEGORIES } from '@/constants';
 import { PRICING_CONFIG } from '@/lib/pricing';
+import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField';
+import { validateVerifiedAddress } from '@/lib/addressValidation';
+import type { VerifiedAddress } from '@/types';
 
 const CONDITIONS = ['New', 'Like New', 'Good', 'Fair'];
 
@@ -26,15 +29,48 @@ export default function EditListingPage() {
   const [isSaving, setIsSaving]     = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<{
+    title: string;
+    description: string;
+    category: string;
+    subcategory: string;
+    pricePerDay: number;
+    securityDeposit: number;
+    location: string;
+    city: string;
+    state: string;
+    map_url: string;
+    latitude: number | null;
+    longitude: number | null;
+    formatted_address: string;
+    place_id: string;
+    locality: string;
+    postal_code: string;
+    landmark: string;
+    address_source: string;
+    is_address_verified: boolean;
+    condition: string;
+    isAvailable: boolean;
+  }>({
     title:           '',
     description:     '',
     category:        '',
     subcategory:     '',
     pricePerDay:     0,
     securityDeposit: 0,
+    location:        '',
     city:            '',
     state:           '',
+    map_url:         '',
+    latitude:        null,
+    longitude:       null,
+    formatted_address: '',
+    place_id:        '',
+    locality:        '',
+    postal_code:     '',
+    landmark:        '',
+    address_source:  'manual',
+    is_address_verified: false,
     condition:       'Good',
     isAvailable:     true,
   });
@@ -58,8 +94,19 @@ export default function EditListingPage() {
           subcategory:     data.subcategory      ?? '',
           pricePerDay:     data.price_per_day    ?? 0,
           securityDeposit: data.security_deposit ?? 0,
+          location:        data.location         ?? '',
           city:            data.city             ?? '',
           state:           data.state            ?? '',
+          map_url:         data.map_url          ?? '',
+          latitude:        data.latitude !== undefined && data.latitude !== null ? Number(data.latitude) : null,
+          longitude:       data.longitude !== undefined && data.longitude !== null ? Number(data.longitude) : null,
+          formatted_address: data.formatted_address ?? '',
+          place_id:        data.place_id ?? '',
+          locality:        data.locality ?? '',
+          postal_code:     data.postal_code ?? '',
+          landmark:        data.landmark ?? '',
+          address_source:  data.address_source ?? 'manual',
+          is_address_verified: data.is_address_verified === true,
           condition:       (data as Listing & { condition?: string }).condition ?? 'Good',
           isAvailable:     data.is_available     ?? true,
         });
@@ -88,6 +135,25 @@ export default function EditListingPage() {
     setForm(prev => ({ ...prev, isAvailable: !prev.isAvailable }));
   };
 
+  const handleAddressChange = (addr: VerifiedAddress) => {
+    setForm(prev => ({
+      ...prev,
+      location: addr.addressLine,
+      city: addr.city,
+      state: addr.state,
+      map_url: addr.mapUrl || '',
+      latitude: addr.lat || null,
+      longitude: addr.lng || null,
+      formatted_address: addr.formattedAddress,
+      place_id: addr.placeId,
+      locality: addr.locality,
+      postal_code: addr.postalCode,
+      landmark: addr.landmark || addr.addressLine2 || '',
+      address_source: addr.source,
+      is_address_verified: addr.isVerified,
+    }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim()) { toast.error('Title is required'); return; }
@@ -95,6 +161,21 @@ export default function EditListingPage() {
     const depositAmount = Number(form.securityDeposit) || 0;
     if (form.category?.toLowerCase() === 'cameras' && depositAmount <= 0) {
       toast.error('Camera listings require a security deposit greater than ₹0 when damage protection is active.');
+      return;
+    }
+
+    const validation = validateVerifiedAddress({
+      addressLine: form.location,
+      city: form.city,
+      state: form.state,
+      postalCode: form.postal_code,
+      lat: form.latitude || 0,
+      lng: form.longitude || 0,
+      isVerified: form.is_address_verified,
+    }, { requirePostalCode: false, allowManualFallback: false });
+
+    if (!validation.isValid) {
+      toast.error(validation.error || 'Please select a verified pickup location from map or suggestions');
       return;
     }
 
@@ -109,8 +190,19 @@ export default function EditListingPage() {
         price_per_day: form.pricePerDay,
         security_deposit: form.securityDeposit,
         is_available: form.isAvailable,
+        location: form.location,
         city: form.city,
         state: form.state,
+        map_url: form.map_url || null,
+        latitude: form.latitude ?? null,
+        longitude: form.longitude ?? null,
+        formatted_address: form.formatted_address || null,
+        place_id: form.place_id || null,
+        locality: form.locality || null,
+        postal_code: form.postal_code || null,
+        landmark: form.landmark || null,
+        address_source: form.address_source || 'manual',
+        is_address_verified: form.is_address_verified,
         listing_images: listing?.listing_images || [],
       } as Partial<Listing>);
       setSaveSuccess(true);
@@ -277,29 +369,31 @@ export default function EditListingPage() {
         {/* Location */}
         <Card className="p-6 space-y-6">
           <Typography variant="h4" className="text-foreground border-b border-border pb-3">
-            Location
+            Pickup Location
           </Typography>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground/80">City</label>
-              <Input
-                name="city"
-                value={form.city}
-                onChange={handleChange}
-                placeholder="e.g. Mumbai"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground/80">State</label>
-              <Input
-                name="state"
-                value={form.state}
-                onChange={handleChange}
-                placeholder="e.g. Maharashtra"
-              />
-            </div>
-          </div>
+          <VerifiedAddressField
+            value={{
+              addressLine: form.location,
+              city: form.city,
+              state: form.state,
+              postalCode: form.postal_code,
+              mapUrl: form.map_url,
+              lat: form.latitude || 0,
+              lng: form.longitude || 0,
+              formattedAddress: form.formatted_address,
+              placeId: form.place_id,
+              locality: form.locality,
+              landmark: form.landmark,
+              source: (form.address_source as any) || 'manual',
+              isVerified: form.is_address_verified,
+            }}
+            onChange={handleAddressChange}
+            showDetectLocation={true}
+            alwaysShowDetect={true}
+            addressLabel="Pickup Locality / Neighbourhood *"
+            addressPlaceholder="e.g. Hitec City, Madhapur, Indiranagar"
+          />
         </Card>
 
         {/* Availability */}

@@ -18,6 +18,10 @@ import { Typography } from '@/components/ui/Typography';
 import { PageContainer } from '@/components/layout/PageContainer';
 import Link from 'next/link';
 
+import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField';
+import { validateVerifiedAddress } from '@/lib/addressValidation';
+import type { VerifiedAddress } from '@/types';
+
 export default function OwnerKYCOnboardingPage() {
   const { user, isLoading: authLoading } = useAuth();
   const router = useRouter();
@@ -34,6 +38,9 @@ export default function OwnerKYCOnboardingPage() {
   const [accountNumber, setAccountNumber] = useState('');
   const [confirmAccountNumber, setConfirmAccountNumber] = useState('');
   const [ifscCode, setIfscCode] = useState('');
+
+  // Address fields
+  const [addressData, setAddressData] = useState<Partial<VerifiedAddress>>({});
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -117,6 +124,16 @@ export default function OwnerKYCOnboardingPage() {
       return toast.error('Invalid IFSC Code format (Expected: ABCD0123456)');
     }
 
+    // Address validation — owners must provide a verified Google Maps address
+    const addrValidation = validateVerifiedAddress(addressData, {
+      requirePostalCode: true,
+      requireVerification: true,
+      allowManualFallback: false,
+    });
+    if (!addrValidation.isValid) {
+      return toast.error(addrValidation.error || 'Store physical address must be verified via Google Maps (📍 Detect My Location or search)');
+    }
+
     setLoading(true);
     const toastId = toast.loading('Submitting KYC details and linking bank account...');
 
@@ -128,6 +145,19 @@ export default function OwnerKYCOnboardingPage() {
           pan_number: panNumber.toUpperCase(),
           gst_number: gstNumber.toUpperCase() || null,
           aadhaar_last4: aadhaarLast4,
+          address: addressData.addressLine || null,
+          city: addressData.city || null,
+          state: addressData.state || null,
+          pincode: addressData.postalCode || null,
+          formatted_address: addressData.formattedAddress || null,
+          place_id: addressData.placeId || null,
+          latitude: addressData.lat || null,
+          longitude: addressData.lng || null,
+          locality: addressData.locality || null,
+          landmark: addressData.landmark || null,
+          address_source: addressData.source || 'manual',
+          is_address_verified: addressData.isVerified || false,
+          address_verified_at: addressData.isVerified ? new Date().toISOString() : null,
           kyc_status: 'PENDING_REVIEW',
           updated_at: new Date().toISOString()
         })
@@ -317,6 +347,26 @@ export default function OwnerKYCOnboardingPage() {
                   />
                 </div>
               </div>
+            </div>
+
+            {/* Store Address Section */}
+            <div className="space-y-4">
+              <h2 className="text-lg font-semibold text-white border-b border-gray-800 pb-2 flex items-center gap-2">
+                <MapPin className="h-5 w-5 text-[#4f46e5]" />
+                3. Store Physical Location (Google Maps)
+              </h2>
+
+              <VerifiedAddressField
+                value={addressData}
+                onChange={setAddressData}
+                requirePostalCode={true}
+                showDetectLocation={true}
+                alwaysShowDetect={true}
+                liveSuggestions={true}
+                livePinDrag={true}
+                addressLabel="Store Physical Address *"
+                addressPlaceholder="Search store address, locality, or landmark..."
+              />
             </div>
 
             {/* Warning Alert */}

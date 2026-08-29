@@ -66,6 +66,47 @@ public class Listing {
     private BigDecimal latitude;
     
     private BigDecimal longitude;
+
+    @Column(name = "map_url", length = 500)
+    private String mapUrl;
+    
+    @Column(name = "formatted_address", columnDefinition = "TEXT")
+    private String formattedAddress;
+
+    @Column(name = "place_id", length = 255)
+    private String placeId;
+
+    @Column(length = 255)
+    private String locality;
+
+    @Column(name = "postal_code", length = 20)
+    private String postalCode;
+
+    @Column(name = "door_number", length = 100)
+    private String doorNumber;
+
+    @Column(name = "building_name", length = 255)
+    private String buildingName;
+
+    @Column(length = 255)
+    private String landmark;
+
+    @Column(name = "address_source", length = 50)
+    private String addressSource;
+
+    @Builder.Default
+    @Column(name = "trust_tier", length = 30)
+    private String trustTier = "UNVERIFIED";
+
+    @Column(name = "accuracy_meters")
+    private BigDecimal accuracyMeters;
+
+    @Builder.Default
+    @Column(name = "is_address_verified")
+    private Boolean isAddressVerified = false;
+
+    @Column(name = "address_verified_at")
+    private Instant addressVerifiedAt;
     
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")

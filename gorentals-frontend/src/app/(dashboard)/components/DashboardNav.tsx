@@ -27,7 +27,7 @@ const OWNER_NAV = [
   { href: '/owner/kyc',           label: 'Verify Store', icon: '🛡️' },
   { href: '/owner/payouts',       label: 'Payouts',   icon: '💰' },
   { href: '/dashboard/messages',  label: 'Messages',  icon: '💬' },
-  { href: '/dashboard/profile',   label: 'Profile',   icon: '👤' },
+  { href: '/owner/profile',       label: 'Store Profile', icon: '🏬' },
 ]
 
 export function DashboardNav({ 

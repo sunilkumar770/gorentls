@@ -67,6 +67,42 @@ export interface User extends UserSummary {
   createdAt: string;
 }
 
+// ── Verified Address Contract (Two-Tier Architecture) ──────────
+export type AddressTrustLevel = 'HIGH_TRUST' | 'MODERATE_TRUST' | 'LOW_TRUST' | 'UNVERIFIED';
+
+export type AddressSource = 'autocomplete' | 'geolocation' | 'map_pin' | 'url' | 'manual' | 'backfill_geocoded';
+
+export interface VerifiedBaseLocation {
+  placeId: string;
+  formattedAddress: string;
+  locality: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  lat: number;
+  lng: number;
+  accuracyMeters?: number | null;
+  source: AddressSource;
+  trustLevel: AddressTrustLevel;
+  isVerified: boolean;
+  verifiedAt?: string | null;
+}
+
+export interface UnitDetails {
+  unitNumber?: string;    // Flat / Door / Shop No / Floor
+  buildingName?: string;  // Apartment / Complex / Mall name
+  streetLine2?: string;   // Secondary street or lane
+  landmark?: string;      // Nearby landmark
+}
+
+export interface VerifiedAddress extends VerifiedBaseLocation, UnitDetails {
+  addressLine: string;    // Full composed address line
+  addressLine2?: string;  // Legacy alias for Unit / Secondary details
+  mapUrl?: string;        // Canonical Google Maps share link
+  schemaVersion?: number; // Versioning for JSONB / future evolutions (default 1)
+}
+
 // ── Listing ───────────────────────────────────────────────────
 export interface Listing {
   id: string;
@@ -85,6 +121,21 @@ export interface Listing {
   city?: string | null;
   state?: string | null;
   location?: string | null;
+  map_url?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  formatted_address?: string | null;
+  place_id?: string | null;
+  locality?: string | null;
+  postal_code?: string | null;
+  unit_number?: string | null;
+  building_name?: string | null;
+  landmark?: string | null;
+  address_source?: AddressSource | string | null;
+  trust_level?: AddressTrustLevel | string | null;
+  accuracy_meters?: number | null;
+  is_address_verified?: boolean;
+  address_verified_at?: string | null;
   images?: string[] | null;
   listing_images: { id: string; image_url: string }[];
   owner?: {
@@ -124,6 +175,9 @@ export interface BookingListing {
   city?:           string;
   state?:          string;
   location?:       string;
+  map_url?:        string | null;
+  latitude?:       number | null;
+  longitude?:      number | null;
   pricePerDay?:    number;
   securityDeposit?: number | null;
   images?:         string[] | null;
@@ -203,8 +257,22 @@ export interface Profile {
   kycDocumentUrl?: string;
   address?: string;
   pincode?: string;
+  postal_code?: string;
   city?:       string;
   state?:      string;
+  formatted_address?: string;
+  place_id?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  locality?: string;
+  unit_number?: string;
+  building_name?: string;
+  landmark?: string;
+  address_source?: AddressSource | string;
+  trust_level?: AddressTrustLevel | string;
+  accuracy_meters?: number | null;
+  is_address_verified?: boolean;
+  address_verified_at?: string;
   dateOfBirth?: string;
   kycStatus?:  'NOT_SUBMITTED' | 'PENDING' | 'APPROVED' | 'REJECTED';
   isActive?:   boolean;

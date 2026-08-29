@@ -467,11 +467,14 @@ export default function ListingDetailClient({
                 {/* Location Interactive Link */}
                 <div className="flex items-center gap-2 text-text-secondary font-semibold mt-2">
                   <MapPin className="w-5 h-5 text-brand-primary shrink-0" />
-                  {listing.location ? (
+                  {listing.location || listing.city ? (
                     <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                        [listing.location, listing.city, listing.state].filter(Boolean).join(', ')
-                      )}`}
+                      href={
+                        listing.map_url ||
+                        `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                          [listing.location, listing.city, listing.state].filter(Boolean).join(', ')
+                        )}`
+                      }
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-brand-primary hover:text-brand-hover hover:underline transition-colors flex items-center gap-1 group/loc text-body-md"

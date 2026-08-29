@@ -16,6 +16,9 @@ import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
 import { PageContainer } from '@/components/layout/PageContainer';
 import Link from 'next/link';
+import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField';
+import { validateVerifiedAddress } from '@/lib/addressValidation';
+import type { VerifiedAddress } from '@/types';
 
 const STORE_TYPES = [
   { value: 'CAR_BIKE_STORE', label: 'Car & Bike Rental Store' },
@@ -36,6 +39,16 @@ interface StoreKYCApplication {
   store_city: string;
   store_state: string;
   store_pincode: string;
+  formatted_address?: string | null;
+  place_id?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  locality?: string | null;
+  landmark?: string | null;
+  map_url?: string | null;
+  address_source?: string | null;
+  is_address_verified?: boolean;
+  address_verified_at?: string | null;
   products_description: string;
   products_quantity_summary: string;
   passkey: string;
@@ -72,6 +85,15 @@ export default function OwnerKYCPage() {
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
   const [pincode, setPincode] = useState('');
+  const [formattedAddress, setFormattedAddress] = useState('');
+  const [placeId, setPlaceId] = useState('');
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [locality, setLocality] = useState('');
+  const [landmark, setLandmark] = useState('');
+  const [mapUrl, setMapUrl] = useState('');
+  const [addressSource, setAddressSource] = useState('manual');
+  const [isAddressVerified, setIsAddressVerified] = useState(false);
   const [productsDescription, setProductsDescription] = useState('');
   const [productsQuantitySummary, setProductsQuantitySummary] = useState('');
   const [passkey, setPasskey] = useState('');
@@ -107,6 +129,15 @@ export default function OwnerKYCPage() {
           setCity(data.store_city);
           setState(data.store_state);
           setPincode(data.store_pincode);
+          setFormattedAddress(data.formatted_address || '');
+          setPlaceId(data.place_id || '');
+          setLatitude(data.latitude !== undefined && data.latitude !== null ? Number(data.latitude) : null);
+          setLongitude(data.longitude !== undefined && data.longitude !== null ? Number(data.longitude) : null);
+          setLocality(data.locality || '');
+          setLandmark(data.landmark || '');
+          setMapUrl(data.map_url || '');
+          setAddressSource(data.address_source || 'manual');
+          setIsAddressVerified(data.is_address_verified === true);
           setProductsDescription(data.products_description);
           setProductsQuantitySummary(data.products_quantity_summary);
         }
@@ -141,6 +172,23 @@ export default function OwnerKYCPage() {
     return path;
   };
 
+  const handleAddressChange = (addr: VerifiedAddress) => {
+    setAddressLine1(addr.addressLine);
+    setAddressLine2(addr.addressLine2 || '');
+    setCity(addr.city);
+    setState(addr.state);
+    setPincode(addr.postalCode);
+    setFormattedAddress(addr.formattedAddress);
+    setPlaceId(addr.placeId);
+    setLatitude(addr.lat || null);
+    setLongitude(addr.lng || null);
+    setLocality(addr.locality);
+    setLandmark(addr.landmark || addr.addressLine2 || '');
+    setMapUrl(addr.mapUrl || '');
+    setAddressSource(addr.source);
+    setIsAddressVerified(addr.isVerified);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -148,12 +196,22 @@ export default function OwnerKYCPage() {
     if (!storeName.trim()) return toast.error('Store Name is required');
     if (!storePhone.trim()) return toast.error('Store Phone is required');
     if (!storeEmail.trim()) return toast.error('Store Email is required');
-    if (!addressLine1.trim()) return toast.error('Address Line 1 is required');
-    if (!city.trim()) return toast.error('City is required');
-    if (!state.trim()) return toast.error('State is required');
-    if (!pincode.trim() || pincode.length !== 6 || isNaN(Number(pincode))) {
-      return toast.error('Please enter a valid 6-digit Pincode');
+    
+    // Validate Physical Store Address
+    const addressValidation = validateVerifiedAddress({
+      addressLine: addressLine1,
+      city,
+      state,
+      postalCode: pincode,
+      lat: latitude || 0,
+      lng: longitude || 0,
+      isVerified: isAddressVerified,
+    }, { requirePostalCode: true, requireVerification: true });
+
+    if (!addressValidation.isValid) {
+      return toast.error(addressValidation.error || 'Please verify your store physical address on Google Maps');
     }
+
     if (!productsDescription.trim()) return toast.error('Description of items is required');
     if (!productsQuantitySummary.trim()) return toast.error('Quantity summary is required');
     
@@ -201,6 +259,16 @@ export default function OwnerKYCPage() {
         store_city: city,
         store_state: state,
         store_pincode: pincode,
+        formatted_address: formattedAddress || null,
+        place_id: placeId || null,
+        latitude: latitude ?? null,
+        longitude: longitude ?? null,
+        locality: locality || null,
+        landmark: landmark || addressLine2 || null,
+        map_url: mapUrl || null,
+        address_source: addressSource || 'manual',
+        is_address_verified: isAddressVerified,
+        address_verified_at: isAddressVerified ? new Date().toISOString() : null,
         products_description: productsDescription,
         products_quantity_summary: productsQuantitySummary,
         passkey: passkey,
@@ -361,46 +429,31 @@ export default function OwnerKYCPage() {
                 <Typography variant="h4" className="text-text-primary font-bold">Store Physical Address</Typography>
               </div>
 
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Address Line 1 *</label>
-                    <input type="text" required value={addressLine1} onChange={(e) => setAddressLine1(e.target.value)}
-                      className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
-                      placeholder="Building No, Street Name" />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Address Line 2 (Optional)</label>
-                    <input type="text" value={addressLine2} onChange={(e) => setAddressLine2(e.target.value)}
-                      className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
-                      placeholder="Locality, Landmark" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">City *</label>
-                    <input type="text" required value={city} onChange={(e) => setCity(e.target.value)}
-                      className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
-                      placeholder="Hyderabad" />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">State *</label>
-                    <input type="text" required value={state} onChange={(e) => setState(e.target.value)}
-                      className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
-                      placeholder="Telangana" />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Pincode *</label>
-                    <input type="text" required maxLength={6} value={pincode} onChange={(e) => setPincode(e.target.value)}
-                      className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
-                      placeholder="500081" />
-                  </div>
-                </div>
-              </div>
+              <VerifiedAddressField
+                value={{
+                  addressLine: addressLine1,
+                  addressLine2: addressLine2,
+                  city: city,
+                  state: state,
+                  postalCode: pincode,
+                  formattedAddress: formattedAddress,
+                  placeId: placeId,
+                  lat: latitude || 0,
+                  lng: longitude || 0,
+                  locality: locality,
+                  landmark: landmark || addressLine2,
+                  mapUrl: mapUrl,
+                  source: (addressSource as any) || 'manual',
+                  isVerified: isAddressVerified,
+                }}
+                onChange={handleAddressChange}
+                requirePostalCode={true}
+                showDetectLocation={true}
+                alwaysShowDetect={true}
+                showAddressLine2={true}
+                addressLabel="Store Address Line 1 *"
+                addressPlaceholder="Building No, Street Name, Floor"
+              />
             </Card>
 
             {/* Inventory Description */}

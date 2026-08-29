@@ -25,6 +25,9 @@ function mapListingResponse(data: any): Listing {
       city:             data.city ?? null,
       state:            data.state ?? null,
       location:         data.location ?? null,
+      map_url:          data.mapUrl ?? data.map_url ?? null,
+      latitude:         data.latitude !== undefined && data.latitude !== null ? Number(data.latitude) : null,
+      longitude:        data.longitude !== undefined && data.longitude !== null ? Number(data.longitude) : null,
       is_published:     data.isPublished === true,
       is_available:     data.isAvailable !== false,
       created_at:       data.createdAt ?? new Date().toISOString(),
@@ -75,6 +78,17 @@ function mapListingResponse(data: any): Listing {
     city:             data.city ?? null,
     state:            data.state ?? null,
     location:         data.location ?? null,
+    map_url:          data.map_url ?? null,
+    latitude:         data.latitude !== undefined && data.latitude !== null ? Number(data.latitude) : null,
+    longitude:        data.longitude !== undefined && data.longitude !== null ? Number(data.longitude) : null,
+    formatted_address: data.formatted_address ?? null,
+    place_id:         data.place_id ?? null,
+    locality:         data.locality ?? null,
+    postal_code:      data.postal_code ?? null,
+    landmark:         data.landmark ?? null,
+    address_source:   data.address_source ?? 'manual',
+    is_address_verified: data.is_address_verified === true,
+    address_verified_at: data.address_verified_at ?? null,
     is_published:     data.is_published === true,
     is_available:     data.is_available !== false,
     created_at:       data.created_at ?? new Date().toISOString(),
@@ -354,6 +368,17 @@ export async function createListing(
     location: listing.location,
     city: listing.city,
     state: listing.state,
+    map_url: listing.map_url ?? null,
+    latitude: listing.latitude ?? null,
+    longitude: listing.longitude ?? null,
+    formatted_address: listing.formatted_address ?? null,
+    place_id: listing.place_id ?? null,
+    locality: listing.locality ?? null,
+    postal_code: listing.postal_code ?? null,
+    landmark: listing.landmark ?? null,
+    address_source: listing.address_source ?? 'manual',
+    is_address_verified: listing.is_address_verified === true,
+    address_verified_at: listing.is_address_verified ? new Date().toISOString() : null,
     images: listing.images || listing.listing_images?.map(i => i.image_url) || [],
   };
 
@@ -437,6 +462,21 @@ export async function updateListing(
   if (data.location !== undefined) payload.location = data.location;
   if (data.city !== undefined) payload.city = data.city;
   if (data.state !== undefined) payload.state = data.state;
+  if (data.map_url !== undefined) payload.map_url = data.map_url;
+  if (data.latitude !== undefined) payload.latitude = data.latitude;
+  if (data.longitude !== undefined) payload.longitude = data.longitude;
+  if (data.formatted_address !== undefined) payload.formatted_address = data.formatted_address;
+  if (data.place_id !== undefined) payload.place_id = data.place_id;
+  if (data.locality !== undefined) payload.locality = data.locality;
+  if (data.postal_code !== undefined) payload.postal_code = data.postal_code;
+  if (data.landmark !== undefined) payload.landmark = data.landmark;
+  if (data.address_source !== undefined) payload.address_source = data.address_source;
+  if (data.is_address_verified !== undefined) {
+    payload.is_address_verified = data.is_address_verified;
+    if (data.is_address_verified) {
+      payload.address_verified_at = new Date().toISOString();
+    }
+  }
   if (data.listing_images !== undefined) {
     payload.images = data.listing_images.map(i => i.image_url);
   }

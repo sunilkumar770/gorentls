@@ -31,6 +31,19 @@ export async function updateProfile(
   if ('city' in updates) profileFields.city = updates.city;
   if ('state' in updates) profileFields.state = updates.state;
   if ('pincode' in updates) profileFields.pincode = updates.pincode;
+  if ('formatted_address' in updates) profileFields.formatted_address = updates.formatted_address;
+  if ('place_id' in updates) profileFields.place_id = updates.place_id;
+  if ('latitude' in updates) profileFields.latitude = updates.latitude;
+  if ('longitude' in updates) profileFields.longitude = updates.longitude;
+  if ('locality' in updates) profileFields.locality = updates.locality;
+  if ('landmark' in updates) profileFields.landmark = updates.landmark;
+  if ('address_source' in updates) profileFields.address_source = updates.address_source;
+  if ('is_address_verified' in updates) {
+    profileFields.is_address_verified = updates.is_address_verified;
+    if (updates.is_address_verified) {
+      profileFields.address_verified_at = new Date().toISOString();
+    }
+  }
 
   if (Object.keys(userFields).length > 0) {
     const { error } = await supabase.from('users').update(userFields).eq('id', user.id);

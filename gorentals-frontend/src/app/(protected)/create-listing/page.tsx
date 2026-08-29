@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import UpgradeOwnerCard from "@/components/UpgradeOwnerCard";
-import AddressPicker, { AddressUpdate } from "@/components/maps/AddressPicker";
+import { VerifiedAddressField } from "@/components/maps/VerifiedAddressField";
+import { validateVerifiedAddress } from "@/lib/addressValidation";
+import type { VerifiedAddress } from "@/types";
 import { uploadFile } from "@/services/storage";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { KYCStatusBadge } from "@/components/owner/KYCStatusBadge";
@@ -61,11 +63,17 @@ const getCatIcon = (val: string) => CATEGORIES.find((c) => c.value === val)?.ico
 type FormData = {
   title: string; description: string; category: string; type: string;
   pricePerDay: string; securityDeposit: string; location: string; city: string; state: string;
+  pincode: string; map_url: string; latitude: number | null; longitude: number | null;
+  formatted_address: string; place_id: string; locality: string; postal_code: string;
+  landmark: string; address_source: string; is_address_verified: boolean;
 };
 
 const INITIAL_FORM: FormData = {
   title: "", description: "", category: CATEGORIES[0].value as string, type: "",
   pricePerDay: "", securityDeposit: "", location: "", city: "", state: "",
+  pincode: "", map_url: "", latitude: null, longitude: null,
+  formatted_address: "", place_id: "", locality: "", postal_code: "",
+  landmark: "", address_source: "manual", is_address_verified: false,
 };
 
 const STEPS = [
@@ -142,6 +150,7 @@ export default function CreateListingWizard() {
   const [loading, setLoading] = useState(false);
   const [images, setImages] = useState<File[]>([]);
   const [form, setForm] = useState<FormData>(INITIAL_FORM);
+  const [addressError, setAddressError] = useState<string | null>(null);
 
   const isOwner = user?.userType === "OWNER" || user?.userType === "ADMIN" || user?.role === "OWNER" || user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
   const isKycApproved = user?.kycStatus === "APPROVED";
@@ -157,7 +166,26 @@ export default function CreateListingWizard() {
 
 
   const updateForm = (updates: Partial<FormData>) => setForm((prev) => ({ ...prev, ...updates }));
-  const updateAddress = (updates: AddressUpdate) => updateForm(updates);
+  const updateAddress = (addr: VerifiedAddress) => {
+    setAddressError(null); // Clear error whenever address changes
+    setForm((prev) => ({
+      ...prev,
+      location: addr.addressLine,
+      city: addr.city,
+      state: addr.state,
+      pincode: addr.postalCode,
+      map_url: addr.mapUrl || "",
+      latitude: addr.lat || null,
+      longitude: addr.lng || null,
+      formatted_address: addr.formattedAddress,
+      place_id: addr.placeId,
+      locality: addr.locality,
+      postal_code: addr.postalCode,
+      landmark: addr.landmark || addr.addressLine2 || "",
+      address_source: addr.source,
+      is_address_verified: addr.isVerified,
+    }));
+  };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
@@ -196,9 +224,23 @@ export default function CreateListingWizard() {
       if (!form.title.trim()) { toast.error("Item name is required"); return; }
       if (!form.description.trim()) { toast.error("Description is required"); return; }
     } else if (step === 2) {
-      if (!form.location.trim() || !form.city.trim() || !form.state.trim()) {
-        toast.error("Please enter your location"); return;
+      const validation = validateVerifiedAddress({
+        addressLine: form.location,
+        city: form.city,
+        state: form.state,
+        postalCode: form.pincode,
+        lat: form.latitude || 0,
+        lng: form.longitude || 0,
+        isVerified: form.is_address_verified,
+      }, { requirePostalCode: false, requireVerification: true, allowManualFallback: false });
+
+      if (!validation.isValid) {
+        const errMsg = validation.error || "Please select a verified pickup location using the map, autocomplete, or 📍 Detect My Location button.";
+        setAddressError(errMsg);
+        toast.error(errMsg);
+        return;
       }
+      setAddressError(null);
     } else if (step === 3) {
       if (images.length === 0) { toast.error("Please upload at least one image"); return; }
     }
@@ -242,6 +284,16 @@ export default function CreateListingWizard() {
         location: form.location,
         city: form.city,
         state: form.state,
+        map_url: form.map_url || null,
+        latitude: form.latitude ?? null,
+        longitude: form.longitude ?? null,
+        formatted_address: form.formatted_address || null,
+        place_id: form.place_id || null,
+        locality: form.locality || null,
+        postal_code: form.pincode || form.postal_code || null,
+        landmark: form.landmark || null,
+        address_source: form.address_source || 'manual',
+        is_address_verified: form.is_address_verified,
         images: imageUrls,
         listing_images: imageUrls.map((url, idx) => ({ id: `temp-${idx}`, image_url: url })),
         is_available: true,
@@ -369,8 +421,41 @@ export default function CreateListingWizard() {
           {step === 2 && (
             <div>
               <h2 className="text-2xl font-display font-bold text-[var(--text)] mb-2">Pickup Location</h2>
-              <p className="text-[var(--text-muted)] text-sm mb-8">Define where renters will collect this asset.</p>
-              <AddressPicker location={form.location} city={form.city} state={form.state} onAddressChange={updateAddress} />
+              <p className="text-[var(--text-muted)] text-sm mb-6">Define where renters will collect this asset. A verified Google Maps location is required.</p>
+
+              {/* Inline Address Error Banner */}
+              {addressError && (
+                <div className="mb-5 flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-300 dark:border-red-800/40 text-red-700 dark:text-red-400 animate-in fade-in duration-200">
+                  <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-bold">Verified Location Required</p>
+                    <p className="text-xs mt-0.5 leading-relaxed">{addressError}</p>
+                  </div>
+                </div>
+              )}
+
+              <VerifiedAddressField
+                value={{
+                  addressLine: form.location,
+                  city: form.city,
+                  state: form.state,
+                  postalCode: form.pincode,
+                  mapUrl: form.map_url,
+                  lat: form.latitude || 0,
+                  lng: form.longitude || 0,
+                  formattedAddress: form.formatted_address,
+                  placeId: form.place_id,
+                  locality: form.locality,
+                  landmark: form.landmark,
+                  source: (form.address_source as any) || 'manual',
+                  isVerified: form.is_address_verified,
+                }}
+                onChange={updateAddress}
+                showDetectLocation={true}
+                alwaysShowDetect={true}
+                addressLabel="Pickup Locality / Neighbourhood *"
+                addressPlaceholder="e.g. Hitec City, Madhapur, Indiranagar"
+              />
             </div>
           )}
 

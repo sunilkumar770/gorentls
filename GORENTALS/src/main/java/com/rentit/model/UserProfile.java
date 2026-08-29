@@ -37,6 +37,41 @@ public class UserProfile {
     private String state;
     
     private String pincode;
+
+    @Column(name = "formatted_address", columnDefinition = "TEXT")
+    private String formattedAddress;
+
+    @Column(name = "place_id")
+    private String placeId;
+
+    private java.math.BigDecimal latitude;
+
+    private java.math.BigDecimal longitude;
+
+    private String locality;
+
+    @Column(name = "door_number", length = 100)
+    private String doorNumber;
+
+    @Column(name = "building_name", length = 255)
+    private String buildingName;
+
+    private String landmark;
+
+    @Column(name = "address_source", length = 50)
+    private String addressSource = "manual";
+
+    @Column(name = "trust_tier", length = 30)
+    private String trustTier = "UNVERIFIED";
+
+    @Column(name = "accuracy_meters")
+    private java.math.BigDecimal accuracyMeters;
+
+    @Column(name = "is_address_verified")
+    private Boolean isAddressVerified = false;
+
+    @Column(name = "address_verified_at")
+    private LocalDateTime addressVerifiedAt;
     
     @Column(name = "kyc_status")
     @Enumerated(EnumType.STRING)
