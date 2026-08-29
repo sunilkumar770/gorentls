@@ -1,4 +1,4 @@
-﻿/**
+/**
  * src/types/location.ts
  * Strict TypeScript contracts for GoRentls Geolocation, Reverse Geocoding & Persistence.
  */
@@ -83,7 +83,9 @@ export type LocationUiState =
   | 'idle'
   | 'checking_permission'
   | 'permission_promptable'
+  | 'requesting_browser_permission'
   | 'requesting_browser_location'
+  | 'resolving_address'
   | 'permission_blocked'
   | 'position_unavailable'
   | 'timeout'

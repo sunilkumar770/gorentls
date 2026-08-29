@@ -462,33 +462,56 @@ export function VerifiedAddressField({
   const handleDetectLocation = useCallback(() => {
     const requestId = crypto.randomUUID();
     activeRequestIdRef.current = requestId;
-    logLocationEvent('location_detect_clicked', { requestId, permissionState });
+
+    const isIframe = typeof window !== 'undefined' ? window.self !== window.top : false;
+    const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+    const isSecureContext = typeof window !== 'undefined' ? window.isSecureContext : false;
+
+    logLocationEvent('location_detect_clicked', {
+      requestId,
+      permissionState,
+      clickReceived: true,
+      hostname,
+      isSecureContext,
+      isIframe,
+    });
 
     if (typeof window === 'undefined' || !('geolocation' in navigator)) {
-      logLocationEvent('location_browser_unavailable', { requestId, reason: 'unsupported' });
+      logLocationEvent('location_browser_unavailable', { requestId, reason: 'unsupported', hostname, isSecureContext });
       toast.error('Geolocation is not supported by your browser. Please select location manually.');
       setState('manual_mode');
       return;
     }
 
-    if (window.isSecureContext === false) {
-      logLocationEvent('location_browser_unavailable', { requestId, reason: 'insecure_context' });
-      toast.error('Geolocation requires a secure connection (HTTPS or localhost).');
+    if (isSecureContext === false) {
+      logLocationEvent('location_browser_unavailable', { requestId, reason: 'insecure_context', hostname, isSecureContext });
+      toast.error('Location detection requires a secure connection (HTTPS or localhost).');
       setState('manual_mode');
       return;
     }
 
-    setState('requesting_browser_location');
+    setState('requesting_browser_permission');
 
+    logLocationEvent('location_browser_request_initiated', {
+      requestId,
+      getCurrentPositionInvoked: true,
+      permissionState,
+      hostname,
+      isSecureContext,
+      isIframe,
+    });
+
+    // Call getCurrentPosition directly and synchronously in click event stack
     navigator.geolocation.getCurrentPosition(
       (position) => {
         if (activeRequestIdRef.current !== requestId) return;
 
+        setState('resolving_address');
         const lat = position.coords.latitude;
         const lng = position.coords.longitude;
         const accuracy = position.coords.accuracy;
 
-        logLocationEvent('location_browser_success', { requestId, lat, lng, accuracyMeters: accuracy });
+        logLocationEvent('location_browser_success', { requestId, lat, lng, accuracyMeters: accuracy, hostname });
         executeBackendReverseGeocode(lat, lng, accuracy, 'geolocation');
       },
       (error) => {
@@ -498,21 +521,21 @@ export function VerifiedAddressField({
           setState('permission_blocked');
           setPermissionState('denied');
           setShowPermissionGuide(true);
-          logLocationEvent('location_browser_denied', { requestId, errorCode: 'PERMISSION_DENIED' });
+          logLocationEvent('location_browser_denied', { requestId, errorCode: 'PERMISSION_DENIED', hostname });
           toast.error('Location blocked. Enable it from browser site settings.', { duration: 6000 });
           return;
         }
 
         if (error.code === error.POSITION_UNAVAILABLE) {
           setState('position_unavailable');
-          logLocationEvent('location_browser_unavailable', { requestId, errorCode: 'POSITION_UNAVAILABLE' });
+          logLocationEvent('location_browser_unavailable', { requestId, errorCode: 'POSITION_UNAVAILABLE', hostname });
           toast.error("Couldn't determine your location. Select manually.");
           return;
         }
 
         if (error.code === error.TIMEOUT) {
           setState('timeout');
-          logLocationEvent('location_browser_timeout', { requestId, errorCode: 'TIMEOUT' });
+          logLocationEvent('location_browser_timeout', { requestId, errorCode: 'TIMEOUT', hostname });
           toast.error('Location request timed out. Select manually or retry.');
           return;
         }
@@ -869,7 +892,8 @@ export function VerifiedAddressField({
                   type="button"
                   onClick={handleDetectLocation}
                   disabled={disabled || isLoading}
-                  className="h-11 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 active:scale-98 text-white text-sm font-bold flex items-center justify-center gap-2 shrink-0 transition shadow-sm"
+                  aria-busy={isLoading}
+                  className="h-11 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 active:scale-98 text-white text-sm font-bold flex items-center justify-center gap-2 shrink-0 transition shadow-sm disabled:opacity-75 disabled:cursor-not-allowed"
                   title="Use GPS to pinpoint your current location"
                 >
                   {isLoading ? (
@@ -877,7 +901,13 @@ export function VerifiedAddressField({
                   ) : (
                     <Navigation className="w-4 h-4 text-white" />
                   )}
-                  <span>Use My Current Location</span>
+                  <span>
+                    {state === 'requesting_browser_permission' || state === 'requesting_browser_location'
+                      ? 'Requesting location...'
+                      : state === 'resolving_address' || state === 'reverse_geocoding'
+                      ? 'Resolving address...'
+                      : 'Use My Current Location'}
+                  </span>
                 </button>
               )}
             </div>

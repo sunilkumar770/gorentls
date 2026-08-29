@@ -1,4 +1,4 @@
-﻿/**
+/**
  * src/lib/locationAnalytics.ts
  * Enterprise-grade location observability and analytics hub for GoRentls.
  */
@@ -9,6 +9,7 @@ import type { LocationConfidence, ResolutionType } from '@/types/location';
 export type LocationAnalyticsEvent =
   | 'location_permission_checked'
   | 'location_detect_clicked'
+  | 'location_browser_request_initiated'
   | 'location_browser_success'
   | 'location_browser_denied'
   | 'location_browser_timeout'
