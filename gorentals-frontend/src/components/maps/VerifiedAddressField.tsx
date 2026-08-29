@@ -317,65 +317,101 @@ export function VerifiedAddressField({
     );
   };
 
-  // ── 3. Reverse Geocoding Helper ───────────────────────────────────
+  // ── 3. Reverse Geocoding Helper (with Offline/No-Billing GPS Fallback) ───
   const reverseGeocode = useCallback(
     (lat: number, lng: number, source: AddressSource, trustLevel: AddressTrustLevel, accuracy?: number | null) => {
-      if (!window.google?.maps?.Geocoder) return;
+      // Fallback base location when Google Geocoder is unreachable or billing disabled
+      const fallbackBaseLoc: VerifiedBaseLocation = {
+        placeId: '',
+        formattedAddress: value.formattedAddress || `GPS Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        locality: value.locality || '',
+        city: value.city || '',
+        state: value.state || '',
+        postalCode: value.postalCode || '',
+        country: 'India',
+        lat: Number(lat.toFixed(7)),
+        lng: Number(lng.toFixed(7)),
+        accuracyMeters: accuracy || null,
+        source,
+        trustLevel,
+        isVerified: true,
+        verifiedAt: new Date().toISOString(),
+      };
 
-      const geocoder = new window.google.maps.Geocoder();
-      geocoder.geocode({ location: { lat, lng } }, (results, geocodeStatus) => {
-        if (geocodeStatus === 'OK' && results && results[0]) {
-          const place = results[0];
-          let pickedCity = '';
-          let pickedState = '';
-          let pickedLocality = '';
-          let pickedPincode = '';
+      if (!window.google?.maps?.Geocoder) {
+        setIsChangingBase(false);
+        setSearchInput(fallbackBaseLoc.formattedAddress);
+        setStatus(accuracy && accuracy > 100 ? 'low-accuracy' : 'verified');
+        emitAddressUpdate(fallbackBaseLoc);
+        toast.success('Current GPS coordinates captured! Enter city & locality details below.');
+        return;
+      }
 
-          for (const comp of place.address_components) {
-            if (comp.types.includes('sublocality') || comp.types.includes('sublocality_level_1')) {
-              pickedLocality = comp.long_name;
-            } else if (comp.types.includes('neighborhood') && !pickedLocality) {
-              pickedLocality = comp.long_name;
-            } else if (comp.types.includes('locality')) {
-              pickedCity = comp.long_name;
-              if (!pickedLocality) pickedLocality = comp.long_name;
-            } else if (comp.types.includes('administrative_area_level_2') && !pickedCity) {
-              pickedCity = comp.long_name;
-            } else if (comp.types.includes('administrative_area_level_1')) {
-              pickedState = comp.long_name;
-            } else if (comp.types.includes('postal_code')) {
-              pickedPincode = comp.long_name.replace(/\D/g, '').slice(0, 6);
+      try {
+        const geocoder = new window.google.maps.Geocoder();
+        geocoder.geocode({ location: { lat, lng } }, (results, geocodeStatus) => {
+          if (geocodeStatus === 'OK' && results && results[0]) {
+            const place = results[0];
+            let pickedCity = '';
+            let pickedState = '';
+            let pickedLocality = '';
+            let pickedPincode = '';
+
+            for (const comp of place.address_components) {
+              if (comp.types.includes('sublocality') || comp.types.includes('sublocality_level_1')) {
+                pickedLocality = comp.long_name;
+              } else if (comp.types.includes('neighborhood') && !pickedLocality) {
+                pickedLocality = comp.long_name;
+              } else if (comp.types.includes('locality')) {
+                pickedCity = comp.long_name;
+                if (!pickedLocality) pickedLocality = comp.long_name;
+              } else if (comp.types.includes('administrative_area_level_2') && !pickedCity) {
+                pickedCity = comp.long_name;
+              } else if (comp.types.includes('administrative_area_level_1')) {
+                pickedState = comp.long_name;
+              } else if (comp.types.includes('postal_code')) {
+                pickedPincode = comp.long_name.replace(/\D/g, '').slice(0, 6);
+              }
             }
+
+            const baseLoc: VerifiedBaseLocation = {
+              placeId: place.place_id || '',
+              formattedAddress: place.formatted_address || `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+              locality: pickedLocality,
+              city: pickedCity,
+              state: pickedState,
+              postalCode: pickedPincode,
+              country: 'India',
+              lat: Number(lat.toFixed(7)),
+              lng: Number(lng.toFixed(7)),
+              accuracyMeters: accuracy || null,
+              source,
+              trustLevel,
+              isVerified: true,
+              verifiedAt: new Date().toISOString(),
+            };
+
+            setIsChangingBase(false);
+            setSearchInput(baseLoc.formattedAddress);
+            setStatus(accuracy && accuracy > 100 ? 'low-accuracy' : 'verified');
+            emitAddressUpdate(baseLoc);
+          } else {
+            // Geocoding API returned non-OK (e.g. REQUEST_DENIED / OVER_QUERY_LIMIT) - use GPS fallback
+            setIsChangingBase(false);
+            setSearchInput(fallbackBaseLoc.formattedAddress);
+            setStatus(accuracy && accuracy > 100 ? 'low-accuracy' : 'verified');
+            emitAddressUpdate(fallbackBaseLoc);
+            toast.success('Current GPS coordinates captured! Enter city & locality details below.');
           }
-
-          const baseLoc: VerifiedBaseLocation = {
-            placeId: place.place_id || '',
-            formattedAddress: place.formatted_address || `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
-            locality: pickedLocality,
-            city: pickedCity,
-            state: pickedState,
-            postalCode: pickedPincode,
-            country: 'India',
-            lat: Number(lat.toFixed(7)),
-            lng: Number(lng.toFixed(7)),
-            accuracyMeters: accuracy || null,
-            source,
-            trustLevel,
-            isVerified: true,
-            verifiedAt: new Date().toISOString(),
-          };
-
-          setIsChangingBase(false);
-          setSearchInput(baseLoc.formattedAddress);
-          setStatus(accuracy && accuracy > 100 ? 'low-accuracy' : 'verified');
-          emitAddressUpdate(baseLoc);
-        } else {
-          toast.error('Could not reverse geocode coordinates.');
-          setStatus('manual');
-        }
-      });
+        });
+      } catch (err) {
+        setIsChangingBase(false);
+        setSearchInput(fallbackBaseLoc.formattedAddress);
+        setStatus('verified');
+        emitAddressUpdate(fallbackBaseLoc);
+      }
     },
-    [emitAddressUpdate]
+    [emitAddressUpdate, value]
   );
 
   // ── 4. Interactive Map Initializer ─────────────────────────────────
@@ -391,53 +427,63 @@ export function VerifiedAddressField({
   };
 
   useEffect(() => {
-    if (!isLoaded || !mapContainerRef.current || !window.google?.maps) return;
+    if (loadError) {
+      mapRef.current = null;
+      markerRef.current = null;
+      return;
+    }
+
+    if (!isLoaded || !mapContainerRef.current || !window.google?.maps?.Map) return;
 
     if (!mapRef.current) {
-      const mapInstance = new window.google.maps.Map(mapContainerRef.current, {
-        center: defaultCenter,
-        zoom: value.lat && value.lat !== 0 ? 16 : 13,
-        disableDefaultUI: false,
-        mapTypeControl: false,
-        streetViewControl: false,
-        fullscreenControl: true,
-        zoomControl: true,
-      });
-      mapRef.current = mapInstance;
+      try {
+        const mapInstance = new window.google.maps.Map(mapContainerRef.current, {
+          center: defaultCenter,
+          zoom: value.lat && value.lat !== 0 ? 16 : 13,
+          disableDefaultUI: false,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: true,
+          zoomControl: true,
+        });
+        mapRef.current = mapInstance;
 
-      const markerInstance = new window.google.maps.Marker({
-        position: defaultCenter,
-        map: mapInstance,
-        draggable: !disabled,
-        animation: window.google.maps.Animation.DROP,
-        title: 'Drag to adjust exact location',
-      });
-      markerRef.current = markerInstance;
+        const markerInstance = new window.google.maps.Marker({
+          position: defaultCenter,
+          map: mapInstance,
+          draggable: !disabled,
+          animation: window.google.maps.Animation.DROP,
+          title: 'Drag to adjust exact location',
+        });
+        markerRef.current = markerInstance;
 
-      // Bind ONLY to dragend event (real-time performance & cost guard)
-      markerInstance.addListener('dragend', () => {
-        const pos = markerInstance.getPosition();
-        if (pos) {
-          const lat = pos.lat();
-          const lng = pos.lng();
+        // Bind ONLY to dragend event (real-time performance & cost guard)
+        markerInstance.addListener('dragend', () => {
+          const pos = markerInstance.getPosition();
+          if (pos) {
+            const lat = pos.lat();
+            const lng = pos.lng();
+            setStatus('locating');
+            reverseGeocode(lat, lng, 'map_pin', 'MODERATE_TRUST', null);
+            toast.success('Pin location updated!');
+          }
+        });
+
+        // Map click listener
+        mapInstance.addListener('click', (e: google.maps.MapMouseEvent) => {
+          if (disabled || !e.latLng) return;
+          const lat = e.latLng.lat();
+          const lng = e.latLng.lng();
+          markerInstance.setPosition(e.latLng);
           setStatus('locating');
           reverseGeocode(lat, lng, 'map_pin', 'MODERATE_TRUST', null);
-          toast.success('Pin location updated!');
-        }
-      });
-
-      // Map click listener
-      mapInstance.addListener('click', (e: google.maps.MapMouseEvent) => {
-        if (disabled || !e.latLng) return;
-        const lat = e.latLng.lat();
-        const lng = e.latLng.lng();
-        markerInstance.setPosition(e.latLng);
-        setStatus('locating');
-        reverseGeocode(lat, lng, 'map_pin', 'MODERATE_TRUST', null);
-        toast.success('Location pinned on map!');
-      });
+          toast.success('Location pinned on map!');
+        });
+      } catch (err) {
+        console.warn('[VerifiedAddressField] Map initialization skipped or encountered error:', err);
+      }
     }
-  }, [isLoaded, disabled, defaultCenter, reverseGeocode, value.lat]);
+  }, [isLoaded, loadError, disabled, defaultCenter, reverseGeocode, value.lat]);
 
   // ── 5. Real-Time Detect My Location Handler ───────────────────────
   const handleDetectLocation = () => {
@@ -777,7 +823,7 @@ export function VerifiedAddressField({
         )}
 
         {/* Interactive Google Map Canvas (Real-Time Pin Dragging) */}
-        {showMap && isLoaded && (
+        {showMap && isLoaded && !loadError && (
           <div className="space-y-2 pt-2">
             <div
               ref={mapContainerRef}
@@ -791,8 +837,14 @@ export function VerifiedAddressField({
         )}
 
         {loadError && (
-          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-400">
-            Google Maps services temporarily unreachable. Please enter address and city manually below.
+          <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 space-y-1.5">
+            <div className="flex items-center gap-2 font-bold">
+              <AlertTriangle className="w-4 h-4 text-amber-600" />
+              <span>Google Maps Notice</span>
+            </div>
+            <p className="text-[12px] leading-relaxed">
+              Interactive map canvas is operating in GPS & manual entry mode. You can click <strong>&quot;Use My Current Location&quot;</strong> to automatically capture GPS coordinates, or enter address details below.
+            </p>
           </div>
         )}
       </div>
