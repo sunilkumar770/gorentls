@@ -1,4 +1,4 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { checkRateLimit } from '@/utils/rateLimiter';
 import type { ReverseGeocodeRequest, ReverseGeocodeResponse, NormalizedLocationData, LocationConfidence, ResolutionType } from '@/types/location';
 
@@ -111,41 +111,49 @@ export async function POST(req: Request) {
     // 2. Primary Provider: Google Maps Geocoding API
     if (apiKey) {
       try {
-        const googleUrl = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&language=${locale}&key=${apiKey}`;
+        const resultTypeFilter = 'result_type=street_address|sublocality|postal_code|route';
+        const googleUrl = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&language=${locale}&${resultTypeFilter}&key=${apiKey}`;
         const googleRes = await fetch(googleUrl, { signal: AbortSignal.timeout(4000) });
         const googleJson = await googleRes.json();
 
         if (googleJson.status === 'OK' && googleJson.results && googleJson.results.length > 0) {
-          const place = googleJson.results[0];
+          // Select best result preferring precise ROOFTOP or RANGE_INTERPOLATED matches
+          const bestResult = googleJson.results.find((r: any) =>
+            r.geometry?.location_type === 'ROOFTOP' || r.geometry?.location_type === 'RANGE_INTERPOLATED'
+          ) || googleJson.results[0];
+
           let locality = '';
           let city = '';
           let state = '';
           let postalCode = '';
           let country = 'India';
 
-          for (const comp of place.address_components) {
-            if (comp.types.includes('sublocality') || comp.types.includes('sublocality_level_1')) {
-              locality = comp.long_name;
-            } else if (comp.types.includes('neighborhood') && !locality) {
-              locality = comp.long_name;
-            } else if (comp.types.includes('locality')) {
-              city = comp.long_name;
-              if (!locality) locality = comp.long_name;
-            } else if (comp.types.includes('administrative_area_level_2') && !city) {
-              city = comp.long_name;
-            } else if (comp.types.includes('administrative_area_level_1')) {
-              state = comp.long_name;
-            } else if (comp.types.includes('postal_code')) {
-              postalCode = comp.long_name.replace(/\D/g, '').slice(0, 6);
-            } else if (comp.types.includes('country')) {
-              country = comp.long_name;
+          // Extract components across all candidate results to aggregate missing postalCode/locality
+          for (const place of googleJson.results) {
+            for (const comp of place.address_components || []) {
+              if ((comp.types.includes('sublocality') || comp.types.includes('sublocality_level_1')) && !locality) {
+                locality = comp.long_name;
+              } else if (comp.types.includes('neighborhood') && !locality) {
+                locality = comp.long_name;
+              } else if (comp.types.includes('locality') && !city) {
+                city = comp.long_name;
+                if (!locality) locality = comp.long_name;
+              } else if (comp.types.includes('administrative_area_level_2') && !city) {
+                city = comp.long_name;
+              } else if (comp.types.includes('administrative_area_level_1') && !state) {
+                state = comp.long_name;
+              } else if (comp.types.includes('postal_code') && !postalCode) {
+                postalCode = comp.long_name.replace(/\D/g, '').slice(0, 6);
+              } else if (comp.types.includes('country') && !country) {
+                country = comp.long_name;
+              }
             }
           }
 
           const { confidence, resolutionType } = calculateConfidence(accuracyMeters, locality, city, postalCode);
 
           resolvedData = {
-            formattedAddress: place.formatted_address || `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+            formattedAddress: bestResult.formatted_address || `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
             locality,
             city,
             state,
@@ -157,7 +165,7 @@ export async function POST(req: Request) {
             provider: 'google',
             confidence,
             resolutionType,
-            placeId: place.place_id,
+            placeId: bestResult.place_id,
           };
         }
       } catch (googleErr) {
