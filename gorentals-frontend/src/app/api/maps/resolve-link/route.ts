@@ -131,30 +131,37 @@ export async function POST(req: Request) {
       }
     }
 
-    // Extract coordinates from final URL
-    const atMatch = finalUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-    const qMatch = finalUrl.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
-    const llMatch = finalUrl.match(/[?&]ll=(-?\d+\.\d+),(-?\d+\.\d+)/);
-    const placeMatch = finalUrl.match(/place\/(-?\d+\.\d+),(-?\d+\.\d+)/);
-    const searchMatch = finalUrl.match(/search\/(-?\d+\.\d+),(-?\d+\.\d+)/);
+    // Extract coordinates from final URL using standard URL parsing and regex fallback
+    let lat: number | null = null;
+    let lng: number | null = null;
 
-    const match = atMatch || qMatch || llMatch || placeMatch || searchMatch;
+    try {
+      const u = new URL(finalUrl);
+      const q = u.searchParams.get('q') || u.searchParams.get('ll');
+      if (q && q.includes(',')) {
+        const [qLat, qLng] = q.split(',').map(Number);
+        if (!isNaN(qLat) && !isNaN(qLng)) {
+          lat = qLat;
+          lng = qLng;
+        }
+      }
+    } catch {}
 
-    if (!match) {
+    if (lat === null || lng === null) {
+      const match = finalUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) ||
+                    finalUrl.match(/place\/(-?\d+\.\d+),(-?\d+\.\d+)/) ||
+                    finalUrl.match(/search\/(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (match) {
+        lat = parseFloat(match[1]);
+        lng = parseFloat(match[2]);
+      }
+    }
+
+    if (lat === null || lng === null || isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
       return NextResponse.json({
         success: false,
         resolvedUrl: finalUrl,
-        error: 'Could not extract latitude/longitude coordinates from the provided Google Maps link.',
-      }, { status: 422 });
-    }
-
-    const lat = parseFloat(match[1]);
-    const lng = parseFloat(match[2]);
-
-    if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-      return NextResponse.json({
-        success: false,
-        error: 'Invalid coordinates extracted from URL.',
+        error: 'Could not extract valid latitude/longitude coordinates from the provided Google Maps link.',
       }, { status: 422 });
     }
 

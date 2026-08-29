@@ -5,7 +5,7 @@ import { ListingGrid } from './components/ListingGrid'
 import { TestimonialsSection } from './components/TestimonialsSection'
 import { TrustBand } from './components/TrustBand'
 import { OwnerCTABand } from './components/OwnerCTABand'
-import { catalogClient } from '@/lib/server-catalog'
+import { supabase } from '@/lib/supabase'
 
 // ── SEO: Homepage Metadata ────────────────────────────────────────────
 export const metadata: Metadata = {
@@ -34,7 +34,7 @@ interface Listing {
 }
 
 async function getPublishedListings(): Promise<Listing[]> {
-  const { data, error } = await catalogClient
+  const { data, error } = await supabase
     .from('listings')
     .select(`
       id, title, images, price_per_day, location, category,

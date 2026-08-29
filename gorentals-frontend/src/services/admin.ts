@@ -163,6 +163,12 @@ export interface PageResponse<T> {
   size: number;
 }
 
+async function handleAction<T extends { error?: string }>(actionPromise: Promise<T>): Promise<T> {
+  const res = await actionPromise;
+  if (res?.error) throw new Error(res.error);
+  return res;
+}
+
 export const adminService = {
   // ── 12. Stats (RPC Call) ──────────────────────────────────────────────────
   getStats: async (): Promise<AdminStats> => {
@@ -247,32 +253,13 @@ export const adminService = {
     };
   },
 
-  // ── 2. User KYC Verification (MUTATION Server Action) ──────────────────────
-  verifyUserKYC: async (userId: string): Promise<unknown> => {
-    const res = await verifyUserKYCAction(userId);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
+  // ── 2. User KYC Verification (Server Actions) ──────────────────────────────
+  verifyUserKYC: (userId: string) => handleAction(verifyUserKYCAction(userId)),
+  rejectUserKYC: (userId: string, reason: string) => handleAction(rejectUserKYCAction(userId, reason)),
 
-  rejectUserKYC: async (userId: string, reason: string): Promise<unknown> => {
-    const res = await rejectUserKYCAction(userId, reason);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
-
-  // ── 3. Suspend User (MUTATION Server Action) ──────────────────────────────
-  suspendUser: async (userId: string): Promise<unknown> => {
-    const res = await suspendUserAction(userId);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
-
-  // ── 4. Unsuspend User (MUTATION Server Action) ────────────────────────────
-  unsuspendUser: async (userId: string): Promise<unknown> => {
-    const res = await unsuspendUserAction(userId);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
+  // ── 3 & 4. User Suspension (Server Actions) ────────────────────────────────
+  suspendUser: (userId: string) => handleAction(suspendUserAction(userId)),
+  unsuspendUser: (userId: string) => handleAction(unsuspendUserAction(userId)),
 
   // ── 5. Owners Portal (GET) ────────────────────────────────────────────────
   getOwners: async (page = 0, size = 20, search = ''): Promise<PageResponse<AdminUser>> => {
@@ -330,12 +317,8 @@ export const adminService = {
     };
   },
 
-  // ── 6. Owner Shop Verification (MUTATION Server Action) ───────────────────
-  verifyOwner: async (ownerId: string): Promise<unknown> => {
-    const res = await verifyOwnerAction(ownerId);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
+  // ── 6. Owner Shop Verification (Server Action) ───────────────────────────
+  verifyOwner: (ownerId: string) => handleAction(verifyOwnerAction(ownerId)),
 
   // ── 7. Listings Catalog (GET) ─────────────────────────────────────────────
   getAllListings: async (page = 0, size = 20): Promise<PageResponse<AdminListing>> => {
@@ -416,19 +399,9 @@ export const adminService = {
     };
   },
 
-  // ── 9. Approve Listing (MUTATION Server Action) ───────────────────────────
-  approveListing: async (listingId: string): Promise<unknown> => {
-    const res = await approveListingAction(listingId);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
-
-  // ── 10. Reject Listing (MUTATION Server Action) ───────────────────────────
-  rejectListing: async (listingId: string): Promise<unknown> => {
-    const res = await rejectListingAction(listingId);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
+  // ── 9 & 10. Listing Approvals (Server Actions) ───────────────────────────
+  approveListing: (listingId: string) => handleAction(approveListingAction(listingId)),
+  rejectListing: (listingId: string) => handleAction(rejectListingAction(listingId)),
 
   // ── 11. Booking History Register (GET) ────────────────────────────────────
   getAllBookings: async (page = 0, size = 20): Promise<PageResponse<AdminBooking>> => {
@@ -526,17 +499,9 @@ export const adminService = {
     };
   },
 
-  // ── Mutation: Delete User (MUTATION Server Action) ────────────────────────
-  deleteUser: async (userId: string): Promise<void> => {
-    const res = await deleteUserAction(userId);
-    if (res.error) throw new Error(res.error);
-  },
-
-  // ── Mutation: Delete Listing (MUTATION Server Action) ─────────────────────
-  deleteListing: async (listingId: string): Promise<void> => {
-    const res = await deleteListingAction(listingId);
-    if (res.error) throw new Error(res.error);
-  },
+  // ── Mutation: Delete User & Listing (Server Actions) ──────────────────────
+  deleteUser: (userId: string) => handleAction(deleteUserAction(userId)),
+  deleteListing: (listingId: string) => handleAction(deleteListingAction(listingId)),
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── PHASE 3: FINANCIAL OPERATIONS ────────────────────────────────────────
@@ -594,29 +559,10 @@ export const adminService = {
     };
   },
 
-  holdPayout: async (payoutId: string): Promise<any> => {
-    const res = await holdPayoutAction(payoutId);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
-
-  releasePayout: async (payoutId: string): Promise<any> => {
-    const res = await releasePayoutAction(payoutId);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
-
-  forceSuccessPayout: async (payoutId: string): Promise<any> => {
-    const res = await forceSuccessPayoutAction(payoutId);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
-
-  forceFailedPayout: async (payoutId: string, reason?: string): Promise<any> => {
-    const res = await forceFailedPayoutAction(payoutId, reason || '');
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
+  holdPayout: (payoutId: string) => handleAction(holdPayoutAction(payoutId)),
+  releasePayout: (payoutId: string) => handleAction(releasePayoutAction(payoutId)),
+  forceSuccessPayout: (payoutId: string) => handleAction(forceSuccessPayoutAction(payoutId)),
+  forceFailedPayout: (payoutId: string, reason?: string) => handleAction(forceFailedPayoutAction(payoutId, reason || '')),
 
   getLedger: async (page = 0, size = 20, account?: string): Promise<PageResponse<AdminLedgerTransaction>> => {
     const from = page * size;
@@ -754,29 +700,17 @@ export const adminService = {
     };
   },
 
-  verifyOwnerPayoutAccount: async (accountId: string, fundAccountId?: string, verificationRef?: string): Promise<any> => {
-    const res = await verifyOwnerPayoutAccountAction(accountId, fundAccountId, verificationRef);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
+  verifyOwnerPayoutAccount: (accountId: string, fundAccountId?: string, verificationRef?: string) =>
+    handleAction(verifyOwnerPayoutAccountAction(accountId, fundAccountId, verificationRef)),
 
-  suspendOwnerPayoutAccount: async (accountId: string): Promise<any> => {
-    const res = await suspendOwnerPayoutAccountAction(accountId);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
+  suspendOwnerPayoutAccount: (accountId: string) =>
+    handleAction(suspendOwnerPayoutAccountAction(accountId)),
 
-  blockOwnerPayoutAccount: async (accountId: string): Promise<any> => {
-    const res = await blockOwnerPayoutAccountAction(accountId);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
+  blockOwnerPayoutAccount: (accountId: string) =>
+    handleAction(blockOwnerPayoutAccountAction(accountId)),
 
-  reinstateOwnerPayoutAccount: async (accountId: string, verificationRef?: string): Promise<any> => {
-    const res = await reinstateOwnerPayoutAccountAction(accountId, verificationRef);
-    if (res.error) throw new Error(res.error);
-    return res;
-  },
+  reinstateOwnerPayoutAccount: (accountId: string, verificationRef?: string) =>
+    handleAction(reinstateOwnerPayoutAccountAction(accountId, verificationRef)),
 };
 
 // Helper function to infer transaction direction since Supabase ledger_transactions does not have a direction column.
