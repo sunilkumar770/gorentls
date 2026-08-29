@@ -20,10 +20,17 @@ import {
   XCircle
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { logLocationDiagnostic } from '@/lib/reverseGeocode';
+import { logLocationEvent } from '@/lib/locationAnalytics';
+import { saveLocationToCache, getCachedLocation } from '@/lib/locationCache';
 import type { VerifiedAddress, VerifiedBaseLocation, AddressSource, AddressTrustLevel } from '@/types';
-
-export type LocationDetectionStatus = 'idle' | 'detecting' | 'locating' | 'verified' | 'low-accuracy' | 'denied' | 'manual';
+import type { 
+  LocationUiState, 
+  NormalizedLocationData, 
+  ReverseGeocodeResponse,
+  LocationConfidence,
+  ResolutionType 
+} from '@/types/location';
+import { cn } from '@/lib/utils';
 
 export interface VerifiedAddressFieldProps {
   value: Partial<VerifiedAddress>;
@@ -56,17 +63,21 @@ export function VerifiedAddressField({
 }: VerifiedAddressFieldProps) {
   const { isLoaded, loadError } = useGoogleMapsLoader();
 
-  // Progressive Status State Machine
-  const [status, setStatus] = useState<LocationDetectionStatus>(() => {
-    if (value.isVerified && value.trustLevel === 'HIGH_TRUST') return 'verified';
-    if (value.isVerified && value.trustLevel === 'MODERATE_TRUST') return 'low-accuracy';
-    if (value.addressLine) return 'manual';
+  // ── 1. Finite State Machine ───────────────────────────────────────
+  const [state, setState] = useState<LocationUiState>(() => {
+    if (value.isVerified && value.trustLevel === 'HIGH_TRUST') return 'saved';
+    if (value.isVerified && value.trustLevel === 'MODERATE_TRUST') return 'saved';
+    if (value.addressLine) return 'manual_mode';
     return 'idle';
   });
 
-  // Geolocation Permission & Guidance State
+  // Geolocation Permission & Preview State
   const [permissionState, setPermissionState] = useState<'prompt' | 'granted' | 'denied' | 'unknown'>('unknown');
   const [showPermissionGuide, setShowPermissionGuide] = useState(false);
+  const [pendingLocation, setPendingLocation] = useState<NormalizedLocationData | null>(null);
+
+  // Active Request ID protection against stale async responses
+  const activeRequestIdRef = useRef<string>('');
 
   // Autocomplete suggestions state
   const [searchInput, setSearchInput] = useState(value.formattedAddress || value.addressLine || '');
@@ -283,9 +294,10 @@ export function VerifiedAddressField({
       placesServiceRef.current = new window.google.maps.places.PlacesService(document.createElement('div'));
     }
 
-    setStatus('locating');
+    setState('saving');
     setShowSuggestions(false);
     setSearchInput(prediction.description);
+    logLocationEvent('location_manual_search_selected', { placeId: prediction.place_id });
 
     placesServiceRef.current.getDetails(
       {
@@ -296,7 +308,7 @@ export function VerifiedAddressField({
       (place, detailStatus) => {
         if (detailStatus !== window.google.maps.places.PlacesServiceStatus.OK || !place?.geometry?.location) {
           toast.error('Could not fetch place coordinates.');
-          setStatus('idle');
+          setState('manual_mode');
           return;
         }
 
@@ -347,7 +359,7 @@ export function VerifiedAddressField({
         // Reset session token for next search session
         sessionTokenRef.current = new window.google.maps.places.AutocompleteSessionToken();
         setIsChangingBase(false);
-        setStatus('verified');
+        setState('saved');
 
         emitAddressUpdate(baseLoc);
         updateMapCenter(lat, lng);
@@ -356,104 +368,7 @@ export function VerifiedAddressField({
     );
   };
 
-  // ── 3. Reverse Geocoding Helper (with Offline/No-Billing GPS Fallback) ───
-  const reverseGeocode = useCallback(
-    (lat: number, lng: number, source: AddressSource, trustLevel: AddressTrustLevel, accuracy?: number | null) => {
-      // Fallback base location when Google Geocoder is unreachable or billing disabled
-      const fallbackBaseLoc: VerifiedBaseLocation = {
-        placeId: '',
-        formattedAddress: value.formattedAddress || `GPS Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
-        locality: value.locality || '',
-        city: value.city || '',
-        state: value.state || '',
-        postalCode: value.postalCode || '',
-        country: 'India',
-        lat: Number(lat.toFixed(7)),
-        lng: Number(lng.toFixed(7)),
-        accuracyMeters: accuracy || null,
-        source,
-        trustLevel,
-        isVerified: true,
-        verifiedAt: new Date().toISOString(),
-      };
-
-      if (!window.google?.maps?.Geocoder) {
-        setIsChangingBase(false);
-        setSearchInput(fallbackBaseLoc.formattedAddress);
-        setStatus(accuracy && accuracy > 100 ? 'low-accuracy' : 'verified');
-        emitAddressUpdate(fallbackBaseLoc);
-        toast.success('Current GPS coordinates captured! Enter city & locality details below.');
-        return;
-      }
-
-      try {
-        const geocoder = new window.google.maps.Geocoder();
-        geocoder.geocode({ location: { lat, lng } }, (results, geocodeStatus) => {
-          if (geocodeStatus === 'OK' && results && results[0]) {
-            const place = results[0];
-            let pickedCity = '';
-            let pickedState = '';
-            let pickedLocality = '';
-            let pickedPincode = '';
-
-            for (const comp of place.address_components) {
-              if (comp.types.includes('sublocality') || comp.types.includes('sublocality_level_1')) {
-                pickedLocality = comp.long_name;
-              } else if (comp.types.includes('neighborhood') && !pickedLocality) {
-                pickedLocality = comp.long_name;
-              } else if (comp.types.includes('locality')) {
-                pickedCity = comp.long_name;
-                if (!pickedLocality) pickedLocality = comp.long_name;
-              } else if (comp.types.includes('administrative_area_level_2') && !pickedCity) {
-                pickedCity = comp.long_name;
-              } else if (comp.types.includes('administrative_area_level_1')) {
-                pickedState = comp.long_name;
-              } else if (comp.types.includes('postal_code')) {
-                pickedPincode = comp.long_name.replace(/\D/g, '').slice(0, 6);
-              }
-            }
-
-            const baseLoc: VerifiedBaseLocation = {
-              placeId: place.place_id || '',
-              formattedAddress: place.formatted_address || `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
-              locality: pickedLocality,
-              city: pickedCity,
-              state: pickedState,
-              postalCode: pickedPincode,
-              country: 'India',
-              lat: Number(lat.toFixed(7)),
-              lng: Number(lng.toFixed(7)),
-              accuracyMeters: accuracy || null,
-              source,
-              trustLevel,
-              isVerified: true,
-              verifiedAt: new Date().toISOString(),
-            };
-
-            setIsChangingBase(false);
-            setSearchInput(baseLoc.formattedAddress);
-            setStatus(accuracy && accuracy > 100 ? 'low-accuracy' : 'verified');
-            emitAddressUpdate(baseLoc);
-          } else {
-            // Geocoding API returned non-OK (e.g. REQUEST_DENIED / OVER_QUERY_LIMIT) - use GPS fallback
-            setIsChangingBase(false);
-            setSearchInput(fallbackBaseLoc.formattedAddress);
-            setStatus(accuracy && accuracy > 100 ? 'low-accuracy' : 'verified');
-            emitAddressUpdate(fallbackBaseLoc);
-            toast.success('Current GPS coordinates captured! Enter city & locality details below.');
-          }
-        });
-      } catch (err) {
-        setIsChangingBase(false);
-        setSearchInput(fallbackBaseLoc.formattedAddress);
-        setStatus('verified');
-        emitAddressUpdate(fallbackBaseLoc);
-      }
-    },
-    [emitAddressUpdate, value]
-  );
-
-  // ── 4. Interactive Map Initializer ─────────────────────────────────
+  // ── 3. Map View Management ────────────────────────────────────────
   const updateMapCenter = useCallback((lat: number, lng: number) => {
     if (mapRef.current) {
       const pos = { lat, lng };
@@ -465,94 +380,129 @@ export function VerifiedAddressField({
     }
   }, []);
 
-  // ── 5. Real-Time Detect My Location Handler ───────────────────────
+  // ── 4. Backend Gateway Reverse Geocoding Caller ───────────────────
+  const executeBackendReverseGeocode = useCallback(async (
+    lat: number,
+    lng: number,
+    accuracy: number | null,
+    source: AddressSource = 'geolocation'
+  ) => {
+    const requestId = crypto.randomUUID();
+    activeRequestIdRef.current = requestId;
+    setState('reverse_geocoding');
+    logLocationEvent('location_reverse_geocode_started', { requestId, lat, lng });
+
+    try {
+      const res = await fetch('/api/location/reverse-geocode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          lat,
+          lng,
+          accuracyMeters: accuracy,
+          source,
+          requestId,
+        }),
+      });
+
+      if (activeRequestIdRef.current !== requestId) return;
+
+      const json: ReverseGeocodeResponse = await res.json();
+
+      if (!res.ok || !json.success || !json.data) {
+        throw new Error(json.error?.message || 'Server reverse geocode failed');
+      }
+
+      const data = json.data;
+      setPendingLocation(data);
+      updateMapCenter(lat, lng);
+
+      if (data.confidence === 'high') {
+        setState('resolved_high_confidence');
+        logLocationEvent('location_reverse_geocode_success', { requestId, confidence: 'high', resolutionType: data.resolutionType });
+      } else if (data.confidence === 'medium') {
+        setState('resolved_medium_confidence');
+        logLocationEvent('location_reverse_geocode_partial', { requestId, confidence: 'medium', resolutionType: data.resolutionType });
+      } else {
+        setState('resolved_low_confidence');
+        logLocationEvent('location_reverse_geocode_partial', { requestId, confidence: 'low', resolutionType: data.resolutionType });
+      }
+    } catch (err: any) {
+      if (activeRequestIdRef.current !== requestId) return;
+      console.error('[VerifiedAddressField] Reverse geocode error:', err);
+      setState('manual_mode');
+      logLocationEvent('location_reverse_geocode_failed', { requestId, errorMessage: err.message });
+      toast.error('Unable to auto-resolve address details. Please verify fields manually.');
+    }
+  }, [updateMapCenter]);
+
+  // ── 5. Real-Time Detect Location Handler (Direct User Gesture) ────
   const handleDetectLocation = useCallback(() => {
-    logLocationDiagnostic('detection_started', { permissionState });
+    const requestId = crypto.randomUUID();
+    activeRequestIdRef.current = requestId;
+    logLocationEvent('location_detect_clicked', { requestId, permissionState });
 
     if (typeof window === 'undefined' || !('geolocation' in navigator)) {
-      logLocationDiagnostic('detection_error', { reason: 'not_supported' });
+      logLocationEvent('location_browser_unavailable', { requestId, reason: 'unsupported' });
       toast.error('Geolocation is not supported by your browser. Please select location manually.');
-      setStatus('manual');
+      setState('manual_mode');
       return;
     }
 
     if (window.isSecureContext === false) {
-      logLocationDiagnostic('detection_error', { reason: 'insecure_context' });
+      logLocationEvent('location_browser_unavailable', { requestId, reason: 'insecure_context' });
       toast.error('Geolocation requires a secure connection (HTTPS or localhost).');
-      setStatus('manual');
+      setState('manual_mode');
       return;
     }
 
-    setStatus('detecting');
+    setState('requesting_browser_location');
 
-    const onSuccess = (position: GeolocationPosition) => {
-      setStatus('locating');
-      setShowPermissionGuide(false);
-      const lat = position.coords.latitude;
-      const lng = position.coords.longitude;
-      const accuracy = position.coords.accuracy;
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (activeRequestIdRef.current !== requestId) return;
 
-      logLocationDiagnostic('detection_success', { lat, lng, accuracy });
-      const trust: AddressTrustLevel = accuracy <= 100 ? 'HIGH_TRUST' : 'MODERATE_TRUST';
-      reverseGeocode(lat, lng, 'geolocation', trust, accuracy);
-      updateMapCenter(lat, lng);
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+        const accuracy = position.coords.accuracy;
 
-      if (accuracy > 100) {
-        toast(`Approximate location detected (~${Math.round(accuracy)}m). Please adjust pin if needed.`, {
-          icon: '📍',
-        });
-      } else {
-        toast.success('Current location detected with high precision!');
-      }
-    };
+        logLocationEvent('location_browser_success', { requestId, lat, lng, accuracyMeters: accuracy });
+        executeBackendReverseGeocode(lat, lng, accuracy, 'geolocation');
+      },
+      (error) => {
+        if (activeRequestIdRef.current !== requestId) return;
 
-    const onError = (error: GeolocationPositionError, isRetry = false) => {
-      logLocationDiagnostic('detection_error', { code: error.code, message: error.message, isRetry });
-
-      if (error.code === error.PERMISSION_DENIED) {
-        setStatus('denied');
-        setPermissionState('denied');
-        setShowPermissionGuide(true);
-        toast.error('Location blocked. Enable it from browser site settings.', {
-          duration: 6000,
-        });
-        return;
-      }
-
-      if (error.code === error.POSITION_UNAVAILABLE) {
-        setStatus('manual');
-        toast.error("Couldn't determine your location. Select manually.");
-        return;
-      }
-
-      if (error.code === error.TIMEOUT) {
-        if (!isRetry) {
-          console.warn('[VerifiedAddressField] Geolocation timed out, retrying once with relaxed cache...');
-          navigator.geolocation.getCurrentPosition(
-            onSuccess,
-            (retryErr) => onError(retryErr, true),
-            { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
-          );
+        if (error.code === error.PERMISSION_DENIED) {
+          setState('permission_blocked');
+          setPermissionState('denied');
+          setShowPermissionGuide(true);
+          logLocationEvent('location_browser_denied', { requestId, errorCode: 'PERMISSION_DENIED' });
+          toast.error('Location blocked. Enable it from browser site settings.', { duration: 6000 });
           return;
         }
 
-        setStatus('manual');
-        toast.error('Location request timed out. Select manually or retry.');
-        return;
-      }
+        if (error.code === error.POSITION_UNAVAILABLE) {
+          setState('position_unavailable');
+          logLocationEvent('location_browser_unavailable', { requestId, errorCode: 'POSITION_UNAVAILABLE' });
+          toast.error("Couldn't determine your location. Select manually.");
+          return;
+        }
 
-      setStatus('manual');
-      toast.error('Unable to fetch GPS location. Please select manually.');
-    };
+        if (error.code === error.TIMEOUT) {
+          setState('timeout');
+          logLocationEvent('location_browser_timeout', { requestId, errorCode: 'TIMEOUT' });
+          toast.error('Location request timed out. Select manually or retry.');
+          return;
+        }
 
-    navigator.geolocation.getCurrentPosition(
-      onSuccess,
-      (err) => onError(err, false),
+        setState('failed');
+        toast.error('Unable to fetch GPS location. Please select manually.');
+      },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
     );
-  }, [reverseGeocode, updateMapCenter, permissionState]);
+  }, [permissionState, executeBackendReverseGeocode]);
 
-  // Listen to browser permission state changes reactively
+  // Reactive Permission Listener with teardown
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.permissions?.query) return;
     let permissionStatus: PermissionStatus | null = null;
@@ -562,11 +512,13 @@ export function VerifiedAddressField({
       .then((statusObj) => {
         permissionStatus = statusObj;
         setPermissionState(statusObj.state);
+        logLocationEvent('location_permission_checked', { permissionState: statusObj.state });
+
         statusObj.onchange = () => {
           setPermissionState(statusObj.state);
+          logLocationEvent('location_permission_checked', { permissionState: statusObj.state, triggeredBy: 'onchange' });
           if (statusObj.state === 'granted') {
             setShowPermissionGuide(false);
-            handleDetectLocation();
           } else if (statusObj.state === 'denied') {
             setPermissionState('denied');
           }
@@ -581,7 +533,37 @@ export function VerifiedAddressField({
         permissionStatus.onchange = null;
       }
     };
-  }, [handleDetectLocation]);
+  }, []);
+
+  // ── 6. Confirmation-First Handler ─────────────────────────────────
+  const handleConfirmLocation = () => {
+    if (!pendingLocation) return;
+
+    const baseLoc: VerifiedBaseLocation = {
+      placeId: pendingLocation.placeId || '',
+      formattedAddress: pendingLocation.formattedAddress,
+      locality: pendingLocation.locality,
+      city: pendingLocation.city,
+      state: pendingLocation.state,
+      postalCode: pendingLocation.postalCode,
+      country: pendingLocation.country,
+      lat: pendingLocation.lat,
+      lng: pendingLocation.lng,
+      accuracyMeters: pendingLocation.accuracyMeters,
+      source: 'geolocation',
+      trustLevel: pendingLocation.confidence === 'high' ? 'HIGH_TRUST' : 'MODERATE_TRUST',
+      isVerified: true,
+      verifiedAt: new Date().toISOString(),
+    };
+
+    setIsChangingBase(false);
+    setSearchInput(baseLoc.formattedAddress);
+    setState('saved');
+    setPendingLocation(null);
+    emitAddressUpdate(baseLoc);
+    logLocationEvent('location_confirmed', { confidence: pendingLocation.confidence });
+    toast.success('Location confirmed and saved to store profile!');
+  };
 
   // ── 6. Short-Link / Google Maps Link Resolver ─────────────────────
   const handleResolveLink = async () => {
@@ -592,7 +574,9 @@ export function VerifiedAddressField({
 
     try {
       setIsResolvingUrl(true);
-      setStatus('locating');
+      setState('saving');
+      logLocationEvent('location_maps_link_pasted');
+
       const res = await fetch('/api/maps/resolve-link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -603,7 +587,7 @@ export function VerifiedAddressField({
 
       if (!res.ok || !data.success) {
         toast.error(data.error || 'Could not parse coordinates from this Google Maps link.');
-        setStatus('manual');
+        setState('manual_mode');
         return;
       }
 
@@ -612,7 +596,7 @@ export function VerifiedAddressField({
       setShowUrlField(false);
       setUrlInput('');
       setSearchInput(base.formattedAddress);
-      setStatus('verified');
+      setState('saved');
 
       emitAddressUpdate(base);
       updateMapCenter(base.lat, base.lng);
@@ -620,31 +604,39 @@ export function VerifiedAddressField({
     } catch (err) {
       console.error('Resolve link error:', err);
       toast.error('Network error resolving Google Maps link.');
-      setStatus('manual');
+      setState('manual_mode');
     } finally {
       setIsResolvingUrl(false);
     }
   };
 
-  // ── 7. Manual Input Tamper / Custom Typing Handler ─────────────────
+  // ── 7. Manual Input Search Handler ────────────────────────────────
   const handleSearchInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const text = e.target.value;
     setSearchInput(text);
 
-    // If user modifies search text freely without picking a place, instantly mark as unverified
-    if (value.isVerified) {
-      setStatus('manual');
+    if (!isLoaded || loadError) {
       emitAddressUpdate({
-        ...value,
+        placeId: value.placeId,
         formattedAddress: text,
-        placeId: '',
-        isVerified: false,
+        locality: value.locality,
+        city: value.city,
+        state: value.state,
+        postalCode: value.postalCode,
+        country: value.country || 'India',
+        lat: value.lat,
+        lng: value.lng,
+        source: 'manual',
         trustLevel: 'UNVERIFIED',
+        isVerified: false,
       });
+      return;
     }
+    // Triggers autocomplete predictions
   };
 
   const hasVerifiedBase = Boolean(value.isVerified && value.lat && value.lng);
+  const isLoading = state === 'requesting_browser_location' || state === 'reverse_geocoding';
 
   return (
     <div className={`space-y-6 ${className}`}>
@@ -660,42 +652,28 @@ export function VerifiedAddressField({
 
           {/* Progressive Real-Time Live Status Badge */}
           <div className="flex items-center gap-2">
-            {status === 'detecting' && (
+            {isLoading && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20 animate-pulse">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                Detecting…
+                {state === 'requesting_browser_location' ? 'Detecting GPS…' : 'Resolving Address…'}
               </span>
             )}
 
-            {status === 'locating' && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/10 text-indigo-600 border border-indigo-500/20 animate-pulse">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                Locating on map…
-              </span>
-            )}
-
-            {status === 'verified' && hasVerifiedBase && (
+            {hasVerifiedBase && !isLoading && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Verified ✓
               </span>
             )}
 
-            {status === 'low-accuracy' && hasVerifiedBase && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                Location Pinned
-              </span>
-            )}
-
-            {status === 'denied' && (
+            {state === 'permission_blocked' && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
                 <XCircle className="w-3.5 h-3.5" />
                 Permission Denied
               </span>
             )}
 
-            {(status === 'manual' || !hasVerifiedBase) && status !== 'detecting' && status !== 'locating' && status !== 'denied' && (
+            {!hasVerifiedBase && !isLoading && state !== 'permission_blocked' && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-600 border border-amber-500/20">
                 <AlertTriangle className="w-3.5 h-3.5" />
                 Unverified Location
@@ -715,8 +693,60 @@ export function VerifiedAddressField({
           </div>
         </div>
 
+        {/* ── CONFIRMATION PREVIEW CARD ──────────────────────────────── */}
+        {(state === 'resolved_high_confidence' || state === 'resolved_medium_confidence' || state === 'resolved_low_confidence') && pendingLocation && (
+          <div className="p-4 rounded-2xl border border-brand-500/30 bg-brand-500/5 space-y-3 animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className={cn(
+                  "px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider",
+                  state === 'resolved_high_confidence' ? "bg-emerald-500/10 text-emerald-600 border border-emerald-500/20" :
+                  state === 'resolved_medium_confidence' ? "bg-amber-500/10 text-amber-600 border border-amber-500/20" :
+                  "bg-slate-500/10 text-slate-600 border border-slate-500/20"
+                )}>
+                  {state === 'resolved_high_confidence' ? 'High Precision GPS' :
+                   state === 'resolved_medium_confidence' ? 'Approximate Area' : 'Approximate GPS'}
+                </span>
+                <span className="text-xs text-[var(--text-muted)]">
+                  {pendingLocation.provider === 'google' ? 'Google Maps Verified' : 'GPS Triangulation'}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-[var(--text)]">
+                {state === 'resolved_high_confidence' ? 'Detected your location. Please confirm:' :
+                 state === 'resolved_medium_confidence' ? 'Detected an approximate area. Review and edit if needed:' :
+                 'We could only detect your approximate GPS area. Please refine manually:'}
+              </p>
+              <p className="text-xs text-[var(--text-secondary)] font-medium leading-relaxed">
+                {pendingLocation.formattedAddress}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleConfirmLocation}
+                className="h-9 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 active:scale-98 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm"
+              >
+                <CheckCircle2 className="w-4 h-4 text-white" />
+                Confirm Location
+              </button>
+              <button
+                type="button"
+                onClick={() => { setState('manual_mode'); setIsChangingBase(true); }}
+                className="h-9 px-4 rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] text-xs text-[var(--text)] font-semibold hover:bg-[var(--surface-hover)] transition flex items-center gap-1.5"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                Edit / Search Manually
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Selected Base Location Display Card */}
-        {hasVerifiedBase && !isChangingBase && (
+        {hasVerifiedBase && !isChangingBase && state !== 'resolved_high_confidence' && state !== 'resolved_medium_confidence' && state !== 'resolved_low_confidence' && (
           <div className="p-4 rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] flex flex-col gap-2">
             <div className="flex items-start gap-3">
               <MapPin className="w-5 h-5 text-[var(--brand)] mt-0.5 shrink-0" />
@@ -742,11 +772,11 @@ export function VerifiedAddressField({
             <button
               type="button"
               onClick={handleDetectLocation}
-              disabled={disabled || status === 'detecting' || status === 'locating'}
+              disabled={disabled || isLoading}
               className="h-10 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 active:scale-98 text-white text-xs font-bold flex items-center gap-2 transition shadow-sm disabled:opacity-60"
               title="Re-detect current location and update address"
             >
-              {status === 'detecting' || status === 'locating' ? (
+              {isLoading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
               ) : (
                 <Navigation className="w-3.5 h-3.5 text-white" />
@@ -814,11 +844,11 @@ export function VerifiedAddressField({
                 <button
                   type="button"
                   onClick={handleDetectLocation}
-                  disabled={disabled || status === 'detecting' || status === 'locating'}
+                  disabled={disabled || isLoading}
                   className="h-11 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 active:scale-98 text-white text-sm font-bold flex items-center justify-center gap-2 shrink-0 transition shadow-sm"
                   title="Use GPS to pinpoint your current location"
                 >
-                  {status === 'detecting' || status === 'locating' ? (
+                  {isLoading ? (
                     <Loader2 className="w-4 h-4 animate-spin text-white" />
                   ) : (
                     <Navigation className="w-4 h-4 text-white" />
@@ -859,10 +889,10 @@ export function VerifiedAddressField({
                   <button
                     type="button"
                     onClick={handleDetectLocation}
-                    disabled={status === 'detecting' || status === 'locating'}
+                    disabled={isLoading}
                     className="h-8 px-3.5 rounded-lg bg-brand-500 hover:bg-brand-600 active:scale-98 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm"
                   >
-                    {status === 'detecting' || status === 'locating' ? (
+                    {isLoading ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
                     ) : (
                       <RefreshCw className="w-3.5 h-3.5 text-white" />

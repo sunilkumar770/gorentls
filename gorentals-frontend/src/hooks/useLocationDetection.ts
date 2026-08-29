@@ -1,34 +1,42 @@
 ﻿'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { toast } from 'react-hot-toast';
-import { reverseGeocodeCoordinates, type GeocodingResult, type GeolocationErrorState } from '@/lib/reverseGeocode';
-
-export type DetectionStatus = 'idle' | 'detecting' | 'locating' | 'success' | 'error';
+import { logLocationEvent } from '@/lib/locationAnalytics';
+import { saveLocationToCache, getCachedLocation } from '@/lib/locationCache';
+import type { 
+  LocationUiState, 
+  NormalizedLocationData, 
+  ReverseGeocodeResponse,
+  BrowserLocationResult 
+} from '@/types/location';
 
 export interface UseLocationDetectionOptions {
   enableHighAccuracy?: boolean;
   timeout?: number;
   maximumAge?: number;
-  onSuccess?: (result: GeocodingResult) => void;
-  onError?: (error: GeolocationErrorState) => void;
+  onSuccess?: (result: NormalizedLocationData) => void;
+  onError?: (errorCode: string, message: string) => void;
 }
 
 export function useLocationDetection(options: UseLocationDetectionOptions = {}) {
   const {
-    enableHighAccuracy = true,
+    enableHighAccuracy = false,
     timeout = 10000,
-    maximumAge = 0,
+    maximumAge = 300000,
     onSuccess,
     onError,
   } = options;
 
-  const [status, setStatus] = useState<DetectionStatus>('idle');
+  const [state, setState] = useState<LocationUiState>('idle');
   const [permissionState, setPermissionState] = useState<'prompt' | 'granted' | 'denied' | 'unknown'>('unknown');
   const [showPermissionGuide, setShowPermissionGuide] = useState(false);
-  const [lastResult, setLastResult] = useState<GeocodingResult | null>(null);
+  const [resolvedLocation, setResolvedLocation] = useState<NormalizedLocationData | null>(null);
 
-  // Monitor Chrome/browser permissions reactively
+  // Active Request ID protection against race conditions / stale async responses
+  const activeRequestIdRef = useRef<string>('');
+
+  // 1. Reactive Permission Listener with Cleanup
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.permissions?.query) return;
     let permissionStatus: PermissionStatus | null = null;
@@ -38,8 +46,12 @@ export function useLocationDetection(options: UseLocationDetectionOptions = {}) 
       .then((statusObj) => {
         permissionStatus = statusObj;
         setPermissionState(statusObj.state);
+        logLocationEvent('location_permission_checked', { permissionState: statusObj.state });
+
         statusObj.onchange = () => {
           setPermissionState(statusObj.state);
+          logLocationEvent('location_permission_checked', { permissionState: statusObj.state, triggeredBy: 'onchange' });
+
           if (statusObj.state === 'granted') {
             setShowPermissionGuide(false);
           } else if (statusObj.state === 'denied') {
@@ -58,107 +70,159 @@ export function useLocationDetection(options: UseLocationDetectionOptions = {}) 
     };
   }, []);
 
+  // 2. Core Detect Location Action (Direct User Gesture Activation)
   const detectLocation = useCallback(() => {
-    if (typeof window === 'undefined' || !navigator.geolocation) {
-      const err: GeolocationErrorState = {
-        code: 0,
-        message: 'Geolocation is not supported by your browser.',
-        isPermissionDenied: false,
-        isPositionUnavailable: true,
-        isTimeout: false,
-        isInsecureContext: false,
-      };
-      setStatus('error');
-      toast.error(err.message);
-      onError?.(err);
+    const requestId = crypto.randomUUID();
+    activeRequestIdRef.current = requestId;
+
+    logLocationEvent('location_detect_clicked', { requestId, permissionState });
+
+    // Step A: Support validation
+    if (typeof window === 'undefined' || !('geolocation' in navigator)) {
+      setState('manual_mode');
+      logLocationEvent('location_browser_unavailable', { requestId, reason: 'unsupported_browser' });
+      toast.error('Geolocation is not supported by your browser. Please enter location manually.');
+      onError?.('UNSUPPORTED', 'Geolocation not supported');
       return;
     }
 
+    // Step B: Secure context validation
     if (window.isSecureContext === false) {
-      const err: GeolocationErrorState = {
-        code: 0,
-        message: 'Geolocation requires a secure connection (HTTPS or localhost).',
-        isPermissionDenied: false,
-        isPositionUnavailable: true,
-        isTimeout: false,
-        isInsecureContext: true,
-      };
-      setStatus('error');
-      toast.error(err.message);
-      onError?.(err);
+      setState('manual_mode');
+      logLocationEvent('location_browser_unavailable', { requestId, reason: 'insecure_context' });
+      toast.error('Geolocation requires a secure connection (HTTPS or localhost).');
+      onError?.('INSECURE_CONTEXT', 'Insecure context');
       return;
     }
 
-    setStatus('detecting');
+    setState('requesting_browser_location');
 
-    const handleSuccess = async (pos: GeolocationPosition) => {
-      setStatus('locating');
-      setShowPermissionGuide(false);
-      const { latitude, longitude, accuracy } = pos.coords;
-
-      try {
-        const result = await reverseGeocodeCoordinates(latitude, longitude, 'geolocation', accuracy);
-        setLastResult(result);
-        setStatus('success');
-        toast.success('Location detected and address populated!');
-        onSuccess?.(result);
-      } catch (err: any) {
-        console.error('[useLocationDetection] Reverse geocoding failed:', err);
-        setStatus('error');
-        toast.error('Coordinates captured, but address resolution failed. Please verify fields.');
-      }
-    };
-
-    const handleFailure = (err: GeolocationPositionError, isRetry = false) => {
-      const errorState: GeolocationErrorState = {
-        code: err.code,
-        message: err.message,
-        isPermissionDenied: err.code === err.PERMISSION_DENIED,
-        isPositionUnavailable: err.code === err.POSITION_UNAVAILABLE,
-        isTimeout: err.code === err.TIMEOUT,
-        isInsecureContext: false,
-      };
-
-      if (errorState.isPermissionDenied) {
-        setStatus('error');
-        setPermissionState('denied');
-        setShowPermissionGuide(true);
-        toast.error('Location permission denied in Chrome. Please allow access in browser site settings.');
-        onError?.(errorState);
-        return;
-      }
-
-      // Retry standard accuracy if high-accuracy timed out on desktop Wi-Fi
-      if (!isRetry && (errorState.isTimeout || errorState.isPositionUnavailable)) {
-        console.warn('[useLocationDetection] High accuracy timed out, retrying with standard accuracy...');
-        navigator.geolocation.getCurrentPosition(
-          handleSuccess,
-          (retryErr) => handleFailure(retryErr, true),
-          { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
-        );
-        return;
-      }
-
-      setStatus('error');
-      toast.error('Unable to fetch GPS location. Please search manually.');
-      onError?.(errorState);
-    };
-
-    // Synchronous direct user gesture activation
+    // Step C: Geolocation Browser Request
     navigator.geolocation.getCurrentPosition(
-      handleSuccess,
-      (err) => handleFailure(err, false),
+      async (pos) => {
+        // Stale request guard
+        if (activeRequestIdRef.current !== requestId) return;
+
+        const { latitude, longitude, accuracy } = pos.coords;
+        logLocationEvent('location_browser_success', { requestId, lat: latitude, lng: longitude, accuracyMeters: accuracy });
+
+        setState('reverse_geocoding');
+        logLocationEvent('location_reverse_geocode_started', { requestId });
+
+        try {
+          const res = await fetch('/api/location/reverse-geocode', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              lat: latitude,
+              lng: longitude,
+              accuracyMeters: accuracy,
+              source: 'geolocation',
+              requestId,
+            }),
+          });
+
+          // Stale request guard
+          if (activeRequestIdRef.current !== requestId) return;
+
+          const json: ReverseGeocodeResponse = await res.json();
+
+          if (!res.ok || !json.success || !json.data) {
+            throw new Error(json.error?.message || 'Server reverse geocode failed');
+          }
+
+          const data = json.data;
+          setResolvedLocation(data);
+
+          // Update State Machine based on confidence level
+          if (data.confidence === 'high') {
+            setState('resolved_high_confidence');
+            logLocationEvent('location_reverse_geocode_success', { requestId, confidence: 'high', resolutionType: data.resolutionType });
+            toast.success('Location detected! Please review and confirm.');
+          } else if (data.confidence === 'medium') {
+            setState('resolved_medium_confidence');
+            logLocationEvent('location_reverse_geocode_partial', { requestId, confidence: 'medium', resolutionType: data.resolutionType });
+            toast('Approximate location detected. Review details if needed.', { icon: '📍' });
+          } else {
+            setState('resolved_low_confidence');
+            logLocationEvent('location_reverse_geocode_partial', { requestId, confidence: 'low', resolutionType: data.resolutionType });
+            toast('Approximate GPS area found. Please refine or enter manually.', { icon: '⚠️' });
+          }
+
+          // Cache in local storage
+          saveLocationToCache(
+            {
+              formattedAddress: data.formattedAddress,
+              locality: data.locality,
+              city: data.city,
+              state: data.state,
+              postalCode: data.postalCode,
+              country: data.country,
+              lat: data.lat,
+              lng: data.lng,
+              placeId: data.placeId,
+            },
+            'geolocation',
+            data.confidence,
+            data.resolutionType
+          );
+
+          onSuccess?.(data);
+        } catch (err: any) {
+          if (activeRequestIdRef.current !== requestId) return;
+          console.error('[useLocationDetection] Reverse geocode failed:', err);
+          setState('manual_mode');
+          logLocationEvent('location_reverse_geocode_failed', { requestId, errorMessage: err.message });
+          toast.error('Could not resolve street address from coordinates. Please search manually.');
+          onError?.('REVERSE_GEOCODE_FAILED', err.message);
+        }
+      },
+      (err) => {
+        if (activeRequestIdRef.current !== requestId) return;
+
+        if (err.code === err.PERMISSION_DENIED) {
+          setState('permission_blocked');
+          setPermissionState('denied');
+          setShowPermissionGuide(true);
+          logLocationEvent('location_browser_denied', { requestId, errorCode: 'PERMISSION_DENIED' });
+          toast.error('Location blocked. Enable it from browser site settings.', { duration: 6000 });
+          onError?.('PERMISSION_DENIED', 'Permission denied');
+          return;
+        }
+
+        if (err.code === err.POSITION_UNAVAILABLE) {
+          setState('position_unavailable');
+          logLocationEvent('location_browser_unavailable', { requestId, errorCode: 'POSITION_UNAVAILABLE' });
+          toast.error("Couldn't determine your location. Select manually.");
+          onError?.('POSITION_UNAVAILABLE', 'Position unavailable');
+          return;
+        }
+
+        if (err.code === err.TIMEOUT) {
+          setState('timeout');
+          logLocationEvent('location_browser_timeout', { requestId, errorCode: 'TIMEOUT' });
+          toast.error('Location request timed out. Select manually or retry.');
+          onError?.('TIMEOUT', 'Timeout');
+          return;
+        }
+
+        setState('failed');
+        toast.error('Unable to fetch GPS location. Please select manually.');
+        onError?.('UNKNOWN', 'Unknown geolocation error');
+      },
       { enableHighAccuracy, timeout, maximumAge }
     );
-  }, [enableHighAccuracy, timeout, maximumAge, onSuccess, onError]);
+  }, [enableHighAccuracy, timeout, maximumAge, permissionState, onSuccess, onError]);
 
   return {
-    status,
-    isLoading: status === 'detecting' || status === 'locating',
+    state,
+    setState,
     permissionState,
     showPermissionGuide,
     setShowPermissionGuide,
-    lastResult,
+    resolvedLocation,
+    isLoading: state === 'requesting_browser_location' || state === 'reverse_geocoding',
     detectLocation,
+    getCachedLocation,
   };
 }

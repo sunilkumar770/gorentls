@@ -69,15 +69,15 @@ export async function checkRateLimit(
   const clientKey = userId ? `user:${userId}:${ruleKey}` : `ip:${ip}:${ruleKey}`;
   const isSensitive = SENSITIVE_ROUTES.some(route => pathname.startsWith(route) || pathname === route);
 
-  // Check if circuit breaker is open (DB was recently unavailable)
-  if (Date.now() < circuitOpenUntil) {
+  // Check if circuit breaker is open or environment variables are missing
+  if (Date.now() < circuitOpenUntil || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return circuitBreakerFallback(isSensitive, rule);
   }
 
   // Initialize service client
   const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
     { auth: { persistSession: false, autoRefreshToken: false } }
   );
 
