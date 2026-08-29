@@ -150,10 +150,36 @@ export async function POST(req: Request) {
             }
           }
 
+          // STEP 2: Google Places Nearby Search (Pull nearest landmark / popular establishment)
+          let landmark = '';
+          try {
+            const placesUrl = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=150&key=${apiKey}`;
+            const placesRes = await fetch(placesUrl, { signal: AbortSignal.timeout(2000) });
+            if (placesRes.ok) {
+              const placesJson = await placesRes.json();
+              if (placesJson.status === 'OK' && placesJson.results && placesJson.results.length > 0) {
+                const topPlace = placesJson.results.find((p: any) =>
+                  p.name && !p.types?.includes('locality') && !p.types?.includes('political')
+                ) || placesJson.results[0];
+                if (topPlace?.name) {
+                  landmark = topPlace.name;
+                  if (!locality) locality = topPlace.name;
+                }
+              }
+            }
+          } catch (placesErr) {
+            // Non-blocking fallback if Nearby Places fails
+          }
+
           const { confidence, resolutionType } = calculateConfidence(accuracyMeters, locality, city, postalCode);
+          let formattedAddress = bestResult.formatted_address || `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+
+          if (landmark && !formattedAddress.toLowerCase().includes(landmark.toLowerCase())) {
+            formattedAddress = `Near ${landmark}, ${formattedAddress}`;
+          }
 
           resolvedData = {
-            formattedAddress: bestResult.formatted_address || `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+            formattedAddress,
             locality,
             city,
             state,

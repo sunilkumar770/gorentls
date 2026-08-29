@@ -99,6 +99,7 @@ export function VerifiedAddressField({
 
   // References
   const searchContainerRef = useRef<HTMLDivElement>(null);
+  const unitNumberInputRef = useRef<HTMLInputElement>(null);
   const sessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const autocompleteServiceRef = useRef<google.maps.places.AutocompleteService | null>(null);
   const placesServiceRef = useRef<google.maps.places.PlacesService | null>(null);
@@ -373,7 +374,7 @@ export function VerifiedAddressField({
     if (mapRef.current) {
       const pos = { lat, lng };
       mapRef.current.panTo(pos);
-      mapRef.current.setZoom(16);
+      mapRef.current.setZoom(18); // Level 18 for Rapido/Swiggy-style Building View
       if (markerRef.current) {
         markerRef.current.setPosition(pos);
       }
@@ -449,6 +450,11 @@ export function VerifiedAddressField({
         logLocationEvent('location_reverse_geocode_partial', { requestId, confidence: 'low', resolutionType: data.resolutionType });
         toast('Approximate GPS area found. Please refine or enter manually.', { icon: '⚠️' });
       }
+
+      // Auto-focus House/Flat Number field for Rapido / Swiggy-style 2-second completion UX
+      setTimeout(() => {
+        unitNumberInputRef.current?.focus();
+      }, 150);
     } catch (err: any) {
       if (activeRequestIdRef.current !== requestId) return;
       console.error('[VerifiedAddressField] Reverse geocode error:', err);
@@ -1064,6 +1070,7 @@ export function VerifiedAddressField({
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-[var(--text)]">Flat / Door / Shop / Floor No.</label>
             <input
+              ref={unitNumberInputRef}
               type="text"
               value={unitNumber}
               onChange={(e) => handleUnitDetailChange('unit', e.target.value)}
