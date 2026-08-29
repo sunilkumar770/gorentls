@@ -50,3 +50,8 @@ brand-standard.json
 gorentals-frontend/perf_profiles/
 *.har
 perf_profiles/
+
+# Temporary worktrees and scratch directories
+.tmp/
+GORENTALS/.tmp/
+
