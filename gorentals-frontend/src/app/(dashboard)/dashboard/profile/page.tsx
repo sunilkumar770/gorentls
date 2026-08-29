@@ -1,22 +1,45 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useAuth } from '@/hooks/useAuth'
-import { authService } from '@/services/auth'
-import { Typography } from '@/components/ui/Typography'
-import { Input } from '@/components/ui/Input'
-import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
-import { Avatar } from '@/components/ui/Avatar'
-import { toast } from 'react-hot-toast'
-import type { Profile } from '@/types'
-
+import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Loader2, ShieldCheck, Mail, Phone, Calendar, User, MapPin, CheckCircle2, LogOut } from 'lucide-react'
+import { toast } from 'react-hot-toast'
+import { Loader2, LogOut, RefreshCw, Store } from 'lucide-react'
+
+import { useAuth } from '@/hooks/useAuth'
+import { authService } from '@/services/auth'
 import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField'
 import { validateVerifiedAddress } from '@/lib/addressValidation'
-import type { VerifiedAddress } from '@/types'
+import type { Profile, VerifiedAddress } from '@/types'
+
+function cx(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(' ')
+}
+
+function StatusBadge({
+  tone,
+  children,
+}: {
+  tone: 'success' | 'warning' | 'neutral'
+  children: React.ReactNode
+}) {
+  const styles = {
+    success: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
+    warning: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
+    neutral: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200',
+  }
+
+  return (
+    <span
+      className={cx(
+        'inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide',
+        styles[tone]
+      )}
+    >
+      {children}
+    </span>
+  )
+}
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -24,49 +47,7 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
-
   const [isSwitchingRole, setIsSwitchingRole] = useState(false)
-
-  const handleRoleSwitch = async (targetRole: 'owner' | 'renter') => {
-    setIsSwitchingRole(true)
-    try {
-      const res = await fetch('/api/auth/switch-role', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: targetRole }),
-      })
-      const data = await res.json()
-      if (!res.ok || data.error) {
-        toast.error(data.error || 'Failed to switch role')
-        return
-      }
-
-      localStorage.setItem('dashboard_mode', targetRole)
-      toast.success(`Switched account mode to ${targetRole.toUpperCase()}!`)
-
-      if (targetRole === 'owner') {
-        window.location.href = '/owner'
-      } else {
-        window.location.href = '/dashboard'
-      }
-    } catch (err) {
-      toast.error('Network error while switching role')
-    } finally {
-      setIsSwitchingRole(false)
-    }
-  }
-
-  const maxDobDate = (() => {
-    const today = new Date();
-    today.setFullYear(today.getFullYear() - 18);
-    return today.toISOString().split('T')[0];
-  })();
-
-  useEffect(() => {
-    if (!authLoading && !user) {
-      router.push('/login?from=/dashboard/profile')
-    }
-  }, [authLoading, user, router])
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -85,6 +66,18 @@ export default function ProfilePage() {
     is_address_verified: false,
     dateOfBirth: '',
   })
+
+  const maxDobDate = (() => {
+    const today = new Date()
+    today.setFullYear(today.getFullYear() - 18)
+    return today.toISOString().split('T')[0]
+  })()
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.push('/login?from=/dashboard/profile')
+    }
+  }, [authLoading, user, router])
 
   useEffect(() => {
     fetchProfile()
@@ -143,31 +136,66 @@ export default function ProfilePage() {
     }))
   }
 
+  const handleRoleSwitch = async (targetRole: 'owner' | 'renter') => {
+    setIsSwitchingRole(true)
+    try {
+      const res = await fetch('/api/auth/switch-role', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: targetRole }),
+      })
+      const data = await res.json()
+      if (!res.ok || data.error) {
+        toast.error(data.error || 'Failed to switch role')
+        return
+      }
+
+      localStorage.setItem('dashboard_mode', targetRole)
+      toast.success(`Switched account mode to ${targetRole.toUpperCase()}!`)
+
+      if (targetRole === 'owner') {
+        window.location.href = '/owner'
+      } else {
+        window.location.href = '/dashboard'
+      }
+    } catch (err) {
+      toast.error('Network error while switching role')
+    } finally {
+      setIsSwitchingRole(false)
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    // Owners must have a Google-verified address; renters can use manual fallback
-    const isOwner = user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
+    const isOwner = user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN'
+
     if (formData.address || formData.city || formData.state || formData.pincode || isOwner) {
-      const validation = validateVerifiedAddress({
-        addressLine: formData.address,
-        city: formData.city,
-        state: formData.state,
-        postalCode: formData.pincode,
-        lat: formData.latitude || 0,
-        lng: formData.longitude || 0,
-        isVerified: formData.is_address_verified,
-      }, {
-        requirePostalCode: true,
-        requireVerification: isOwner,
-        allowManualFallback: !isOwner,
-      });
+      const validation = validateVerifiedAddress(
+        {
+          addressLine: formData.address,
+          city: formData.city,
+          state: formData.state,
+          postalCode: formData.pincode,
+          lat: formData.latitude || 0,
+          lng: formData.longitude || 0,
+          isVerified: formData.is_address_verified,
+        },
+        {
+          requirePostalCode: true,
+          requireVerification: isOwner,
+          allowManualFallback: !isOwner,
+        }
+      )
 
       if (!validation.isValid) {
-        toast.error(validation.error || (isOwner
-          ? 'Owners must provide a Google Maps verified address to list items.'
-          : 'Please provide a valid address'));
-        return;
+        toast.error(
+          validation.error ||
+            (isOwner
+              ? 'Owners must provide a Google Maps verified address to list items.'
+              : 'Please provide a valid address')
+        )
+        return
       }
     }
 
@@ -175,12 +203,12 @@ export default function ProfilePage() {
       setIsSaving(true)
       const data = await authService.updateProfile(formData)
       setProfile(data)
-      
+
       if (user) {
-        updateUser(data);
+        updateUser(data)
       }
-      
-      toast.success('Profile updated successfully')
+
+      toast.success('Profile updated successfully!')
     } catch (error) {
       console.error('Update failed:', error)
       toast.error('Failed to update profile')
@@ -192,261 +220,269 @@ export default function ProfilePage() {
   if (authLoading || isLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] p-8">
-        <Loader2 className="h-12 w-12 animate-spin mb-4 text-brand-primary" />
-        <p className="text-xl font-medium text-center text-text-secondary">Loading your profile...</p>
+        <Loader2 className="h-10 w-10 animate-spin mb-3 text-teal-700" />
+        <p className="text-sm font-medium text-slate-600">Loading your profile settings...</p>
       </div>
     )
   }
 
   if (!user) {
-    return null // Redirects via useEffect
+    return null
   }
 
+  const locationStatus: 'high' | 'medium' | 'low' =
+    formData.is_address_verified && formData.latitude && formData.longitude
+      ? 'high'
+      : formData.city || formData.pincode
+      ? 'medium'
+      : 'low'
+
+  const locationProvider: 'google' | 'nominatim' =
+    formData.address_source === 'google' || formData.address_source === 'autocomplete'
+      ? 'google'
+      : 'nominatim'
+
+  const statusLabel =
+    locationStatus === 'high'
+      ? 'High Precision'
+      : locationStatus === 'medium'
+      ? 'Approximate Area'
+      : 'Approximate GPS'
+
+  const statusTone =
+    locationStatus === 'high' ? 'success' : locationStatus === 'medium' ? 'warning' : 'neutral'
+
+  const providerLabel = locationProvider === 'google' ? 'Google Maps Verified' : 'OpenStreetMap Fallback'
+
+  const joinedSinceFormatted = profile?.createdAt
+    ? new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+    : 'May 2026'
+
   return (
-    <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 px-4 md:px-0">
-      
-      {/* Title Header */}
-      <div className="bg-surface-lowest dark:bg-surface-subtle p-6 md:p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 shadow-[0_4px_25px_rgba(11,28,48,0.03)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-6 lg:px-8">
+      {/* ── HEADER ─────────────────────────────────────────────────── */}
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <Typography variant="h2" className="text-text-primary font-manrope font-black tracking-tight leading-tight">
-            Account Settings
-          </Typography>
-          <Typography variant="body-sm" className="text-text-secondary font-semibold mt-1">
-            Manage your credentials, contact information, and verified address
-          </Typography>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Account Settings</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Manage your credentials, contact information, and verified address.
+          </p>
         </div>
 
         {(profile?.userType === 'OWNER' || user?.role === 'OWNER') && (
-          <Button asChild variant="primary" size="md" className="rounded-full shadow-sm">
-            <Link href="/owner/profile">🏪 Manage Store Profile & Location →</Link>
-          </Button>
+          <Link
+            href="/owner/profile"
+            className="inline-flex h-10 items-center justify-center rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white transition hover:bg-slate-800 shrink-0"
+          >
+            <Store className="w-3.5 h-3.5 mr-1.5" />
+            Manage Store Profile & Location →
+          </Link>
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
-        {/* Profile Sidebar */}
-        <div className="space-y-6">
-          <Card variant="default" className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 text-center space-y-5 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
-            <div className="relative inline-block">
-              <Avatar 
-                name={profile?.fullName || 'User'} 
-                size="xl" 
-                src={profile?.profilePicture}
-                className="w-28 h-28 text-3xl mx-auto border-4 border-slate-50 dark:border-slate-800 shadow-md rounded-3xl"
-              />
-              <button className="absolute bottom-1 right-1 p-2 bg-brand-primary text-white rounded-2xl shadow-lg hover:bg-brand-hover active:scale-95 transition-all">
-                📷
-              </button>
-            </div>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {/* ── SECTION 1: PERSONAL DETAILS ──────────────────────────── */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
+          <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
             <div>
-              <Typography variant="h3" className="text-text-primary font-manrope font-black tracking-tight leading-tight">
-                {profile?.fullName}
-              </Typography>
-              <Typography variant="body-sm" className="text-text-secondary font-semibold mt-1 flex items-center justify-center gap-1.5">
-                <Mail className="w-3.5 h-3.5" /> {profile?.email}
-              </Typography>
+              <h2 className="text-lg font-semibold text-slate-900">Personal details</h2>
+              <p className="mt-1 text-sm text-slate-500">Keep only the essentials here.</p>
             </div>
-            
-            <div className="pt-4 border-t border-border-subtle dark:border-border-subtle/30 space-y-3">
-              <div className="flex justify-between text-sm py-0.5">
-                <span className="font-semibold text-text-secondary">Account Type</span>
-                <span className="font-bold text-brand-primary dark:text-brand-400 capitalize">
-                  {(profile?.userType || 'RENTER').toLowerCase()}
-                </span>
+
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge tone="success">Email verified</StatusBadge>
+              <StatusBadge tone={formData.phone ? 'success' : 'neutral'}>
+                {formData.phone ? 'Phone verified' : 'Phone unverified'}
+              </StatusBadge>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-slate-700">Full Name</label>
+              <input
+                name="fullName"
+                value={formData.fullName}
+                onChange={handleInputChange}
+                required
+                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 outline-none transition focus:border-teal-600 focus:bg-white"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-slate-700">Phone Number</label>
+              <input
+                name="phone"
+                value={formData.phone}
+                onChange={handleInputChange}
+                placeholder="+91 98765 43210"
+                required
+                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 outline-none transition focus:border-teal-600 focus:bg-white"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-slate-700">Email</label>
+              <input
+                value={profile?.email || ''}
+                readOnly
+                disabled
+                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-100/70 px-3 text-sm text-slate-500 outline-none cursor-not-allowed"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-slate-700">Account Type</label>
+                <input
+                  value={profile?.userType || user?.role || 'Renter'}
+                  readOnly
+                  disabled
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-100/70 px-3 text-sm text-slate-900 capitalize outline-none cursor-not-allowed font-medium"
+                />
               </div>
-              <div className="flex justify-between text-sm py-0.5">
-                <span className="font-semibold text-text-secondary">Joined Since</span>
-                <span className="font-bold text-text-primary">
-                  {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'N/A'}
-                </span>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-slate-700">Joined Since</label>
+                <input
+                  value={joinedSinceFormatted}
+                  readOnly
+                  disabled
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-100/70 px-3 text-sm text-slate-900 outline-none cursor-not-allowed font-medium"
+                />
               </div>
             </div>
-          </Card>
+          </div>
+        </section>
 
-          <Card variant="default" className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 space-y-5 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
-            <Typography variant="h4" className="text-text-primary font-bold tracking-tight">Identity Status</Typography>
-            <div className="space-y-4 pt-1">
-              <StatusItem label="Email Account Verified" status={true} />
-              <StatusItem label="Phone Verified" status={!!profile?.phone} />
+        {/* ── SECTION 2: VERIFIED BASE LOCATION ─────────────────────── */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
+          <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">Verified base location</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Simpler, tighter, and easier to scan on your GoRentls account.
+              </p>
             </div>
-          </Card>
-        </div>
 
-        {/* Profile Details Edit Form */}
-        <div className="lg:col-span-2">
-          {/* ✅ FIXED: Pure white background (bg-surface-lowest) in light mode for perfect form elements contrast */}
-          <Card variant="default" className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 md:p-8 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
-            <form onSubmit={handleSubmit} className="space-y-6">
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                
-                <div className="space-y-2">
-                  <label className="text-sm font-bold text-text-primary flex items-center gap-1.5">
-                    <User className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Full Name
-                  </label>
-                  <Input 
-                    name="fullName"
-                    value={formData.fullName}
-                    onChange={handleInputChange}
-                    placeholder="Enter your full name"
-                    required
-                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <label className="text-sm font-bold text-text-primary flex items-center gap-1.5">
-                    <Phone className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Phone Number
-                  </label>
-                  <Input 
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleInputChange}
-                    placeholder="+91 98765 43210"
-                    required
-                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
-                  />
-                </div>
- 
-                <div className="md:col-span-2 pt-2 border-t border-border-subtle/50 dark:border-border-subtle/20">
-                  <VerifiedAddressField
-                    value={{
-                      addressLine: formData.address,
-                      city: formData.city,
-                      state: formData.state,
-                      postalCode: formData.pincode,
-                      formattedAddress: formData.formatted_address,
-                      placeId: formData.place_id,
-                      lat: formData.latitude || 0,
-                      lng: formData.longitude || 0,
-                      locality: formData.locality,
-                      landmark: formData.landmark,
-                      source: (formData.address_source as any) || 'manual',
-                      isVerified: formData.is_address_verified,
-                    }}
-                    onChange={handleAddressChange}
-                    requirePostalCode={true}
-                    showDetectLocation={true}
-                    alwaysShowDetect={true}
-                    addressLabel="Address Details *"
-                    addressPlaceholder="Search your locality, street, or landmark..."
-                  />
-                </div>
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge tone={statusTone}>{statusLabel}</StatusBadge>
+              <StatusBadge tone={locationProvider === 'google' ? 'success' : 'neutral'}>
+                {providerLabel}
+              </StatusBadge>
+            </div>
+          </div>
 
-                <div className="space-y-2 md:col-span-2 pt-2 border-t border-border-subtle/50 dark:border-border-subtle/20">
-                  <label className="text-sm font-bold text-text-primary flex items-center gap-1.5">
-                    <Calendar className="w-4 h-4 text-brand-primary dark:text-brand-400" /> Date of Birth
-                  </label>
-                  <Input 
-                    type="date"
-                    name="dateOfBirth"
-                    max={maxDobDate}
-                    value={formData.dateOfBirth}
-                    onChange={handleInputChange}
-                    className="bg-surface-lowest dark:bg-surface-raised/30 border-border-subtle focus-visible:ring-brand-primary"
-                  />
-                </div>
-              </div>
-
-              {/* Form submit */}
-              <div className="pt-6 border-t border-border-subtle dark:border-border-subtle/30 flex justify-end">
-                <Button 
-                  type="submit" 
-                  disabled={isSaving}
-                  className="bg-brand-primary hover:bg-brand-hover text-white rounded-full px-10 shadow-md font-semibold h-11 active:scale-95 duration-100"
-                >
-                  {isSaving ? 'Saving changes...' : 'Save Changes'}
-                </Button>
-              </div>
-            </form>
-          </Card>
-
-          <div className="lg:hidden bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)] mt-8">
-            <h3 className="text-sm font-bold text-text-primary mb-3">Session</h3>
-            <Button
-              variant="danger"
-              className="w-full rounded-full"
-              onClick={() => {
-                logout();
-                router.push('/');
+          <div className="mb-4">
+            <VerifiedAddressField
+              value={{
+                addressLine: formData.address,
+                city: formData.city,
+                state: formData.state,
+                postalCode: formData.pincode,
+                formattedAddress: formData.formatted_address,
+                placeId: formData.place_id,
+                lat: formData.latitude || 0,
+                lng: formData.longitude || 0,
+                locality: formData.locality,
+                landmark: formData.landmark,
+                source: (formData.address_source as any) || 'manual',
+                isVerified: formData.is_address_verified,
               }}
+              onChange={handleAddressChange}
+              requirePostalCode={true}
+              showDetectLocation={true}
+              alwaysShowDetect={true}
+              addressLabel="Locality / Address Line"
+              addressPlaceholder="Search building, area, or landmark..."
+            />
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-slate-700">Date of Birth</label>
+              <input
+                type="date"
+                name="dateOfBirth"
+                max={maxDobDate}
+                value={formData.dateOfBirth}
+                onChange={handleInputChange}
+                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 outline-none transition focus:border-teal-600 focus:bg-white"
+              />
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => fetchProfile()}
+              className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
             >
-              <LogOut className="h-4 w-4 mr-2" />
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="inline-flex h-10 items-center justify-center rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
+            >
+              {isSaving ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Saving changes...
+                </>
+              ) : (
+                'Save changes'
+              )}
+            </button>
+          </div>
+        </section>
+      </form>
+
+      {/* ── ROLE SWITCHER & SESSION FOOTER ────────────────────────────── */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5 mt-4">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+              <RefreshCw className="w-4 h-4 text-teal-700" />
+              Account Mode & Session
+            </h3>
+            <p className="mt-1 text-sm text-slate-500">
+              Active Mode:{' '}
+              <strong className="text-slate-900 uppercase">
+                {profile?.userType || user?.role || 'RENTER'} MODE
+              </strong>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => handleRoleSwitch(profile?.userType === 'OWNER' ? 'renter' : 'owner')}
+              disabled={isSwitchingRole}
+              className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-50"
+            >
+              {isSwitchingRole ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : profile?.userType === 'OWNER' ? (
+                '🛒 Switch to Renter Mode'
+              ) : (
+                '🏪 Switch to Owner Mode'
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                logout()
+                router.push('/')
+              }}
+              className="inline-flex h-10 items-center justify-center rounded-xl bg-rose-50 text-rose-700 border border-rose-200 px-4 text-sm font-semibold transition hover:bg-rose-100"
+            >
+              <LogOut className="w-4 h-4 mr-1.5" />
               Sign Out
-            </Button>
-            <p className="text-xs text-text-tertiary mt-2 text-center">
-              You will be logged out of all devices.
-            </p>
+            </button>
           </div>
         </div>
-      </div>
-
-      {/* Account Role & Dashboard Mode Switcher (Exclusively at the Bottom of Profile Page) */}
-      <div className="mt-8 bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/50 dark:border-slate-800/80 p-6 md:p-8 rounded-3xl shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="space-y-1.5 max-w-xl">
-            <div className="flex items-center gap-2">
-              <span className="text-xl">🔄</span>
-              <Typography variant="h4" className="text-text-primary font-bold tracking-tight">
-                Account Role & Mode Settings
-              </Typography>
-            </div>
-            <p className="text-xs text-text-secondary leading-relaxed font-medium">
-              Switch your active view between <strong className="text-text-primary">Renter Mode</strong> (browse and rent items) and <strong className="text-text-primary">Owner Mode</strong> (manage listings, requests, and payouts).
-            </p>
-            <div className="inline-flex items-center gap-2 pt-2">
-              <span className="text-xs text-text-tertiary font-semibold">Active Mode:</span>
-              <span className="text-xs font-extrabold uppercase px-3 py-1 rounded-full bg-brand-selected text-brand-600 border border-brand-selected-border/30">
-                {(profile?.userType || user?.role || 'RENTER')} MODE
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0 w-full md:w-auto">
-            {profile?.userType === 'OWNER' || user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN' ? (
-              <Button
-                onClick={() => handleRoleSwitch(profile?.userType === 'OWNER' ? 'renter' : 'owner')}
-                disabled={isSwitchingRole}
-                variant={profile?.userType === 'OWNER' ? 'outline' : 'primary'}
-                className="w-full md:w-auto rounded-full font-bold px-6 h-11 active:scale-95 shadow-sm"
-              >
-                {isSwitchingRole ? (
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                ) : profile?.userType === 'OWNER' ? (
-                  '🛒 Switch to Renter Mode'
-                ) : (
-                  '🏪 Switch to Owner Mode'
-                )}
-              </Button>
-            ) : (
-              <Button
-                onClick={() => handleRoleSwitch('owner')}
-                disabled={isSwitchingRole}
-                variant="primary"
-                className="w-full md:w-auto rounded-full font-bold px-6 h-11 active:scale-95 shadow-md"
-              >
-                {isSwitchingRole ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : '🚀 Become a Rental Store Owner'}
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function StatusItem({ label, status }: { label: string; status: boolean }) {
-  return (
-    <div className="flex items-center justify-between py-2 border-b border-border-subtle/50 dark:border-border-subtle/20 last:border-b-0">
-      <span className="text-sm font-semibold text-text-secondary">{label}</span>
-      <span className={status ? "text-emerald-500 font-bold" : "text-slate-400 dark:text-slate-500"}>
-        {status ? (
-          <CheckCircle2 className="w-5 h-5 text-emerald-500 fill-emerald-500/10" />
-        ) : (
-          <div className="w-5 h-5 rounded-full border-2 border-slate-400 dark:border-slate-500" />
-        )}
-      </span>
+      </section>
     </div>
   )
 }
