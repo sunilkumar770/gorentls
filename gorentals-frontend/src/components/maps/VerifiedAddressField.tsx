@@ -438,6 +438,12 @@ export function VerifiedAddressField({
       return;
     }
 
+    if (window.isSecureContext === false) {
+      toast.error('Geolocation requires a secure connection (HTTPS or localhost).');
+      setStatus('denied');
+      return;
+    }
+
     setStatus('detecting');
 
     const onSuccess = (position: GeolocationPosition) => {
