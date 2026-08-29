@@ -100,6 +100,7 @@ export function VerifiedAddressField({
   // References
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const unitNumberInputRef = useRef<HTMLInputElement>(null);
+  const isUserTypingRef = useRef(false);
   const sessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const autocompleteServiceRef = useRef<google.maps.places.AutocompleteService | null>(null);
   const placesServiceRef = useRef<google.maps.places.PlacesService | null>(null);
@@ -451,10 +452,11 @@ export function VerifiedAddressField({
         toast('Approximate GPS area found. Please refine or enter manually.', { icon: '⚠️' });
       }
 
-      // Auto-focus House/Flat Number field for Rapido / Swiggy-style 2-second completion UX
-      setTimeout(() => {
-        unitNumberInputRef.current?.focus();
-      }, 150);
+      // DETERMINISTIC FOCUS: Trigger focus immediately upon network fulfillment,
+      // provided the user is not currently typing in the input.
+      if (!isUserTypingRef.current && unitNumberInputRef.current) {
+        unitNumberInputRef.current.focus();
+      }
     } catch (err: any) {
       if (activeRequestIdRef.current !== requestId) return;
       console.error('[VerifiedAddressField] Reverse geocode error:', err);
@@ -1073,6 +1075,8 @@ export function VerifiedAddressField({
               ref={unitNumberInputRef}
               type="text"
               value={unitNumber}
+              onFocus={() => { isUserTypingRef.current = true; }}
+              onBlur={() => { isUserTypingRef.current = false; }}
               onChange={(e) => handleUnitDetailChange('unit', e.target.value)}
               placeholder="e.g. Flat 402, 4th Floor"
               disabled={disabled}
