@@ -551,7 +551,7 @@ export function VerifiedAddressField({
         setState('failed');
         toast.error('Unable to fetch GPS location. Please select manually.');
       },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   }, [permissionState, executeBackendReverseGeocode]);
 
