@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>GoRentls Frontend Architecture Guide</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    
+    @page {
+      size: A4;
+      margin: 14mm 12mm 14mm 12mm;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #1e293b;
+      background: #ffffff;
+      line-height: 1.5;
+      font-size: 9pt;
+    }
+
+    .header-banner {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+      color: #ffffff;
+      padding: 20px 24px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+      border-left: 6px solid #6366f1;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+    }
+
+    .header-banner h1 {
+      font-size: 18pt;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+
+    .header-banner p {
+      font-size: 9.5pt;
+      color: #cbd5e1;
+      font-weight: 400;
+    }
+
+    .meta-tag-bar {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .meta-pill {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #e0e7ff;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 7.5pt;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    h2 {
+      font-size: 12pt;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 16px;
+      margin-bottom: 8px;
+      padding-bottom: 4px;
+      border-bottom: 2px solid #e2e8f0;
+      break-after: avoid;
+    }
+
+    h3 {
+      font-size: 10pt;
+      font-weight: 600;
+      color: #334155;
+      margin-top: 12px;
+      margin-bottom: 6px;
+      break-after: avoid;
+    }
+
+    p, ul, ol {
+      margin-bottom: 6px;
+    }
+
+    ul, ol {
+      padding-left: 18px;
+    }
+
+    li {
+      margin-bottom: 3px;
+    }
+
+    code {
+      font-family: 'JetBrains Mono', Consolas, Monaco, monospace;
+      font-size: 8pt;
+      background: #f1f5f9;
+      color: #4338ca;
+      padding: 1px 4px;
+      border-radius: 4px;
+      border: 1px solid #e2e8f0;
+    }
+
+    pre {
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: 'JetBrains Mono', Consolas, Monaco, monospace;
+      font-size: 7.5pt;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      overflow-x: auto;
+      border: 1px solid #334155;
+      line-height: 1.4;
+    }
+
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      border: none;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      margin-bottom: 12px;
+      font-size: 8pt;
+      break-inside: auto;
+    }
+
+    tr {
+      break-inside: avoid;
+    }
+
+    th {
+      background: #f8fafc;
+      color: #1e293b;
+      font-weight: 700;
+      text-align: left;
+      padding: 6px 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 8pt;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    td {
+      padding: 6px 8px;
+      border: 1px solid #e2e8f0;
+      vertical-align: top;
+    }
+
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    .callout {
+      background: #f8fafc;
+      border-left: 4px solid #6366f1;
+      padding: 8px 12px;
+      border-radius: 0 8px 8px 0;
+      margin: 8px 0;
+      font-size: 8.5pt;
+    }
+
+    .callout-title {
+      font-weight: 700;
+      color: #312e81;
+      margin-bottom: 2px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 8px 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+
+    .card-title {
+      font-weight: 700;
+      color: #0f172a;
+      font-size: 8.5pt;
+      margin-bottom: 2px;
+    }
+
+    .page-break {
+      page-break-before: always;
+    }
+
+    .footer-note {
+      margin-top: 18px;
+      padding-top: 8px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 7.5pt;
+      color: #64748b;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header-banner">
+    <h1>GoRentls — Frontend Architecture & Codebase Map</h1>
+    <p>Comprehensive Developer Manual: Directory Structure, Routes, Components, State, Services & Bug-Fixing Guide</p>
+    <div class="meta-tag-bar">
+      <span class="meta-pill">Next.js 14 App Router</span>
+      <span class="meta-pill">TypeScript 5</span>
+      <span class="meta-pill">Tailwind CSS</span>
+      <span class="meta-pill">Supabase SSR & Realtime</span>
+      <span class="meta-pill">Razorpay / RazorpayX</span>
+    </div>
+  </div>
+
+  <h2>1. High-Level Architectural Model</h2>
+  <p>The GoRentls frontend is structured around the <strong>Next.js App Router</strong> paradigm, leveraging React Server Components (RSC) for lightning-fast initial page loads and SEO indexing, paired with isolated Client Components for dynamic user interaction, date math, and live Supabase Realtime subscriptions.</p>
+
+  <div class="callout">
+    <div class="callout-title">Core Design Principles</div>
+    <ul style="margin-bottom: 0;">
+      <li><strong>Server-First Architecture:</strong> Layouts and metadata are pre-rendered on the server; sensitive auth cookies are parsed via <code>src/lib/supabase-server.ts</code>.</li>
+      <li><strong>Defensive Edge Middleware:</strong> <code>src/middleware.ts</code> handles Content Security Policy (CSP Nonces), IP rate limiting, header sanitization, and strict Role-Based Access Control (RBAC).</li>
+      <li><strong>Decoupled Services Layer:</strong> UI components do not write raw database queries; they interface through <code>src/services/</code> or <code>src/app/actions/</code>.</li>
+    </ul>
+  </div>
+
+  <h2>2. Directory Structure Blueprint</h2>
+  <pre><code>gorentals-frontend/
+├── src/
+│   ├── app/                      # App Router: Pages, Layouts, Server Actions, API Routes
+│   │   ├── (auth)/               # Authentication: Login, Signup, Reset Password
+│   │   ├── (dashboard)/          # Authenticated User & Owner portal
+│   │   │   ├── dashboard/        # Renter views: Bookings, Messages, Profile
+│   │   │   └── owner/            # Owner views: Inventory, Bookings, Payouts, KYC
+│   │   ├── (protected)/          # Role-gated workflows: Admin, Create Listing, Subscriptions
+│   │   ├── (public)/             # Public catalog, Search, Stores, and Legal pages
+│   │   ├── actions/              # Server Actions ('use server') for direct DB mutations
+│   │   └── api/                  # Route Handlers for Webhooks, Cron Jobs, REST endpoints
+│   ├── components/               # UI Design System & Domain React Components
+│   │   ├── ui/                   # Primitive Atoms (Button, Card, Typography, Badge, Modal)
+│   │   ├── layout/               # Navbar, Footer, Mobile Navigation, Cookie Consent
+│   │   ├── listing/              # Listing cards, Reviews feed, Calendar manager
+│   │   ├── booking/              # Status badges, Action bars, Price breakdowns
+│   │   └── admin/                # KYC moderation tables and operational tools
+│   ├── services/                 # Business logic, Supabase queries, API clients
+│   ├── hooks/                    # Custom React hooks (useAuth, useBookings, useListing)
+│   ├── context/                  # React Context providers (AuthContext, ThemeContext)
+│   ├── lib/                      # Core helpers (Supabase, Razorpay, Pricing, Auth)
+│   └── utils/                    # Utility scripts (JWT validation, Rate limiter)</code></pre>
+
+  <h2>3. Routing & Pages Catalog (src/app/)</h2>
+
+  <h3>3.1 Public Exploration Routes (public)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 25%;">Path & URL</th>
+        <th style="width: 35%;">Key File Locations</th>
+        <th style="width: 40%;">Responsibilities & Common Bug Fixes</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Landing Page</strong><br><code>/</code></td>
+        <td><code>src/app/(public)/page.tsx</code><br><code>components/HeroSection.tsx</code><br><code>components/CategoryGrid.tsx</code></td>
+        <td>Renders homepage hero, search bar, category navigation, featured listings, and trust badges. <em>Edit here for banner changes or category layout updates.</em></td>
+      </tr>
+      <tr>
+        <td><strong>Catalog Search</strong><br><code>/search</code></td>
+        <td><code>src/app/(public)/search/page.tsx</code><br><code>search/SearchPageClient.tsx</code></td>
+        <td>Search results with filters (category, city, price range, sorting). <em>Edit here for filter resets, query parameter sync, or pagination bugs.</em></td>
+      </tr>
+      <tr>
+        <td><strong>Listing Details</strong><br><code>/listings/[id]</code></td>
+        <td><code>src/app/(public)/listings/[id]/page.tsx</code><br><code>listings/[id]/ListingDetailClient.tsx</code></td>
+        <td>Product image gallery, date selector, live quote calculation, owner card, and booking trigger. <em>Edit here for date validation, double booking guards, or CTA duplication.</em></td>
+      </tr>
+      <tr>
+        <td><strong>Store Profile</strong><br><code>/stores/[id]</code></td>
+        <td><code>src/app/(public)/stores/[id]/StoreDetailClient.tsx</code></td>
+        <td>Host store page displaying verified business badges, bio, and all active listings published by this host.</td>
+      </tr>
+      <tr>
+        <td><strong>Legal Policies</strong><br><code>/pricing</code>, <code>/refund</code>, <code>/cancellation-policy</code></td>
+        <td><code>(public)/pricing/page.tsx</code><br><code>(public)/refund/page.tsx</code><br><code>(public)/cancellation-policy/page.tsx</code></td>
+        <td>SEO-optimized static policy disclosures. <em>Edit here for platform fee or refund cancellation window disclosures.</em></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="page-break"></div>
+
+  <h3>3.2 Renter & Owner Dashboard Routes (dashboard)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 25%;">Path & URL</th>
+        <th style="width: 35%;">Key File Locations</th>
+        <th style="width: 40%;">Responsibilities & Common Bug Fixes</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Renter Bookings</strong><br><code>/dashboard/bookings</code></td>
+        <td><code>src/app/(dashboard)/dashboard/bookings/page.tsx</code><br><code>components/BookingCard.tsx</code></td>
+        <td>Tabbed bookings view: <code>All</code>, <code>Upcoming</code>, <code>Pending</code>, <code>Expired</code>. <em>Edit here if expired bookings appear in upcoming tabs or date math needs fixing.</em></td>
+      </tr>
+      <tr>
+        <td><strong>Realtime Messages</strong><br><code>/dashboard/messages</code></td>
+        <td><code>src/app/(dashboard)/dashboard/messages/page.tsx</code><br><code>messages/components/ChatPanel.tsx</code><br><code>messages/components/ConversationList.tsx</code></td>
+        <td>Direct chat threads between renter and owner with live Supabase channel updates. <em>Edit here for auto-scroll, unread counters, or message bubble ordering.</em></td>
+      </tr>
+      <tr>
+        <td><strong>User Profile</strong><br><code>/dashboard/profile</code></td>
+        <td><code>src/app/(dashboard)/dashboard/profile/page.tsx</code></td>
+        <td>User personal profile, KYC status indicator, role switcher trigger, and phone/address management.</td>
+      </tr>
+      <tr>
+        <td><strong>Owner Inventory</strong><br><code>/owner/listings</code></td>
+        <td><code>src/app/(dashboard)/owner/listings/page.tsx</code></td>
+        <td>Visual 4-metric bar (<code>TOTAL</code>, <code>LIVE</code>, <code>DRAFT</code>, <code>KYC</code>), 5-step onboarding checklist, and inventory management cards with Edit CTAs.</td>
+      </tr>
+      <tr>
+        <td><strong>Owner Bookings</strong><br><code>/owner/bookings</code></td>
+        <td><code>src/app/(dashboard)/owner/bookings/page.tsx</code></td>
+        <td>Incoming booking requests for owner's items with instant Accept/Reject action buttons.</td>
+      </tr>
+      <tr>
+        <td><strong>Owner Payouts</strong><br><code>/owner/payouts</code></td>
+        <td><code>src/app/(dashboard)/owner/payouts/page.tsx</code></td>
+        <td>Historical RazorpayX payout disbursements, transfer ledger status (<code>SUCCESS</code>, <code>PROCESSING</code>, <code>FAILED</code>), and linked bank details.</td>
+      </tr>
+      <tr>
+        <td><strong>Owner KYC Verification</strong><br><code>/owner/kyc</code></td>
+        <td><code>src/app/(dashboard)/owner/kyc/page.tsx</code></td>
+        <td>Host identity verification submission (Store Name, PAN, Aadhaar, Bank IFSC, Account Number).</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>3.3 Admin & Protected Routes (protected)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 25%;">Path & URL</th>
+        <th style="width: 35%;">Key File Locations</th>
+        <th style="width: 40%;">Responsibilities & Common Bug Fixes</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Admin Console</strong><br><code>/admin</code></td>
+        <td><code>src/app/(protected)/admin/page.tsx</code><br><code>src/components/admin/KYCManagement.tsx</code></td>
+        <td>Administrative dashboard with platform KPIs, dispute queues, user management, and system health monitors.</td>
+      </tr>
+      <tr>
+        <td><strong>KYC Store Approvals</strong><br><code>/admin/kyc-stores</code></td>
+        <td><code>src/app/(protected)/admin/kyc-stores/page.tsx</code></td>
+        <td>Review host documents with one-click <strong>Approve</strong> (triggers RazorpayX fund account creation) or <strong>Reject</strong> with custom reason.</td>
+      </tr>
+      <tr>
+        <td><strong>Create Listing Wizard</strong><br><code>/create-listing</code></td>
+        <td><code>src/app/(protected)/create-listing/page.tsx</code></td>
+        <td>Multi-step listing creation: Title, category, daily rental rate, security deposit, location, and compressed image upload.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>4. Services & Business Logic Layer (src/services/)</h2>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><code>listings.ts</code></div>
+      <p style="font-size: 8pt;">Catalog queries with multi-category mapping, search filters, pagination, and live review rating overrides.</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><code>bookings.ts</code></div>
+      <p style="font-size: 8pt;">Booking creation, quote verification, and cancellation requests with financial checks.</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><code>auth.ts</code></div>
+      <p style="font-size: 8pt;">Client wrapper for Supabase authentication, session refreshes, and role transitions.</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><code>messages.ts</code></div>
+      <p style="font-size: 8pt;">Conversation thread querying and encrypted message persistence.</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><code>reviews.ts</code></div>
+      <p style="font-size: 8pt;">Rating submissions with automated moderation filters.</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><code>invoicing.ts</code></div>
+      <p style="font-size: 8pt;">Automated PDF tax invoice generation and upload to Supabase storage.</p>
+    </div>
+  </div>
+
+  <h2>5. "Where Do I Fix It?" — Developer Bug Hunter Cheat Sheet</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 35%;">Bug Symptom / Feature Request</th>
+        <th style="width: 35%;">Exact File Path</th>
+        <th style="width: 30%;">Key Component / Function</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>"Switch to Owner / Renter" button does nothing</strong></td>
+        <td><code>src/app/(dashboard)/components/DashboardNav.tsx</code><br><code>src/app/api/auth/switch-role/route.ts</code></td>
+        <td><code>handleRoleSwitch()</code> and <code>POST</code> route handler.</td>
+      </tr>
+      <tr>
+        <td><strong>Upcoming bookings tab shows expired/past bookings</strong></td>
+        <td><code>src/app/(dashboard)/components/BookingCard.tsx</code></td>
+        <td><code>computedStatus</code> (check <code>endDate &lt; today</code> comparison).</td>
+      </tr>
+      <tr>
+        <td><strong>Owner bookings page is empty for a registered host</strong></td>
+        <td><code>src/hooks/useBookings.ts</code></td>
+        <td><code>useOwnerBookings()</code> (check <code>listings.owner_id</code> filter).</td>
+      </tr>
+      <tr>
+        <td><strong>Admin approves KYC but owner cannot publish listing</strong></td>
+        <td><code>src/app/api/admin/kyc-approve/route.ts</code><br><code>src/app/actions/admin.ts</code></td>
+        <td>Ensure both <code>owner_kyc_applications</code> and <code>user_profiles.kyc_status</code> update to <code>APPROVED</code>.</td>
+      </tr>
+      <tr>
+        <td><strong>Listing images failing to load or showing blank icon</strong></td>
+        <td><code>src/services/listings.ts</code><br><code>src/lib/utils.ts</code></td>
+        <td><code>mapListingResponse()</code> and <code>resolveImageUrl()</code>.</td>
+      </tr>
+      <tr>
+        <td><strong>Quote calculation mismatch on Advance / Security Deposit</strong></td>
+        <td><code>src/lib/pricing.ts</code><br><code>src/app/api/payments/quote/route.ts</code></td>
+        <td><code>calcQuotePhase1()</code> mathematical formulas.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="footer-note">
+    GoRentls Platform Architecture Report • Generated for Engineering Team • Confidential
+  </div>
+
+</body>
+</html>

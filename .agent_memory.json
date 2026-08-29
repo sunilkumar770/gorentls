@@ -1,0 +1,79 @@
+{
+  "attempts": [
+    {
+      "ts": 1787941110,
+      "task": "Test booking flow",
+      "action": "Execute python test_booking_flow.py",
+      "output_excerpt": "ConnectionRefusedError: port 8080 backend server not active",
+      "fingerprint": "be71d557286c",
+      "status": "fail"
+    },
+    {
+      "ts": 1787982133,
+      "task": "Universal Verified Address Push",
+      "action": "Committed and pushed complete Google Maps verified address implementation with detect location, autocomplete, pin drag, and owner gates to main",
+      "output_excerpt": "Pushed commit e7e7e79 to origin main",
+      "fingerprint": "45ec8e69a1c1",
+      "status": "success"
+    },
+    {
+      "ts": 1787982764,
+      "task": "Google Maps Auth and Billing Resilience",
+      "action": "Added window.gm_authFailure trap, reactive listeners in loader, and GPS/manual offline fallback so users are never locked out when Google Maps billing is unlinked",
+      "output_excerpt": "Pushed commit 0eee31d to main",
+      "fingerprint": "3e6e6cef4b07",
+      "status": "success"
+    },
+    {
+      "ts": 1787984510,
+      "task": "Ponytail Audit and CI Workflow Fix",
+      "action": "Streamlined CI workflows into lean deploy.yml, removed dangling worktree gitlinks, deleted dead AddressPicker and useGoogleMaps, and made adminAuthClient lazy in switch-role",
+      "output_excerpt": "GitHub Actions Build, Test & Deploy workflow 33238188877 passed 100% green",
+      "fingerprint": "0281a557d46f",
+      "status": "success"
+    },
+    {
+      "ts": 1787985016,
+      "task": "Ponytail Audit Fixes Execution",
+      "action": "Deleted 3 dead files, streamlined safeStorage, resolve-link and adminService",
+      "output_excerpt": "GitHub Actions Build, Test & Deploy workflow 33238531681 passed 100% green",
+      "fingerprint": "1d7b3b6e2cb3",
+      "status": "success"
+    },
+    {
+      "ts": 1787986716,
+      "task": "Chrome Geolocation Permissions & Fallback",
+      "action": "Added reactive permission listener, 2-tier high/standard accuracy fallback, and interactive Chrome permission guidance banner",
+      "output_excerpt": "GitHub Actions Build, Test & Deploy workflow 33239292213 passed 100% green",
+      "fingerprint": "c013a9140bf0",
+      "status": "success"
+    },
+    {
+      "ts": 1787987420,
+      "task": "Synchronous User Gesture Geolocation & Secure Context Verification",
+      "action": "Enforced direct synchronous navigator.geolocation.getCurrentPosition call from click handler and added window.isSecureContext check",
+      "output_excerpt": "GitHub Actions Build, Test & Deploy workflow 33240150478 passed 100% green",
+      "fingerprint": "1d666a706605",
+      "status": "success"
+    },
+    {
+      "ts": 1787988453,
+      "task": "Standalone Geolocation & Reverse Geocoding Services",
+      "action": "Added src/lib/reverseGeocode.ts and src/hooks/useLocationDetection.ts with strict TypeScript interfaces",
+      "output_excerpt": "GitHub Actions Build, Test & Deploy workflow 33240780242 passed 100% green",
+      "fingerprint": "1fbf7bc097d9",
+      "status": "success"
+    }
+  ],
+  "failed_patterns": [
+    {
+      "fingerprint": "be71d557286c",
+      "note": "Execute python test_booking_flow.py",
+      "ts": 1787941110
+    }
+  ],
+  "facts": [
+    "GoRentals backend runs on Spring Boot / port 8080 and must be started before running test_booking_flow.py"
+  ],
+  "forced_continuations": 0
+}

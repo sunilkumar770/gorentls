@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>GoRentls Full-Stack Architecture Master Handbook</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    
+    @page {
+      size: A4;
+      margin: 14mm 12mm 14mm 12mm;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #1e293b;
+      background: #ffffff;
+      line-height: 1.5;
+      font-size: 9pt;
+    }
+
+    .header-banner {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+      color: #ffffff;
+      padding: 22px 24px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+      border-left: 6px solid #6366f1;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+    }
+
+    .header-banner h1 {
+      font-size: 19pt;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+
+    .header-banner p {
+      font-size: 9.5pt;
+      color: #cbd5e1;
+      font-weight: 400;
+    }
+
+    .meta-tag-bar {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .meta-pill {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #e0e7ff;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 7.5pt;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    h1.section-title {
+      font-size: 15pt;
+      font-weight: 800;
+      color: #312e81;
+      border-bottom: 3px solid #6366f1;
+      padding-bottom: 6px;
+      margin-top: 24px;
+      margin-bottom: 12px;
+      break-after: avoid;
+    }
+
+    h2 {
+      font-size: 12pt;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 16px;
+      margin-bottom: 8px;
+      padding-bottom: 4px;
+      border-bottom: 2px solid #e2e8f0;
+      break-after: avoid;
+    }
+
+    h3 {
+      font-size: 10pt;
+      font-weight: 600;
+      color: #334155;
+      margin-top: 12px;
+      margin-bottom: 6px;
+      break-after: avoid;
+    }
+
+    p, ul, ol {
+      margin-bottom: 6px;
+    }
+
+    ul, ol {
+      padding-left: 18px;
+    }
+
+    li {
+      margin-bottom: 3px;
+    }
+
+    code {
+      font-family: 'JetBrains Mono', Consolas, Monaco, monospace;
+      font-size: 8pt;
+      background: #f1f5f9;
+      color: #4338ca;
+      padding: 1px 4px;
+      border-radius: 4px;
+      border: 1px solid #e2e8f0;
+    }
+
+    pre {
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: 'JetBrains Mono', Consolas, Monaco, monospace;
+      font-size: 7.5pt;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      overflow-x: auto;
+      border: 1px solid #334155;
+      line-height: 1.4;
+    }
+
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      border: none;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      margin-bottom: 12px;
+      font-size: 8pt;
+      break-inside: auto;
+    }
+
+    tr {
+      break-inside: avoid;
+    }
+
+    th {
+      background: #f8fafc;
+      color: #1e293b;
+      font-weight: 700;
+      text-align: left;
+      padding: 6px 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 8pt;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    td {
+      padding: 6px 8px;
+      border: 1px solid #e2e8f0;
+      vertical-align: top;
+    }
+
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    .callout {
+      background: #f8fafc;
+      border-left: 4px solid #6366f1;
+      padding: 8px 12px;
+      border-radius: 0 8px 8px 0;
+      margin: 8px 0;
+      font-size: 8.5pt;
+    }
+
+    .callout-title {
+      font-weight: 700;
+      color: #312e81;
+      margin-bottom: 2px;
+    }
+
+    .flow-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin: 10px 0;
+      font-size: 8.5pt;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 8px 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+
+    .card-title {
+      font-weight: 700;
+      color: #0f172a;
+      font-size: 8.5pt;
+      margin-bottom: 2px;
+    }
+
+    .page-break {
+      page-break-before: always;
+    }
+
+    .footer-note {
+      margin-top: 18px;
+      padding-top: 8px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 7.5pt;
+      color: #64748b;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header-banner">
+    <h1>GoRentls — Full-Stack Architecture Master Handbook</h1>
+    <p>Complete Engineering Reference for Frontend (Next.js 14), Backend (Spring Boot 3 / Java 21), Database & CI/CD</p>
+    <div class="meta-tag-bar">
+      <span class="meta-pill">Next.js 14 App Router</span>
+      <span class="meta-pill">Spring Boot 3.3.x</span>
+      <span class="meta-pill">Java 21 LTS</span>
+      <span class="meta-pill">PostgreSQL / Supabase</span>
+      <span class="meta-pill">Razorpay / RazorpayX</span>
+      <span class="meta-pill">Flyway & ShedLock</span>
+    </div>
+  </div>
+
+  <h1 class="section-title">PART I: FRONTEND ARCHITECTURE (Next.js 14)</h1>
+
+  <h2>1. Frontend Overview & Design Principles</h2>
+  <p>The GoRentls frontend utilizes the Next.js App Router paradigm with React Server Components (RSC) for optimal SEO and fast first-contentful paint, while delegating interactive widgets, date pickers, and live Supabase Realtime channels to Client Components.</p>
+
+  <div class="callout">
+    <div class="callout-title">Frontend Guardrails</div>
+    <ul style="margin-bottom: 0;">
+      <li><strong>Defensive Middleware (<code>src/middleware.ts</code>):</strong> Dynamic CSP nonces, in-memory IP token-bucket rate limiting, incoming header spoofing sanitization, and route RBAC (<code>/admin</code>, <code>/owner</code>, <code>/dashboard</code>).</li>
+      <li><strong>Services Layer (<code>src/services/</code>):</strong> Centralizes database queries, multi-category catalog fallbacks, and error boundaries.</li>
+    </ul>
+  </div>
+
+  <h2>2. Frontend Routing & Pages Directory</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 25%;">Route / URL</th>
+        <th style="width: 35%;">Key File Locations</th>
+        <th style="width: 40%;">Core Role & What to Edit</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Landing (<code>/</code>)</strong></td>
+        <td><code>src/app/(public)/page.tsx</code><br><code>components/HeroSection.tsx</code></td>
+        <td>Hero search bar, categories, featured inventory, trust badges.</td>
+      </tr>
+      <tr>
+        <td><strong>Search (<code>/search</code>)</strong></td>
+        <td><code>src/app/(public)/search/page.tsx</code><br><code>search/SearchPageClient.tsx</code></td>
+        <td>Catalog search with category, city, price range, and sort filters.</td>
+      </tr>
+      <tr>
+        <td><strong>Listing Details (<code>/listings/[id]</code>)</strong></td>
+        <td><code>src/app/(public)/listings/[id]/page.tsx</code><br><code>listings/[id]/ListingDetailClient.tsx</code></td>
+        <td>Product image gallery, date selector, 15-min quote check, owner profile.</td>
+      </tr>
+      <tr>
+        <td><strong>Renter Bookings (<code>/dashboard/bookings</code>)</strong></td>
+        <td><code>src/app/(dashboard)/dashboard/bookings/page.tsx</code><br><code>components/BookingCard.tsx</code></td>
+        <td>Tabbed bookings view: <code>All</code>, <code>Upcoming</code>, <code>Pending</code>, <code>Expired</code> with date math checks.</td>
+      </tr>
+      <tr>
+        <td><strong>Owner Inventory (<code>/owner/listings</code>)</strong></td>
+        <td><code>src/app/(dashboard)/owner/listings/page.tsx</code></td>
+        <td>4-metric status bar, 5-step onboarding checklist, and inventory cards with Edit action links.</td>
+      </tr>
+      <tr>
+        <td><strong>Owner Payouts (<code>/owner/payouts</code>)</strong></td>
+        <td><code>src/app/(dashboard)/owner/payouts/page.tsx</code></td>
+        <td>RazorpayX payout ledger, disbursement statuses, and verified bank account view.</td>
+      </tr>
+      <tr>
+        <td><strong>Admin Console (<code>/admin</code>)</strong></td>
+        <td><code>src/app/(protected)/admin/page.tsx</code><br><code>admin/kyc-stores/page.tsx</code></td>
+        <td>Host KYC verification approval/rejection and platform KPI monitors.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="page-break"></div>
+
+  <h1 class="section-title">PART II: BACKEND ARCHITECTURE (Spring Boot 3 / Java 21)</h1>
+
+  <h2>3. Backend Overview & Request Lifecycle</h2>
+  <p>The GoRentls backend is an enterprise-grade financial and rental orchestration service. It ensures complete transactional safety through serializable pessimistic locking for inventory and a double-entry ledger for all escrow movements.</p>
+
+  <h2>4. REST Controllers & Service Layer Catalog</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 25%;">Class</th>
+        <th style="width: 35%;">File Location</th>
+        <th style="width: 40%;">Architectural Role & Guarantees</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>`BookingController`</strong></td>
+        <td><code>controller/BookingController.java</code></td>
+        <td>Manages booking requests, caller authorization, owner confirmation, and cancellation.</td>
+      </tr>
+      <tr>
+        <td><strong>`BookingService`</strong></td>
+        <td><code>service/BookingService.java</code></td>
+        <td>Pessimistic write locking on listings, 15-minute quote validation against <code>booking_intents</code>, date overlap checks.</td>
+      </tr>
+      <tr>
+        <td><strong>`BookingEscrowService`</strong></td>
+        <td><code>service/BookingEscrowService.java</code></td>
+        <td>Manages escrow lifecycle: <code>PENDING ➔ ADVANCE_HELD ➔ FULL_HELD ➔ RELEASED</code> with double-entry ledger postings.</td>
+      </tr>
+      <tr>
+        <td><strong>`PayoutEngine`</strong></td>
+        <td><code>service/PayoutEngine.java</code></td>
+        <td>Evaluates returned rentals after 48-hour dispute window, applies TDS & platform fees, executes RazorpayX transfers.</td>
+      </tr>
+      <tr>
+        <td><strong>`RazorpayWebhookHandler`</strong></td>
+        <td><code>webhook/RazorpayWebhookHandler.java</code></td>
+        <td>HMAC SHA-256 signature verification, idempotency deduplication, and atomic payment capture triggers.</td>
+      </tr>
+      <tr>
+        <td><strong>`SecurityConfig`</strong></td>
+        <td><code>config/SecurityConfig.java</code></td>
+        <td>Stateless Spring Security 6 filter chain, CORS configuration, and JWT authentication filter binding.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>5. Mathematical & Commission Engine (PricingCalculator.java)</h2>
+  <div class="flow-box">
+    <p><strong>Standardized Financial Math Formulas:</strong></p>
+    <ul>
+      <li><code>Base Rental</code> = <code>PricePerDay × TotalDays</code></li>
+      <li><code>Platform Commission</code> = <code>Base Rental × 10%</code></li>
+      <li><code>GST (Tax)</code> = <code>(Base Rental + Platform Fee) × 18%</code></li>
+      <li><code>Total Due Renter</code> = <code>Base Rental + Platform Fee + GST + Security Deposit</code></li>
+      <li><code>Advance Due</code> = <code>(Base Rental + Platform Fee + GST) × AdvancePct + Security Deposit</code></li>
+      <li><code>Owner Payout</code> = <code>Base Rental - Host Commission Share - TDS (1% Sec 194-O)</code></li>
+    </ul>
+  </div>
+
+  <h2>6. Developer Troubleshooting & Bug-Hunter Index</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 35%;">Symptom / Requirement</th>
+        <th style="width: 35%;">Frontend File Path</th>
+        <th style="width: 30%;">Backend File Path</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Role switch fails between Renter & Owner</strong></td>
+        <td><code>src/app/api/auth/switch-role/route.ts</code></td>
+        <td><code>com.rentit.service.AuthService</code></td>
+      </tr>
+      <tr>
+        <td><strong>Double-booking or date overlap anomaly</strong></td>
+        <td><code>src/app/api/payments/quote/route.ts</code></td>
+        <td><code>com.rentit.service.BookingService</code></td>
+      </tr>
+      <tr>
+        <td><strong>Payment captured but booking not confirmed</strong></td>
+        <td><code>src/app/api/webhooks/razorpay/route.ts</code></td>
+        <td><code>com.rentit.webhook.RazorpayWebhookHandler</code></td>
+      </tr>
+      <tr>
+        <td><strong>Owner KYC approved but cannot add bank</strong></td>
+        <td><code>src/app/api/owner/setup-fund-account/route.ts</code></td>
+        <td><code>com.rentit.service.AdminService</code></td>
+      </tr>
+      <tr>
+        <td><strong>Payout calculation or TDS rate adjustment</strong></td>
+        <td><code>src/lib/pricing.ts</code></td>
+        <td><code>com.rentit.pricing.PricingCalculator</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="footer-note">
+    GoRentls Full-Stack Architecture Master Handbook • Generated for Engineering Team • Confidential
+  </div>
+
+</body>
+</html>
