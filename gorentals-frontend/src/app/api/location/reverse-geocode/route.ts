@@ -238,8 +238,12 @@ export async function POST(req: Request) {
             resolutionType,
             placeId: bestResult.place_id,
           };
+        } else {
+          fallbackReason = googleJson?.error_message || googleJson?.status || 'GOOGLE_NOT_OK';
+          console.warn(`[reverse-geocode] Google API non-OK response for req ${requestId}: status=${googleJson?.status}, error=${googleJson?.error_message || 'none'}`);
         }
       } catch (googleErr) {
+        fallbackReason = 'EXCEPTIONAL_ERROR';
         console.warn(`[reverse-geocode] Google API error for req ${requestId}:`, googleErr);
       }
     }
