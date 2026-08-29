@@ -63,6 +63,10 @@ export function VerifiedAddressField({
     return 'idle';
   });
 
+  // Geolocation Permission & Guidance State
+  const [permissionState, setPermissionState] = useState<'prompt' | 'granted' | 'denied' | 'unknown'>('unknown');
+  const [showPermissionGuide, setShowPermissionGuide] = useState(false);
+
   // Autocomplete suggestions state
   const [searchInput, setSearchInput] = useState(value.formattedAddress || value.addressLine || '');
   const [suggestions, setSuggestions] = useState<google.maps.places.AutocompletePrediction[]>([]);
@@ -415,7 +419,7 @@ export function VerifiedAddressField({
   );
 
   // ── 4. Interactive Map Initializer ─────────────────────────────────
-  const updateMapCenter = (lat: number, lng: number) => {
+  const updateMapCenter = useCallback((lat: number, lng: number) => {
     if (mapRef.current) {
       const pos = { lat, lng };
       mapRef.current.panTo(pos);
@@ -424,106 +428,101 @@ export function VerifiedAddressField({
         markerRef.current.setPosition(pos);
       }
     }
-  };
+  }, []);
 
-  useEffect(() => {
-    if (loadError) {
-      mapRef.current = null;
-      markerRef.current = null;
-      return;
-    }
-
-    if (!isLoaded || !mapContainerRef.current || !window.google?.maps?.Map) return;
-
-    if (!mapRef.current) {
-      try {
-        const mapInstance = new window.google.maps.Map(mapContainerRef.current, {
-          center: defaultCenter,
-          zoom: value.lat && value.lat !== 0 ? 16 : 13,
-          disableDefaultUI: false,
-          mapTypeControl: false,
-          streetViewControl: false,
-          fullscreenControl: true,
-          zoomControl: true,
-        });
-        mapRef.current = mapInstance;
-
-        const markerInstance = new window.google.maps.Marker({
-          position: defaultCenter,
-          map: mapInstance,
-          draggable: !disabled,
-          animation: window.google.maps.Animation.DROP,
-          title: 'Drag to adjust exact location',
-        });
-        markerRef.current = markerInstance;
-
-        // Bind ONLY to dragend event (real-time performance & cost guard)
-        markerInstance.addListener('dragend', () => {
-          const pos = markerInstance.getPosition();
-          if (pos) {
-            const lat = pos.lat();
-            const lng = pos.lng();
-            setStatus('locating');
-            reverseGeocode(lat, lng, 'map_pin', 'MODERATE_TRUST', null);
-            toast.success('Pin location updated!');
-          }
-        });
-
-        // Map click listener
-        mapInstance.addListener('click', (e: google.maps.MapMouseEvent) => {
-          if (disabled || !e.latLng) return;
-          const lat = e.latLng.lat();
-          const lng = e.latLng.lng();
-          markerInstance.setPosition(e.latLng);
-          setStatus('locating');
-          reverseGeocode(lat, lng, 'map_pin', 'MODERATE_TRUST', null);
-          toast.success('Location pinned on map!');
-        });
-      } catch (err) {
-        console.warn('[VerifiedAddressField] Map initialization skipped or encountered error:', err);
-      }
-    }
-  }, [isLoaded, loadError, disabled, defaultCenter, reverseGeocode, value.lat]);
-
-  // ── 5. Real-Time Detect My Location Handler ───────────────────────
-  const handleDetectLocation = () => {
-    if (!navigator.geolocation) {
+  // ── 5. Real-Time Detect My Location Handler (2-Tier High & Standard Accuracy) ───
+  const handleDetectLocation = useCallback(() => {
+    if (typeof window === 'undefined' || !navigator.geolocation) {
       toast.error('Geolocation is not supported by your browser.');
       setStatus('denied');
       return;
     }
 
     setStatus('detecting');
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setStatus('locating');
-        const lat = position.coords.latitude;
-        const lng = position.coords.longitude;
-        const accuracy = position.coords.accuracy;
 
-        const trust: AddressTrustLevel = accuracy <= 100 ? 'HIGH_TRUST' : 'MODERATE_TRUST';
-        reverseGeocode(lat, lng, 'geolocation', trust, accuracy);
-        updateMapCenter(lat, lng);
+    const onSuccess = (position: GeolocationPosition) => {
+      setStatus('locating');
+      setShowPermissionGuide(false);
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      const accuracy = position.coords.accuracy;
 
-        if (accuracy > 100) {
-          toast(`Approximate location detected (~${Math.round(accuracy)}m). Please adjust pin if needed.`, {
-            icon: '📍',
-          });
-        } else {
-          toast.success('Current location detected with high precision!');
-        }
-      },
-      (error) => {
+      const trust: AddressTrustLevel = accuracy <= 100 ? 'HIGH_TRUST' : 'MODERATE_TRUST';
+      reverseGeocode(lat, lng, 'geolocation', trust, accuracy);
+      updateMapCenter(lat, lng);
+
+      if (accuracy > 100) {
+        toast(`Approximate location detected (~${Math.round(accuracy)}m). Please adjust pin if needed.`, {
+          icon: '📍',
+        });
+      } else {
+        toast.success('Current location detected with high precision!');
+      }
+    };
+
+    const onError = (error: GeolocationPositionError, isRetry = false) => {
+      if (error.code === error.PERMISSION_DENIED) {
         setStatus('denied');
-        if (error.code === error.PERMISSION_DENIED) {
-          toast.error('Location permission denied. Please allow access or search manually.');
-        } else {
-          toast.error('Unable to fetch your current location.');
-        }
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        setPermissionState('denied');
+        setShowPermissionGuide(true);
+        toast.error('Location permission denied in Chrome. Please allow access in site settings.', {
+          duration: 5000,
+        });
+        return;
+      }
+
+      // If high-accuracy timed out or was unavailable, retry with standard accuracy (Wi-Fi/IP)
+      if (!isRetry && (error.code === error.TIMEOUT || error.code === error.POSITION_UNAVAILABLE)) {
+        console.warn('[VerifiedAddressField] High accuracy geolocation timed out/unavailable, trying standard accuracy fallback...');
+        navigator.geolocation.getCurrentPosition(
+          onSuccess,
+          (retryErr) => onError(retryErr, true),
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+        );
+        return;
+      }
+
+      setStatus('manual');
+      toast.error('Unable to fetch GPS location. Please search manually or drag the map pin.');
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      onSuccess,
+      (err) => onError(err, false),
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
     );
-  };
+  }, [reverseGeocode, updateMapCenter]);
+
+  // Listen to browser permission state changes reactively
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.permissions?.query) return;
+    let permissionStatus: PermissionStatus | null = null;
+
+    navigator.permissions
+      .query({ name: 'geolocation' as PermissionName })
+      .then((statusObj) => {
+        permissionStatus = statusObj;
+        setPermissionState(statusObj.state);
+        statusObj.onchange = () => {
+          setPermissionState(statusObj.state);
+          if (statusObj.state === 'granted') {
+            setShowPermissionGuide(false);
+            handleDetectLocation();
+          } else if (statusObj.state === 'denied') {
+            setPermissionState('denied');
+          }
+        };
+      })
+      .catch(() => {
+        setPermissionState('unknown');
+      });
+
+    return () => {
+      if (permissionStatus) {
+        permissionStatus.onchange = null;
+      }
+    };
+  }, [handleDetectLocation]);
 
   // ── 6. Short-Link / Google Maps Link Resolver ─────────────────────
   const handleResolveLink = async () => {
@@ -769,6 +768,58 @@ export function VerifiedAddressField({
                 </button>
               )}
             </div>
+
+            {/* Chrome Location Permission Helper & Re-trigger Banner */}
+            {showPermissionGuide && (
+              <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs space-y-2.5 animate-in fade-in duration-200">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-200">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Location Permission Blocked in Chrome</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowPermissionGuide(false)}
+                    className="text-[var(--text-muted)] hover:text-[var(--text)] text-xs font-bold px-1"
+                    aria-label="Dismiss guide"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="text-[12px] text-amber-900 dark:text-amber-200 space-y-1.5 leading-relaxed">
+                  <p>Chrome blocked access to your location. To enable location detection:</p>
+                  <ol className="list-decimal list-inside space-y-1 pl-1 font-medium">
+                    <li>Click the <strong>padlock / site settings icon 🔒 / 🎛️</strong> in your Chrome address bar (to the left of the URL).</li>
+                    <li>Toggle <strong>Location</strong> to <strong>Allow</strong>.</li>
+                    <li>Click the <strong>Try Detecting Again</strong> button below.</li>
+                  </ol>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleDetectLocation}
+                    disabled={status === 'detecting' || status === 'locating'}
+                    className="h-8 px-3.5 rounded-lg bg-brand-500 hover:bg-brand-600 active:scale-98 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm"
+                  >
+                    {status === 'detecting' || status === 'locating' ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
+                    ) : (
+                      <RefreshCw className="w-3.5 h-3.5 text-white" />
+                    )}
+                    🔄 Try Detecting Again
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPermissionGuide(false)}
+                    className="h-8 px-3 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] text-xs text-[var(--text)] font-semibold hover:bg-[var(--surface-hover)] transition"
+                  >
+                    Search Manually Instead
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Google Maps Link / Alternative Bar */}
             <div className="flex items-center justify-between pt-1 text-xs">
