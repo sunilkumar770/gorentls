@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { toast } from 'react-hot-toast';
@@ -23,7 +23,7 @@ export function useLocationDetection(options: UseLocationDetectionOptions = {}) 
   const {
     enableHighAccuracy = false,
     timeout = 10000,
-    maximumAge = 300000,
+    maximumAge = 0,
     onSuccess,
     onError,
   } = options;
@@ -52,10 +52,12 @@ export function useLocationDetection(options: UseLocationDetectionOptions = {}) 
           setPermissionState(statusObj.state);
           logLocationEvent('location_permission_checked', { permissionState: statusObj.state, triggeredBy: 'onchange' });
 
-          if (statusObj.state === 'granted') {
+          if (statusObj.state === 'granted' || statusObj.state === 'prompt') {
             setShowPermissionGuide(false);
+            setState('idle');
           } else if (statusObj.state === 'denied') {
             setPermissionState('denied');
+            setShowPermissionGuide(true);
           }
         };
       })

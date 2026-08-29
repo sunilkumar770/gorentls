@@ -520,7 +520,7 @@ export function VerifiedAddressField({
         setState('failed');
         toast.error('Unable to fetch GPS location. Please select manually.');
       },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 }
     );
   }, [permissionState, executeBackendReverseGeocode]);
 
@@ -539,10 +539,12 @@ export function VerifiedAddressField({
         statusObj.onchange = () => {
           setPermissionState(statusObj.state);
           logLocationEvent('location_permission_checked', { permissionState: statusObj.state, triggeredBy: 'onchange' });
-          if (statusObj.state === 'granted') {
+          if (statusObj.state === 'granted' || statusObj.state === 'prompt') {
             setShowPermissionGuide(false);
+            setState('idle');
           } else if (statusObj.state === 'denied') {
             setPermissionState('denied');
+            setShowPermissionGuide(true);
           }
         };
       })
