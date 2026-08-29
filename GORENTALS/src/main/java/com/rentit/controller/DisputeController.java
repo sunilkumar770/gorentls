@@ -191,7 +191,7 @@ public class DisputeController {
         @PathVariable UUID disputeId,
         @AuthenticationPrincipal UserDetails principal
     ) {
-        UUID adminId = UUID.fromString(principal.getUsername());
+        UUID adminId = resolveUserId(principal);
         return ResponseEntity.ok(disputeService.startReview(disputeId, adminId));
     }
 
@@ -217,7 +217,7 @@ public class DisputeController {
         @Valid @RequestBody ResolveDisputeRequest req,
         @AuthenticationPrincipal UserDetails principal
     ) {
-        UUID adminId  = UUID.fromString(principal.getUsername());
+        UUID adminId  = resolveUserId(principal);
         String res    = req.resolution().toUpperCase();
 
         Dispute resolved = switch (res) {

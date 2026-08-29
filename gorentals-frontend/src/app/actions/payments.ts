@@ -146,7 +146,10 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
       .update(data.razorpayOrderId + "|" + data.razorpayPaymentId)
       .digest('hex');
 
-    if (generated_signature !== data.razorpaySignature) {
+    const expectedBuf = Buffer.from(generated_signature, 'utf8');
+    const actualBuf = Buffer.from(data.razorpaySignature || '', 'utf8');
+
+    if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
       return { error: 'Payment signature verification failed. Tampering suspected.' };
     }
 
@@ -233,18 +236,36 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
     // Notify both renter and owner on payment confirmation
     try {
       const notifClient = getSupabaseAdminClient();
+      const kindLabel = data.paymentKind === 'FINAL' 
+        ? 'final' 
+        : data.paymentKind === 'SECURITY_DEPOSIT' 
+          ? 'security deposit' 
+          : 'advance';
+
+      const listingTitle = booking.listing?.title || 'rental gear';
+      const formattedAmount = paymentAmount.toLocaleString('en-IN');
+      const bookingShortId = data.bookingId.slice(0, 8);
+
+      const renterMsg = data.paymentKind === 'ADVANCE'
+        ? `Your advance payment of ₹${formattedAmount} for booking #${bookingShortId} was received. Awaiting owner approval.`
+        : `Your ${kindLabel} payment of ₹${formattedAmount} for booking #${bookingShortId} was received.`;
+
+      const ownerMsg = data.paymentKind === 'ADVANCE'
+        ? `Advance payment of ₹${formattedAmount} received for "${listingTitle}". Please accept or decline within 24 hours.`
+        : `${kindLabel.charAt(0).toUpperCase() + kindLabel.slice(1)} payment of ₹${formattedAmount} received for "${listingTitle}".`;
+
       await notifClient.from('notifications').insert([
         {
           user_id: user.id,
           title: 'Payment Confirmed',
-          message: `Your advance payment of ₹${paymentAmount.toLocaleString('en-IN')} for booking #${data.bookingId.slice(0, 8)} was received. Awaiting owner approval.`,
+          message: renterMsg,
           type: 'PAYMENT',
           is_read: false,
         },
         {
           user_id: booking.listing.owner_id,
           title: 'Payment Received — Action Required',
-          message: `Advance payment of ₹${paymentAmount.toLocaleString('en-IN')} received for "${booking.listing.title}". Please accept or decline within 24 hours.`,
+          message: ownerMsg,
           type: 'BOOKING',
           is_read: false,
         },

@@ -254,7 +254,7 @@ export default function CreateListingWizard() {
     events: "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=900&q=80",
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (isDraft: boolean = false) => {
     if (images.length > 5) { toast.error("Maximum 5 images allowed."); return; }
     const depositAmount = form.securityDeposit ? Number(form.securityDeposit) : 0;
     if (form.category?.toLowerCase() === 'cameras' && depositAmount <= 0) {
@@ -273,6 +273,8 @@ export default function CreateListingWizard() {
           CATEGORY_PLACEHOLDERS.cameras; // Ultimate default
         imageUrls = images.map((_, idx) => `${basePlaceholder}&sig=${idx}`);
       }
+
+      const publishedStatus = isDraft ? false : isKycApproved;
 
       const res = await createListing({
         title: form.title,
@@ -297,17 +299,19 @@ export default function CreateListingWizard() {
         images: imageUrls,
         listing_images: imageUrls.map((url, idx) => ({ id: `temp-${idx}`, image_url: url })),
         is_available: true,
-        is_published: isKycApproved,
+        is_published: publishedStatus,
       });
 
       trackEvent('listing_creation', {
         category: form.category,
         price: Number(form.pricePerDay),
         city: form.city,
-        is_published: isKycApproved
+        is_published: publishedStatus
       });
 
-      if (!isKycApproved) {
+      if (isDraft) {
+        toast.success("Listing saved as draft.");
+      } else if (!isKycApproved) {
         toast.success("Listing saved as draft. Complete KYC to publish.");
       } else {
         toast.success("Listing published successfully!");
@@ -521,8 +525,8 @@ export default function CreateListingWizard() {
                 <ListingPublishGuard
                   isVerified={isKycApproved}
                   isSubmitting={loading}
-                  onSaveDraftAction={handleSubmit}
-                  onPublishLiveAction={handleSubmit}
+                  onSaveDraftAction={() => handleSubmit(true)}
+                  onPublishLiveAction={() => handleSubmit(false)}
                 />
               </div>
             </div>

@@ -57,4 +57,41 @@ public class InputValidationTest {
         assertFalse(violations.isEmpty(), "Weak password should fail validation");
         assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("password")));
     }
+
+    @Test
+    public void testResetPasswordValidation() {
+        com.rentit.dto.ResetPasswordRequest weakReq = new com.rentit.dto.ResetPasswordRequest();
+        weakReq.setToken("token-123");
+        weakReq.setNewPassword("weak");
+        Set<ConstraintViolation<com.rentit.dto.ResetPasswordRequest>> violations = validator.validate(weakReq);
+        assertFalse(violations.isEmpty(), "Weak reset password should fail validation");
+        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("newPassword")));
+
+        com.rentit.dto.ResetPasswordRequest strongReq = new com.rentit.dto.ResetPasswordRequest();
+        strongReq.setToken("token-123");
+        strongReq.setNewPassword("SecureP@ss123");
+        Set<ConstraintViolation<com.rentit.dto.ResetPasswordRequest>> valid = validator.validate(strongReq);
+        assertTrue(valid.isEmpty(), "Strong reset password should pass validation");
+    }
+
+    @Test
+    public void testOwnerRegistrationValidation() {
+        com.rentit.dto.OwnerRegistrationRequest ownerReq = new com.rentit.dto.OwnerRegistrationRequest();
+        ownerReq.setFullName("Jane Owner");
+        ownerReq.setEmail("owner@example.com");
+        ownerReq.setPassword("weak");
+        ownerReq.setPhone("+1987654321");
+        ownerReq.setBusinessName("Jane Rentals");
+        ownerReq.setBusinessType("LLC");
+        ownerReq.setBusinessAddress("123 Market St");
+        ownerReq.setBusinessCity("Bangalore");
+        ownerReq.setBusinessState("Karnataka");
+        ownerReq.setBusinessPincode("560001");
+        ownerReq.setBusinessPhone("+1987654321");
+        ownerReq.setBusinessEmail("business@example.com");
+
+        Set<ConstraintViolation<com.rentit.dto.OwnerRegistrationRequest>> violations = validator.validate(ownerReq);
+        assertFalse(violations.isEmpty(), "Weak password on owner registration should fail validation");
+        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("password")));
+    }
 }

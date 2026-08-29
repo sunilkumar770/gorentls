@@ -201,9 +201,9 @@ export async function getOwnerRenterRatingSummary(ownerId: string): Promise<Real
       };
     }
 
-    // PHASE 1: Owner is brand new on platform (0 platform reviews) -> Check for Google Maps seed rating
+    // PHASE 1: Owner is brand new on platform (0 platform reviews) -> Check for Google Maps seed rating via secure public view
     const { data: kycData } = await supabase
-      .from('owner_kyc_applications')
+      .from('store_public_ratings')
       .select('google_rating, google_review_count')
       .eq('user_id', ownerId)
       .maybeSingle();

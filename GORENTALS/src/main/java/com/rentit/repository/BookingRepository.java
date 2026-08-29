@@ -30,7 +30,7 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
         SELECT COUNT(b) > 0 FROM Booking b
         WHERE b.listing.id = :listingId
         AND (
-            b.bookingStatus IN ('PENDING', 'CONFIRMED', 'IN_USE', 'COMPLETED')
+            b.bookingStatus IN ('PENDING', 'CONFIRMED', 'IN_USE', 'RETURNED', 'DISPUTED', 'COMPLETED')
             OR (b.bookingStatus = 'PENDING_PAYMENT' AND b.createdAt > :cutoff)
         )
         AND b.startDate < :endDate
@@ -125,7 +125,7 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
      * Check if listing is available for given dates
      */
     @Query("SELECT COUNT(b) > 0 FROM Booking b WHERE b.listing.id = :listingId " +
-           "AND b.bookingStatus IN ('CONFIRMED', 'IN_USE') " +
+           "AND b.bookingStatus IN ('CONFIRMED', 'IN_USE', 'RETURNED', 'DISPUTED') " +
            "AND ((b.startDate <= :endDate AND b.endDate >= :startDate))")
     boolean isListingBooked(@Param("listingId") UUID listingId, 
                            @Param("startDate") LocalDate startDate, 
@@ -135,7 +135,7 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
      * Find conflicting bookings for a listing
      */
     @Query("SELECT b FROM Booking b WHERE b.listing.id = :listingId " +
-           "AND b.bookingStatus IN ('CONFIRMED', 'IN_USE') " +
+           "AND b.bookingStatus IN ('CONFIRMED', 'IN_USE', 'RETURNED', 'DISPUTED') " +
            "AND ((b.startDate <= :endDate AND b.endDate >= :startDate))")
     List<Booking> findConflictingBookings(@Param("listingId") UUID listingId,
                                          @Param("startDate") LocalDate startDate,
@@ -214,7 +214,7 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
      * Get bookings by listing for availability calendar
      */
     @Query("SELECT b FROM Booking b WHERE b.listing.id = :listingId " +
-           "AND b.bookingStatus IN ('CONFIRMED', 'IN_USE') " +
+           "AND b.bookingStatus IN ('CONFIRMED', 'IN_USE', 'RETURNED', 'DISPUTED') " +
            "ORDER BY b.startDate ASC")
     List<Booking> findBookedDatesForListing(@Param("listingId") UUID listingId);
 

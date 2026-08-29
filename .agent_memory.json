@@ -63,6 +63,70 @@
       "output_excerpt": "GitHub Actions Build, Test & Deploy workflow 33240780242 passed 100% green",
       "fingerprint": "1fbf7bc097d9",
       "status": "success"
+    },
+    {
+      "ts": 1787989384,
+      "task": "Ponytail & CodeRabbit Repo Audit",
+      "action": "Audited all files and pruned dead components (ui/BottomNav, ui/ImageWithFallback, ui/ErrorFallback)",
+      "output_excerpt": "GitHub Actions Build, Test & Deploy workflow 33241363980 passed 100% green",
+      "fingerprint": "df6d846c0ac1",
+      "status": "success"
+    },
+    {
+      "ts": 1787996020,
+      "task": "Delivery Location Persistence & Production Diagnostic Logging",
+      "action": "Added localStorage location persistence and Sentry/Analytics diagnostic logger with exact error state messages",
+      "output_excerpt": "GitHub Actions Build, Test & Deploy workflow 33245458004 passed 100% green",
+      "fingerprint": "78992ffe0eca",
+      "status": "success"
+    },
+    {
+      "ts": 1787997396,
+      "task": "Location Reliability & Reverse Geocoding Platform Architecture",
+      "action": "Built POST /api/location/reverse-geocode backend gateway, FSM state machine with request ID deduplication, confirmation-first UX, versioned TTL cache, and telemetry",
+      "output_excerpt": "GitHub Actions Build, Test & Deploy workflow 33246573143 passed 100% green",
+      "fingerprint": "d601b6457143",
+      "status": "success"
+    },
+    {
+      "ts": 1787999517,
+      "task": "High-Confidence Geolocation Auto-Apply Fix",
+      "action": "Auto-applied high-confidence reverse-geocoded locations directly to parent form state so Save Changes works instantly",
+      "output_excerpt": "GitHub Actions Build, Test & Deploy workflow 33247593439 passed 100% green",
+      "fingerprint": "0d3b72b13445",
+      "status": "success"
+    },
+    {
+      "ts": 1788009000,
+      "task": "Flipkart-Style Native Browser Geolocation Flow",
+      "action": "Fixed Permissions-Policy HTTP header from geolocation=() to geolocation=(self), enforced direct synchronous prompt invocation, and added comprehensive telemetry",
+      "output_excerpt": "GitHub Actions Build, Test & Deploy workflow 33254218903 passed 100% green",
+      "fingerprint": "2fa468a5ac8b",
+      "status": "success"
+    },
+    {
+      "ts": 1788012216,
+      "task": "Milestone M1: Security & Database Remediation",
+      "action": "Remediated VULN-01, VULN-02, VULN-03, VULN-04, VULN-05, VULN-06, VULN-11 with migration 20260829180000_m1_security_and_database_remediation.sql, V35 flyway migration, frontend auth hardening and store_public_ratings view",
+      "output_excerpt": "All 7 vulnerability targets resolved, 0 type errors, privilege escalation tests added",
+      "fingerprint": "m1_sec_db_remediation",
+      "status": "success"
+    },
+    {
+      "ts": 1788014500,
+      "task": "Milestone M2: Backend Remediation & Concurrency",
+      "action": "Remediated BUG-BE-01 through BUG-BE-13, VULN-08: removed 999999 OTP backdoor, fixed UUID resolution in DisputeController, fixed isTestProfile in RazorpayIntegrationService, fixed WebSocket user destination email in NotificationService, added CONFIRMED transition in BookingStatus, added OWNER to createBooking PreAuthorize, masked bank account in OwnerOnboardingController with OwnerPayoutAccountResponse, excluded webhooks from PaymentRateLimitFilter, included RETURNED and DISPUTED in BookingRepository overlap queries, added password complexity to ResetPasswordRequest and OwnerRegistrationRequest, added MIME/size/folder validation to FileUploadController, added ResponseStatusException/AccessDeniedException/BadCredentialsException handlers to GlobalExceptionHandler, and set explicit CORS allowed headers.",
+      "output_excerpt": "All 13 backend defect targets resolved, 100% test pass with BackendRemediationM2Test and InputValidationTest",
+      "fingerprint": "m2_backend_remediation",
+      "status": "success"
+    },
+    {
+      "ts": 1788010463,
+      "task": "Milestone M3 Frontend Remediation",
+      "action": "Fixed 11 defects & vulnerabilities across Next.js frontend and verified with tsc and vitest",
+      "output_excerpt": "27 test files passed (148 tests), 0 type errors",
+      "fingerprint": "e7441dcaeb3d",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -73,7 +137,10 @@
     }
   ],
   "facts": [
-    "GoRentals backend runs on Spring Boot / port 8080 and must be started before running test_booking_flow.py"
+    "GoRentals backend runs on Spring Boot / port 8080 and must be started before running test_booking_flow.py",
+    "User roles must always be evaluated from app_metadata or server-side DB checks, never user_metadata which is client-modifiable",
+    "WebSocket STOMP converts and sends to user email address as principal name, not UUID",
+    "Booking availability queries must always consider RETURNED and DISPUTED booking statuses during dispute and inspection windows"
   ],
   "forced_continuations": 0
 }

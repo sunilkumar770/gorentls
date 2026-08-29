@@ -67,7 +67,7 @@ public class RazorpayIntegrationService {
 
     private boolean isTestProfile() {
         List<String> activeProfiles = Arrays.asList(environment.getActiveProfiles());
-        return activeProfiles.contains("test") || activeProfiles.contains("dev") || activeProfiles.isEmpty();
+        return activeProfiles.contains("test") || activeProfiles.contains("dev");
     }
 
     // ── PG: Order creation ────────────────────────────────────────────────────

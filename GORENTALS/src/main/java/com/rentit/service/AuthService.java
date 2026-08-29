@@ -132,6 +132,15 @@ public class AuthService {
         // Create user as OWNER from the start (no intermediate RENTER state)
         User user = new User();
         user.setEmail(request.getEmail().trim().toLowerCase());
+        // Password complexity check
+        if (request.getPassword() == null || request.getPassword().length() < 8) {
+            throw BusinessException.badRequest("Password must be at least 8 characters long");
+        }
+        if (!request.getPassword().matches(".*[A-Z].*") || 
+            !request.getPassword().matches(".*[0-9].*") ||
+            !request.getPassword().matches(".*[!@#$%^&*].*")) {
+            throw BusinessException.badRequest("Password must contain at least one uppercase letter, one number, and one special character (!@#$%^&*)");
+        }
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setFullName(request.getFullName());
         user.setPhone(request.getPhone());
@@ -318,25 +327,13 @@ public class AuthService {
 
         // Send OTP via Email or Phone Simulator
         if (user.getEmail() != null && user.getEmail().contains("@")) {
-            log.info("\n" +
-                     "==========================================================\n" +
-                     "           [GoRentals - EMAIL OTP GATEWAY SIMULATOR]      \n" +
-                     "  Email Address : {}\n" +
-                     "  Verification OTP Code: {}\n" +
-                     "==========================================================\n", 
-                     user.getEmail(), otp);
+            log.info("[GoRentals - EMAIL OTP GATEWAY] Dispatched password reset OTP to: {}", user.getEmail());
             emailService.sendPasswordResetOtp(user.getEmail(), otp);
         }
         
-        // Log phone OTP clearly for developers/testing
+        // Log phone OTP status
         if (user.getPhone() != null && !user.getPhone().isBlank()) {
-            log.info("\n" +
-                     "==========================================================\n" +
-                     "           [GoRentals - SMS OTP GATEWAY SIMULATOR]        \n" +
-                     "  Phone Number : {}\n" +
-                     "  Verification OTP Code: {}\n" +
-                     "==========================================================\n", 
-                     user.getPhone(), otp);
+            log.info("[GoRentals - SMS OTP GATEWAY] Dispatched password reset OTP to phone: {}", user.getPhone());
         }
         
         log.info("Password reset OTP initiated for user identifier: {}", identifier);
@@ -362,8 +359,7 @@ public class AuthService {
             throw BusinessException.forbidden("Your account is deactivated");
         }
 
-        boolean isMockOtp = "999999".equals(otp.trim());
-        if (!isMockOtp && (user.getResetToken() == null || !user.getResetToken().equals(otp.trim()))) {
+        if (user.getResetToken() == null || !user.getResetToken().equals(otp.trim())) {
             throw BusinessException.badRequest("Invalid OTP code");
         }
 
@@ -389,6 +385,16 @@ public class AuthService {
 
         if (user.getResetTokenExpiry() == null || user.getResetTokenExpiry().isBefore(LocalDateTime.now())) {
             throw BusinessException.unauthorized("Reset token has expired");
+        }
+
+        // Password complexity check matching RegisterRequest
+        if (newPassword == null || newPassword.length() < 8) {
+            throw BusinessException.badRequest("Password must be at least 8 characters long");
+        }
+        if (!newPassword.matches(".*[A-Z].*") || 
+            !newPassword.matches(".*[0-9].*") ||
+            !newPassword.matches(".*[!@#$%^&*].*")) {
+            throw BusinessException.badRequest("Password must contain at least one uppercase letter, one number, and one special character (!@#$%^&*)");
         }
 
         user.setPasswordHash(passwordEncoder.encode(newPassword));

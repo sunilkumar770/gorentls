@@ -194,7 +194,7 @@ export async function POST(req: Request) {
         // Look up booking by Razorpay order ID
         const { data: failedBooking, error: failedLookupError } = await supabase
           .from('bookings')
-          .select('id, status, renter_id')
+          .select('id, status, booking_status, renter_id')
           .eq('razorpay_order_id', failedOrderId)
           .maybeSingle();
 
@@ -204,7 +204,7 @@ export async function POST(req: Request) {
         }
 
         // Safety guard: never cancel an already-confirmed/approved booking
-        if (failedBooking.status !== 'PENDING_PAYMENT') {
+        if (failedBooking.status !== 'PENDING_PAYMENT' && failedBooking.booking_status !== 'PENDING_PAYMENT') {
           console.log('[webhook] payment.failed: booking already in status',
             failedBooking.status, '— skipping cancel');
           break;
@@ -214,6 +214,7 @@ export async function POST(req: Request) {
           .from('bookings')
           .update({
             status: 'CANCELLED',
+            booking_status: 'CANCELLED',
             cancellation_reason: 'PAYMENT_FAILED',
             updated_at: new Date().toISOString()
           })

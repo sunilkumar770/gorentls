@@ -165,7 +165,7 @@ export default function OwnerKYCPage() {
     const path = `${user?.id}/${fieldName}_${Date.now()}.${ext}`;
     
     const { error: uploadError } = await supabase.storage
-      .from('kyc_documents')
+      .from('kyc-documents')
       .upload(path, file, { upsert: true });
 
     if (uploadError) throw uploadError;

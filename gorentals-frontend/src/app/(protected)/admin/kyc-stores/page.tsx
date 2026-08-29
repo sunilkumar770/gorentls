@@ -181,7 +181,7 @@ export default function AdminKYCStoresPage() {
           const path = selectedApp[field.key as keyof StoreKYCApplication] as string | null;
           if (path) {
             const { data, error } = await supabase.storage
-              .from('kyc_documents')
+              .from('kyc-documents')
               .createSignedUrl(path, 3600); // 1 hour expiry
             
             if (error) {

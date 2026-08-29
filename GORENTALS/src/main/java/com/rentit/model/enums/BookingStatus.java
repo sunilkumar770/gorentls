@@ -32,7 +32,7 @@ public enum BookingStatus {
      */
     public boolean canTransitionTo(BookingStatus next) {
         return switch (this) {
-            case PENDING_PAYMENT -> next == PENDING    || next == CANCELLED;
+            case PENDING_PAYMENT -> next == PENDING || next == CONFIRMED || next == CANCELLED;
             case PENDING         -> next == CONFIRMED  || next == CANCELLED;
             case CONFIRMED       -> next == IN_USE     || next == CANCELLED || next == NO_SHOW;
             case IN_USE          -> next == RETURNED   || next == DISPUTED;

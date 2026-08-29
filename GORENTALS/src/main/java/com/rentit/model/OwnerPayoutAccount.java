@@ -43,14 +43,17 @@ public class OwnerPayoutAccount {
     private String accountType;
 
     /** For BANK type. Stored for audit; never displayed in full on frontend. */
+    @JsonIgnore
     @Column(name = "account_number", length = 64)
     private String accountNumber;
 
     /** For BANK type. e.g. "HDFC0001234" */
+    @JsonIgnore
     @Column(length = 16)
     private String ifsc;
 
     /** For UPI type. e.g. "owner@upi" */
+    @JsonIgnore
     @Column(name = "upi_id", length = 128)
     private String upiId;
 

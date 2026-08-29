@@ -215,7 +215,7 @@ export async function baseMiddleware(request: NextRequest) {
             domain: request.nextUrl.hostname.endsWith('gorentls.com') ? 'gorentls.com' : undefined,
           });
           userId = supabaseUser.id;
-          const rawRole = (supabaseUser?.user_metadata?.user_type || supabaseUser?.app_metadata?.user_type || supabaseUser?.role || 'RENTER') as string;
+          const rawRole = (supabaseUser?.app_metadata?.user_type || supabaseUser?.app_metadata?.role || (supabaseUser?.role && supabaseUser.role !== 'authenticated' && supabaseUser.role !== 'anon' ? supabaseUser.role : 'RENTER')) as string;
           role = rawRole.replace(/^ROLE_/, '').toUpperCase();
         }
       } catch (sbErr) {

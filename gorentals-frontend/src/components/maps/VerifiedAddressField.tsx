@@ -456,7 +456,7 @@ export function VerifiedAddressField({
       logLocationEvent('location_reverse_geocode_failed', { requestId, errorMessage: err.message });
       toast.error('Unable to auto-resolve address details. Please verify fields manually.');
     }
-  }, [updateMapCenter]);
+  }, [updateMapCenter, emitAddressUpdate]);
 
   // ── 5. Real-Time Detect Location Handler (Direct User Gesture) ────
   const handleDetectLocation = useCallback(() => {
@@ -683,7 +683,11 @@ export function VerifiedAddressField({
   };
 
   const hasVerifiedBase = Boolean(value.isVerified && value.lat && value.lng);
-  const isLoading = state === 'requesting_browser_location' || state === 'reverse_geocoding';
+  const isLoading = state === 'requesting_browser_permission' || 
+                    state === 'requesting_browser_location' || 
+                    state === 'resolving_address' || 
+                    state === 'reverse_geocoding' || 
+                    state === 'saving';
 
   return (
     <div className={`space-y-6 ${className}`}>
@@ -702,7 +706,7 @@ export function VerifiedAddressField({
             {isLoading && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20 animate-pulse">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                {state === 'requesting_browser_location' ? 'Detecting GPS…' : 'Resolving Address…'}
+                {state === 'requesting_browser_permission' || state === 'requesting_browser_location' ? 'Detecting GPS…' : 'Resolving Address…'}
               </span>
             )}
 

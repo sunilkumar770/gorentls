@@ -27,7 +27,7 @@ public class BookingController {
     private final BookingService bookingService;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('RENTER', 'USER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('RENTER', 'OWNER', 'USER', 'ADMIN')")
     public ResponseEntity<BookingResponse> createBooking(
             @Valid @RequestBody BookingRequest request,
             @AuthenticationPrincipal UserDetails userDetails) {

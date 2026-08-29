@@ -146,9 +146,7 @@ export async function acceptBookingAction(bookingId: string) {
 
     const { data, error } = await supabase.rpc('transition_booking_status', {
       p_booking_id: bookingId,
-      p_new_status: 'CONFIRMED',
-      p_caller_id: claims.sub,
-      p_caller_role: claims.role
+      p_new_status: 'CONFIRMED'
     });
 
     if (error) {
@@ -203,9 +201,7 @@ export async function rejectBookingAction(bookingId: string) {
 
     const { data, error } = await supabase.rpc('transition_booking_status', {
       p_booking_id: bookingId,
-      p_new_status: 'CANCELLED',
-      p_caller_id: claims.sub,
-      p_caller_role: claims.role
+      p_new_status: 'CANCELLED'
     });
 
     if (error) {
@@ -252,9 +248,7 @@ export async function completeBookingAction(bookingId: string) {
     const supabase = getSupabaseServerClient(token);
     const { data, error } = await supabase.rpc('transition_booking_status', {
       p_booking_id: bookingId,
-      p_new_status: 'COMPLETED',
-      p_caller_id: claims.sub,
-      p_caller_role: claims.role
+      p_new_status: 'COMPLETED'
     });
 
     if (error) {
@@ -282,9 +276,7 @@ export async function cancelBookingAction(bookingId: string) {
     const supabase = getSupabaseServerClient(token);
     const { data, error } = await supabase.rpc('transition_booking_status', {
       p_booking_id: bookingId,
-      p_new_status: 'CANCELLED',
-      p_caller_id: claims.sub,
-      p_caller_role: claims.role
+      p_new_status: 'CANCELLED'
     });
 
     if (error) {
@@ -346,9 +338,7 @@ export async function handoverBookingAction(bookingId: string) {
     // 5. Call database transition function
     const { data, error } = await supabase.rpc('transition_booking_status', {
       p_booking_id: bookingId,
-      p_new_status: 'IN_USE',
-      p_caller_id: claims.sub,
-      p_caller_role: claims.role
+      p_new_status: 'IN_USE'
     });
 
     if (error) {
@@ -428,12 +418,10 @@ export async function renterReturnBookingAction(request: {
 
     if (logError) throw logError;
 
-    // 2. Transition booking status to RETURNED
-    const { error: transitionError } = await supabaseAdmin.rpc('transition_booking_status', {
+    // 2. Transition booking status to RETURNED using caller session
+    const { error: transitionError } = await supabase.rpc('transition_booking_status', {
       p_booking_id: booking.id,
-      p_new_status: 'RETURNED',
-      p_caller_id: claims.sub,
-      p_caller_role: claims.role
+      p_new_status: 'RETURNED'
     });
 
     if (transitionError) {

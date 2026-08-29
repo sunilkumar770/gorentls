@@ -78,7 +78,7 @@ public class OwnerOnboardingController {
     @ApiResponse(responseCode = "409", description = "Account already exists for this owner")
     @PostMapping("/bank")
     @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
-    public ResponseEntity<OwnerPayoutAccount> submitBankAccount(
+    public ResponseEntity<OwnerPayoutAccountResponse> submitBankAccount(
         @Valid @RequestBody SubmitBankAccountRequest req,
         @AuthenticationPrincipal UserDetails principal
     ) {
@@ -106,7 +106,7 @@ public class OwnerOnboardingController {
     @ApiResponse(responseCode = "201", description = "UPI account registered and VERIFIED")
     @PostMapping("/upi")
     @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
-    public ResponseEntity<OwnerPayoutAccount> submitUpiAccount(
+    public ResponseEntity<OwnerPayoutAccountResponse> submitUpiAccount(
         @Valid @RequestBody SubmitUpiRequest req,
         @AuthenticationPrincipal UserDetails principal
     ) {
@@ -129,7 +129,7 @@ public class OwnerOnboardingController {
                description = "Account number is masked (e.g. ****1234) in the response.")
     @GetMapping
     @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
-    public ResponseEntity<OwnerPayoutAccount> getMyAccount(
+    public ResponseEntity<OwnerPayoutAccountResponse> getMyAccount(
         @AuthenticationPrincipal UserDetails principal
     ) {
         UUID ownerId = resolveUserId(principal);
@@ -170,7 +170,7 @@ public class OwnerOnboardingController {
      */
     @GetMapping("/{ownerId}/admin")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<OwnerPayoutAccount> getAccountForOwner(
+    public ResponseEntity<OwnerPayoutAccountResponse> getAccountForOwner(
         @PathVariable UUID ownerId
     ) {
         return ResponseEntity.ok(maskAccount(onboardingService.getAccount(ownerId)));
@@ -183,7 +183,7 @@ public class OwnerOnboardingController {
     @ApiResponse(responseCode = "422", description = "Account is SUSPENDED — lift suspension first")
     @PostMapping("/{ownerId}/verify")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<OwnerPayoutAccount> verifyAccount(
+    public ResponseEntity<OwnerPayoutAccountResponse> verifyAccount(
         @PathVariable UUID ownerId,
         @Valid @RequestBody VerifyAccountRequest req
     ) {
@@ -201,7 +201,7 @@ public class OwnerOnboardingController {
                description = "Use for: excessive dispute rate, fraud signals, chargebacks.")
     @PostMapping("/{ownerId}/block")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<OwnerPayoutAccount> blockAccount(
+    public ResponseEntity<OwnerPayoutAccountResponse> blockAccount(
         @PathVariable UUID ownerId,
         @Valid @RequestBody AdminActionRequest req
     ) {
@@ -216,7 +216,7 @@ public class OwnerOnboardingController {
                description = "Stronger than BLOCK. Requires compliance sign-off to lift.")
     @PostMapping("/{ownerId}/suspend")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<OwnerPayoutAccount> suspendAccount(
+    public ResponseEntity<OwnerPayoutAccountResponse> suspendAccount(
         @PathVariable UUID ownerId,
         @Valid @RequestBody AdminActionRequest req
     ) {
@@ -231,7 +231,7 @@ public class OwnerOnboardingController {
                description = "Requires a fresh penny-drop verification reference.")
     @PostMapping("/{ownerId}/reinstate")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<OwnerPayoutAccount> reinstateAccount(
+    public ResponseEntity<OwnerPayoutAccountResponse> reinstateAccount(
         @PathVariable UUID ownerId,
         @Valid @RequestBody VerifyAccountRequest req
     ) {
@@ -248,15 +248,9 @@ public class OwnerOnboardingController {
     /**
      * Ensure account number is never returned in full.
      * Masking is applied at the controller boundary — entities store plain values
-     * for internal use; presentation always masks.
-     *
-     * Delegates to OwnerPayoutAccount.maskedIdentifier() which returns
-     * e.g. "****1234" for bank or "owner****@upi" for UPI.
+     * for internal use; presentation always masks using OwnerPayoutAccountResponse.
      */
-    private OwnerPayoutAccount maskAccount(OwnerPayoutAccount account) {
-        // maskedIdentifier() is a non-persisted computed field — already safe to return
-        // Ensure fundAccountId (Razorpay internal) is NOT exposed to non-admin callers
-        // This is enforced at the JSON serialization level via @JsonIgnore on the field
-        return account;
+    private OwnerPayoutAccountResponse maskAccount(OwnerPayoutAccount account) {
+        return OwnerPayoutAccountResponse.from(account);
     }
 }

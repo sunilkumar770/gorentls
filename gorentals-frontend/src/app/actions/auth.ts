@@ -8,16 +8,19 @@ import { parseToken, isTokenExpired } from '@/utils/jwt';
 import { clearAuthCache } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-
-// Initialize admin client with the service role key to bypass RLS for background sync
-const adminAuthClient = createClient(supabaseUrl, supabaseServiceKey, {
-  auth: {
-    autoRefreshToken: false,
-    persistSession: false
+function getAdminAuthClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !supabaseServiceKey) {
+    throw new Error('Supabase environment variables missing');
   }
-});
+  return createClient(supabaseUrl, supabaseServiceKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  });
+}
 
 export async function syncGoogleUser(googleUser: { 
   id: string; 
@@ -25,10 +28,7 @@ export async function syncGoogleUser(googleUser: {
   full_name?: string;
   user_type?: 'RENTER' | 'OWNER';
 }) {
-  if (!supabaseUrl || !supabaseServiceKey) {
-    throw new Error('Supabase environment variables missing');
-  }
-
+  const adminAuthClient = getAdminAuthClient();
   const fullName = googleUser.full_name || googleUser.email.split('@')[0] || 'GoRentls User';
   const targetRole = googleUser.user_type || 'RENTER';
 
@@ -133,7 +133,7 @@ export async function signInAction(email: string, password: string, turnstileTok
 
   // 2. Initialize Supabase SSR client for setting cookies
   const cookieStore = await cookies();
-  const supabase = createServerClient(supabaseUrl, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -218,7 +218,7 @@ export async function signUpAction(
 
   // 2. Initialize Supabase SSR client for setting cookies
   const cookieStore = await cookies();
-  const supabase = createServerClient(supabaseUrl, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -317,7 +317,7 @@ export async function deleteTokenAction() {
 
 export async function upgradeToOwnerAction() {
   const cookieStore = await cookies();
-  const supabase = createServerClient(supabaseUrl, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -341,6 +341,7 @@ export async function upgradeToOwnerAction() {
   const userEmail = user.email || '';
 
   try {
+    const adminAuthClient = getAdminAuthClient();
     const { data: userData, error: userError } = await adminAuthClient
       .from('users')
       .select('id, user_type')

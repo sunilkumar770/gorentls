@@ -576,125 +576,126 @@ function CheckoutContent() {
                     Payments are locked securely in compliance-verified holding rails. Platform acts strictly as a neutral intermediary under Indian IT Act regulations. Payout releases occur only after dispute-windows clear.
                   </p>
                 </div>
+              </div>
             </div>
 
-              {/* Renter compliance checklist */}
-              <div className="bg-surface-lowest rounded-3xl p-6 md:p-8 border border-border-subtle/50 shadow-md space-y-6">
-                <h3 className="text-xl font-bold text-text-primary tracking-tight">{listing?.city || 'India'} Intermediary Safe Harbor Consent</h3>
-                <p className="text-xs text-text-secondary leading-relaxed font-medium">
-                  GoRentls operates strictly as an intermediary under Section 79 of the Information Technology Act. We provide automated escrow-based safety holds. By proceeding, you confirm compliance with the terms below.
-                </p>
+            {/* Renter compliance checklist */}
+            <div className="bg-surface-lowest rounded-3xl p-6 md:p-8 border border-border-subtle/50 shadow-md space-y-6">
+              <h3 className="text-xl font-bold text-text-primary tracking-tight">{listing?.city || 'India'} Intermediary Safe Harbor Consent</h3>
+              <p className="text-xs text-text-secondary leading-relaxed font-medium">
+                GoRentls operates strictly as an intermediary under Section 79 of the Information Technology Act. We provide automated escrow-based safety holds. By proceeding, you confirm compliance with the terms below.
+              </p>
 
-                <div className="space-y-4">
-                  {[
-                    'I will perform structural handover inspection before marking items "In Use".',
-                    'I acknowledge that failure to return the item on time triggers auto-billing of late fees.',
-                    'I accept that security deposit holds are strictly managed under standard dispute windows.',
-                  ].map((text, idx) => (
-                    <div key={idx} className="flex gap-3 text-xs text-text-secondary font-medium">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span>{text}</span>
-                    </div>
-                  ))}
-                </div>
+              <div className="space-y-4">
+                {[
+                  'I will perform structural handover inspection before marking items "In Use".',
+                  'I acknowledge that failure to return the item on time triggers auto-billing of late fees.',
+                  'I accept that security deposit holds are strictly managed under standard dispute windows.',
+                ].map((text, idx) => (
+                  <div key={idx} className="flex gap-3 text-xs text-text-secondary font-medium">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>{text}</span>
+                  </div>
+                ))}
               </div>
+            </div>
 
-              {/* Booking advance details */}
-              <div className="bg-surface-lowest rounded-3xl p-6 md:p-8 border border-border-subtle/50 shadow-md space-y-6">
-                <h3 className="text-xl font-bold text-text-primary tracking-tight">Flexible Payment Options</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {[
-                    { pct: 0.2, label: 'Pay 20% Booking Advance', desc: 'Secure booking immediately, pay balance at pickup' },
-                    { pct: 1.0, label: 'Pay 100% Full Payment', desc: 'Settle everything today for faster handover' }
-                  ].map((opt) => {
-                    const isSelected = advancePct === opt.pct;
-                    const nowAmount = (rentalCost + platformFee + gstAmount) * opt.pct + deposit;
-                    const laterAmount = (rentalCost + platformFee + gstAmount) * (1 - opt.pct);
-                    return (
-                      <button
-                        key={opt.pct}
-                        type="button"
-                        onClick={() => {
-                          setAdvancePct(opt.pct);
-                          trackEvent('booking_intent', { advance_percent: opt.pct });
-                        }}
-                        className={`flex flex-col items-start text-left p-5 rounded-2xl border-2 transition-all hover:scale-[1.01] ${
-                          isSelected 
-                            ? 'border-brand-primary bg-brand-selected/20 dark:bg-brand-950/10' 
-                            : 'border-border-subtle hover:border-border-strong bg-surface-lowest'
-                        }`}
-                      >
-                        <span className={`text-xs font-black uppercase tracking-wider ${isSelected ? 'text-brand-primary' : 'text-text-secondary'}`}>{opt.label}</span>
-                        <span className="text-[10px] text-text-tertiary font-medium mt-1 leading-normal">{opt.desc}</span>
-                        <span className="text-[11px] font-semibold text-indigo-600 mt-1">₹{Math.round(nowAmount)} now</span>
-                        <span className="text-[9px] text-slate-400 mt-0.5">₹{Math.round(laterAmount)} later</span>
-                      </button>
-                    );
-                  })}
-                </div>
+            {/* Booking advance details */}
+            <div className="bg-surface-lowest rounded-3xl p-6 md:p-8 border border-border-subtle/50 shadow-md space-y-6">
+              <h3 className="text-xl font-bold text-text-primary tracking-tight">Flexible Payment Options</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {[
+                  { pct: 0.2, label: 'Pay 20% Booking Advance', desc: 'Secure booking immediately, pay balance at pickup' },
+                  { pct: 1.0, label: 'Pay 100% Full Payment', desc: 'Settle everything today for faster handover' }
+                ].map((opt) => {
+                  const isSelected = advancePct === opt.pct;
+                  const nowAmount = (rentalCost + platformFee + gstAmount) * opt.pct + deposit;
+                  const laterAmount = (rentalCost + platformFee + gstAmount) * (1 - opt.pct);
+                  return (
+                    <button
+                      key={opt.pct}
+                      type="button"
+                      onClick={() => {
+                        setAdvancePct(opt.pct);
+                        trackEvent('booking_intent', { advance_percent: opt.pct });
+                      }}
+                      className={`flex flex-col items-start text-left p-5 rounded-2xl border-2 transition-all hover:scale-[1.01] ${
+                        isSelected 
+                          ? 'border-brand-primary bg-brand-selected/20 dark:bg-brand-950/10' 
+                          : 'border-border-subtle hover:border-border-strong bg-surface-lowest'
+                      }`}
+                    >
+                      <span className={`text-xs font-black uppercase tracking-wider ${isSelected ? 'text-brand-primary' : 'text-text-secondary'}`}>{opt.label}</span>
+                      <span className="text-[10px] text-text-tertiary font-medium mt-1 leading-normal">{opt.desc}</span>
+                      <span className="text-[11px] font-semibold text-indigo-600 mt-1">₹{Math.round(nowAmount)} now</span>
+                      <span className="text-[9px] text-slate-400 mt-0.5">₹{Math.round(laterAmount)} later</span>
+                    </button>
+                  );
+                })}
               </div>
+            </div>
 
-              {/* Legal Tripartite Lease Consent (Correction 5) */}
-              <div
-                ref={termsCheckboxRef}
-                className={`rounded-2xl p-4 bg-white dark:bg-slate-800 transition-all duration-200 ${
-                  termsError
-                    ? 'ring-2 ring-red-500 border border-red-500'
-                    : 'border border-slate-200 dark:border-slate-700'
-                }`}
-                style={termsError ? { animation: 'shake 0.5s ease-in-out' } : undefined}
-              >
-                <h3 className="text-lg font-bold text-text-primary mb-3">Legal Terms & Liability Acknowledgement</h3>
-                <div 
-                  onClick={() => {
+            {/* Legal Tripartite Lease Consent (Correction 5) */}
+            <div
+              ref={termsCheckboxRef}
+              className={`rounded-2xl p-4 bg-white dark:bg-slate-800 transition-all duration-200 ${
+                termsError
+                  ? 'ring-2 ring-red-500 border border-red-500'
+                  : 'border border-slate-200 dark:border-slate-700'
+              }`}
+              style={termsError ? { animation: 'shake 0.5s ease-in-out' } : undefined}
+            >
+              <h3 className="text-lg font-bold text-text-primary mb-3">Legal Terms & Liability Acknowledgement</h3>
+              <div 
+                onClick={() => {
+                  setAcceptTerms(!acceptTerms);
+                  if (!acceptTerms) setTermsError(false);
+                }}
+                className="flex gap-3 items-start cursor-pointer group select-none"
+                role="checkbox"
+                aria-checked={acceptTerms}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
                     setAcceptTerms(!acceptTerms);
                     if (!acceptTerms) setTermsError(false);
-                  }}
-                  className="flex gap-3 items-start cursor-pointer group select-none"
-                  role="checkbox"
-                  aria-checked={acceptTerms}
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === ' ' || e.key === 'Enter') {
-                      e.preventDefault();
-                      setAcceptTerms(!acceptTerms);
-                      if (!acceptTerms) setTermsError(false);
-                    }
-                  }}
-                >
-                  <div className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-all ${
-                    acceptTerms 
-                      ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' 
-                      : termsError 
-                        ? 'border-red-500 bg-red-500/10' 
-                        : 'border-slate-300 dark:border-slate-600 hover:border-indigo-500 bg-surface-lowest'
-                  }`}>
-                    {acceptTerms && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                  </div>
-                  <input
-                    type="checkbox"
-                    className="sr-only"
-                    checked={acceptTerms}
-                    onChange={(e) => {
-                      setAcceptTerms(e.target.checked);
-                      if (e.target.checked) setTermsError(false);
-                    }}
-                    tabIndex={-1}
-                  />
-                  <span className={`text-xs font-medium leading-relaxed ${
-                    termsError ? 'text-red-500' : 'text-text-secondary'
-                  }`}>
-                    I accept the Digital P2P Lease terms. I acknowledge that GoRentls acts strictly as a payment facilitator and intermediary under the IT Act, and is not liable for any asset damages, theft, or wear. I consent to secure identity verification matching my booking profile.
-                  </span>
+                  }
+                }}
+              >
+                <div className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+                  acceptTerms 
+                    ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' 
+                    : termsError 
+                      ? 'border-red-500 bg-red-500/10' 
+                      : 'border-slate-300 dark:border-slate-600 hover:border-indigo-500 bg-surface-lowest'
+                }`}>
+                  {acceptTerms && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                 </div>
-                {termsError && (
-                  <p className="text-red-500 text-xs font-semibold mt-1">⚠ You must accept the terms to proceed.</p>
-                )}
+                <input
+                  type="checkbox"
+                  className="sr-only"
+                  checked={acceptTerms}
+                  onChange={(e) => {
+                    setAcceptTerms(e.target.checked);
+                    if (e.target.checked) setTermsError(false);
+                  }}
+                  tabIndex={-1}
+                />
+                <span className={`text-xs font-medium leading-relaxed ${
+                  termsError ? 'text-red-500' : 'text-text-secondary'
+                }`}>
+                  I accept the Digital P2P Lease terms. I acknowledge that GoRentls acts strictly as a payment facilitator and intermediary under the IT Act, and is not liable for any asset damages, theft, or wear. I consent to secure identity verification matching my booking profile.
+                </span>
               </div>
+              {termsError && (
+                <p className="text-red-500 text-xs font-semibold mt-1">⚠ You must accept the terms to proceed.</p>
+              )}
             </div>
+          </div>
 
-            {/* Right sidebar summary */}
-            <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
+          {/* Right sidebar summary */}
+          <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
               <div className="bg-surface-lowest rounded-3xl border border-border-subtle/50 shadow-md p-6 md:p-8 space-y-6">
                 <h3 className="text-xl font-bold text-text-primary tracking-tight">Invoice Summary</h3>
 
@@ -778,7 +779,6 @@ function CheckoutContent() {
               </div>
             </div>
           </div>
-        </div>
       </PageContainer>
 
       {!isInputFocused && !quoteError && (

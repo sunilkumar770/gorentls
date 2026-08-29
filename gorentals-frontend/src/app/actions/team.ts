@@ -26,12 +26,28 @@ export async function inviteTeamMemberAction(payload: InviteTeamMemberInput) {
       throw new Error('Access Denied: Inadequate administrative clearing permissions.');
     }
 
+    const supabaseAdmin = getSupabaseAdminClient();
+
+    // Verify actor in database
+    const { data: dbActor, error: actorErr } = await supabaseAdmin
+      .from('users')
+      .select('id, user_type')
+      .eq('id', actor.id)
+      .maybeSingle();
+
+    if (actorErr || !dbActor) {
+      throw new Error('Access Denied: Inadequate administrative clearing permissions.');
+    }
+
+    const verifiedRole = (dbActor.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+    if (verifiedRole !== 'ADMIN' && verifiedRole !== 'SUPER_ADMIN') {
+      throw new Error('Access Denied: Inadequate administrative clearing permissions.');
+    }
+
     const cleanEmail = payload.email.trim().toLowerCase();
     if (!cleanEmail) {
       return { success: false, error: 'A valid email destination address is required.' };
     }
-
-    const supabaseAdmin = getSupabaseAdminClient();
 
     // 2. Dispatch invitation via the high-privilege service client context
     const { data: inviteData, error: inviteError } = await supabaseAdmin.auth.admin.inviteUserByEmail(cleanEmail, {
@@ -45,6 +61,16 @@ export async function inviteTeamMemberAction(payload: InviteTeamMemberInput) {
     if (inviteError) {
       console.error('[TEAM INVITE MUTATION FAULT] Supabase Auth API dropped:', inviteError.message);
       return { success: false, error: inviteError.message };
+    }
+
+    // Set server-controlled app_metadata on the invited user
+    if (inviteData.user?.id) {
+      await supabaseAdmin.auth.admin.updateUserById(inviteData.user.id, {
+        app_metadata: {
+          user_type: payload.role,
+          role: payload.role
+        }
+      });
     }
 
     // 3. Write a permanent accountability trail entry into our immutable audit system table

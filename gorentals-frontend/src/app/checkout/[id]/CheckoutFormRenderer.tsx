@@ -44,15 +44,21 @@ export function CheckoutFormRenderer({ bookingData, listingData, paymentConfig }
             <span className="text-foreground dark:text-white truncate max-w-[200px] text-right font-semibold">{listingData?.title || 'Unknown Gear'}</span>
           </div>
           <div className="flex justify-between text-muted-foreground font-bold text-sm uppercase tracking-wider">
-            <span>Total Amount Due</span>
-            <span className="text-foreground dark:text-white text-xl font-bold">{formatCurrency(bookingData.total_amount || bookingData.totalAmount)}</span>
+            <span>Total Booking Amount</span>
+            <span className="text-foreground dark:text-white text-base font-semibold">{formatCurrency(bookingData.total_amount || bookingData.totalAmount)}</span>
           </div>
+          {(bookingData.advance_amount || bookingData.advanceAmount) && (
+            <div className="flex justify-between text-muted-foreground font-bold text-sm uppercase tracking-wider">
+              <span>Advance Due Today</span>
+              <span className="text-indigo-600 dark:text-indigo-400 text-xl font-bold">{formatCurrency(bookingData.advance_amount || bookingData.advanceAmount)}</span>
+            </div>
+          )}
           
           <div className="pt-10 mt-6 border-t border-slate-100 dark:border-slate-800 flex flex-col items-center">
             <RazorpayCheckout
               bookingId={bookingData.id}
               paymentKind={paymentKind}
-              amountToPay={Number(bookingData.total_amount || bookingData.totalAmount)}
+              amountToPay={Number(bookingData.advance_amount || bookingData.advanceAmount || bookingData.total_amount || bookingData.totalAmount)}
               paymentConfig={paymentConfig}
               onSuccess={() => {
                 toast.success('Payment completed successfully!');

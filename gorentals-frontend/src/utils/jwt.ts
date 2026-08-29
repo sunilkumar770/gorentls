@@ -34,20 +34,14 @@ export function parseToken(token: string): UserJWT | null {
   try {
     const decoded = jwtDecode<DecodedToken>(token);
     
-    // Resolve user's actual application role/type from various metadata sources
+    // Resolve user's actual application role/type ONLY from server-controlled metadata sources (never user_metadata)
     let resolvedRole = '';
     
     if (decoded.app_metadata?.user_type) {
       resolvedRole = decoded.app_metadata.user_type;
-    } else if (decoded.user_metadata?.user_type) {
-      resolvedRole = decoded.user_metadata.user_type;
     } else if (decoded.app_metadata?.role) {
       resolvedRole = decoded.app_metadata.role;
-    } else if (decoded.user_metadata?.role) {
-      resolvedRole = decoded.user_metadata.role;
-    } else if (decoded.userType) {
-      resolvedRole = decoded.userType;
-    } else if (decoded.role && decoded.role !== 'authenticated') {
+    } else if (decoded.role && decoded.role !== 'authenticated' && decoded.role !== 'anon') {
       resolvedRole = decoded.role;
     } else {
       resolvedRole = 'RENTER'; // Default fallback for authenticated users
@@ -171,11 +165,11 @@ export async function verifyAndParseToken(
     }
     
     let rawType = '';
-    if ((payload.user_metadata as any)?.user_type) {
-      rawType = (payload.user_metadata as any).user_type;
-    } else if ((payload.app_metadata as any)?.user_type) {
+    if ((payload.app_metadata as any)?.user_type) {
       rawType = (payload.app_metadata as any).user_type;
-    } else if (payload.role && payload.role !== 'authenticated') {
+    } else if ((payload.app_metadata as any)?.role) {
+      rawType = (payload.app_metadata as any).role;
+    } else if (payload.role && payload.role !== 'authenticated' && payload.role !== 'anon') {
       rawType = payload.role as string;
     } else {
       rawType = 'RENTER';

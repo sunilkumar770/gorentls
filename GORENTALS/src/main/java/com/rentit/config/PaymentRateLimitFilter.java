@@ -27,8 +27,14 @@ public class PaymentRateLimitFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         
         String path = request.getRequestURI();
-        // Protect payment order, confirm and webhook endpoints
-        if (!path.startsWith("/api/payments/") && !path.startsWith("/api/webhooks/")) {
+        // Webhooks are authenticated via HMAC-SHA256 signature; exclude from IP throttling to prevent dropping batch retries
+        if (path.startsWith("/api/webhooks/")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        // Protect payment order and confirm endpoints
+        if (!path.startsWith("/api/payments/")) {
             filterChain.doFilter(request, response);
             return;
         }

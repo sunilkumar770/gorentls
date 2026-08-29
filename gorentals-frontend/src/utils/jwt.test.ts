@@ -57,6 +57,45 @@ describe('verifyAndParseToken Security Hardening Tests', () => {
       expect(result?.role).toBe('OWNER');
       expect(result?.fullName).toBe('Test Owner');
     });
+    it('should prevent privilege escalation by ignoring user_metadata user_type', async () => {
+      const secretKey = new TextEncoder().encode('test_secret_key_1234567890_test_secret_key_1234567890');
+      process.env.SUPABASE_JWT_SECRET = 'test_secret_key_1234567890_test_secret_key_1234567890';
+
+      // Attacker injects user_metadata: { user_type: 'ADMIN' }
+      const forgedToken = await new jose.SignJWT({
+        sub: 'user_attacker_123',
+        role: 'authenticated',
+        user_metadata: { user_type: 'ADMIN', role: 'ADMIN', full_name: 'Attacker' }
+      })
+        .setProtectedHeader({ alg: 'HS256' })
+        .setExpirationTime('2h')
+        .sign(secretKey);
+
+      const result = await verifyAndParseToken(forgedToken);
+      expect(result).not.toBeNull();
+      expect(result?.role).toBe('RENTER'); // Defaults to RENTER, NOT ADMIN
+      expect(result?.fullName).toBe('Attacker');
+    });
+
+    it('should respect server-set app_metadata for admin role resolution', async () => {
+      const secretKey = new TextEncoder().encode('test_secret_key_1234567890_test_secret_key_1234567890');
+      process.env.SUPABASE_JWT_SECRET = 'test_secret_key_1234567890_test_secret_key_1234567890';
+
+      const legitimateAdminToken = await new jose.SignJWT({
+        sub: 'admin_user_123',
+        role: 'authenticated',
+        app_metadata: { user_type: 'ADMIN' },
+        user_metadata: { full_name: 'System Admin' }
+      })
+        .setProtectedHeader({ alg: 'HS256' })
+        .setExpirationTime('2h')
+        .sign(secretKey);
+
+      const result = await verifyAndParseToken(legitimateAdminToken);
+      expect(result).not.toBeNull();
+      expect(result?.role).toBe('ADMIN');
+      expect(result?.fullName).toBe('System Admin');
+    });
   });
 
   describe('In Development Mode', () => {

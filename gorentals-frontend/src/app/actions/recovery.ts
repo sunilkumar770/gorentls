@@ -2,6 +2,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { headers } from 'next/headers';
+import { getSafeOrigin } from '@/utils/origin';
 
 function getSupabaseAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -26,15 +27,10 @@ export async function generateRecoveryLinkAction(email: string, type: 'reset' | 
   try {
     const supabase = getSupabaseAdminClient();
 
-    // Dynamically retrieve origin from incoming request headers to support any Vercel URL
+    // Whitelist origin to prevent Host Header Injection attacks
     const headersList = await headers();
-    const host = headersList.get('host') || 'localhost:3000';
-    const protocol = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
-    let origin = `${protocol}://${host}`;
-
-    if (host.includes('gorentls.com')) {
-      origin = 'https://www.gorentls.com';
-    }
+    const host = headersList.get('host');
+    const origin = getSafeOrigin(host);
 
     let actionLink: string | null = null;
 

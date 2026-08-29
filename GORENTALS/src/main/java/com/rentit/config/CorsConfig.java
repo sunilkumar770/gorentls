@@ -25,7 +25,7 @@ public class CorsConfig {
     @Value("${cors.allowed-methods:GET,POST,PUT,DELETE,PATCH,OPTIONS}")
     private String allowedMethodsString;
 
-    @Value("${cors.allowed-headers:Content-Type,Authorization,X-Requested-With,Accept,Origin,Access-Control-Request-Method,Access-Control-Request-Headers,gorentals_token}")
+    @Value("${cors.allowed-headers:Content-Type,Authorization,X-Requested-With,Accept,Origin,Access-Control-Request-Method,Access-Control-Request-Headers,gorentals_token,X-Razorpay-Signature}")
     private String allowedHeadersString;
 
     @jakarta.annotation.PostConstruct
@@ -65,13 +65,15 @@ public class CorsConfig {
         String[] methods = allowedMethodsString.split(",");
         configuration.setAllowedMethods(Arrays.asList(methods));
 
-        // Parse comma-separated allowed headers
-        if ("*".equals(allowedHeadersString.trim())) {
-            configuration.setAllowedHeaders(Collections.singletonList("*"));
-        } else {
-            String[] headers = allowedHeadersString.split(",");
-            configuration.setAllowedHeaders(Arrays.asList(headers));
-        }
+        // Parse comma-separated allowed headers (explicit whitelist required when allowCredentials is true)
+        String[] headers = (allowedHeadersString != null && !allowedHeadersString.isBlank() && !"*".equals(allowedHeadersString.trim()))
+            ? allowedHeadersString.split(",")
+            : new String[]{"Content-Type", "Authorization", "X-Requested-With", "Accept", "Origin", "Access-Control-Request-Method", "Access-Control-Request-Headers", "gorentals_token", "X-Razorpay-Signature"};
+        
+        configuration.setAllowedHeaders(Arrays.stream(headers)
+            .map(String::trim)
+            .filter(h -> !h.isEmpty() && !"*".equals(h))
+            .toList());
 
         // Headers to expose to client
         String[] exposeHeaders = exposeHeadersString.split(",");

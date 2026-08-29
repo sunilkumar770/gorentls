@@ -25,6 +25,24 @@ async function assertAdmin() {
   if (!adminProfile || (adminProfile.role !== 'ADMIN' && adminProfile.role !== 'SUPER_ADMIN')) {
     throw new Error('Unauthorized: Administrative credentials required.');
   }
+
+  // Server-side database verification of admin role
+  const supabaseAdmin = getSupabaseAdminClient();
+  const { data: dbUser, error } = await supabaseAdmin
+    .from('users')
+    .select('id, user_type')
+    .eq('id', adminProfile.id)
+    .maybeSingle();
+
+  if (error || !dbUser) {
+    throw new Error('Unauthorized: Database administrative verification failed.');
+  }
+
+  const verifiedRole = (dbUser.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+  if (verifiedRole !== 'ADMIN' && verifiedRole !== 'SUPER_ADMIN') {
+    throw new Error('Unauthorized: Insufficient administrative privileges.');
+  }
+
   return adminProfile;
 }
 
