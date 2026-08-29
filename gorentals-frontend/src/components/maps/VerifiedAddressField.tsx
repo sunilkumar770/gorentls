@@ -417,15 +417,37 @@ export function VerifiedAddressField({
       setPendingLocation(data);
       updateMapCenter(lat, lng);
 
+      const baseLoc: VerifiedBaseLocation = {
+        placeId: data.placeId || '',
+        formattedAddress: data.formattedAddress,
+        locality: data.locality,
+        city: data.city,
+        state: data.state,
+        postalCode: data.postalCode,
+        country: data.country,
+        lat: data.lat,
+        lng: data.lng,
+        accuracyMeters: data.accuracyMeters,
+        source,
+        trustLevel: data.confidence === 'high' ? 'HIGH_TRUST' : 'MODERATE_TRUST',
+        isVerified: true,
+        verifiedAt: new Date().toISOString(),
+      };
+
       if (data.confidence === 'high') {
-        setState('resolved_high_confidence');
+        setState('saved');
+        emitAddressUpdate(baseLoc);
         logLocationEvent('location_reverse_geocode_success', { requestId, confidence: 'high', resolutionType: data.resolutionType });
+        toast.success('High-precision location verified!');
       } else if (data.confidence === 'medium') {
         setState('resolved_medium_confidence');
+        emitAddressUpdate(baseLoc);
         logLocationEvent('location_reverse_geocode_partial', { requestId, confidence: 'medium', resolutionType: data.resolutionType });
+        toast('Approximate area detected. Review details before saving.', { icon: '📍' });
       } else {
         setState('resolved_low_confidence');
         logLocationEvent('location_reverse_geocode_partial', { requestId, confidence: 'low', resolutionType: data.resolutionType });
+        toast('Approximate GPS area found. Please refine or enter manually.', { icon: '⚠️' });
       }
     } catch (err: any) {
       if (activeRequestIdRef.current !== requestId) return;
