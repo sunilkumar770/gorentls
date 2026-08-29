@@ -37,6 +37,43 @@ export interface GeolocationErrorState {
 }
 
 /**
+ * Diagnostic logger for Geolocation events to aid Sentry/Analytics debugging.
+ */
+export function logLocationDiagnostic(
+  event: 'permission_queried' | 'detection_started' | 'detection_success' | 'detection_error',
+  meta: Record<string, any> = {}
+) {
+  if (typeof window === 'undefined') return;
+  const diagnostic = {
+    event,
+    timestamp: new Date().toISOString(),
+    hostname: window.location.hostname,
+    route: window.location.pathname,
+    userAgent: navigator.userAgent,
+    isSecureContext: window.isSecureContext,
+    ...meta,
+  };
+
+  if (process.env.NODE_ENV === 'development') {
+    console.log('[Geolocation Diagnostic]', diagnostic);
+  }
+
+  // Forward to Sentry if available in window
+  try {
+    const win = window as any;
+    if (win.__SENTRY__ || win.Sentry) {
+      const Sentry = win.Sentry;
+      Sentry?.addBreadcrumb?.({
+        category: 'geolocation',
+        message: `Geolocation: ${event}`,
+        level: event === 'detection_error' ? 'warning' : 'info',
+        data: diagnostic,
+      });
+    }
+  } catch {}
+}
+
+/**
  * Parses Google Maps Geocoder result into normalized GoRentls address fields.
  */
 export function parseGooglePlaceComponents(components: google.maps.GeocoderAddressComponent[]) {
@@ -96,7 +133,7 @@ export async function reverseGeocodeCoordinates(
         const place = response.results[0];
         const parsed = parseGooglePlaceComponents(place.address_components);
 
-        return {
+        const result: GeocodingResult = {
           formattedAddress: place.formatted_address || `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
           locality: parsed.locality,
           city: parsed.city,
@@ -110,6 +147,9 @@ export async function reverseGeocodeCoordinates(
           source,
           trustLevel,
         };
+
+        logLocationDiagnostic('detection_success', { provider: 'google', lat, lng, accuracy });
+        return result;
       }
     } catch (err) {
       console.warn('[reverseGeocode] Client Google Geocoder failed, trying HTTP fallback:', err);
@@ -131,7 +171,7 @@ export async function reverseGeocodeCoordinates(
       const data = await res.json();
       const addr = data.address || {};
 
-      return {
+      const result: GeocodingResult = {
         formattedAddress: data.display_name || `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
         locality: addr.suburb || addr.neighbourhood || addr.residential || addr.road || '',
         city: addr.city || addr.town || addr.village || addr.county || '',
@@ -145,13 +185,16 @@ export async function reverseGeocodeCoordinates(
         source,
         trustLevel,
       };
+
+      logLocationDiagnostic('detection_success', { provider: 'nominatim', lat, lng, accuracy });
+      return result;
     }
   } catch (osmErr) {
     console.warn('[reverseGeocode] Nominatim fallback failed:', osmErr);
   }
 
   // 3. Resilient Offline GPS Coordinate Object
-  return {
+  const offlineResult: GeocodingResult = {
     formattedAddress: `GPS Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
     locality: '',
     city: '',
@@ -165,4 +208,7 @@ export async function reverseGeocodeCoordinates(
     source,
     trustLevel,
   };
+
+  logLocationDiagnostic('detection_success', { provider: 'offline_gps', lat, lng, accuracy });
+  return offlineResult;
 }

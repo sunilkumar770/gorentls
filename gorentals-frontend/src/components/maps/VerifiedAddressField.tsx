@@ -20,6 +20,7 @@ import {
   XCircle
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { logLocationDiagnostic } from '@/lib/reverseGeocode';
 import type { VerifiedAddress, VerifiedBaseLocation, AddressSource, AddressTrustLevel } from '@/types';
 
 export type LocationDetectionStatus = 'idle' | 'detecting' | 'locating' | 'verified' | 'low-accuracy' | 'denied' | 'manual';
@@ -45,7 +46,7 @@ export function VerifiedAddressField({
   showAddressLine2 = true,
   requirePostalCode = false,
   addressLabel = 'Street Address / Locality *',
-  addressPlaceholder = 'Search landmark, street, or area...',
+  addressPlaceholder = 'Enter city, locality, landmark, or pincode manually...',
   showDetectLocation = true,
   alwaysShowDetect = false,
   liveSuggestions = true,
@@ -186,8 +187,42 @@ export function VerifiedAddressField({
       schemaVersion: 1,
     };
 
+    // Persist location so user is never forced to prompt on every visit
+    if (typeof window !== 'undefined' && (newAddress.lat || newAddress.city)) {
+      try {
+        localStorage.setItem('gorentals_saved_location', JSON.stringify({
+          city: newAddress.city,
+          state: newAddress.state,
+          postalCode: newAddress.postalCode,
+          locality: newAddress.locality,
+          lat: newAddress.lat,
+          lng: newAddress.lng,
+          formattedAddress: newAddress.formattedAddress,
+          placeId: newAddress.placeId,
+          isVerified: newAddress.isVerified,
+          trustLevel: newAddress.trustLevel,
+          source: newAddress.source,
+        }));
+      } catch {}
+    }
+
     onChange(newAddress);
   }, [unitNumber, buildingName, landmark, composeAddressLine, value, onChange]);
+
+  // Prepopulate from saved location on mount if empty
+  useEffect(() => {
+    if (!value.lat && !value.addressLine && typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('gorentals_saved_location');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && (parsed.lat || parsed.city)) {
+            emitAddressUpdate(parsed);
+          }
+        }
+      } catch {}
+    }
+  }, [emitAddressUpdate, value.lat, value.addressLine]);
 
   // Handler when user edits unit details (Tier 2 - does NOT invalidate isVerified)
   const handleUnitDetailChange = (type: 'unit' | 'building' | 'landmark', newText: string) => {
@@ -430,17 +465,21 @@ export function VerifiedAddressField({
     }
   }, []);
 
-  // ── 5. Real-Time Detect My Location Handler (2-Tier High & Standard Accuracy) ───
+  // ── 5. Real-Time Detect My Location Handler ───────────────────────
   const handleDetectLocation = useCallback(() => {
-    if (typeof window === 'undefined' || !navigator.geolocation) {
-      toast.error('Geolocation is not supported by your browser.');
-      setStatus('denied');
+    logLocationDiagnostic('detection_started', { permissionState });
+
+    if (typeof window === 'undefined' || !('geolocation' in navigator)) {
+      logLocationDiagnostic('detection_error', { reason: 'not_supported' });
+      toast.error('Geolocation is not supported by your browser. Please select location manually.');
+      setStatus('manual');
       return;
     }
 
     if (window.isSecureContext === false) {
+      logLocationDiagnostic('detection_error', { reason: 'insecure_context' });
       toast.error('Geolocation requires a secure connection (HTTPS or localhost).');
-      setStatus('denied');
+      setStatus('manual');
       return;
     }
 
@@ -453,6 +492,7 @@ export function VerifiedAddressField({
       const lng = position.coords.longitude;
       const accuracy = position.coords.accuracy;
 
+      logLocationDiagnostic('detection_success', { lat, lng, accuracy });
       const trust: AddressTrustLevel = accuracy <= 100 ? 'HIGH_TRUST' : 'MODERATE_TRUST';
       reverseGeocode(lat, lng, 'geolocation', trust, accuracy);
       updateMapCenter(lat, lng);
@@ -467,37 +507,50 @@ export function VerifiedAddressField({
     };
 
     const onError = (error: GeolocationPositionError, isRetry = false) => {
+      logLocationDiagnostic('detection_error', { code: error.code, message: error.message, isRetry });
+
       if (error.code === error.PERMISSION_DENIED) {
         setStatus('denied');
         setPermissionState('denied');
         setShowPermissionGuide(true);
-        toast.error('Location permission denied in Chrome. Please allow access in site settings.', {
-          duration: 5000,
+        toast.error('Location blocked. Enable it from browser site settings.', {
+          duration: 6000,
         });
         return;
       }
 
-      // If high-accuracy timed out or was unavailable, retry with standard accuracy (Wi-Fi/IP)
-      if (!isRetry && (error.code === error.TIMEOUT || error.code === error.POSITION_UNAVAILABLE)) {
-        console.warn('[VerifiedAddressField] High accuracy geolocation timed out/unavailable, trying standard accuracy fallback...');
-        navigator.geolocation.getCurrentPosition(
-          onSuccess,
-          (retryErr) => onError(retryErr, true),
-          { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
-        );
+      if (error.code === error.POSITION_UNAVAILABLE) {
+        setStatus('manual');
+        toast.error("Couldn't determine your location. Select manually.");
+        return;
+      }
+
+      if (error.code === error.TIMEOUT) {
+        if (!isRetry) {
+          console.warn('[VerifiedAddressField] Geolocation timed out, retrying once with relaxed cache...');
+          navigator.geolocation.getCurrentPosition(
+            onSuccess,
+            (retryErr) => onError(retryErr, true),
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+          );
+          return;
+        }
+
+        setStatus('manual');
+        toast.error('Location request timed out. Select manually or retry.');
         return;
       }
 
       setStatus('manual');
-      toast.error('Unable to fetch GPS location. Please search manually or drag the map pin.');
+      toast.error('Unable to fetch GPS location. Please select manually.');
     };
 
     navigator.geolocation.getCurrentPosition(
       onSuccess,
       (err) => onError(err, false),
-      { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
     );
-  }, [reverseGeocode, updateMapCenter]);
+  }, [reverseGeocode, updateMapCenter, permissionState]);
 
   // Listen to browser permission state changes reactively
   useEffect(() => {
