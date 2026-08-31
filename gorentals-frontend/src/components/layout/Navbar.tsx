@@ -40,7 +40,9 @@ export function Navbar() {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
 
-  const accountMenuRef = useRef<HTMLDivElement>(null);
+  // Dedicated refs for mobile vs desktop account dropdown triggers to prevent DOM ref collision
+  const mobileAccountRef = useRef<HTMLDivElement>(null);
+  const desktopAccountRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
 
   // Handle Scroll state for glassy sticky header
@@ -69,10 +71,14 @@ export function Navbar() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
-  // Click outside listener for ST account dropdown
+  // Click outside listener evaluating BOTH mobile & desktop refs to prevent premature unmounting
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const isInsideMobile = mobileAccountRef.current?.contains(target);
+      const isInsideDesktop = desktopAccountRef.current?.contains(target);
+
+      if (!isInsideMobile && !isInsideDesktop) {
         setAccountMenuOpen(false);
       }
     };
@@ -166,11 +172,12 @@ export function Navbar() {
                       )}
                     </Link>
 
-                    {/* 👤 ST Profile Button with Anchored Small Corner Dropdown */}
-                    <div className="relative" ref={accountMenuRef}>
+                    {/* 👤 ST Profile Button with Anchored Small Corner Dropdown (Mobile Ref) */}
+                    <div className="relative pointer-events-auto" ref={mobileAccountRef}>
                       <button
+                        type="button"
                         onClick={() => setAccountMenuOpen(!accountMenuOpen)}
-                        className="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 shrink-0 ml-1"
+                        className="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 shrink-0 ml-1 cursor-pointer"
                         aria-label="User Account Menu"
                         aria-haspopup="menu"
                         aria-expanded={accountMenuOpen}
@@ -183,7 +190,9 @@ export function Navbar() {
                       {accountMenuOpen && (
                         <div
                           id="mobile-st-profile-dropdown"
-                          className="absolute right-0 top-full mt-2 w-60 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200/90 dark:border-slate-800 py-2 z-[110] animate-in fade-in slide-in-from-top-2 duration-150"
+                          role="menu"
+                          aria-orientation="vertical"
+                          className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 py-2 z-[120] animate-in fade-in slide-in-from-top-2 duration-150 pointer-events-auto"
                         >
                           <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 mb-1 flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
@@ -202,7 +211,8 @@ export function Navbar() {
 
                           <Link
                             href={isOwner ? '/owner' : '/dashboard'}
-                            className="flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
+                            role="menuitem"
+                            className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                             onClick={() => setAccountMenuOpen(false)}
                           >
                             <LayoutDashboard className="w-4 h-4 text-indigo-600" />
@@ -212,7 +222,8 @@ export function Navbar() {
                           {isAdmin && (
                             <Link
                               href="/admin"
-                              className="flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition"
+                              role="menuitem"
+                              className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition cursor-pointer"
                               onClick={() => setAccountMenuOpen(false)}
                             >
                               <ShieldAlert className="w-4 h-4" />
@@ -222,7 +233,8 @@ export function Navbar() {
 
                           <Link
                             href="/dashboard/profile"
-                            className="flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
+                            role="menuitem"
+                            className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                             onClick={() => setAccountMenuOpen(false)}
                           >
                             <Settings className="w-4 h-4 text-slate-400" />
@@ -231,11 +243,14 @@ export function Navbar() {
 
                           <div className="border-t border-slate-100 dark:border-slate-800 mt-1 pt-1">
                             <button
-                              onClick={() => {
+                              type="button"
+                              onClick={e => {
+                                e.stopPropagation();
                                 logout();
                                 setAccountMenuOpen(false);
                               }}
-                              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
+                              role="menuitem"
+                              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
                             >
                               <LogOut className="w-4 h-4" />
                               <span>Sign out</span>
@@ -252,8 +267,9 @@ export function Navbar() {
             {/* SECOND ROW (Mobile): Compact Left 3-Line Drawer Button under Logo */}
             <div className="flex md:hidden items-center justify-between pt-0.5 pb-0.5">
               <button
+                type="button"
                 onClick={() => setNavDrawerOpen(true)}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center gap-1.5 text-xs font-bold hover:bg-slate-100 transition shadow-2xs"
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center gap-1.5 text-xs font-bold hover:bg-slate-100 transition shadow-2xs cursor-pointer"
                 aria-label="Open Site Navigation Drawer"
                 aria-expanded={navDrawerOpen}
               >
@@ -282,12 +298,13 @@ export function Navbar() {
                     <MessageSquare className="w-5 h-5" />
                   </Link>
 
-                  {/* Desktop ST Profile Button with Anchored Small Corner Dropdown */}
-                  <div className="relative" ref={accountMenuRef}>
+                  {/* Desktop ST Profile Button with Anchored Small Corner Dropdown (Desktop Ref) */}
+                  <div className="relative pointer-events-auto" ref={desktopAccountRef}>
                     <button
+                      type="button"
                       onClick={() => setAccountMenuOpen(!accountMenuOpen)}
                       className={cn(
-                        'flex items-center gap-2 p-1.5 pl-3 rounded-full border transition-all shadow-2xs focus:outline-none',
+                        'flex items-center gap-2 p-1.5 pl-3 rounded-full border transition-all shadow-2xs focus:outline-none cursor-pointer',
                         accountMenuOpen
                           ? 'border-indigo-600 ring-2 ring-indigo-500/20'
                           : 'border-slate-200 dark:border-slate-700 hover:border-indigo-400 bg-slate-50 dark:bg-slate-800'
@@ -308,7 +325,9 @@ export function Navbar() {
                     {accountMenuOpen && (
                       <div
                         id="desktop-st-profile-dropdown"
-                        className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200/90 dark:border-slate-800 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
+                        role="menu"
+                        aria-orientation="vertical"
+                        className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 py-2 z-[120] animate-in fade-in slide-in-from-top-2 duration-150 pointer-events-auto"
                       >
                         <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 mb-1 flex items-center gap-3">
                           <div className="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs">
@@ -326,7 +345,8 @@ export function Navbar() {
 
                         <Link
                           href={isOwner ? '/owner' : '/dashboard'}
-                          className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
+                          role="menuitem"
+                          className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                           onClick={() => setAccountMenuOpen(false)}
                         >
                           <LayoutDashboard className="w-4 h-4 text-indigo-600" />
@@ -336,7 +356,8 @@ export function Navbar() {
                         {isAdmin && (
                           <Link
                             href="/admin"
-                            className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition"
+                            role="menuitem"
+                            className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition cursor-pointer"
                             onClick={() => setAccountMenuOpen(false)}
                           >
                             <ShieldAlert className="w-4 h-4" />
@@ -346,7 +367,8 @@ export function Navbar() {
 
                         <Link
                           href="/dashboard/profile"
-                          className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
+                          role="menuitem"
+                          className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                           onClick={() => setAccountMenuOpen(false)}
                         >
                           <Settings className="w-4 h-4 text-slate-400" />
@@ -355,11 +377,14 @@ export function Navbar() {
 
                         <div className="border-t border-slate-100 dark:border-slate-800 mt-1.5 pt-1.5">
                           <button
-                            onClick={() => {
+                            type="button"
+                            onClick={e => {
+                              e.stopPropagation();
                               logout();
                               setAccountMenuOpen(false);
                             }}
-                            className="w-full flex items-center gap-3 px-4 py-2 text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
+                            role="menuitem"
+                            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
                           >
                             <LogOut className="w-4 h-4" />
                             <span>Sign out</span>
@@ -407,6 +432,7 @@ export function Navbar() {
             <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/40">
               <Logo textClassName="text-slate-900 dark:text-white" />
               <button
+                type="button"
                 onClick={() => setNavDrawerOpen(false)}
                 className="p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                 aria-label="Close Navigation Menu"
