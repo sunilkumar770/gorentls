@@ -1,70 +1,81 @@
 'use client';
 
-import { useState, useEffect, Suspense, useMemo, useCallback, useRef } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useState, useEffect, Suspense, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   Search as SearchIcon,
   SlidersHorizontal,
   X,
-  Camera,
-  Wrench,
-  Tent,
   Star,
   MapPin,
   ChevronDown,
-  Heart,
-  CheckCircle,
-  Map,
-  ArrowLeft,
-  Bike,
-  Package,
   Navigation,
   Sparkles,
   Compass,
-  Building,
   RotateCcw,
   Check,
   LocateFixed,
-  AlertCircle
+  AlertCircle,
+  Package,
+  Store,
+  ArrowRight,
+  ShieldCheck
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { CATEGORIES, CITIES } from '@/constants';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { cn } from '@/lib/utils';
 import { getListings } from '@/services/listings';
 import { Listing } from '@/types';
-import { MobileSheet } from '@/components/layout/MobileSheet';
 import { WishlistButton } from '@/components/listing/WishlistButton';
 
-// ── Indian Major Metro Quick Chips & Coordinates ──────────────────────────
+// ── Types & Location State Machine Definition ─────────────────────────────────
+export type LocationSource = 'none' | 'manual_city' | 'geolocation';
+export type GeoPermissionState = 'unknown' | 'prompt' | 'granted' | 'denied' | 'unsupported';
+export type GeoStatus = 'idle' | 'requesting' | 'success' | 'error';
+export type EmptyStateReason =
+  | 'NO_PLATFORM_INVENTORY'
+  | 'NO_CITY_INVENTORY'
+  | 'NO_RADIUS_MATCHES'
+  | 'NO_FILTER_MATCHES';
+
+export interface LocationState {
+  source: LocationSource;
+  cityName: string;
+  localityName?: string;
+  lat: number | null;
+  lng: number | null;
+  permission: GeoPermissionState;
+  status: GeoStatus;
+  errorMessage?: string | null;
+}
+
+// ── Major Metro Data ────────────────────────────────────────────────────────
 const POPULAR_INDIAN_CITIES = [
-  { name: 'Hyderabad', state: 'Telangana', lat: 17.3850, lng: 78.4867, areas: ['Hitec City', 'Gachibowli', 'Jubilee Hills', 'Kondapur', 'Banjara Hills', 'Secunderabad'] },
+  { name: 'Hyderabad', state: 'Telangana', lat: 17.3850, lng: 78.4867, areas: ['Hitec City', 'Gachibowli', 'Jubilee Hills', 'Kondapur', 'Banjara Hills'] },
   { name: 'Bengaluru', state: 'Karnataka', lat: 12.9716, lng: 77.5946, areas: ['Koramangala', 'Indiranagar', 'HSR Layout', 'Whitefield', 'Electronic City'] },
   { name: 'Mumbai', state: 'Maharashtra', lat: 19.0760, lng: 72.8777, areas: ['Bandra', 'Andheri West', 'Juhu', 'Powai', 'Lower Parel'] },
-  { name: 'Delhi NCR', state: 'Delhi', lat: 28.6139, lng: 77.2090, areas: ['Connaught Place', 'Gurugram Cyber Hub', 'Noida Sec 18', 'South Ext'] },
+  { name: 'Delhi NCR', state: 'Delhi', lat: 28.6139, lng: 77.2090, areas: ['Connaught Place', 'Gurugram Cyber Hub', 'Noida Sec 18'] },
   { name: 'Chennai', state: 'Tamil Nadu', lat: 13.0827, lng: 80.2707, areas: ['T. Nagar', 'Velachery', 'Adyar', 'Anna Nagar'] },
-  { name: 'Pune', state: 'Maharashtra', lat: 18.5204, lng: 73.8567, areas: ['Viman Nagar', 'Koregaon Park', 'Baner', 'Kothrud'] },
+  { name: 'Pune', state: 'Maharashtra', lat: 18.5204, lng: 73.8567, areas: ['Viman Nagar', 'Koregaon Park', 'Baner'] },
 ];
 
 const RADIUS_OPTIONS = [
-  { value: 5, label: 'Within 5 km' },
+  { value: 0, label: 'Entire City' },
   { value: 10, label: 'Within 10 km' },
   { value: 25, label: 'Within 25 km' },
   { value: 50, label: 'Within 50 km' },
-  { value: 0, label: 'Entire City' },
 ];
 
-const SORT_OPTIONS = [
-  { value: 'best_match', label: '✨ Best Match Near You' },
-  { value: 'distance_asc', label: '📍 Nearest First' },
-  { value: 'rating', label: '⭐ Top Rated' },
-  { value: 'price_asc', label: '₹ Price: Low to High' },
-  { value: 'price_desc', label: '₹ Price: High to Low' },
-  { value: 'newest', label: '🔥 Newest First' },
-];
+// ── Category-Aware Price Ranges for Staged Ranking ───────────────────────────
+const CATEGORY_PRICE_BOUNDS: Record<string, { min: number; max: number; median: number }> = {
+  cars: { min: 1200, max: 15000, median: 3500 },
+  bikes: { min: 300, max: 4000, median: 800 },
+  cameras: { min: 400, max: 8000, median: 1500 },
+  events: { min: 1000, max: 25000, median: 4000 },
+};
 
-// ── Haversine Distance Helper (km) ──────────────────────────────────────
+// ── Haversine Distance Helper (km) ─────────────────────────────────────────
 function haversineDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -79,49 +90,70 @@ function haversineDistanceKm(lat1: number, lon1: number, lat2: number, lon2: num
   return Math.round(R * c * 10) / 10;
 }
 
-// ── Blended Ranking Engine ────────────────────────────────────────────────
+// ── Staged Multi-Factor Ranking Engine ──────────────────────────────────────
 interface RankableListing extends Listing {
-  calculatedDistanceKm?: number;
-  rankTag?: string;
+  calculatedDistanceKm?: number | null;
+  rankTag?: string | null;
   blendedScore?: number;
 }
 
-function calculateBlendedScore(
+function calculateStagedRankScore(
   listing: Listing,
   query: string,
-  userLat: number | null,
-  userLng: number | null,
+  locationState: LocationState,
   maxRadiusKm: number
-): { score: number; distanceKm?: number; rankTag?: string } {
-  let distanceKm: number | undefined;
+): { score: number; distanceKm: number | null; rankTag: string | null } {
+  let distanceKm: number | null = null;
 
-  if (userLat != null && userLng != null && listing.latitude != null && listing.longitude != null) {
-    distanceKm = haversineDistanceKm(userLat, userLng, listing.latitude, listing.longitude);
+  // Compute distance ONLY if real coordinates exist
+  if (
+    locationState.source === 'geolocation' &&
+    locationState.lat != null &&
+    locationState.lng != null &&
+    listing.latitude != null &&
+    listing.longitude != null
+  ) {
+    distanceKm = haversineDistanceKm(
+      locationState.lat,
+      locationState.lng,
+      listing.latitude,
+      listing.longitude
+    );
   }
 
   // 1. Proximity Score (0.0 to 1.0)
-  let proximityScore = 0.5;
+  let proximityScore = 0.5; // neutral fallback when no GPS coordinates exist
   if (distanceKm != null) {
-    const effectiveRadius = maxRadiusKm > 0 ? maxRadiusKm : 30;
-    proximityScore = Math.max(0, 1 - distanceKm / effectiveRadius);
+    const radius = maxRadiusKm > 0 ? maxRadiusKm : 30;
+    proximityScore = Math.max(0, 1 - distanceKm / radius);
   }
 
-  // 2. Rating Score (0.0 to 1.0)
-  const rating =
-    listing.rating_count && listing.rating_count > 0 && listing.total_ratings
-      ? listing.total_ratings / listing.rating_count
-      : 4.2;
-  const reviewVol = Math.min(1.0, (listing.rating_count || 1) / 8);
-  const ratingScore = (rating / 5.0) * (0.7 + 0.3 * reviewVol);
+  // 2. Rating & Volume Score (Phase 1: Neutral if ratings are absent)
+  let ratingScore = 0.5;
+  const ratingCount = listing.rating_count || 0;
+  const totalRatings = listing.total_ratings || 0;
+  if (ratingCount > 0 && totalRatings > 0) {
+    const avgRating = totalRatings / ratingCount;
+    const volMultiplier = Math.min(1.0, ratingCount / 8);
+    ratingScore = (avgRating / 5.0) * (0.7 + 0.3 * volMultiplier);
+  }
 
-  // 3. Price Fit Score (0.0 to 1.0)
-  const price = listing.price_per_day || 1000;
-  const priceScore = Math.max(0.2, 1 - Math.min(1, price / 12000));
+  // 3. Category-Aware Price Fit Score
+  let priceScore = 0.5;
+  if (listing.price_per_day) {
+    const catBounds = CATEGORY_PRICE_BOUNDS[listing.category?.toLowerCase() || 'cars'] || {
+      min: 500,
+      max: 10000,
+      median: 2000,
+    };
+    const diff = Math.abs(listing.price_per_day - catBounds.median);
+    priceScore = Math.max(0.2, 1 - diff / catBounds.max);
+  }
 
   // 4. Trust & Verification Score
   const isVerified =
     listing.is_address_verified || listing.stores?.verification_status === 'APPROVED';
-  const trustScore = isVerified ? 1.0 : 0.7;
+  const trustScore = isVerified ? 1.0 : 0.6;
 
   // 5. Query Relevance Score
   let relevanceScore = 1.0;
@@ -130,10 +162,10 @@ function calculateBlendedScore(
     const titleMatch = listing.title.toLowerCase().includes(q);
     const descMatch = listing.description?.toLowerCase().includes(q);
     const catMatch = listing.category?.toLowerCase().includes(q);
-    relevanceScore = titleMatch ? 1.0 : descMatch ? 0.75 : catMatch ? 0.85 : 0.3;
+    relevanceScore = titleMatch ? 1.0 : descMatch ? 0.75 : catMatch ? 0.85 : 0.2;
   }
 
-  // Weighted Blended Formula
+  // Weighted Score Computation
   const score =
     relevanceScore * 0.35 +
     proximityScore * 0.25 +
@@ -141,45 +173,39 @@ function calculateBlendedScore(
     trustScore * 0.10 +
     priceScore * 0.10;
 
-  // Visual Rank Tag Assignment
-  let rankTag: string | undefined;
+  // Truthful Visual Rank Tag (Gated strictly by data availability)
+  let rankTag: string | null = null;
   if (distanceKm != null && distanceKm <= 3.5 && score > 0.7) {
     rankTag = 'Best Match Near You';
-  } else if (rating >= 4.7 && (listing.rating_count || 0) >= 3) {
+  } else if (ratingCount >= 3 && totalRatings / ratingCount >= 4.7) {
     rankTag = 'Top Rated Nearby';
-  } else if (price < 1200 && rating >= 4.2) {
-    rankTag = 'Great Value Near You';
   } else if (isVerified) {
-    rankTag = 'Verified Partner';
+    rankTag = 'Verified Store';
   }
 
   return { score, distanceKm, rankTag };
 }
 
-// ── Location State Interface ──────────────────────────────────────────────
-interface UserLocationState {
-  label: string;
-  city: string;
-  locality?: string;
-  lat: number | null;
-  lng: number | null;
-  isGps: boolean;
-}
-
-// ── Search Listing Card Component ─────────────────────────────────────────
+// ── Listing Card Component ──────────────────────────────────────────────────
 function SearchListingCard({
   listing,
+  locationState,
   isAvailable = true,
-  userLocation,
 }: {
   listing: RankableListing;
+  locationState: LocationState;
   isAvailable?: boolean;
-  userLocation: UserLocationState;
 }) {
   const image = listing.listing_images?.[0]?.image_url || '/placeholder-listing.jpg';
-  const ownerName = listing.stores?.store_name || listing.owner?.fullName || 'Verified Owner';
-  const city = listing.locality || listing.city || listing.stores?.store_city || 'Hyderabad';
+  const ownerName = listing.stores?.store_name || listing.owner?.fullName || 'Verified Store';
+  const displayLocation = listing.locality || listing.city || listing.stores?.store_city || 'Hyderabad';
   const isVerified = listing.is_address_verified || listing.stores?.verification_status === 'APPROVED';
+
+  // Distance badge renders ONLY when geolocation is active and valid coordinates exist
+  const showDistanceBadge =
+    locationState.source === 'geolocation' &&
+    locationState.lat != null &&
+    listing.calculatedDistanceKm != null;
 
   return (
     <Link
@@ -190,7 +216,7 @@ function SearchListingCard({
       )}
     >
       <article className="flex flex-col gap-2.5 cursor-pointer relative bg-white dark:bg-slate-900 rounded-2xl p-2.5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-indigo-200 transition">
-        {/* Product Image Container */}
+        {/* Product Photo */}
         <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-100 dark:border-slate-800">
           <Image
             src={image}
@@ -205,7 +231,7 @@ function SearchListingCard({
             <WishlistButton listingId={listing.id} size="sm" />
           </div>
 
-          {/* Top Left: Visual Rank Tag / Availability Badge */}
+          {/* Top Left: Rank Tag / Availability Badge */}
           <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 z-10 items-start">
             {!isAvailable ? (
               <span className="bg-rose-600 text-white rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shadow-md">
@@ -219,8 +245,8 @@ function SearchListingCard({
             ) : null}
           </div>
 
-          {/* Bottom Left: Distance Badge (When Coords Exist) */}
-          {listing.calculatedDistanceKm != null ? (
+          {/* Bottom Left: Distance Badge (Gated strictly behind GPS) */}
+          {showDistanceBadge ? (
             <div className="absolute bottom-2.5 left-2.5 bg-slate-900/85 backdrop-blur text-white rounded-full px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 shadow-sm border border-white/20">
               <Navigation className="w-3 h-3 text-emerald-400 fill-emerald-400" />
               <span>{listing.calculatedDistanceKm} km away</span>
@@ -228,16 +254,16 @@ function SearchListingCard({
           ) : (
             isVerified && (
               <div className="absolute bottom-2.5 left-2.5 bg-white/90 dark:bg-slate-900/90 backdrop-blur rounded-full px-2.5 py-1 flex items-center gap-1 shadow-sm border border-slate-200/50">
-                <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                 <span className="text-[11px] font-semibold text-slate-900 dark:text-white">
-                  Verified Owner
+                  Verified Store
                 </span>
               </div>
             )
           )}
         </div>
 
-        {/* Card Content & Details */}
+        {/* Details & Pricing */}
         <div className="flex flex-col gap-1 px-1 py-0.5">
           <div className="flex justify-between items-start">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate pr-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
@@ -261,7 +287,7 @@ function SearchListingCard({
 
           <p className="text-xs text-slate-500 dark:text-slate-400 truncate flex items-center gap-1">
             <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-            <span>{city}</span>
+            <span>{displayLocation}</span>
             {ownerName && <span className="text-slate-400">· {ownerName}</span>}
           </p>
 
@@ -284,32 +310,27 @@ function SearchListingCard({
   );
 }
 
-// ── Desktop Location Popover & Mobile Bottom Sheet ────────────────────────
+// ── Location Selector Modal (Popover & Bottom Sheet) ────────────────────────
 function LocationSelectorModal({
   isOpen,
   onClose,
-  currentLocation,
-  onSelectLocation,
+  locationState,
+  onSelectCity,
   onDetectGps,
-  isDetectingGps,
 }: {
   isOpen: boolean;
   onClose: () => void;
-  currentLocation: UserLocationState;
-  onSelectLocation: (city: string, locality?: string, lat?: number, lng?: number) => void;
+  locationState: LocationState;
+  onSelectCity: (city: string, locality?: string, lat?: number, lng?: number) => void;
   onDetectGps: () => void;
-  isDetectingGps: boolean;
 }) {
   const [searchInput, setSearchInput] = useState('');
-  const modalRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
+    if (isOpen) window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
@@ -324,16 +345,13 @@ function LocationSelectorModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-150">
-      <div
-        ref={modalRef}
-        className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-5 border border-slate-200 dark:border-slate-800 max-h-[85vh] overflow-y-auto"
-      >
-        {/* Header */}
+      <div className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-5 border border-slate-200 dark:border-slate-800 max-h-[85vh] overflow-y-auto">
+        {/* Modal Header */}
         <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
           <div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Choose your location</h3>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Choose Location</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Discover nearby cars, bikes, cameras & gear available around you.
+              Select your city or enable GPS to explore nearby rentals.
             </p>
           </div>
           <button
@@ -344,18 +362,18 @@ function LocationSelectorModal({
           </button>
         </div>
 
-        {/* Use My Current Location GPS CTA */}
+        {/* GPS CTA */}
         <button
           onClick={() => {
             onDetectGps();
             onClose();
           }}
-          disabled={isDetectingGps}
+          disabled={locationState.status === 'requesting'}
           className="w-full flex items-center justify-between p-4 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition group text-left"
         >
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-indigo-600 text-white shrink-0 shadow-sm">
-              {isDetectingGps ? (
+              {locationState.status === 'requesting' ? (
                 <RotateCcw className="w-5 h-5 animate-spin" />
               ) : (
                 <Navigation className="w-5 h-5" />
@@ -363,22 +381,22 @@ function LocationSelectorModal({
             </div>
             <div>
               <p className="text-sm font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
-                Use My Current Location
-                {currentLocation.isGps && (
+                Use My Current Location (GPS)
+                {locationState.source === 'geolocation' && (
                   <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">
                     Active ✓
                   </span>
                 )}
               </p>
               <p className="text-xs text-indigo-700/80 dark:text-indigo-300 mt-0.5">
-                Enable GPS for building-level distance precision & exact pickup.
+                Enables precise distance calculations for pickup & return.
               </p>
             </div>
           </div>
           <LocateFixed className="w-4 h-4 text-indigo-600 group-hover:scale-110 transition shrink-0 ml-2" />
         </button>
 
-        {/* Manual City / Locality Search Input */}
+        {/* Search Input */}
         <div className="relative">
           <SearchIcon className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
           <input
@@ -398,26 +416,28 @@ function LocationSelectorModal({
           )}
         </div>
 
-        {/* Popular Indian Cities Chips */}
+        {/* Quick Indian Cities */}
         <div>
           <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
             Popular Cities in India
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {filteredCities.map(city => {
-              const isSelected = currentLocation.city.toLowerCase() === city.name.toLowerCase();
+              const isSelected =
+                locationState.source === 'manual_city' &&
+                locationState.cityName.toLowerCase() === city.name.toLowerCase();
               return (
                 <button
                   key={city.name}
                   onClick={() => {
-                    onSelectLocation(city.name, city.areas[0], city.lat, city.lng);
+                    onSelectCity(city.name, city.areas[0], city.lat, city.lng);
                     onClose();
                   }}
                   className={cn(
                     'flex flex-col items-start p-3 rounded-xl border text-left transition',
                     isSelected
                       ? 'border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200 font-semibold'
-                      : 'border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200'
+                      : 'border-slate-200 dark:border-slate-800 hover:border-indigo-300 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200'
                   )}
                 >
                   <div className="flex items-center justify-between w-full">
@@ -433,20 +453,20 @@ function LocationSelectorModal({
           </div>
         </div>
 
-        {/* Recent / All Cities List */}
+        {/* All Supported Cities */}
         <div>
           <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-            All Supported Cities
+            All Cities
           </p>
           <div className="flex flex-wrap gap-1.5">
             {CITIES.map(c => (
               <button
                 key={c}
                 onClick={() => {
-                  onSelectLocation(c);
+                  onSelectCity(c);
                   onClose();
                 }}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 transition"
               >
                 {c}
               </button>
@@ -458,70 +478,67 @@ function LocationSelectorModal({
   );
 }
 
-// ── Main Search Page Content Component ─────────────────────────────────────
+// ── Search Content Main Engine ──────────────────────────────────────────────
 function SearchPageContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
 
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Search & Filter State
+  // Filter States
   const [query, setQuery] = useState(searchParams.get('q') ?? '');
   const [submitted, setSubmitted] = useState(searchParams.get('q') ?? '');
   const [category, setCategory] = useState(searchParams.get('category') ?? '');
   const [sort, setSort] = useState<string>(searchParams.get('sort') || 'best_match');
-  const [priceMax, setPriceMax] = useState(10000);
-  const [radiusKm, setRadiusKm] = useState<number>(25);
+  const [radiusKm, setRadiusKm] = useState<number>(0); // Default 0 (Entire City) for pre-launch safety
 
-  // Modal / Drawer state for location selection
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
-  const [isDetectingGps, setIsDetectingGps] = useState(false);
 
-  // User Location State
-  const [userLocation, setUserLocation] = useState<UserLocationState>({
-    label: searchParams.get('city') || 'Hyderabad',
-    city: searchParams.get('city') || 'Hyderabad',
-    locality: 'Hitec City',
-    lat: 17.4401,
-    lng: 78.3489,
-    isGps: false,
+  // Truthful Location State Machine
+  const [locationState, setLocationState] = useState<LocationState>({
+    source: 'manual_city',
+    cityName: searchParams.get('city') || 'Hyderabad',
+    localityName: undefined,
+    lat: null,
+    lng: null,
+    permission: 'unknown',
+    status: 'idle',
+    errorMessage: null,
   });
 
-  // Real-time Date availability state
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [blockedDates, setBlockedDates] = useState<
-    { listing_id: string; start_date: string; end_date: string; reason: string }[]
-  >([]);
-
-  // Sync Search Parameters
+  // Sync Search URL Parameters
   useEffect(() => {
     setQuery(searchParams.get('q') ?? '');
     setSubmitted(searchParams.get('q') ?? '');
     setCategory(searchParams.get('category') ?? '');
-    const p = searchParams.get('price');
-    if (p) setPriceMax(Number(p));
     const c = searchParams.get('city');
     if (c) {
-      setUserLocation(prev => ({
+      setLocationState(prev => ({
         ...prev,
-        label: c,
-        city: c,
-        isGps: false,
+        source: 'manual_city',
+        cityName: c,
+        lat: null,
+        lng: null,
       }));
     }
   }, [searchParams]);
 
-  // GPS Auto Detection Trigger
+  // GPS Auto-Detection Handler
   const handleDetectGps = useCallback(() => {
     if (!navigator.geolocation) {
+      setLocationState(prev => ({
+        ...prev,
+        permission: 'unsupported',
+        status: 'error',
+        errorMessage: 'Geolocation is not supported by your browser',
+      }));
       alert('Geolocation is not supported by your browser.');
       return;
     }
 
-    setIsDetectingGps(true);
+    setLocationState(prev => ({ ...prev, status: 'requesting', errorMessage: null }));
+
     navigator.geolocation.getCurrentPosition(
       async position => {
         const { latitude, longitude } = position.coords;
@@ -535,57 +552,70 @@ function SearchPageContent() {
           const json = await res.json();
 
           if (json.success && json.data) {
-            setUserLocation({
-              label: json.data.locality || json.data.city || 'Current Location',
-              city: json.data.city || 'Hyderabad',
-              locality: json.data.locality || '',
+            setLocationState({
+              source: 'geolocation',
+              cityName: json.data.city || 'Hyderabad',
+              localityName: json.data.locality || 'Current Location',
               lat: latitude,
               lng: longitude,
-              isGps: true,
+              permission: 'granted',
+              status: 'success',
+              errorMessage: null,
             });
           } else {
-            setUserLocation({
-              label: 'Current Location',
-              city: 'Hyderabad',
+            setLocationState({
+              source: 'geolocation',
+              cityName: 'Hyderabad',
+              localityName: 'Current Location',
               lat: latitude,
               lng: longitude,
-              isGps: true,
+              permission: 'granted',
+              status: 'success',
+              errorMessage: null,
             });
           }
         } catch {
-          setUserLocation({
-            label: 'Current Location',
-            city: 'Hyderabad',
+          setLocationState({
+            source: 'geolocation',
+            cityName: 'Hyderabad',
+            localityName: 'Current Location',
             lat: latitude,
             lng: longitude,
-            isGps: true,
+            permission: 'granted',
+            status: 'success',
+            errorMessage: null,
           });
-        } finally {
-          setIsDetectingGps(false);
         }
       },
       error => {
-        setIsDetectingGps(false);
-        console.warn('GPS detection error:', error.message);
-        alert('Could not access current location. Please select a city manually.');
+        const permState: GeoPermissionState =
+          error.code === error.PERMISSION_DENIED ? 'denied' : 'unknown';
+        setLocationState(prev => ({
+          ...prev,
+          permission: permState,
+          status: 'error',
+          errorMessage: error.message,
+        }));
+        if (error.code === error.PERMISSION_DENIED) {
+          alert('Location permission denied. You can select your city manually.');
+        } else {
+          alert('Could not access current GPS location.');
+        }
       },
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
     );
   }, []);
 
-  const handleSelectCityLocation = (
-    cityName: string,
-    localityName?: string,
-    lat?: number,
-    lng?: number
-  ) => {
-    setUserLocation({
-      label: localityName ? `${localityName}, ${cityName}` : cityName,
-      city: cityName,
-      locality: localityName || '',
+  const handleSelectCity = (cityName: string, localityName?: string, lat?: number, lng?: number) => {
+    setLocationState({
+      source: 'manual_city',
+      cityName,
+      localityName,
       lat: lat ?? null,
       lng: lng ?? null,
-      isGps: false,
+      permission: locationState.permission,
+      status: 'idle',
+      errorMessage: null,
     });
   };
 
@@ -597,8 +627,7 @@ function SearchPageContent() {
       try {
         const data = await getListings({
           category,
-          max_price: priceMax,
-          city: userLocation.isGps ? undefined : userLocation.city,
+          city: locationState.source === 'geolocation' ? undefined : locationState.cityName,
         });
 
         let filtered = data;
@@ -609,21 +638,6 @@ function SearchPageContent() {
               l.description?.toLowerCase().includes(submitted.toLowerCase())
           );
         }
-
-        const dates: any[] = [];
-        filtered.forEach(l => {
-          if (l.blocked_dates) {
-            l.blocked_dates.forEach((d: any) => {
-              dates.push({
-                listing_id: l.id,
-                start_date: d.start_date,
-                end_date: d.end_date,
-                reason: d.reason,
-              });
-            });
-          }
-        });
-        setBlockedDates(dates);
         setListings(filtered);
       } catch (err) {
         setError('Failed to load listings. Please try again.');
@@ -634,64 +648,41 @@ function SearchPageContent() {
     };
 
     fetchListings();
-  }, [category, submitted, priceMax, userLocation.city, userLocation.isGps]);
+  }, [category, submitted, locationState.cityName, locationState.source]);
 
-  // Page Title Update
-  useEffect(() => {
-    const parts: string[] = [];
-    if (submitted) parts.push(`"${submitted}"`);
-    if (category) parts.push(category.charAt(0).toUpperCase() + category.slice(1));
-    if (userLocation.label) parts.push(userLocation.label);
-    document.title =
-      parts.length > 0
-        ? `${parts.join(' · ')} | GoRentls Search`
-        : 'Find Rentals Near You | GoRentls';
-  }, [submitted, category, userLocation.label]);
+  // Dynamic Truthful Sort Engine Options
+  const sortOptions = useMemo(() => {
+    const isGpsActive = locationState.source === 'geolocation' && locationState.lat != null;
+    const isCityActive = locationState.source === 'manual_city';
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitted(query);
-  };
+    return [
+      {
+        value: 'best_match',
+        label: isGpsActive
+          ? '✨ Best Match Near You'
+          : isCityActive
+          ? `✨ Best Match in ${locationState.cityName}`
+          : '🔥 Recommended',
+      },
+      {
+        value: 'distance_asc',
+        label: isGpsActive ? '📍 Nearest First' : '📍 Distance (GPS required)',
+        disabled: !isGpsActive,
+      },
+      { value: 'rating', label: '⭐ Top Rated' },
+      { value: 'price_asc', label: '₹ Price: Low to High' },
+      { value: 'price_desc', label: '₹ Price: High to Low' },
+      { value: 'newest', label: '🔥 Newest First' },
+    ];
+  }, [locationState]);
 
-  const clearSearch = () => {
-    setQuery('');
-    setSubmitted('');
-  };
-
-  const clearFilters = () => {
-    setPriceMax(10000);
-    setCategory('');
-    setStartDate('');
-    setEndDate('');
-    setRadiusKm(25);
-  };
-
-  const activeFilterCount = [
-    priceMax < 10000,
-    category !== '',
-    !!(startDate && endDate),
-    radiusKm !== 25,
-  ].filter(Boolean).length;
-
-  const isListingAvailable = useCallback(
-    (listingId: string, startStr: string, endStr: string) => {
-      if (!startStr || !endStr) return true;
-      return !blockedDates.some(block => {
-        if (block.listing_id !== listingId) return false;
-        return block.start_date <= endStr && block.end_date >= startStr;
-      });
-    },
-    [blockedDates]
-  );
-
-  // Blended Ranking Computation
+  // Staged Multi-Factor Ranking Computation
   const rankedListings = useMemo(() => {
     const scoredListings: RankableListing[] = listings.map(listing => {
-      const { score, distanceKm, rankTag } = calculateBlendedScore(
+      const { score, distanceKm, rankTag } = calculateStagedRankScore(
         listing,
         submitted,
-        userLocation.lat,
-        userLocation.lng,
+        locationState,
         radiusKm
       );
       return {
@@ -702,34 +693,19 @@ function SearchPageContent() {
       };
     });
 
-    // Distance Radius Filtering if radiusKm > 0 and user coordinates exist
     let result = scoredListings;
-    if (radiusKm > 0 && userLocation.lat != null && userLocation.lng != null) {
+    if (radiusKm > 0 && locationState.lat != null && locationState.lng != null) {
       const radiusFiltered = result.filter(
         l => l.calculatedDistanceKm == null || l.calculatedDistanceKm <= radiusKm
       );
-      if (radiusFiltered.length > 0) {
-        result = radiusFiltered;
-      }
+      if (radiusFiltered.length > 0) result = radiusFiltered;
     }
 
-    // Availability sorting secondary filter
-    if (startDate && endDate) {
-      result = [...result].sort((a, b) => {
-        const aAvail = a.is_available && isListingAvailable(a.id, startDate, endDate);
-        const bAvail = b.is_available && isListingAvailable(b.id, startDate, endDate);
-        if (aAvail && !bAvail) return -1;
-        if (!aAvail && bAvail) return 1;
-        return 0;
-      });
-    }
-
-    // Primary Sorting Engine
     return [...result].sort((a, b) => {
       if (sort === 'best_match') {
         return (b.blendedScore || 0) - (a.blendedScore || 0);
       }
-if (sort === 'distance_asc') {
+      if (sort === 'distance_asc' && locationState.source === 'geolocation') {
         if (a.calculatedDistanceKm != null && b.calculatedDistanceKm != null) {
           return a.calculatedDistanceKm - b.calculatedDistanceKm;
         }
@@ -755,16 +731,52 @@ if (sort === 'distance_asc') {
       }
       return 0;
     });
-  }, [listings, submitted, userLocation, radiusKm, sort]);
+  }, [listings, submitted, locationState, radiusKm, sort]);
+
+  // Classified Empty State Resolver
+  const emptyStateReason: EmptyStateReason = useMemo(() => {
+    if (listings.length === 0 && !submitted && !category) {
+      return 'NO_PLATFORM_INVENTORY';
+    }
+    if (listings.length === 0 && !submitted) {
+      return 'NO_CITY_INVENTORY';
+    }
+    if (radiusKm > 0 && rankedListings.length === 0 && listings.length > 0) {
+      return 'NO_RADIUS_MATCHES';
+    }
+    return 'NO_FILTER_MATCHES';
+  }, [listings, submitted, category, radiusKm, rankedListings]);
+
+  // Truthful Location Pill Label
+  const locationPillLabel = useMemo(() => {
+    if (locationState.source === 'geolocation') {
+      return locationState.localityName || 'Current Location (GPS)';
+    }
+    return locationState.cityName;
+  }, [locationState]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitted(query);
+  };
+
+  const clearSearch = () => {
+    setQuery('');
+    setSubmitted('');
+  };
+
+  const clearFilters = () => {
+    setCategory('');
+    setRadiusKm(0);
+  };
 
   return (
     <main className="min-h-screen bg-slate-50/60 dark:bg-slate-950 pb-20">
-      {/* ── TOP SEARCH & LOCATION NAVIGATION HEADER ────────────────────── */}
+      {/* ── TOP HEADER / NAVIGATION BAR ───────────────────────────────── */}
       <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200/80 dark:border-slate-800 shadow-xs transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3">
-          {/* DESKTOP SEARCH & LOCATION ROW */}
+          {/* DESKTOP ROW */}
           <div className="hidden md:flex items-center gap-3">
-            {/* Search Input Bar */}
             <form onSubmit={handleSearchSubmit} className="flex-1 relative">
               <SearchIcon className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
               <input
@@ -772,7 +784,7 @@ if (sort === 'distance_asc') {
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder="Search cars, bikes, cameras, party gear..."
-                className="w-full h-11 pl-10 pr-10 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white dark:focus:bg-slate-900 transition"
+                className="w-full h-11 pl-10 pr-10 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition"
               />
               {query && (
                 <button
@@ -785,11 +797,11 @@ if (sort === 'distance_asc') {
               )}
             </form>
 
-            {/* Desktop Location Selector Pill */}
+            {/* Location Selector Button */}
             <button
               type="button"
               onClick={() => setIsLocationModalOpen(true)}
-              className="h-11 px-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2 transition shrink-0 shadow-2xs group"
+              className="h-11 px-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2 transition shrink-0 group"
             >
               <div className="p-1 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-600 shrink-0">
                 <MapPin className="w-3.5 h-3.5" />
@@ -799,32 +811,36 @@ if (sort === 'distance_asc') {
                   Location
                 </span>
                 <span className="text-xs font-bold truncate max-w-[140px]">
-                  {userLocation.label}
+                  {locationPillLabel}
                 </span>
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:translate-y-0.5 transition" />
             </button>
 
-            {/* Quick GPS Detect Button */}
+            {/* Quick GPS Button */}
             <button
               type="button"
               onClick={handleDetectGps}
-              disabled={isDetectingGps}
-              title="Use current GPS location"
-              className="h-11 px-3.5 rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold flex items-center gap-1.5 hover:bg-indigo-100 transition shrink-0"
+              disabled={locationState.status === 'requesting'}
+              title="Use browser GPS location"
+              className={cn(
+                'h-11 px-3.5 rounded-2xl border text-xs font-bold flex items-center gap-1.5 transition shrink-0',
+                locationState.source === 'geolocation'
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                  : 'border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
+              )}
             >
-              {isDetectingGps ? (
+              {locationState.status === 'requesting' ? (
                 <RotateCcw className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <Navigation className="w-3.5 h-3.5 text-indigo-600 fill-indigo-600" />
               )}
-              <span>GPS</span>
+              <span>{locationState.source === 'geolocation' ? 'GPS Active ✓' : 'GPS'}</span>
             </button>
           </div>
 
-          {/* MOBILE SEARCH & LOCATION LAYOUT */}
+          {/* MOBILE ROW */}
           <div className="flex md:hidden flex-col gap-2.5">
-            {/* Search Input */}
             <form onSubmit={handleSearchSubmit} className="relative w-full">
               <SearchIcon className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
               <input
@@ -832,7 +848,7 @@ if (sort === 'distance_asc') {
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder="Search cars, bikes, cameras..."
-                className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-600"
+                className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-600"
               />
               {query && (
                 <button
@@ -845,7 +861,6 @@ if (sort === 'distance_asc') {
               )}
             </form>
 
-            {/* Horizontal Location Bar on Mobile */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -854,7 +869,7 @@ if (sort === 'distance_asc') {
               >
                 <span className="flex items-center gap-1.5 truncate">
                   <MapPin className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                  <span className="truncate">{userLocation.label}</span>
+                  <span className="truncate">{locationPillLabel}</span>
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               </button>
@@ -862,20 +877,20 @@ if (sort === 'distance_asc') {
               <button
                 type="button"
                 onClick={handleDetectGps}
-                disabled={isDetectingGps}
+                disabled={locationState.status === 'requesting'}
                 className="h-9 px-3 rounded-xl bg-indigo-600 text-white text-xs font-semibold flex items-center gap-1 shrink-0 shadow-xs"
               >
-                {isDetectingGps ? (
+                {locationState.status === 'requesting' ? (
                   <RotateCcw className="w-3.5 h-3.5 animate-spin" />
                 ) : (
                   <Navigation className="w-3.5 h-3.5 fill-white" />
                 )}
-                <span>Near Me</span>
+                <span>GPS</span>
               </button>
             </div>
           </div>
 
-          {/* CATEGORY FILTER CHIPS ROW */}
+          {/* CATEGORY CHIPS */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
             <button
               onClick={() => setCategory('')}
@@ -912,7 +927,7 @@ if (sort === 'distance_asc') {
 
       {/* ── MAIN CONTENT CONTAINER ────────────────────────────────────── */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5">
-        {/* SUB-HEADER: Active Location Summary, Radius & Sort Options */}
+        {/* Sub-Header Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
             <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
@@ -924,12 +939,12 @@ if (sort === 'distance_asc') {
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-indigo-600" />
               <span>
-                Showing results near{' '}
+                Showing results for{' '}
                 <strong className="text-slate-800 dark:text-slate-200">
-                  {userLocation.label}
+                  {locationPillLabel}
                 </strong>
               </span>
-              {userLocation.isGps && (
+              {locationState.source === 'geolocation' && (
                 <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
                   GPS High Precision
                 </span>
@@ -937,26 +952,28 @@ if (sort === 'distance_asc') {
             </p>
           </div>
 
-          {/* Filter Controls: Radius Slider & Sort Dropdown */}
+          {/* Filter & Sort Controls */}
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Distance Radius Filter */}
-            <div className="flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs">
-              <Compass className="w-3.5 h-3.5 text-indigo-600" />
-              <span className="text-slate-500 font-medium mr-1">Radius:</span>
-              <select
-                value={radiusKm}
-                onChange={e => setRadiusKm(Number(e.target.value))}
-                className="bg-transparent text-slate-900 dark:text-white font-semibold outline-none cursor-pointer"
-              >
-                {RADIUS_OPTIONS.map(r => (
-                  <option key={r.value} value={r.value} className="bg-white dark:bg-slate-900">
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {/* Radius Filter (Enabled only when GPS active) */}
+            {locationState.source === 'geolocation' && (
+              <div className="flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs">
+                <Compass className="w-3.5 h-3.5 text-indigo-600" />
+                <span className="text-slate-500 font-medium mr-1">Radius:</span>
+                <select
+                  value={radiusKm}
+                  onChange={e => setRadiusKm(Number(e.target.value))}
+                  className="bg-transparent text-slate-900 dark:text-white font-semibold outline-none cursor-pointer"
+                >
+                  {RADIUS_OPTIONS.map(r => (
+                    <option key={r.value} value={r.value} className="bg-white dark:bg-slate-900">
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
-            {/* Sort Engine Selector */}
+            {/* Dynamic Truthful Sort Dropdown */}
             <div className="flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs">
               <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-600" />
               <span className="text-slate-500 font-medium mr-1">Sort:</span>
@@ -965,16 +982,20 @@ if (sort === 'distance_asc') {
                 onChange={e => setSort(e.target.value)}
                 className="bg-transparent text-slate-900 dark:text-white font-semibold outline-none cursor-pointer"
               >
-                {SORT_OPTIONS.map(s => (
-                  <option key={s.value} value={s.value} className="bg-white dark:bg-slate-900">
+                {sortOptions.map(s => (
+                  <option
+                    key={s.value}
+                    value={s.value}
+                    disabled={s.disabled}
+                    className="bg-white dark:bg-slate-900"
+                  >
                     {s.label}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* Clear All Filters Button */}
-            {activeFilterCount > 0 && (
+            {(category || radiusKm > 0) && (
               <button
                 onClick={clearFilters}
                 className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 px-2 py-1"
@@ -985,9 +1006,9 @@ if (sort === 'distance_asc') {
           </div>
         </div>
 
-        {/* ── LISTINGS GRID & STATES ─────────────────────────────────── */}
+        {/* ── LISTINGS GRID / CLASSIFIED EMPTY STATES ─────────────────── */}
         {loading ? (
-          /* SKELETON LOADING GRID */
+          /* Skeleton Loading */
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {Array.from({ length: 8 }).map((_, i) => (
               <div
@@ -997,12 +1018,11 @@ if (sort === 'distance_asc') {
                 <div className="w-full aspect-[4/3] bg-slate-200 dark:bg-slate-800 rounded-xl" />
                 <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-3/4" />
                 <div className="h-3 bg-slate-200 dark:bg-slate-800 rounded w-1/2" />
-                <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/3 pt-2" />
               </div>
             ))}
           </div>
         ) : error ? (
-          /* ERROR STATE */
+          /* Error State */
           <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-rose-200 text-rose-600">
             <AlertCircle className="w-8 h-8 mx-auto mb-2" />
             <p className="font-semibold">{error}</p>
@@ -1014,52 +1034,125 @@ if (sort === 'distance_asc') {
             </button>
           </div>
         ) : rankedListings.length === 0 ? (
-          /* OPTIMISTIC EMPTY STATE */
+          /* CLASSIFIED EMPTY STATE RESOLVER */
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 sm:p-12 text-center border border-slate-200 dark:border-slate-800 shadow-sm max-w-xl mx-auto space-y-4 my-8">
-            <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 flex items-center justify-center mx-auto">
-              <MapPin className="w-7 h-7" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                No items found within {radiusKm > 0 ? `${radiusKm} km` : 'your area'}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                We couldn't find active rentals matching your filters around {userLocation.label}.
-                Try expanding your search radius or switching to a nearby metro city.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2.5 justify-center pt-2">
-              {radiusKm > 0 && (
-                <button
-                  onClick={() => setRadiusKm(50)}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition"
-                >
-                  Expand Radius to 50 km
-                </button>
-              )}
-              <button
-                onClick={() => setIsLocationModalOpen(true)}
-                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition"
-              >
-                Switch City
-              </button>
-              <button
-                onClick={clearFilters}
-                className="px-4 py-2 text-xs font-bold text-indigo-600 hover:text-indigo-700"
-              >
-                Clear Filters
-              </button>
-            </div>
+            {emptyStateReason === 'NO_PLATFORM_INVENTORY' ? (
+              <>
+                <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center mx-auto">
+                  <Store className="w-7 h-7" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                    GoRentls is onboarding verified rental stores
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto leading-relaxed">
+                    We are currently onboarding top rental stores for cars, bikes, cameras, and party equipment in {locationState.cityName}. Be among the first store partners to list your fleet!
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2.5 justify-center pt-2">
+                  <Link
+                    href="/owner/kyc"
+                    className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition flex items-center gap-1.5 shadow-sm"
+                  >
+                    <span>Become a Rental Store Partner</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                  <button
+                    onClick={() => setIsLocationModalOpen(true)}
+                    className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition"
+                  >
+                    Explore Cities
+                  </button>
+                </div>
+              </>
+            ) : emptyStateReason === 'NO_CITY_INVENTORY' ? (
+              <>
+                <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 flex items-center justify-center mx-auto">
+                  <MapPin className="w-7 h-7" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                    No active listings in {locationState.cityName} yet
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
+                    We don't have active rental gear listed in {locationState.cityName} right now. Switch to Hyderabad or another major metro city to explore available inventory.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2.5 justify-center pt-2">
+                  <button
+                    onClick={() => handleSelectCity('Hyderabad')}
+                    className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition"
+                  >
+                    Switch to Hyderabad
+                  </button>
+                  <button
+                    onClick={() => setIsLocationModalOpen(true)}
+                    className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition"
+                  >
+                    All Cities
+                  </button>
+                </div>
+              </>
+            ) : emptyStateReason === 'NO_RADIUS_MATCHES' ? (
+              <>
+                <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 flex items-center justify-center mx-auto">
+                  <Compass className="w-7 h-7" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                    No items found within {radiusKm} km
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
+                    No rentals were found within your {radiusKm} km GPS radius. Expand your radius to view items across {locationState.cityName}.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2.5 justify-center pt-2">
+                  <button
+                    onClick={() => setRadiusKm(0)}
+                    className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition"
+                  >
+                    Show Entire City
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 flex items-center justify-center mx-auto">
+                  <Package className="w-7 h-7" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                    No rentals match your filters
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
+                    Try adjusting your search keywords or resetting your category filters.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2.5 justify-center pt-2">
+                  <button
+                    onClick={clearSearch}
+                    className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition"
+                  >
+                    Clear Search Query
+                  </button>
+                  <button
+                    onClick={clearFilters}
+                    className="px-4 py-2.5 text-xs font-bold text-indigo-600 hover:text-indigo-700"
+                  >
+                    Reset All Filters
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         ) : (
-          /* LISTINGS PRODUCT GRID */
+          /* Listings Grid */
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {rankedListings.map(listing => (
               <SearchListingCard
                 key={listing.id}
                 listing={listing}
-                userLocation={userLocation}
+                locationState={locationState}
                 isAvailable={listing.is_available !== false}
               />
             ))}
@@ -1067,14 +1160,13 @@ if (sort === 'distance_asc') {
         )}
       </div>
 
-      {/* ── LOCATION SELECTION MODAL / BOTTOM SHEET ───────────────────── */}
+      {/* Location Modal */}
       <LocationSelectorModal
         isOpen={isLocationModalOpen}
         onClose={() => setIsLocationModalOpen(false)}
-        currentLocation={userLocation}
-        onSelectLocation={handleSelectCityLocation}
+        locationState={locationState}
+        onSelectCity={handleSelectCity}
         onDetectGps={handleDetectGps}
-        isDetectingGps={isDetectingGps}
       />
     </main>
   );
