@@ -43,6 +43,7 @@ async function getPublishedListings(): Promise<Listing[]> {
     .eq('is_published', true)
     .eq('is_available', true)
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .limit(12)
 
   if (error) {

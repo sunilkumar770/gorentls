@@ -49,7 +49,7 @@ export function ListingCard({ listing, item }: ListingCardProps) {
           src={displayImage}
           alt={activeListing.title || 'Rental Asset listing'}
           fill
-          sizes="(max-w: 768px) 100vw, (max-w: 1200px) 50vw, 33vw"
+          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
           priority={false}
           className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
         />

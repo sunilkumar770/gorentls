@@ -52,6 +52,14 @@ const nextConfig: NextConfig = {
       {
         protocol: 'https',
         hostname: '*.unsplash.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'lh3.googleusercontent.com', // Google OAuth profile avatars
+      },
+      {
+        protocol: 'https',
+        hostname: '*.googleusercontent.com',
       }
     ],
   },

@@ -11,19 +11,46 @@ export interface FavoriteDto {
 }
 
 const FAVORITES_CHANGED_EVENT = 'gorentls:favorites-changed';
+const STORAGE_KEY = 'gorentls:favorites';
+
+function loadFromStorage(): FavoriteDto[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveToStorage(favs: FavoriteDto[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(favs));
+  } catch {}
+}
 
 // Global cache shared in memory for instant optimistic response
 let globalFavoritesCache: FavoriteDto[] = [];
 let isCacheLoaded = false;
 
 function notifyFavoritesChanged() {
+  saveToStorage(globalFavoritesCache);
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(FAVORITES_CHANGED_EVENT, { detail: globalFavoritesCache }));
   }
 }
 
 export function useFavorites() {
-  const [favorites, setFavorites] = useState<FavoriteDto[]>(globalFavoritesCache);
+  const [favorites, setFavorites] = useState<FavoriteDto[]>(() => {
+    if (globalFavoritesCache.length > 0) return globalFavoritesCache;
+    const fromStorage = loadFromStorage();
+    if (fromStorage.length > 0) {
+      globalFavoritesCache = fromStorage;
+      return fromStorage;
+    }
+    return [];
+  });
   const [loading, setLoading] = useState(!isCacheLoaded);
   const [error, setError] = useState<string | null>(null);
 
