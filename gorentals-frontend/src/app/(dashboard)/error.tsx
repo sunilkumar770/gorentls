@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AlertCircle, RefreshCw, Home } from 'lucide-react';
 import Link from 'next/link';
+import * as Sentry from '@sentry/nextjs';
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -10,6 +11,10 @@ interface ErrorProps {
 }
 
 export default function DashboardErrorBoundary({ error, reset }: ErrorProps) {
+  useEffect(() => {
+    Sentry.captureException(error);
+  }, [error]);
+
   return (
     <div className="flex flex-col items-center justify-center min-h-[50vh] gap-6 text-center p-8 bg-[var(--surface-lowest)] border border-[var(--border-subtle)] rounded-[2.5rem] shadow-sm max-w-xl mx-auto my-12">
       <div className="w-14 h-14 bg-status-warn-bg border border-status-warning-border/20 text-status-warn-text rounded-2xl flex items-center justify-center shadow-sm">

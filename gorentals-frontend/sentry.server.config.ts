@@ -12,7 +12,7 @@ Sentry.init({
   
   beforeSend(event) {
     // ── SECURE PII SCRUBBING ──
-    const sensitivePatterns = [
+    const sensitiveKeyPatterns = [
       /password/i,
       /aadhaar/i,
       /pan/i,
@@ -22,9 +22,27 @@ Sentry.init({
       /cvv/i,
       /token/i,
       /secret/i,
+      /phone/i,
+      /mobile/i,
+      /email/i,
+      /address/i,
+      /pincode/i,
+      /postal/i,
+      /authorization/i,
+      /cookie/i,
     ];
 
+    const scrubValue = (val: string): string => {
+      return val
+        .replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g, '[SCRUBBED-AADHAAR]')
+        .replace(/\b[A-Z]{5}[0-9]{4}[A-Z]{1}\b/gi, '[SCRUBBED-PAN]')
+        .replace(/\b(?:\+91|91)?[6-9]\d{9}\b/g, '[SCRUBBED-PHONE]')
+        .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[SCRUBBED-EMAIL]')
+        .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [SCRUBBED-TOKEN]');
+    };
+
     const scrub = (obj: any): any => {
+      if (typeof obj === 'string') return scrubValue(obj);
       if (!obj || typeof obj !== 'object') return obj;
       
       if (Array.isArray(obj)) {
@@ -34,7 +52,7 @@ Sentry.init({
       const copy: Record<string, any> = {};
       for (const key in obj) {
         if (Object.prototype.hasOwnProperty.call(obj, key)) {
-          if (sensitivePatterns.some(pattern => pattern.test(key))) {
+          if (sensitiveKeyPatterns.some(pattern => pattern.test(key))) {
             copy[key] = "[SCRUBBED]";
           } else {
             copy[key] = scrub(obj[key]);

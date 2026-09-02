@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, startTransition } from 'react';
 import { AlertOctagon, RefreshCw, Home } from 'lucide-react';
+import * as Sentry from '@sentry/nextjs';
 
 interface ErrorBoundaryProps {
   error: Error & { digest?: string };
@@ -27,6 +28,8 @@ export default function GlobalErrorBoundary({ error, reset }: ErrorBoundaryProps
 
   useEffect(() => {
     const currentPathKey = getPathKey();
+    // Dispatch exception to Sentry monitoring
+    Sentry.captureException(error);
     // Log exception vectors securely to production monitoring logs
     console.error(`[SYSTEM RENDERING FAULT] Path: ${currentPathKey}. Capture digest: ${error.digest || 'Unspecified'}. Error message: ${error.message}`);
 
