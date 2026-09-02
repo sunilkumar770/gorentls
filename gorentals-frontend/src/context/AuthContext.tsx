@@ -72,13 +72,29 @@ export function AuthProvider({
         if (parsedClaims) {
           const resolvedRole = (parsedClaims.userType || parsedClaims.role || 'RENTER') as string;
           const cleanRole = resolvedRole.replace(/^ROLE_/, '').toUpperCase();
-          const profile = {
+          const profile: Record<string, any> = {
             id: parsedClaims.sub,
             email: parsedClaims.email || '',
             fullName: parsedClaims.fullName || 'GoRentls User',
             role: cleanRole,
             userType: cleanRole
           };
+          // OWN-04: Fetch kycStatus and isVerified from DB (JWT doesn't carry these)
+          if (parsedClaims.sub) {
+            try {
+              const { data: profileRow } = await supabase
+                .from('user_profiles')
+                .select('kyc_status, is_verified')
+                .eq('user_id', parsedClaims.sub)
+                .maybeSingle();
+              if (profileRow) {
+                profile.kycStatus = profileRow.kyc_status || 'NOT_SUBMITTED';
+                profile.isVerified = profileRow.is_verified || false;
+              }
+            } catch {
+              // Non-blocking: fallback to no KYC info
+            }
+          }
           setUser(profile);
           safeStorage.setItem('gorentals_user', JSON.stringify(profile));
         }
@@ -121,13 +137,29 @@ export function AuthProvider({
           if (claims) {
             const resolvedRole = (claims.userType || claims.role || 'RENTER') as string;
             const cleanRole = resolvedRole.replace(/^ROLE_/, '').toUpperCase();
-            const profile = {
+            const profile: Record<string, any> = {
               id: claims.sub,
               email: claims.email || '',
               fullName: claims.fullName || 'GoRentls User',
               role: cleanRole,
               userType: cleanRole
             };
+            // OWN-04: Enrich with KYC data from DB
+            if (claims.sub) {
+              try {
+                const { data: profileRow } = await supabase
+                  .from('user_profiles')
+                  .select('kyc_status, is_verified')
+                  .eq('user_id', claims.sub)
+                  .maybeSingle();
+                if (profileRow) {
+                  profile.kycStatus = profileRow.kyc_status || 'NOT_SUBMITTED';
+                  profile.isVerified = profileRow.is_verified || false;
+                }
+              } catch {
+                // Non-blocking
+              }
+            }
             setUser(profile);
             safeStorage.setItem('gorentals_user', JSON.stringify(profile));
           }
@@ -183,13 +215,29 @@ export function AuthProvider({
         if (claims) {
           const resolvedRole = (claims.userType || claims.role || 'RENTER') as string;
           const cleanRole = resolvedRole.replace(/^ROLE_/, '').toUpperCase();
-          const profile = {
+          const profile: Record<string, any> = {
             id: claims.sub,
             email: claims.email || '',
             fullName: claims.fullName || 'GoRentls User',
             role: cleanRole,
             userType: cleanRole
           };
+          // OWN-04: Enrich with KYC data from DB
+          if (claims.sub) {
+            try {
+              const { data: profileRow } = await supabase
+                .from('user_profiles')
+                .select('kyc_status, is_verified')
+                .eq('user_id', claims.sub)
+                .maybeSingle();
+              if (profileRow) {
+                profile.kycStatus = profileRow.kyc_status || 'NOT_SUBMITTED';
+                profile.isVerified = profileRow.is_verified || false;
+              }
+            } catch {
+              // Non-blocking
+            }
+          }
           setUser(profile);
           safeStorage.setItem('gorentals_user', JSON.stringify(profile));
         }
