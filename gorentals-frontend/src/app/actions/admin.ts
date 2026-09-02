@@ -61,39 +61,40 @@ export async function verifyUserKYCAction(userId: string) {
 
     if (kycErr) throw kycErr;
 
-    // 2. If no store application was updated (renter user), manually mark profile as verified and set KYC status + notification
-    if (!kycData || kycData.length === 0) {
-      const { error: profileErr } = await supabaseAdmin
-        .from('user_profiles')
-        .update({
-          kyc_status: 'APPROVED',
-          updated_at: new Date().toISOString()
-        })
-        .eq('user_id', userId);
+    // 2. ALWAYS update user_profiles and business_owners (OWN-03 fix:
+    //    the old conditional skipped this when owner_kyc_applications had a row,
+    //    leaving user_profiles.kyc_status stuck at 'PENDING' after admin approval)
+    const { error: profileErr } = await supabaseAdmin
+      .from('user_profiles')
+      .update({
+        kyc_status: 'APPROVED',
+        is_verified: true,
+        updated_at: new Date().toISOString()
+      })
+      .eq('user_id', userId);
 
-      if (profileErr) throw profileErr;
+    if (profileErr) throw profileErr;
 
-      // Update business_owners table if it exists for this user (safely no-op if not)
-      await supabaseAdmin
-        .from('business_owners')
-        .update({
-          is_verified: true,
-          updated_at: new Date().toISOString()
-        })
-        .eq('user_id', userId);
+    // Update business_owners table if it exists for this user (safely no-op if not)
+    await supabaseAdmin
+      .from('business_owners')
+      .update({
+        is_verified: true,
+        updated_at: new Date().toISOString()
+      })
+      .eq('user_id', userId);
 
-      const { error: notifErr } = await supabaseAdmin
-        .from('notifications')
-        .insert({
-          user_id: userId,
-          title: 'KYC Verification Approved',
-          message: 'Your identity verification (KYC) has been approved. Your account is now verified.',
-          type: 'KYC_UPDATE',
-          is_read: false
-        });
+    const { error: notifErr } = await supabaseAdmin
+      .from('notifications')
+      .insert({
+        user_id: userId,
+        title: 'KYC Verification Approved',
+        message: 'Your identity verification (KYC) has been approved. Your account is now verified.',
+        type: 'KYC_UPDATE',
+        is_read: false
+      });
 
-      if (notifErr) throw notifErr;
-    }
+    if (notifErr) throw notifErr;
 
     revalidatePath('/admin');
     return { success: true };
