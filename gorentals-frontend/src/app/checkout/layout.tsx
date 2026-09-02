@@ -1,4 +1,9 @@
+import type { Metadata } from 'next';
 import { MobileTopBar } from "@/components/layout/MobileTopBar";
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 export default function CheckoutLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -1,9 +1,14 @@
+import type { Metadata } from 'next';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { MobileTopBar } from "@/components/layout/MobileTopBar";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { Navbar } from '@/components/layout/Navbar';
 import { getLightweightUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 /**
  * Layout for all protected routes (dashboard, bookings, profile, etc.).

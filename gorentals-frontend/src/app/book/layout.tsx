@@ -1,4 +1,9 @@
+import type { Metadata } from 'next';
 import { MobileTopBar } from "@/components/layout/MobileTopBar";
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 export default function BookLayout({ children }: { children: React.ReactNode }) {
   return (
