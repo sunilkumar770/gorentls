@@ -15,6 +15,7 @@ import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
+import { sanitizePostgrestFilter } from '@/lib/sanitize';
 
 interface StoreKYCApplication {
   id: string;
@@ -111,9 +112,10 @@ export default function AdminKYCStoresPage() {
         query = query.eq('status', statusFilter);
       }
 
-      if (search.trim()) {
+      const sanitizedSearch = sanitizePostgrestFilter(search);
+      if (sanitizedSearch !== '') {
         query = query.or(
-          `store_name.ilike.%${search.trim()}%,store_email.ilike.%${search.trim()}%,store_city.ilike.%${search.trim()}%,store_state.ilike.%${search.trim()}%`
+          `store_name.ilike.%${sanitizedSearch}%,store_email.ilike.%${sanitizedSearch}%,store_city.ilike.%${sanitizedSearch}%,store_state.ilike.%${sanitizedSearch}%`
         );
       }
 

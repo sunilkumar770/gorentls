@@ -4,6 +4,7 @@
 // Retains placeholders with comments for Phase 3 Financial Operations
 
 import { supabase } from '@/lib/supabase';
+import { sanitizePostgrestFilter } from '@/lib/sanitize';
 import type { UserRole } from '@/types';
 import {
   verifyUserKYCAction,
@@ -205,8 +206,9 @@ export const adminService = {
       .from('users')
       .select('*, user_profiles(*)', { count: 'exact' });
 
-    if (search && search.trim() !== '') {
-      query = query.or(`full_name.ilike.%${search}%,email.ilike.%${search}%`);
+    const sanitizedSearch = sanitizePostgrestFilter(search);
+    if (sanitizedSearch !== '') {
+      query = query.or(`full_name.ilike.%${sanitizedSearch}%,email.ilike.%${sanitizedSearch}%`);
     }
 
     const { data, count, error } = await query
@@ -271,8 +273,9 @@ export const adminService = {
       .select('*, user_profiles(*)', { count: 'exact' })
       .eq('user_type', 'OWNER');
 
-    if (search && search.trim() !== '') {
-      query = query.or(`full_name.ilike.%${search}%,email.ilike.%${search}%`);
+    const sanitizedSearch = sanitizePostgrestFilter(search);
+    if (sanitizedSearch !== '') {
+      query = query.or(`full_name.ilike.%${sanitizedSearch}%,email.ilike.%${sanitizedSearch}%`);
     }
 
     const { data, count, error } = await query
