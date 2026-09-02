@@ -282,7 +282,7 @@ export default function ReconciliationTab() {
                                 value={resolveNotes}
                                 onChange={(e) => setResolveNotes(e.target.value)}
                                 placeholder="Explain why this mismatch occurred or how it was resolved."
-                                className="w-full p-3 text-xs bg-white border border-[#e0c0b1]/30 rounded-xl focus:outline-none focus:border-[#f97316] placeholder-[#8c7164]/40"
+                                className="w-full p-3 text-xs bg-white border border-[#e0c0b1]/30 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#f97316]/50 focus:border-[#f97316] placeholder-[#8c7164]/40"
                                 rows={2}
                               />
                             </div>

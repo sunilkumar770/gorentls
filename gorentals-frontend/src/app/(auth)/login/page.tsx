@@ -138,11 +138,10 @@ function LoginForm() {
       {/* Right Panel — Login Form */}
       <div className="flex-1 md:flex-none md:w-[520px] bg-[#f8f9ff] flex flex-col justify-center px-6 py-12 md:px-16 relative z-20 shadow-[-20px_0_40px_rgba(0,0,0,0.05)]">
         <div className="w-full max-w-sm mx-auto">
-          {/* Logo + Title */}
           <div className="mb-10">
             <div className="flex items-center gap-2 mb-2">
               <LogoMark size={36} />
-              <span className="text-2xl font-bold text-[#0b1c30] tracking-tight">GoRentls</span>
+              <h1 className="text-2xl font-bold text-[#0b1c30] tracking-tight">Sign in to GoRentls</h1>
             </div>
             <p className="text-sm text-[#464555] flex items-center gap-1.5 mt-1">
               <Lock className="w-4 h-4" />

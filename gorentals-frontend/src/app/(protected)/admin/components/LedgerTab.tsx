@@ -47,7 +47,7 @@ export default function LedgerTab({ payoutTrigger }: LedgerTabProps) {
           <select
             value={account}
             onChange={e => { setAccount(e.target.value); setPage(0); }}
-            className="px-3 py-2 text-sm font-medium rounded-xl border border-[#e0c0b1]/30 bg-card focus:outline-none"
+            className="px-3 py-2 text-sm font-medium rounded-xl border border-[#e0c0b1]/30 bg-card focus:outline-none focus:ring-2 focus:ring-[#f97316]/50 focus:border-[#f97316]"
           >
             <option value="">All Ledger Accounts</option>
             <option value="BANK_SETTLEMENT">Bank Settlement</option>

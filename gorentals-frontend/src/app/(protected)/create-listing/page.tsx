@@ -350,13 +350,18 @@ export default function CreateListingWizard() {
         )}
 
         {/* Header */}
-        <div className="flex items-center justify-between mb-6 hidden md:flex">
-          <button onClick={() => router.back()} className="text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text)] transition-colors">
-            ← Exit
-          </button>
-          <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-            List Your Item — Step {step} of {TOTAL}
-          </span>
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-2">
+            <button onClick={() => router.back()} className="text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text)] transition-colors">
+              ← Exit
+            </button>
+            <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+              Step {step} of {TOTAL}
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[var(--text)]">
+            List Your Rental Item
+          </h1>
         </div>
 
         {/* Step Progress */}

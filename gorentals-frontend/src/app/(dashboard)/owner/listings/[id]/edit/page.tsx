@@ -238,7 +238,7 @@ export default function EditListingPage() {
           Back
         </Button>
         <div className="flex-1 min-w-0">
-          <Typography variant="h2" className="text-foreground truncate">
+          <Typography variant="h1" className="text-2xl sm:text-3xl font-black text-foreground truncate">
             Edit Listing
           </Typography>
           {listing && (

@@ -62,7 +62,7 @@ export default function OwnerListingsPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <Typography variant="h2">My Inventory</Typography>
+        <Typography variant="h1" className="text-2xl sm:text-3xl font-black text-text-primary">My Inventory</Typography>
         <Button asChild variant="primary">
           <Link href={actionPath}>{headerLabel}</Link>
         </Button>

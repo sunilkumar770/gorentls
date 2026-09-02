@@ -394,7 +394,7 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
             className="rounded-2xl" 
           />
           <div>
-            <Typography variant="h2">
+            <Typography variant="h1" className="text-2xl sm:text-3xl font-black font-display text-text-primary dark:text-white">
               Hey {user?.fullName?.split(' ')[0] ?? user?.email?.split('@')[0] ?? 'there'},
             </Typography>
             <Typography variant="body-sm" className="font-medium text-text-secondary">

@@ -69,7 +69,7 @@ export default function PayoutAccountsTab({ onPayoutAltered }: PayoutAccountsTab
         <select
           value={status}
           onChange={e => { setStatus(e.target.value); setPage(0); }}
-          className="px-3 py-2 text-sm font-medium rounded-xl border border-[#e0c0b1]/30 bg-card focus:outline-none"
+          className="px-3 py-2 text-sm font-medium rounded-xl border border-[#e0c0b1]/30 bg-card focus:outline-none focus:ring-2 focus:ring-[#f97316]/50 focus:border-[#f97316]"
         >
           <option value="">All Account Statuses</option>
           <option value="PENDING">Pending Verification</option>

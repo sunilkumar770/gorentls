@@ -51,8 +51,8 @@ export default async function OwnerDashboardPage() {
             🏬
           </div>
           <div>
-            <Typography variant="h2" className="text-text-primary font-manrope font-black tracking-tight leading-tight">
-              {(user.fullName || 'Owner').split(' ')[0]}'s Store
+            <Typography variant="h1" className="text-2xl sm:text-3xl text-text-primary font-manrope font-black tracking-tight leading-tight">
+              {(user.fullName || 'Owner').split(' ')[0]}&apos;s Store
             </Typography>
             <div className="flex items-center gap-2 mt-1">
               <Typography variant="body-sm" className="font-semibold text-text-secondary">

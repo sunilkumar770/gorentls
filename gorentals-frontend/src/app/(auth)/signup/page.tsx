@@ -182,7 +182,7 @@ function SignupForm() {
           <div className="mb-8">
             <div className="flex items-center gap-2 mb-1">
               <LogoMark size={36} />
-              <span className="text-2xl font-bold text-[#0b1c30] tracking-tight">GoRentls</span>
+              <h1 className="text-2xl font-bold text-[#0b1c30] tracking-tight">Create your GoRentls Account</h1>
             </div>
             <p className="text-sm text-[#464555] mt-1">Join Hyderabad&apos;s trusted rental community</p>
           </div>
