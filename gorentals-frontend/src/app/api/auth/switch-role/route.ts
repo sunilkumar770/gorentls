@@ -3,6 +3,7 @@ import { clearAuthCache } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createClient } from '@supabase/supabase-js';
+import { cookies } from 'next/headers';
 
 function getAdminAuthClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -18,9 +19,9 @@ function getAdminAuthClient() {
 export async function POST(req: Request) {
   try {
     const supabase = await createServerSupabaseClient();
-    const { data: { session } } = await supabase.auth.getSession();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
 
-    if (!session?.user?.id) {
+    if (authError || !user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -31,7 +32,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid role' }, { status: 400 });
     }
 
-    const userId = session.user.id;
+    const userId = user.id;
     const dbRole = role.toUpperCase(); // 'OWNER' | 'RENTER'
     const adminAuthClient = getAdminAuthClient();
 
@@ -49,9 +50,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: dbError.message }, { status: 500 });
     }
 
-    // 2. Update auth.users metadata for custom JWT claims
+    // 2. Update auth.users app_metadata for custom JWT claims (never user_metadata for auth)
     const { error: authUpdateError } = await adminAuthClient.auth.admin.updateUserById(userId, {
-      user_metadata: { user_type: dbRole },
       app_metadata: { user_type: dbRole, role: dbRole }
     });
 
@@ -59,12 +59,32 @@ export async function POST(req: Request) {
       console.warn('[switch-role] Auth metadata update failed:', authUpdateError.message);
     }
 
-    // 3. Clear server-side cache and revalidate layout trees
+    // 3. Refresh user session so that next token contains the updated app_metadata
+    const cookieStore = await cookies();
+    let newToken: string | undefined;
+    try {
+      const { data: refreshData, error: refreshErr } = await supabase.auth.refreshSession();
+      if (!refreshErr && refreshData?.session?.access_token) {
+        newToken = refreshData.session.access_token;
+        cookieStore.set('gorentals_token', newToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax',
+          maxAge: 60 * 60 * 24, // 1 day
+          path: '/',
+          domain: process.env.NODE_ENV === 'production' ? 'gorentls.com' : undefined,
+        });
+      }
+    } catch (refreshCatch) {
+      console.warn('[switch-role] Session refresh failed:', refreshCatch);
+    }
+
+    // 4. Clear server-side cache and revalidate layout trees
     clearAuthCache();
     revalidatePath('/dashboard', 'layout');
     revalidatePath('/owner', 'layout');
 
-    return NextResponse.json({ success: true, role: dbRole });
+    return NextResponse.json({ success: true, role: dbRole, accessToken: newToken });
   } catch (err: any) {
     console.error('[switch-role] Unexpected route error:', err);
     return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500 });
