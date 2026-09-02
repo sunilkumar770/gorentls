@@ -46,14 +46,6 @@ export async function GET(request: Request) {
 
       const session = data.session
       if (session) {
-        // Automatically sync the legacy gorentals_token cookie on the response
-        cookieStore.set('gorentals_token', session.access_token, {
-          path: '/',
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
-          domain: origin.includes('gorentls.com') ? 'gorentls.com' : undefined,
-        })
-
         const oauthRoleCookie = cookieStore.get('gorentals_oauth_role')?.value
         const roleParam = searchParams.get('role') || oauthRoleCookie
         const targetRole = roleParam === 'OWNER' ? 'OWNER' : undefined
@@ -93,6 +85,25 @@ export async function GET(request: Request) {
             finalUserType = userData.user_type as 'RENTER' | 'OWNER'
           }
         }
+
+        // Refresh the session so the issued token includes the synced app_metadata
+        let finalAccessToken = session.access_token
+        try {
+          const { data: refreshedData, error: refreshErr } = await supabase.auth.refreshSession()
+          if (!refreshErr && refreshedData?.session?.access_token) {
+            finalAccessToken = refreshedData.session.access_token
+          }
+        } catch (refreshErr) {
+          console.warn('[auth/callback] Token refresh warning:', refreshErr)
+        }
+
+        // Set the gorentals_token cookie with the refreshed token containing updated claims
+        cookieStore.set('gorentals_token', finalAccessToken, {
+          path: '/',
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax',
+          domain: origin.includes('gorentls.com') ? 'gorentls.com' : undefined,
+        })
 
         const isPasswordReset = next.includes('forgot-password')
         const redirectPath = (finalUserType === 'OWNER' && !isPasswordReset) ? '/owner' : next
