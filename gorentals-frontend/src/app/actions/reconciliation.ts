@@ -3,16 +3,28 @@
 import { revalidatePath } from 'next/cache';
 import { cookies, headers } from 'next/headers';
 import { getSupabaseServerClient } from '@/lib/supabase';
+import { verifyAndParseToken } from '@/utils/jwt';
 
 async function getAuthToken() {
   const cookieStore = await cookies();
   return cookieStore.get('gorentals_token')?.value;
 }
 
-export async function triggerReconciliationAction() {
+async function assertAdminCaller(token?: string): Promise<{ error: string } | { claims: any }> {
+  if (!token) return { error: 'UNAUTHORIZED' };
+  const claims = await verifyAndParseToken(token);
+  if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
+  if (claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+    return { error: 'FORBIDDEN: Admin permissions required' };
+  }
+  return { claims };
+}
+
+export async function triggerReconciliationAction(): Promise<{ success?: boolean; data?: any; error?: string }> {
   try {
     const token = await getAuthToken();
-    if (!token) return { error: 'UNAUTHORIZED' };
+    const authCheck = await assertAdminCaller(token);
+    if ('error' in authCheck) return { error: authCheck.error };
 
     const cronSecret = process.env.CRON_SECRET;
     if (!cronSecret) {
@@ -48,9 +60,10 @@ export async function triggerReconciliationAction() {
 export async function getReconciliationRunsAction(): Promise<any[]> {
   try {
     const token = await getAuthToken();
-    if (!token) return [];
+    const authCheck = await assertAdminCaller(token);
+    if ('error' in authCheck) return [];
 
-    const supabase = getSupabaseServerClient(token);
+    const supabase = getSupabaseServerClient(token!);
     // Get unique observed_at timestamps representing runs
     const { data: issues, error } = await supabase
       .from('payment_reconciliation_issues')
@@ -84,9 +97,10 @@ export async function getReconciliationRunsAction(): Promise<any[]> {
 export async function getReconciliationResultsAction(runId?: string): Promise<any[]> {
   try {
     const token = await getAuthToken();
-    if (!token) return [];
+    const authCheck = await assertAdminCaller(token);
+    if ('error' in authCheck) return [];
 
-    const supabase = getSupabaseServerClient(token);
+    const supabase = getSupabaseServerClient(token!);
     // Query issues and join the payments table to retrieve details
     const { data: issues, error } = await supabase
       .from('payment_reconciliation_issues')
@@ -124,12 +138,13 @@ export async function getReconciliationResultsAction(runId?: string): Promise<an
   }
 }
 
-export async function resolveReconciliationResultAction(resultId: string, notes: string) {
+export async function resolveReconciliationResultAction(resultId: string, notes: string): Promise<{ success?: boolean; data?: any; error?: string }> {
   try {
     const token = await getAuthToken();
-    if (!token) return { error: 'UNAUTHORIZED' };
+    const authCheck = await assertAdminCaller(token);
+    if ('error' in authCheck) return { error: authCheck.error };
 
-    const supabase = getSupabaseServerClient(token);
+    const supabase = getSupabaseServerClient(token!);
     const { data, error } = await supabase
       .from('payment_reconciliation_issues')
       .update({

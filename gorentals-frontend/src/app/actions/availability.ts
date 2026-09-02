@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { getSupabaseServerClient } from '@/lib/supabase';
-import { parseToken } from '@/utils/jwt';
+import { verifyAndParseToken } from '@/utils/jwt';
 
 async function getAuthToken() {
   const cookieStore = await cookies();
@@ -19,10 +19,25 @@ export async function blockDatesAction(
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const claims = parseToken(token);
-    if (!claims) return { error: 'UNAUTHORIZED' };
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
     const supabase = getSupabaseServerClient(token);
+
+    // Verify listing ownership
+    const { data: listing, error: listingErr } = await supabase
+      .from('listings')
+      .select('owner_id')
+      .eq('id', listingId)
+      .maybeSingle();
+
+    if (listingErr || !listing) {
+      return { error: 'Listing not found' };
+    }
+
+    if (listing.owner_id !== claims.sub && claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+      return { error: 'FORBIDDEN', message: 'You are not authorized to block dates on this listing.' };
+    }
     
     // Insert blocked dates directly into Supabase
     const { data, error } = await supabase
@@ -54,7 +69,25 @@ export async function unblockDatesAction(listingId: string, blockId: string) {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
+
     const supabase = getSupabaseServerClient(token);
+
+    // Verify listing ownership
+    const { data: listing, error: listingErr } = await supabase
+      .from('listings')
+      .select('owner_id')
+      .eq('id', listingId)
+      .maybeSingle();
+
+    if (listingErr || !listing) {
+      return { error: 'Listing not found' };
+    }
+
+    if (listing.owner_id !== claims.sub && claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+      return { error: 'FORBIDDEN', message: 'You are not authorized to unblock dates on this listing.' };
+    }
     
     // Delete blocked date directly from Supabase
     const { error } = await supabase

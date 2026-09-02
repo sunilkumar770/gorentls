@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { getSupabaseServerClient } from '@/lib/supabase';
-import { parseToken } from '@/utils/jwt';
+import { verifyAndParseToken } from '@/utils/jwt';
 import { createClient } from '@supabase/supabase-js';
 
 function getSupabaseAdminClient() {
@@ -30,8 +30,8 @@ export async function createBookingAction(request: {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const claims = parseToken(token);
-    if (!claims) return { error: 'UNAUTHORIZED' };
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
     const supabase = getSupabaseServerClient(token);
 
@@ -132,17 +132,26 @@ export async function acceptBookingAction(bookingId: string) {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const claims = parseToken(token);
-    if (!claims) return { error: 'UNAUTHORIZED' };
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
     const supabase = getSupabaseServerClient(token);
 
-    // Fetch booking details for notifications before transition
-    const { data: booking } = await supabase
+    // 1. Fetch booking details with listing ownership
+    const { data: booking, error: fetchErr } = await supabase
       .from('bookings')
-      .select('*, listing:listings(title)')
+      .select('*, listing:listings(owner_id, title)')
       .eq('id', bookingId)
       .maybeSingle();
+
+    if (fetchErr || !booking) {
+      return { error: 'Booking not found' };
+    }
+
+    // 2. Ownership authorization check: only listing owner or admin can accept
+    if (booking.listing?.owner_id !== claims.sub && claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+      return { error: 'FORBIDDEN', message: 'You are not authorized to accept this booking.' };
+    }
 
     const { data, error } = await supabase.rpc('transition_booking_status', {
       p_booking_id: bookingId,
@@ -187,17 +196,26 @@ export async function rejectBookingAction(bookingId: string) {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const claims = parseToken(token);
-    if (!claims) return { error: 'UNAUTHORIZED' };
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
     const supabase = getSupabaseServerClient(token);
 
-    // Fetch booking details for notifications before transition
-    const { data: booking } = await supabase
+    // 1. Fetch booking details with listing ownership
+    const { data: booking, error: fetchErr } = await supabase
       .from('bookings')
-      .select('*, listing:listings(title)')
+      .select('*, listing:listings(owner_id, title)')
       .eq('id', bookingId)
       .maybeSingle();
+
+    if (fetchErr || !booking) {
+      return { error: 'Booking not found' };
+    }
+
+    // 2. Ownership authorization check: only listing owner or admin can reject
+    if (booking.listing?.owner_id !== claims.sub && claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+      return { error: 'FORBIDDEN', message: 'You are not authorized to decline this booking.' };
+    }
 
     const { data, error } = await supabase.rpc('transition_booking_status', {
       p_booking_id: bookingId,
@@ -242,10 +260,26 @@ export async function completeBookingAction(bookingId: string) {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const claims = parseToken(token);
-    if (!claims) return { error: 'UNAUTHORIZED' };
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
     const supabase = getSupabaseServerClient(token);
+
+    // Fetch booking details to verify owner/admin authorization
+    const { data: booking, error: fetchErr } = await supabase
+      .from('bookings')
+      .select('*, listing:listings(owner_id)')
+      .eq('id', bookingId)
+      .maybeSingle();
+
+    if (fetchErr || !booking) {
+      return { error: 'Booking not found' };
+    }
+
+    if (booking.listing?.owner_id !== claims.sub && claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+      return { error: 'FORBIDDEN', message: 'You are not authorized to complete this booking.' };
+    }
+
     const { data, error } = await supabase.rpc('transition_booking_status', {
       p_booking_id: bookingId,
       p_new_status: 'COMPLETED'
@@ -270,10 +304,26 @@ export async function cancelBookingAction(bookingId: string) {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const claims = parseToken(token);
-    if (!claims) return { error: 'UNAUTHORIZED' };
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
     const supabase = getSupabaseServerClient(token);
+
+    // Fetch booking details to verify renter/owner/admin authorization
+    const { data: booking, error: fetchErr } = await supabase
+      .from('bookings')
+      .select('*, listing:listings(owner_id)')
+      .eq('id', bookingId)
+      .maybeSingle();
+
+    if (fetchErr || !booking) {
+      return { error: 'Booking not found' };
+    }
+
+    if (booking.renter_id !== claims.sub && booking.listing?.owner_id !== claims.sub && claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+      return { error: 'FORBIDDEN', message: 'You are not authorized to cancel this booking.' };
+    }
+
     const { data, error } = await supabase.rpc('transition_booking_status', {
       p_booking_id: bookingId,
       p_new_status: 'CANCELLED'
@@ -298,8 +348,8 @@ export async function handoverBookingAction(bookingId: string) {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const claims = parseToken(token);
-    if (!claims) return { error: 'UNAUTHORIZED' };
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
     const supabase = getSupabaseServerClient(token);
 
@@ -314,9 +364,9 @@ export async function handoverBookingAction(bookingId: string) {
       return { error: 'Booking not found' };
     }
 
-    // 2. Verify caller is the listing owner
-    if (booking.listing?.owner_id !== claims.sub) {
-      return { error: 'You are not authorized for this booking.' };
+    // 2. Verify caller is the listing owner or admin
+    if (booking.listing?.owner_id !== claims.sub && claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+      return { error: 'FORBIDDEN', message: 'You are not authorized for this booking.' };
     }
 
     // 3. Verify status is CONFIRMED (allowed pre-handover state)
@@ -382,8 +432,8 @@ export async function renterReturnBookingAction(request: {
     const token = await getAuthToken();
     if (!token) return { error: 'UNAUTHORIZED' };
 
-    const claims = parseToken(token);
-    if (!claims) return { error: 'UNAUTHORIZED' };
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
     const supabase = getSupabaseServerClient(token);
     const { data: booking, error: fetchErr } = await supabase
@@ -396,8 +446,8 @@ export async function renterReturnBookingAction(request: {
       return { error: 'Booking not found' };
     }
 
-    if (booking.renter_id !== claims.sub) {
-      return { error: 'You are not authorized to return this item.' };
+    if (booking.renter_id !== claims.sub && claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+      return { error: 'FORBIDDEN', message: 'You are not authorized to return this item.' };
     }
 
     if (booking.status !== 'IN_USE') {

@@ -110,7 +110,6 @@ export async function verifyAndParseToken(
   }
   
   const jwtSecret = process.env.SUPABASE_JWT_SECRET;
-  const isDev = process.env.NODE_ENV === 'development';
 
   if (!jwtSecret) {
     throw new Error('SUPABASE_JWT_SECRET is not configured. Token verification is required.');
@@ -127,7 +126,7 @@ export async function verifyAndParseToken(
     if (header?.kid) {
       kid = header.kid;
     }
-  } catch (e) {}
+  } catch {}
 
   if (alg !== 'HS256' && alg !== 'ES256') {
     throw new Error(`Unsupported JWT algorithm: ${alg}. Only HS256 and ES256 are accepted.`);
@@ -146,7 +145,7 @@ export async function verifyAndParseToken(
         } else {
           jwk = parsedSecret;
         }
-      } catch (err) {
+      } catch {
         throw new Error('SUPABASE_JWT_SECRET is not a valid JWK/JWKS JSON string for ES256 verification.');
       }
 
@@ -158,9 +157,23 @@ export async function verifyAndParseToken(
       const verifyResult = await jwtVerify(token, publicKey, { algorithms: ['ES256'] });
       payload = verifyResult.payload;
     } else {
-      // HS256 Symmetric Verification
-      const secret = new TextEncoder().encode(jwtSecret);
-      const verifyResult = await jwtVerify(token, secret, { algorithms: ['HS256'] });
+      // HS256 Symmetric Verification using Web CryptoKey
+      let cryptoKey: any;
+      try {
+        const rawSecret = typeof Buffer !== 'undefined'
+          ? Buffer.from(jwtSecret, 'utf-8')
+          : new TextEncoder().encode(jwtSecret);
+        cryptoKey = await crypto.subtle.importKey(
+          'raw',
+          rawSecret,
+          { name: 'HMAC', hash: 'SHA-256' },
+          false,
+          ['verify']
+        );
+      } catch {
+        cryptoKey = new TextEncoder().encode(jwtSecret);
+      }
+      const verifyResult = await jwtVerify(token, cryptoKey, { algorithms: ['HS256'] });
       payload = verifyResult.payload;
     }
     

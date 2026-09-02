@@ -4,7 +4,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { getSupabaseServerClient } from '@/lib/supabase';
-import { parseToken } from '@/utils/jwt';
+import { verifyAndParseToken } from '@/utils/jwt';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapDisputeToSnakeCase(dispute: any) {
@@ -80,10 +80,29 @@ export async function openDisputeAction(data: {
     const token = await getAuthToken();
     if (!token) throw new Error('Unauthorized');
 
-    const claims = parseToken(token);
-    if (!claims) throw new Error('Unauthorized');
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub) throw new Error('Unauthorized');
 
     const supabase = getSupabaseServerClient(token);
+
+    // Verify caller is party to the booking
+    const { data: booking, error: fetchErr } = await supabase
+      .from('bookings')
+      .select('*, listing:listings(owner_id)')
+      .eq('id', data.bookingId)
+      .maybeSingle();
+
+    if (fetchErr || !booking) {
+      throw new Error('Booking not found');
+    }
+
+    const isRenter = booking.renter_id === claims.sub;
+    const isOwner = booking.listing?.owner_id === claims.sub;
+    const isAdmin = claims.role === 'ADMIN' || claims.role === 'SUPER_ADMIN';
+
+    if (!isRenter && !isOwner && !isAdmin) {
+      throw new Error('You are not authorized to open a dispute for this booking.');
+    }
     
     // Insert dispute directly into Supabase
     const { data: dispute, error } = await supabase
