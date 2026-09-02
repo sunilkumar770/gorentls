@@ -386,6 +386,36 @@ export default function BookingDetailPage() {
                   </div>
                 )}
 
+                {/* RNT-05: In-Use rental actions */}
+                {booking.status === 'IN_USE' && isRenter && (
+                  <div className="space-y-3">
+                    <Button 
+                      variant="primary" 
+                      onClick={() => router.push(`/dashboard/bookings/${id}/return`)}
+                      className="w-full bg-emerald-500 hover:bg-emerald-600 text-white border-none h-12 rounded-2xl font-bold shadow-lg shadow-emerald-900/20"
+                    >
+                      Initiate Return
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => router.push(`/dashboard/bookings/${id}/dispute`)}
+                      className="w-full border-white/20 text-white hover:bg-white/10 h-12 rounded-2xl font-bold"
+                    >
+                      <AlertCircle className="w-4 h-4 mr-2" /> Report Issue / Dispute
+                    </Button>
+                  </div>
+                )}
+                {booking.status === 'IN_USE' && isOwner && (
+                  <div className="p-4 bg-white/10 rounded-2xl border border-white/20">
+                    <p className="text-xs font-bold uppercase tracking-widest flex items-center gap-2">
+                      <Package className="w-4 h-4" /> Currently Renting
+                    </p>
+                    <p className="text-[11px] mt-1 text-indigo-100 font-medium leading-relaxed">
+                      The renter currently has your item. You will be notified when they initiate the return.
+                    </p>
+                  </div>
+                )}
+
                 {booking.status === 'COMPLETED' && (
                   <div className="space-y-3 w-full">
                     <Button 
