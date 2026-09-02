@@ -1,5 +1,6 @@
 'use client'
 import Link from 'next/link'
+import Image from 'next/image'
 
 export function MessagePreview({ conversation }: { conversation: any }) {
   const lastMsg = conversation.lastMessage
@@ -14,9 +15,9 @@ export function MessagePreview({ conversation }: { conversation: any }) {
           : 'bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-700'
       } hover:shadow-sm hover:border-indigo-300 dark:hover:border-indigo-700`}
     >
-      <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xl shrink-0 overflow-hidden">
+      <div className="relative w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xl shrink-0 overflow-hidden">
         {conversation.otherUser?.avatarUrl ? (
-          <img src={conversation.otherUser.avatarUrl} alt={conversation.otherUser.fullName} className="w-full h-full object-cover" />
+          <Image src={conversation.otherUser.avatarUrl} alt={conversation.otherUser.fullName} fill sizes="48px" className="object-cover" />
         ) : (
           <span>👤</span>
         )}

@@ -1,5 +1,6 @@
 // src/components/ui/Avatar.tsx
 import { cn } from '@/lib/utils'
+import Image from 'next/image'
 
 interface AvatarProps {
   name: string
@@ -29,7 +30,7 @@ export function Avatar({ name, src, size = 'md', className }: AvatarProps) {
   return (
     <div
       className={cn(
-        'rounded-full bg-brand-100 dark:bg-brand-900 flex items-center justify-center',
+        'relative rounded-full bg-brand-100 dark:bg-brand-900 flex items-center justify-center',
         'text-brand-600 dark:text-brand-300 font-bold overflow-hidden shrink-0',
         SIZE_MAP[size],
         className
@@ -37,7 +38,7 @@ export function Avatar({ name, src, size = 'md', className }: AvatarProps) {
       aria-label={name}
     >
       {src ? (
-        <img src={src} alt={name} className="w-full h-full object-cover" />
+        <Image src={src} alt={name} fill sizes="64px" className="object-cover" />
       ) : (
         <span aria-hidden="true">{initials}</span>
       )}

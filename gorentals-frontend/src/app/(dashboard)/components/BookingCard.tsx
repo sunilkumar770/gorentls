@@ -1,5 +1,6 @@
 'use client'
 import Link from 'next/link'
+import Image from 'next/image'
 
 const STATUS_STYLES: Record<string, string> = {
   ACTIVE:    'bg-status-success-bg text-status-success-text',
@@ -53,20 +54,12 @@ export function BookingCard({ booking }: { booking: any }) {
           const imageUrl = booking.listing?.listing_images?.[0]?.image_url || booking.listing?.images?.[0];
           if (imageUrl) {
             return (
-              <img 
+              <Image 
                 src={imageUrl} 
                 alt={booking.listing?.title || 'Gear Image'} 
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).style.display = 'none';
-                  const parent = (e.target as HTMLImageElement).parentElement;
-                  if (parent) {
-                    const fallback = document.createElement('div');
-                    fallback.className = 'w-full h-full flex items-center justify-center text-text-muted text-xl';
-                    fallback.innerText = '📦';
-                    parent.appendChild(fallback);
-                  }
-                }}
+                fill
+                sizes="64px"
+                className="object-cover"
               />
             );
           }
