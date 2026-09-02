@@ -371,13 +371,6 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
     user.role = dbUser.user_type;
   }
 
-  const resolvedParams = await searchParams;
-  if (resolvedParams?.mode !== 'renter') {
-    if (user.role === 'OWNER' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') {
-      redirect('/owner');
-    }
-  }
-
   if (dbUser?.full_name) {
     user.fullName = dbUser.full_name;
   }

@@ -25,6 +25,7 @@ describe('ComplianceGateService Unit Tests', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     globalMockConfig = null;
+    ComplianceGateService.clearActiveModeCache();
     (process.env as any).NODE_ENV = 'development';
   });
 

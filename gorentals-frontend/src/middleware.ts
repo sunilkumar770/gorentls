@@ -271,9 +271,9 @@ export async function baseMiddleware(request: NextRequest) {
     // RBAC check for owner route
     const isOwnerPath = pathname === '/owner' || pathname.startsWith('/owner/');
     if (isOwnerPath && !['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
-      console.error(`[Proxy] Access denied for owner path ${pathname}: Role is ${role}`);
+      console.warn(`[Proxy] Access denied for owner path ${pathname}: Role is ${role}. Redirecting to /dashboard`);
       const dashUrl = request.nextUrl.clone();
-      dashUrl.pathname = '/owner-verification';
+      dashUrl.pathname = '/dashboard';
       dashUrl.search = '';
       return NextResponse.redirect(dashUrl);
     }

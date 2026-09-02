@@ -36,6 +36,8 @@ function getSupabaseAdminClient() {
   return createClient(supabaseUrl, supabaseKey);
 }
 
+let cachedActiveMode: { mode: EnvMode; timestamp: number } | null = null;
+
 /**
  * Compliance Gate Service
  * Gathers system approvals and feature flags to ensure fail-closed payment state behavior.
@@ -113,10 +115,19 @@ export class ComplianceGateService {
     }
   }
 
+  static clearActiveModeCache() {
+    cachedActiveMode = null;
+  }
+
   /**
    * Resolves the environment mode based on DB gates, flags, and node env.
+   * Cached in memory for 60 seconds to prevent blocking database round-trips on every page request.
    */
   static async getActiveMode(): Promise<EnvMode> {
+    if (cachedActiveMode && Date.now() - cachedActiveMode.timestamp < 60_000) {
+      return cachedActiveMode.mode;
+    }
+
     const gates = await this.getComplianceGates();
     const flags = await this.getFeatureFlags();
     const isNodeProd = process.env.NODE_ENV === 'production';
@@ -130,19 +141,21 @@ export class ComplianceGateService {
       gates.gst_tds_pipeline_ready &&
       gates.insurance_or_liability_policy_ready;
 
+    let resolvedMode: EnvMode = 'sandbox';
+
     // 2. Resolve Environment Mode
     if (isNodeProd) {
       if (!canFinalizeProductionPayment) {
-        return 'production_locked';
+        resolvedMode = 'production_locked';
+      } else if (flags.payments_enabled && !flags.sandbox_enabled) {
+        resolvedMode = 'production_enabled';
+      } else {
+        resolvedMode = 'restricted_beta';
       }
-      if (flags.payments_enabled && !flags.sandbox_enabled) {
-        return 'production_enabled';
-      }
-      return 'restricted_beta';
     }
 
-    // Default local environment behavior
-    return 'sandbox';
+    cachedActiveMode = { mode: resolvedMode, timestamp: Date.now() };
+    return resolvedMode;
   }
 
   /**
