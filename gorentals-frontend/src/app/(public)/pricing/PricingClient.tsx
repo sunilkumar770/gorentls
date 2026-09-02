@@ -22,12 +22,12 @@ const TIERS = [
     highlight: false,
   },
   {
-    name: 'Per Transaction',
-    price: '5%',
-    period: 'platform fee per booking',
-    description: 'We earn only when you earn. No monthly subscription.',
+    name: 'Owner Earnings',
+    price: '0%',
+    period: 'commission on your earnings',
+    description: 'You keep 100% of your listed rental price. No monthly subscription.',
     features: [
-      'Everything in Free',
+      'Keep 100% of your rental earnings',
       'Escrow-protected payments',
       'Automated payout after return',
       'Dispute resolution support',
@@ -58,7 +58,7 @@ const FAQS = [
   },
   {
     q: 'What is the platform fee?',
-    a: 'We charge 5% of the rental amount per booking. There are no listing fees, subscription fees, or hidden charges.',
+    a: 'We charge 0% commission to owners — you keep 100% of your listed rental price. A standard 5% platform fee is paid by renters at checkout to cover escrow protection and secure payment processing.',
   },
   {
     q: 'Can I set my own prices?',
@@ -79,8 +79,8 @@ function PayoutCalculator() {
   const [daysPerMonth, setDaysPerMonth] = useState(10)
 
   const grossEarnings = dailyRate * daysPerMonth
-  const platformFee = Math.round(grossEarnings * 0.05)
-  const netEarnings = grossEarnings - platformFee
+  const ownerCommission = 0
+  const netEarnings = grossEarnings
 
   return (
     <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-xl mx-auto shadow-xl">
@@ -134,17 +134,17 @@ function PayoutCalculator() {
             </span>
           </div>
           <div className="flex justify-between text-sm text-slate-600 dark:text-slate-400">
-            <span>Platform fee (5%)</span>
-            <span className="font-semibold text-red-500">−₹{platformFee.toLocaleString('en-IN')}</span>
+            <span>Owner commission (0%)</span>
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400">₹0 (Renters pay 5% fee)</span>
           </div>
           <div className="flex justify-between text-xl font-bold text-slate-900 dark:text-white border-t border-slate-100 dark:border-slate-800 pt-4 mt-2 font-display">
-            <span>You receive</span>
+            <span>You receive (100%)</span>
             <span className="text-emerald-600 dark:text-emerald-400">₹{netEarnings.toLocaleString('en-IN')}/mo</span>
           </div>
         </div>
 
         <p className="text-xs text-slate-400 dark:text-slate-500 text-center italic">
-          * Security deposits are returned to renters and not included in your earnings.
+          * Security deposits are held in secure escrow and returned directly to renters upon undamaged return.
         </p>
       </div>
     </div>

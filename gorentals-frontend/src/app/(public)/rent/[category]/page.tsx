@@ -17,7 +17,7 @@ const WHITELISTED_CATEGORIES: Record<
   cars: {
     label: 'Cars',
     dbCategory: 'cars',
-    desc: 'Rent high-quality self-drive hatchbacks, SUVs, and luxury sedans directly from verified local owners. Secure escrow payments and zero security deposits.',
+    desc: 'Rent high-quality self-drive hatchbacks, SUVs, and luxury sedans directly from verified local owners. Secure escrow payments and 100% refundable security deposits.',
     keywords: ['self drive car rental', 'p2p car rental india', 'rent cars online']
   },
   bikes: {

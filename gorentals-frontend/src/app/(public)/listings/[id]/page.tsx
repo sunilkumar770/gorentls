@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const title = `Rent ${listing.title}`;
   const description = listing.description 
     ? listing.description.slice(0, 155) + (listing.description.length > 155 ? '...' : '')
-    : `Rent ${listing.title} from verified local owners on GoRentls. Fast, secure, and zero security deposit options.`;
+    : `Rent ${listing.title} from verified local owners on GoRentls. Fast, secure, and 100% refundable security deposit options.`;
 
   const images = listing.listing_images?.length > 0 
     ? [listing.listing_images[0].image_url] 

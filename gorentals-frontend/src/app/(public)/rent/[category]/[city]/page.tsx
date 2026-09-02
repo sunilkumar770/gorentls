@@ -67,7 +67,7 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
   const city = cityRaw.charAt(0).toUpperCase() + cityRaw.slice(1);
 
   const title = `Verified ${cat} Rentals in ${city}`;
-  const description = `Rent high-quality ${cat.toLowerCase()} in ${city} from KYC-verified local owners. Secure escrow payments, zero security deposits, and 24/7 client protection.`;
+  const description = `Rent high-quality ${cat.toLowerCase()} in ${city} from KYC-verified local owners. Secure escrow payments, 100% refundable security deposits, and 24/7 client protection.`;
 
   // Fetch listings context to evaluate tiered indexability
   const listings = await getListings({
@@ -103,7 +103,7 @@ const HYDERABAD_COPY: Record<
   }
 > = {
   bikes: {
-    intro: "Navigating the bustling streets of Cyberabad, Gachibowli, and Madhapur has never been easier. GoRentls provides a premium peer-to-peer bike rental platform in Hyderabad, connecting you with verified local two-wheeler owners. Skip the massive capital commitment of buying a new vehicle or dealing with surge prices on daily cabs. Whether you need a fuel-efficient scooter for your daily IT corridor commute, a Royal Enfield for a weekend road trip to Ananthagiri Hills, or a high-performance sports bike for city cruising, our marketplace lists verified rides nearby with zero security deposits.",
+    intro: "Navigating the bustling streets of Cyberabad, Gachibowli, and Madhapur has never been easier. GoRentls provides a premium peer-to-peer bike rental platform in Hyderabad, connecting you with verified local two-wheeler owners. Skip the massive capital commitment of buying a new vehicle or dealing with surge prices on daily cabs. Whether you need a fuel-efficient scooter for your daily IT corridor commute, a Royal Enfield for a weekend road trip to Ananthagiri Hills, or a high-performance sports bike for city cruising, our marketplace lists verified rides nearby with 100% refundable security deposits held in secure escrow.",
     sections: [
       {
         title: "Two-Wheeler Rentals Across Hyderabad's IT & Commercial Hubs",
@@ -114,8 +114,8 @@ const HYDERABAD_COPY: Record<
         body: "Our bike rental category cater to diverse riding needs. Daily commuters can find reliable, high-mileage scooters like the Honda Activa or Suzuki Access, perfect for grocery runs, office travel, and maneuvering through markets. For motorcycle enthusiasts, the platform features legendary cruisers like the Royal Enfield Classic 350 and Bullet, ideal for long-distance cruising or heritage rides to Golconda Fort and Charminar. Weekend adventurers can rent sports bikes like the KTM Duke or Yamaha R15 to experience riding thrills outside the city limits."
       },
       {
-        title: "Zero Security Deposit & Razorpay Escrow Protection",
-        body: "At GoRentls, safety and transparency are our highest priorities. All bike rentals are guarded by our secure escrow system. When you pay using Razorpay, the rental amount and deposit are held safely in escrow. The funds are only disbursed to the owner after you pick up the vehicle, verify its condition, and start your ride. Additionally, we enforce a strict zero-deposit policy on selected listings to ensure premium gear is accessible to students, freelancers, and young tech professionals without financial strain."
+        title: "100% Refundable Security Deposit & Razorpay Escrow Protection",
+        body: "At GoRentls, safety and transparency are our highest priorities. All bike rentals are guarded by our secure escrow system. When you pay using Razorpay, the rental amount and refundable deposit are held safely in escrow. The funds are only disbursed to the owner after you pick up the vehicle, verify its condition, and start your ride. Additionally, security deposits are refunded at 100% upon undamaged return to ensure premium gear is accessible to students, freelancers, and young tech professionals without financial strain."
       },
       {
         title: "Handover Guidelines & Essential Legal Compliance",
