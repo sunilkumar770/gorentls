@@ -34,25 +34,29 @@ export default function UsersTab() {
   useEffect(() => { setPage(0); }, [debouncedSearch]);
   useEffect(() => { load(); }, [load]);
 
+  // PERF-01: Store load in a ref to decouple realtime subscription from search state
+  const loadRef = React.useRef(load);
+  useEffect(() => { loadRef.current = load; }, [load]);
+
   useEffect(() => {
     const channel = supabase
       .channel('realtime:users_tab')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'users' },
-        () => { load(); }
+        () => { loadRef.current(); }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'user_profiles' },
-        () => { load(); }
+        () => { loadRef.current(); }
       )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [load]);
+  }, []);
 
   const act = async (id: string, fn: () => Promise<unknown>) => {
     setBusy(id);

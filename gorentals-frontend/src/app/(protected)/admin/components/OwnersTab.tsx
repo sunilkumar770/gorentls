@@ -47,25 +47,29 @@ export default function OwnersTab() {
   useEffect(() => { setPage(0); }, [debouncedSearch]);
   useEffect(() => { load(); }, [load]);
 
+  // PERF-01: Store load in a ref to decouple realtime subscription from search state
+  const loadRef = React.useRef(load);
+  useEffect(() => { loadRef.current = load; }, [load]);
+
   useEffect(() => {
     const channel = supabase
       .channel('realtime:owners_tab')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'users' },
-        () => { load(); }
+        () => { loadRef.current(); }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'user_profiles' },
-        () => { load(); }
+        () => { loadRef.current(); }
       )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [load]);
+  }, []);
 
   return (
     <div className="space-y-3">
