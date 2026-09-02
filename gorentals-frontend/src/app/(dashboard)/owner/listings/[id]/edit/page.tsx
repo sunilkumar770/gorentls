@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { ChevronLeft, Loader2, Save, Eye, EyeOff, ImagePlus, Trash2, CheckCircle2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { getListing, updateListing } from '@/services/listings';
+import { supabase } from '@/lib/supabase';
 import type { Listing } from '@/types';
 import { CATEGORIES } from '@/constants';
 import { PRICING_CONFIG } from '@/lib/pricing';
@@ -422,11 +423,57 @@ export default function EditListingPage() {
           </div>
         </Card>
 
-        {/* Images — info panel (upload managed via separate flow) */}
+        {/* Images — interactive manager (LST-01) */}
         <Card className="p-6 space-y-4">
-          <Typography variant="h4" className="text-foreground border-b border-border pb-3">
-            Images ({listing?.images?.length ?? 0})
-          </Typography>
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <Typography variant="h4" className="text-foreground">
+              Images ({listing?.images?.length ?? 0})
+            </Typography>
+            <label className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-primary/10 text-brand-primary text-xs font-bold hover:bg-brand-primary/20 transition">
+              <ImagePlus className="w-4 h-4" />
+              Add Photos
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files || []);
+                  if (files.length === 0 || !listing) return;
+                  const uploadedUrls: string[] = [];
+                  for (const file of files) {
+                    const ext = file.name.split('.').pop() || 'jpg';
+                    const path = `listings/${listing.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+                    const { error: uploadErr } = await supabase.storage
+                      .from('listing-images')
+                      .upload(path, file, { cacheControl: '3600', upsert: false });
+                    if (uploadErr) {
+                      toast.error(`Failed to upload ${file.name}`);
+                      continue;
+                    }
+                    const { data: urlData } = supabase.storage
+                      .from('listing-images')
+                      .getPublicUrl(path);
+                    if (urlData?.publicUrl) uploadedUrls.push(urlData.publicUrl);
+                  }
+                  if (uploadedUrls.length > 0) {
+                    const newImages = [...(listing.images || []), ...uploadedUrls];
+                    const { error: updateErr } = await supabase
+                      .from('listings')
+                      .update({ images: newImages, cover_image: newImages[0] })
+                      .eq('id', listing.id);
+                    if (updateErr) {
+                      toast.error('Failed to save image changes');
+                    } else {
+                      setListing({ ...listing, images: newImages });
+                      toast.success(`${uploadedUrls.length} image(s) added`);
+                    }
+                  }
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
 
           {listing?.images && listing.images.length > 0 ? (
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
@@ -439,6 +486,29 @@ export default function EditListingPage() {
                       Primary
                     </span>
                   )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!listing) return;
+                      const confirmed = confirm('Remove this image?');
+                      if (!confirmed) return;
+                      const newImages = listing.images!.filter((_, idx) => idx !== i);
+                      const { error: updateErr } = await supabase
+                        .from('listings')
+                        .update({ images: newImages, cover_image: newImages[0] || null })
+                        .eq('id', listing.id);
+                      if (updateErr) {
+                        toast.error('Failed to remove image');
+                      } else {
+                        setListing({ ...listing, images: newImages });
+                        toast.success('Image removed');
+                      }
+                    }}
+                    className="absolute top-1 right-1 p-1 bg-red-500/80 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                    title="Remove image"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               ))}
             </div>
@@ -446,7 +516,7 @@ export default function EditListingPage() {
             <div className="flex flex-col items-center justify-center py-8 gap-3 text-muted-foreground border-2 border-dashed border-border rounded-xl">
               <ImagePlus className="w-8 h-8" />
               <p className="text-sm font-medium">No images uploaded yet</p>
-              <p className="text-xs">Upload images from the Listings dashboard</p>
+              <p className="text-xs">Click "Add Photos" above to upload images</p>
             </div>
           )}
         </Card>
