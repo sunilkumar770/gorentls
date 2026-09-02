@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Dispute Resolution Policy — GoRentls',
+  title: 'Dispute Resolution Policy',
   description: 'Learn about the dispute resolution process, mediation timelines, and evidence rules on GoRentls.',
   alternates: { canonical: 'https://www.gorentls.com/dispute-policy' },
 };

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Damage & Security Policy — GoRentls',
+  title: 'Damage & Security Policy',
   description: 'Understand GoRentls rules regarding item damage, reporting procedures, security deposits, and liability.',
   alternates: { canonical: 'https://www.gorentls.com/damage-policy' },
 };

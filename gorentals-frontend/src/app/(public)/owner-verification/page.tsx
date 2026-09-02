@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { CheckSquare, UploadCloud, ShieldAlert, Award } from 'lucide-react';
 
 export const metadata = {
-  title: 'Owner Verification Checklist — GoRentls',
+  title: 'Owner Verification Checklist',
   description: 'Learn about the required documents and steps to get your owner profile verified and list your equipment on GoRentls.',
   alternates: { canonical: 'https://www.gorentls.com/owner-verification' },
 };

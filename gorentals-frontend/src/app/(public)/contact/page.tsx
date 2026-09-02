@@ -2,7 +2,7 @@ import { Phone, Mail, MapPin, MessageSquare } from 'lucide-react';
 import ContactForm from './ContactForm';
 
 export const metadata = {
-  title: 'Contact Us — GoRentls',
+  title: 'Contact Us',
   description: 'Reach out to the GoRentls support team for any queries, disputes, or feedback regarding listings and rentals in Hyderabad.',
   alternates: { canonical: 'https://www.gorentls.com/contact' },
 };

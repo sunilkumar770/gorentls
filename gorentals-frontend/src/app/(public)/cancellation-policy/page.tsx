@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { HelpCircle, RefreshCcw, ShieldCheck, Clock } from 'lucide-react';
 
 export const metadata = {
-  title: 'Cancellation & Refund Policy — GoRentls',
+  title: 'Cancellation & Refund Policy',
   description: 'Understand GoRentls policy on renter cancellations, partial refunds, security deposit release timelines, and owner cancellations.',
   alternates: { canonical: 'https://www.gorentls.com/cancellation-policy' },
 };

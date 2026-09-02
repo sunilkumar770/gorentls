@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Privacy Policy — GoRentls',
+  title: 'Privacy Policy',
   description: 'Learn how GoRentls collects, uses, and protects your personal information.',
   alternates: { canonical: 'https://www.gorentls.com/privacy' },
 };

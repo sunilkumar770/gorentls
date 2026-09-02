@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Shield, Info, FileText, CheckCircle } from 'lucide-react';
 
 export const metadata = {
-  title: 'Standard Rental Agreement Template — GoRentls',
+  title: 'Standard Rental Agreement Template',
   description: 'Review the standard rental agreement terms applied to transactions between renters and owners on GoRentls.',
   alternates: { canonical: 'https://www.gorentls.com/rental-agreement' },
 };
