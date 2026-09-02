@@ -172,8 +172,14 @@ export default function ListingDetailClient({
   const subtotal = days * price;
   const serviceFee = Math.round(subtotal * PRICING_CONFIG.PLATFORM_FEE_RATE);
   const total = subtotal + serviceFee;
+  const isOwnerOfListing = Boolean(user?.id && listing.owner_id === user.id);
 
   const handleBookNow = () => {
+    if (isOwnerOfListing) {
+      toast.error('You cannot book your own listing.');
+      return;
+    }
+
     if (!selectedRange?.from || !selectedRange?.to) {
       const isDesktop = window.innerWidth >= 1024;
       const targetId = isDesktop ? 'booking-calendar' : 'booking-calendar-mobile';
@@ -734,25 +740,39 @@ export default function ListingDetailClient({
                   </div>
                 </div>
 
-                <div className="flex gap-3 pt-4">
-                  <button
-                    onClick={handleBookNow}
-                    disabled={listing.is_available === false}
-                    className="flex-1 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-600/10 active:scale-95"
-                  >
-                    <Zap className="w-4 h-4 fill-white" />
-                    {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates & Book' : 'Book Now'}
-                  </button>
+                {isOwnerOfListing ? (
+                  <div className="flex flex-col gap-2 pt-4">
+                    <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-2xl text-amber-800 dark:text-amber-300 text-xs font-semibold text-center">
+                      You are viewing your own listing. Manage this item from your Owner Dashboard.
+                    </div>
+                    <Link
+                      href={`/owner/listings/${listing.id}/edit`}
+                      className="h-14 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md"
+                    >
+                      Edit This Listing
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="flex gap-3 pt-4">
+                    <button
+                      onClick={handleBookNow}
+                      disabled={listing.is_available === false}
+                      className="flex-1 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-600/10 active:scale-95"
+                    >
+                      <Zap className="w-4 h-4 fill-white" />
+                      {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates & Book' : 'Book Now'}
+                    </button>
 
-                  <button
-                    onClick={handleChat}
-                    className="h-14 px-5 border border-brand-primary/20 text-brand-primary hover:bg-brand-primary/5 rounded-full font-bold text-sm transition-colors flex items-center justify-center gap-2"
-                    aria-label="Message Owner"
-                  >
-                    <MessageSquare className="w-4 h-4" />
-                    Message Owner
-                  </button>
-                </div>
+                    <button
+                      onClick={handleChat}
+                      className="h-14 px-5 border border-brand-primary/20 text-brand-primary hover:bg-brand-primary/5 rounded-full font-bold text-sm transition-colors flex items-center justify-center gap-2"
+                      aria-label="Message Owner"
+                    >
+                      <MessageSquare className="w-4 h-4" />
+                      Message Owner
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -912,27 +932,41 @@ export default function ListingDetailClient({
                   <span className="text-2xl font-black text-brand-primary">{formatCurrency(total)}</span>
                 </div>
 
-                <div className="flex gap-3 mt-4">
-                  <button 
-                    onClick={handleBookNow}
-                    disabled={listing.is_available === false}
-                    className="flex-1 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-600/10 active:scale-98 group cursor-pointer"
-                  >
-                    <Zap className="w-4 h-4 fill-white group-hover:scale-110 transition-transform" />
-                    {(!selectedRange?.from || !selectedRange?.to) 
-                      ? 'Select Dates & Book' 
-                      : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
-                  </button>
+                {isOwnerOfListing ? (
+                  <div className="flex flex-col gap-2 mt-4">
+                    <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-2xl text-amber-800 dark:text-amber-300 text-xs font-semibold text-center">
+                      You are viewing your own listing. Manage this item from your Owner Dashboard.
+                    </div>
+                    <Link
+                      href={`/owner/listings/${listing.id}/edit`}
+                      className="h-14 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md"
+                    >
+                      Edit This Listing
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="flex gap-3 mt-4">
+                    <button 
+                      onClick={handleBookNow}
+                      disabled={listing.is_available === false}
+                      className="flex-1 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-600/10 active:scale-98 group cursor-pointer"
+                    >
+                      <Zap className="w-4 h-4 fill-white group-hover:scale-110 transition-transform" />
+                      {(!selectedRange?.from || !selectedRange?.to) 
+                        ? 'Select Dates & Book' 
+                        : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
+                    </button>
 
-                  <button 
-                    onClick={handleChat}
-                    className="h-14 px-5 border border-brand-primary/20 text-brand-primary hover:bg-brand-primary/5 rounded-full font-bold text-sm transition-colors flex items-center justify-center gap-2 group cursor-pointer"
-                    aria-label="Message Owner"
-                  >
-                    <MessageSquare className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                    Message Owner
-                  </button>
-                </div>
+                    <button 
+                      onClick={handleChat}
+                      className="h-14 px-5 border border-brand-primary/20 text-brand-primary hover:bg-brand-primary/5 rounded-full font-bold text-sm transition-colors flex items-center justify-center gap-2 group cursor-pointer"
+                      aria-label="Message Owner"
+                    >
+                      <MessageSquare className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                      Message Owner
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex justify-center items-center gap-4 mt-2 pt-4 border-t border-border-subtle/40 text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider">
                   <div className="flex items-center gap-1">
@@ -956,23 +990,34 @@ export default function ListingDetailClient({
       {/* Mobile Sticky Booking Action Bar */}
       {!isMobileCalendarVisible && (
         <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border lg:hidden z-40 flex items-center gap-3 safe-bottom shadow-[0_-8px_30px_rgba(11,28,48,0.05)]">
-          <button 
-            onClick={handleBookNow}
-            disabled={listing.is_available === false}
-            className="flex-1 h-12 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
-          >
-            <Zap className="h-4 w-4 fill-white" />
-            {(!selectedRange?.from || !selectedRange?.to) 
-              ? '⚡ Select Dates & Book' 
-              : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
-          </button>
-          <button 
-            onClick={handleChat}
-            className="h-12 w-12 border border-border bg-background hover:bg-surface-subtle text-text-primary rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
-            aria-label="Message Owner"
-          >
-            <MessageSquare className="h-5 w-5" />
-          </button>
+          {isOwnerOfListing ? (
+            <Link
+              href={`/owner/listings/${listing.id}/edit`}
+              className="flex-1 h-12 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm flex items-center justify-center gap-2"
+            >
+              Manage Your Listing
+            </Link>
+          ) : (
+            <>
+              <button 
+                onClick={handleBookNow}
+                disabled={listing.is_available === false}
+                className="flex-1 h-12 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
+              >
+                <Zap className="h-4 w-4 fill-white" />
+                {(!selectedRange?.from || !selectedRange?.to) 
+                  ? '⚡ Select Dates & Book' 
+                  : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
+              </button>
+              <button 
+                onClick={handleChat}
+                className="h-12 w-12 border border-border bg-background hover:bg-surface-subtle text-text-primary rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
+                aria-label="Message Owner"
+              >
+                <MessageSquare className="h-5 w-5" />
+              </button>
+            </>
+          )}
         </div>
       )}
 
