@@ -261,13 +261,45 @@ export async function signUpAction(
     };
   }
 
+  // 4. Secure role synchronization: Write role to app_metadata via admin client
+  try {
+    const adminAuthClient = getAdminAuthClient();
+    await adminAuthClient.auth.admin.updateUserById(authData.user.id, {
+      app_metadata: { user_type: userType, role: userType },
+    });
+
+    // Ensure public.users table is synchronized
+    await adminAuthClient.from('users').upsert({
+      id: authData.user.id,
+      email: email,
+      full_name: fullName,
+      user_type: userType,
+      updated_at: new Date().toISOString(),
+    });
+  } catch (adminSyncErr) {
+    console.warn('[signUpAction] Admin role sync warning:', adminSyncErr);
+  }
+
   if (!authData.session) {
     return {
       error: 'Account created! Please check your email and click the verification link to activate your account before logging in.',
     };
   }
 
-  const token = authData.session.access_token;
+  // 5. Force session refresh to ensure the issued JWT contains app_metadata claims
+  let token = authData.session.access_token;
+  let refreshToken = authData.session.refresh_token;
+
+  try {
+    const { data: refreshedSessionData, error: refreshError } = await supabase.auth.refreshSession();
+    if (!refreshError && refreshedSessionData?.session?.access_token) {
+      token = refreshedSessionData.session.access_token;
+      refreshToken = refreshedSessionData.session.refresh_token;
+    }
+  } catch (refreshErr) {
+    console.warn('[signUpAction] Session refresh warning:', refreshErr);
+  }
+
   if (token) {
     cookieStore.set('gorentals_token', token, {
       httpOnly: true,
@@ -281,7 +313,7 @@ export async function signUpAction(
 
   const response = {
     accessToken: token,
-    refreshToken: authData.session.refresh_token,
+    refreshToken: refreshToken,
     userType: userType,
     email: email,
     fullName: fullName,
