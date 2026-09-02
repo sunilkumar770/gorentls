@@ -384,35 +384,35 @@ export default function OwnerKYCPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Name *</label>
-                  <input type="text" required value={storeName} onChange={(e) => setStoreName(e.target.value)}
+                  <label htmlFor="kyc-store-name" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Name *</label>
+                  <input id="kyc-store-name" type="text" required value={storeName} onChange={(e) => setStoreName(e.target.value)}
                     className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
                     placeholder="e.g. Hyderabad Premium Wheels" />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Contact Number *</label>
+                  <label htmlFor="kyc-store-phone" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Contact Number *</label>
                   <div className="relative">
                     <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-faint" />
-                    <input type="tel" required value={storePhone} onChange={(e) => setStorePhone(e.target.value)}
+                    <input id="kyc-store-phone" type="tel" required value={storePhone} onChange={(e) => setStorePhone(e.target.value)}
                       className="w-full h-11 pl-10 pr-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
                       placeholder="e.g. +91 98765 43210" />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Email Address *</label>
+                  <label htmlFor="kyc-store-email" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Email Address *</label>
                   <div className="relative">
                     <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-faint" />
-                    <input type="email" required value={storeEmail} onChange={(e) => setStoreEmail(e.target.value)}
+                    <input id="kyc-store-email" type="email" required value={storeEmail} onChange={(e) => setStoreEmail(e.target.value)}
                       className="w-full h-11 pl-10 pr-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
                       placeholder="e.g. sales@yourstore.com" />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Rental Type *</label>
-                  <select value={storeType} onChange={(e) => setStoreType(e.target.value)}
+                  <label htmlFor="kyc-store-type" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Rental Type *</label>
+                  <select id="kyc-store-type" value={storeType} onChange={(e) => setStoreType(e.target.value)}
                     className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary cursor-pointer">
                     {STORE_TYPES.map(type => (
                       <option key={type.value} value={type.value}>{type.label}</option>
@@ -465,15 +465,15 @@ export default function OwnerKYCPage() {
 
               <div className="space-y-6">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">What items do you rent out? *</label>
-                  <textarea required rows={4} value={productsDescription} onChange={(e) => setProductsDescription(e.target.value)}
+                  <label htmlFor="kyc-products-desc" className="text-xs font-bold text-text-secondary uppercase tracking-wider">What items do you rent out? *</label>
+                  <textarea id="kyc-products-desc" required rows={4} value={productsDescription} onChange={(e) => setProductsDescription(e.target.value)}
                     className="w-full p-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary resize-none"
                     placeholder="Briefly describe the categories and specifications of your catalog..." />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Total Units Summary *</label>
-                  <input type="text" required value={productsQuantitySummary} onChange={(e) => setProductsQuantitySummary(e.target.value)}
+                  <label htmlFor="kyc-units-summary" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Total Units Summary *</label>
+                  <input id="kyc-units-summary" type="text" required value={productsQuantitySummary} onChange={(e) => setProductsQuantitySummary(e.target.value)}
                     className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
                     placeholder="e.g. Cars: 5, Bikes: 10 or Total Units: 25" />
                 </div>
@@ -489,9 +489,10 @@ export default function OwnerKYCPage() {
 
               <div className="space-y-4">
                 <div className="space-y-1.5 w-full max-w-sm">
-                  <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">6-Digit Secure Passkey *</label>
+                  <label htmlFor="kyc-passkey" className="text-xs font-bold text-text-secondary uppercase tracking-wider">6-Digit Secure Passkey *</label>
                   <div className="relative">
                     <input 
+                      id="kyc-passkey"
                       type={showPasskey ? "text" : "password"} 
                       required 
                       maxLength={6} 

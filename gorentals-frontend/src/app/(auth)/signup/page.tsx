@@ -236,10 +236,11 @@ function SignupForm() {
           <form onSubmit={handleSubmit} className="space-y-3">
             {/* Full Name */}
             <div>
-              <label className="block text-sm font-medium text-[#0b1c30] mb-1.5">Full Name</label>
+              <label htmlFor="signup-fullname" className="block text-sm font-medium text-[#0b1c30] mb-1.5">Full Name</label>
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#777587]" />
                 <input
+                  id="signup-fullname"
                   type="text"
                   required
                   value={formData.fullName}
@@ -252,10 +253,11 @@ function SignupForm() {
 
             {/* Email */}
             <div>
-              <label className="block text-sm font-medium text-[#0b1c30] mb-1.5">Email</label>
+              <label htmlFor="signup-email" className="block text-sm font-medium text-[#0b1c30] mb-1.5">Email</label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#777587]" />
                 <input
+                  id="signup-email"
                   type="email"
                   required
                   value={formData.email}
@@ -277,10 +279,11 @@ function SignupForm() {
 
             {/* Phone */}
             <div>
-              <label className="block text-sm font-medium text-[#0b1c30] mb-1.5">Phone</label>
+              <label htmlFor="signup-phone" className="block text-sm font-medium text-[#0b1c30] mb-1.5">Phone</label>
               <div className="relative">
                 <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#777587]" />
                 <input
+                  id="signup-phone"
                   type="tel"
                   required
                   value={formData.phone}
@@ -293,10 +296,11 @@ function SignupForm() {
 
             {/* Password */}
             <div>
-              <label className="block text-sm font-medium text-[#0b1c30] mb-1.5">Password</label>
+              <label htmlFor="signup-password" className="block text-sm font-medium text-[#0b1c30] mb-1.5">Password</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#777587]" />
                 <input
+                  id="signup-password"
                   type="password"
                   required
                   minLength={8}
