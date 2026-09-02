@@ -66,6 +66,11 @@ export async function createOrderAction(data: CreateOrderInput) {
       return { error: 'Booking not found' };
     }
 
+    // IDOR Protection: Only the booking's renter or an administrator can initiate payment orders
+    if (booking.renter_id !== user.id && user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
+      return { error: 'FORBIDDEN', message: 'You are not authorized to create a payment order for this booking.' };
+    }
+
     // Resolve amount to charge
     let amount = 0;
     if (data.paymentKind === 'ADVANCE') {
