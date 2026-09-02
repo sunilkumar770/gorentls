@@ -36,7 +36,7 @@ export function BottomNav({
 
   const effectiveRole = userRole || user?.role;
   const isOwnerUser = effectiveRole === "OWNER" || effectiveRole === "ADMIN" || effectiveRole === "SUPER_ADMIN";
-  const isOwnerPath = pathname.startsWith('/owner');
+  const isOwnerPath = pathname === '/owner' || pathname.startsWith('/owner/');
   const isOwner = isOwnerUser && isOwnerPath;
 
   // Role-aware nav items

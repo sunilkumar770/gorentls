@@ -48,7 +48,7 @@ export function DashboardNav({
   const [activeMode, setActiveMode] = useState<'renter' | 'owner'>('renter')
 
   useEffect(() => {
-    if (pathname.startsWith('/owner')) {
+    if (pathname === '/owner' || pathname.startsWith('/owner/')) {
       localStorage.setItem('dashboard_mode', 'owner')
       setActiveMode('owner')
     } else if (pathname === '/dashboard') {

@@ -154,8 +154,8 @@ export async function baseMiddleware(request: NextRequest) {
     return response;
   }
 
-  const isProtected = PROTECTED_PATHS.some(path => pathname.startsWith(path));
-  const isAdminPath = ADMIN_PATHS.some(path => pathname.startsWith(path));
+  const isProtected = PROTECTED_PATHS.some(path => pathname === path || pathname.startsWith(path + '/'));
+  const isAdminPath = ADMIN_PATHS.some(path => pathname === path || pathname.startsWith(path + '/'));
 
   // 1. Check for gorentals_token cookie and verify cryptographically (prevents Supabase desync loops)
   const token = request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value;
@@ -269,7 +269,7 @@ export async function baseMiddleware(request: NextRequest) {
     }
 
     // RBAC check for owner route
-    const isOwnerPath = pathname.startsWith('/owner');
+    const isOwnerPath = pathname === '/owner' || pathname.startsWith('/owner/');
     if (isOwnerPath && !['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
       console.error(`[Proxy] Access denied for owner path ${pathname}: Role is ${role}`);
       const dashUrl = request.nextUrl.clone();
@@ -279,7 +279,7 @@ export async function baseMiddleware(request: NextRequest) {
     }
 
     // RBAC check for listing creation route
-    const isCreateListingPath = pathname.startsWith('/create-listing');
+    const isCreateListingPath = pathname === '/create-listing' || pathname.startsWith('/create-listing/');
     if (isCreateListingPath && !['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
       console.error(`[Proxy] Access denied for create-listing path ${pathname}: Role is ${role}`);
       const dashUrl = request.nextUrl.clone();
