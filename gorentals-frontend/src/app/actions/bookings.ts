@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { getSupabaseServerClient } from '@/lib/supabase';
 import { verifyAndParseToken } from '@/utils/jwt';
 import { createClient } from '@supabase/supabase-js';
+import { isDateInPastIST } from '@/lib/date-utils';
 
 function getSupabaseAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -35,13 +36,8 @@ export async function createBookingAction(request: {
 
     const supabase = getSupabaseServerClient(token);
 
-    // Past date check
-    const start = new Date(request.startDate);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const startCopy = new Date(start);
-    startCopy.setHours(0, 0, 0, 0);
-    if (startCopy < today) {
+    // Past date check (RNT-03: IST calendar day normalization)
+    if (isDateInPastIST(request.startDate)) {
       return { error: 'Selected start date is in the past. Please select a future date.' };
     }
 

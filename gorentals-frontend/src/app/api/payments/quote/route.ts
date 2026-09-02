@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { verifyAndParseToken } from '@/utils/jwt';
 import { getSupabaseServerClient } from '@/lib/supabase';
 import { calcQuotePhase1 } from '@/lib/pricing';
+import { isDateInPastIST } from '@/lib/date-utils';
 
 export async function GET(req: Request) {
   try {
@@ -36,13 +37,8 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Bad Request', message: 'Invalid date format' }, { status: 400 });
     }
 
-    // Past Date Validation
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const startCopy = new Date(start);
-    startCopy.setHours(0, 0, 0, 0);
-
-    if (startCopy < today) {
+    // Past Date Validation (RNT-03: IST calendar day normalization)
+    if (isDateInPastIST(startDateStr)) {
       return NextResponse.json({ 
         error: 'Conflict', 
         message: 'Selected start date is in the past. Please select a future date.' 
