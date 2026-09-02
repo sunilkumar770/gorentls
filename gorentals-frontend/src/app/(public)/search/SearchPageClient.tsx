@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, Suspense, useMemo, useCallback } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import {
   Search as SearchIcon,
   SlidersHorizontal,
@@ -481,6 +481,31 @@ function LocationSelectorModal({
 // ── Search Content Main Engine ──────────────────────────────────────────────
 function SearchPageContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const updateUrl = useCallback((newParams: { q?: string; category?: string; city?: string; sort?: string }) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (newParams.q !== undefined) {
+      if (newParams.q.trim()) params.set('q', newParams.q.trim());
+      else params.delete('q');
+    }
+    if (newParams.category !== undefined) {
+      if (newParams.category) params.set('category', newParams.category);
+      else params.delete('category');
+    }
+    if (newParams.city !== undefined) {
+      if (newParams.city) params.set('city', newParams.city);
+      else params.delete('city');
+    }
+    if (newParams.sort !== undefined) {
+      if (newParams.sort && newParams.sort !== 'best_match') params.set('sort', newParams.sort);
+      else params.delete('sort');
+    }
+    const newQuery = params.toString();
+    const newUrl = newQuery ? `${pathname}?${newQuery}` : pathname;
+    router.replace(newUrl, { scroll: false });
+  }, [pathname, router, searchParams]);
 
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
@@ -617,6 +642,7 @@ function SearchPageContent() {
       status: 'idle',
       errorMessage: null,
     });
+    updateUrl({ city: cityName });
   };
 
   // Fetch Listings API Call
@@ -758,16 +784,24 @@ function SearchPageContent() {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(query);
+    updateUrl({ q: query });
   };
 
   const clearSearch = () => {
     setQuery('');
     setSubmitted('');
+    updateUrl({ q: '' });
+  };
+
+  const handleCategorySelect = (selectedCategory: string) => {
+    setCategory(selectedCategory);
+    updateUrl({ category: selectedCategory });
   };
 
   const clearFilters = () => {
     setCategory('');
     setRadiusKm(0);
+    updateUrl({ category: '' });
   };
 
   return (
@@ -893,7 +927,7 @@ function SearchPageContent() {
           {/* CATEGORY CHIPS */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
             <button
-              onClick={() => setCategory('')}
+              onClick={() => handleCategorySelect('')}
               className={cn(
                 'px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition border',
                 category === ''
@@ -908,7 +942,7 @@ function SearchPageContent() {
               return (
                 <button
                   key={c.value}
-                  onClick={() => setCategory(isActive ? '' : c.value)}
+                  onClick={() => handleCategorySelect(isActive ? '' : c.value)}
                   className={cn(
                     'px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 border',
                     isActive
@@ -930,12 +964,12 @@ function SearchPageContent() {
         {/* Sub-Header Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
-            <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-              <span>Explore Rentals</span>
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+              <span>Rental Listings in {locationPillLabel || 'All Cities'}</span>
               <span className="text-sm font-normal text-slate-500">
                 ({rankedListings.length} {rankedListings.length === 1 ? 'item' : 'items'})
               </span>
-            </h2>
+            </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-indigo-600" />
               <span>
@@ -979,7 +1013,10 @@ function SearchPageContent() {
               <span className="text-slate-500 font-medium mr-1">Sort:</span>
               <select
                 value={sort}
-                onChange={e => setSort(e.target.value)}
+                onChange={e => {
+                  setSort(e.target.value);
+                  updateUrl({ sort: e.target.value });
+                }}
                 className="bg-transparent text-slate-900 dark:text-white font-semibold outline-none cursor-pointer"
               >
                 {sortOptions.map(s => (
