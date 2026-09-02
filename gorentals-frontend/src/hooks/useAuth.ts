@@ -5,7 +5,6 @@ import { AuthContext } from '@/context/AuthContext';
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  console.log(`[FORENSIC] useAuth called: hook_ctx_id=${(AuthContext as any).__forensic_id}, ctx_resolved=${!!ctx}, isServer=${typeof window === 'undefined'}`);
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   
   const user = ctx.user;

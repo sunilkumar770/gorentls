@@ -6,7 +6,7 @@ import { cookies } from 'next/headers';
 import { getSupabaseServerClient } from '@/lib/supabase';
 import { verifyAndParseToken } from '@/utils/jwt';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 function mapDisputeToSnakeCase(dispute: any) {
   if (!dispute) return null;
   return {

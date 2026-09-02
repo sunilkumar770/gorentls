@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+ 
 // src/services/listings.ts — COMPLETE HYBRID FILE
 // Supports both direct Supabase query and Spring Boot API fallback
 

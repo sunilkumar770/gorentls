@@ -209,7 +209,7 @@ export default function EditListingPage() {
       setSaveSuccess(true);
       toast.success('Listing updated successfully!');
       setTimeout(() => setSaveSuccess(false), 3000);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     } catch (err: any) {
       const msg = err?.response?.data?.message || 'Failed to save changes';
       toast.error(msg);

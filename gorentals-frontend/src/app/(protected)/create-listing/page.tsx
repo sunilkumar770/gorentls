@@ -39,7 +39,7 @@ function ImagePreview({ file, index, onRemove }: { file: File; index: number; on
   const [url, setUrl] = useState("");
   useEffect(() => {
     const objectUrl = URL.createObjectURL(file);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+     
     setUrl(objectUrl);
     return () => URL.revokeObjectURL(objectUrl); // cleanup on unmount
   }, [file]);
