@@ -10,7 +10,7 @@ import { getListing } from '@/services/listings';
 import type { Listing } from '@/types';
 import { formatCurrency } from '@/lib/utils';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { PRICING_CONFIG } from '@/lib/pricing';
+import { PRICING_CONFIG, calcRentalQuote } from '@/lib/pricing';
 
 const SHIPPING_OPTIONS = [
   { id: 'standard', name: 'Self Pickup', time: 'Pickup from store', price: 0 },
@@ -96,10 +96,14 @@ function BookContent() {
 
   const days = startDate && endDate ? Math.max(1, Math.ceil((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000)) : 0;
   const price = listing.price_per_day || 0;
-  const subtotal = days * price;
+  const deposit = listing.security_deposit || 0;
+  const quote = days > 0 ? calcRentalQuote(price, days, deposit) : null;
+  const subtotal = quote ? quote.base : (days * price);
   const shippingPrice = SHIPPING_OPTIONS.find(s => s.id === shipping)?.price || 0;
-  const serviceFee = Math.round(subtotal * PRICING_CONFIG.PLATFORM_FEE_RATE);
-  const total = subtotal + shippingPrice + serviceFee;
+  const serviceFee = quote ? quote.platformFee : Math.round(subtotal * PRICING_CONFIG.PLATFORM_FEE_RATE);
+  const securityDeposit = quote ? quote.deposit : deposit;
+  const total = (quote ? quote.total : (subtotal + serviceFee + securityDeposit)) + shippingPrice;
+  const advanceDue = (quote ? quote.advanceDue : (Math.round((subtotal + serviceFee) * 0.3) + securityDeposit)) + shippingPrice;
 
   const thumbnail = listing.listing_images?.[0]?.image_url || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400&q=80';
 
@@ -237,13 +241,23 @@ function BookContent() {
                     <span>Fulfillment</span>
                     <span className="text-text-primary">{shippingPrice === 0 ? 'FREE' : formatCurrency(shippingPrice)}</span>
                   </div>
-                  <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider pb-4 border-b border-border-subtle/40">
+                  <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">
                     <span>Service fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
                     <span className="text-text-primary">{formatCurrency(serviceFee)}</span>
                   </div>
-                  <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider pb-4">
+                  {securityDeposit > 0 && (
+                    <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider">
+                      <span>Security deposit <span className="text-status-success-text font-normal normal-case">(refundable)</span></span>
+                      <span className="text-text-primary">{formatCurrency(securityDeposit)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider pb-4 border-b border-border-subtle/40">
                     <span>Duration</span>
                     <span className="text-brand-primary font-black">{days} day{days > 1 ? 's' : ''}</span>
+                  </div>
+                  <div className="flex justify-between text-text-secondary font-bold text-xs uppercase tracking-wider pb-2">
+                    <span>Advance due today (30% + deposit)</span>
+                    <span className="text-brand-primary font-bold">{formatCurrency(advanceDue)}</span>
                   </div>
 
                   {/* Mobile-only clean text summary row */}
