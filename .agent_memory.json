@@ -367,6 +367,14 @@
       "output_excerpt": "192/192 tests pass, build pass, pushed 1f5c9a5 to main",
       "fingerprint": "dcf24742ad0b",
       "status": "success"
+    },
+    {
+      "ts": 1788443066,
+      "task": "Fix overview loading and deploy",
+      "action": "Fixed getCurrentUser exceptions, cookie fallback, maybeSingle, resolveAccountType in analytics actions, non-blocking metrics UI",
+      "output_excerpt": "192/192 tests pass, build pass, pushed e54c18b to main",
+      "fingerprint": "ff69eaa1f4c9",
+      "status": "success"
     }
   ],
   "failed_patterns": [

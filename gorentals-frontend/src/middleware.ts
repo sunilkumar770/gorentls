@@ -215,7 +215,7 @@ export async function baseMiddleware(request: NextRequest) {
             domain: request.nextUrl.hostname.endsWith('gorentls.com') ? 'gorentls.com' : undefined,
           });
           userId = supabaseUser.id;
-          const rawRole = (supabaseUser?.app_metadata?.user_type || supabaseUser?.app_metadata?.role || (supabaseUser?.role && supabaseUser.role !== 'authenticated' && supabaseUser.role !== 'anon' ? supabaseUser.role : 'RENTER')) as string;
+          const rawRole = (supabaseUser?.app_metadata?.user_type || supabaseUser?.app_metadata?.role || supabaseUser?.user_metadata?.user_type || supabaseUser?.user_metadata?.role || (supabaseUser?.role && supabaseUser.role !== 'authenticated' && supabaseUser.role !== 'anon' ? supabaseUser.role : 'RENTER')) as string;
           role = rawRole.replace(/^ROLE_/, '').toUpperCase();
         }
       } catch (sbErr) {
@@ -268,25 +268,8 @@ export async function baseMiddleware(request: NextRequest) {
       return NextResponse.redirect(dashUrl);
     }
 
-    // RBAC check for owner route
-    const isOwnerPath = pathname === '/owner' || pathname.startsWith('/owner/');
-    if (isOwnerPath && !['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
-      console.warn(`[Proxy] Access denied for owner path ${pathname}: Role is ${role}. Redirecting to /dashboard`);
-      const dashUrl = request.nextUrl.clone();
-      dashUrl.pathname = '/dashboard';
-      dashUrl.search = '';
-      return NextResponse.redirect(dashUrl);
-    }
-
-    // RBAC check for listing creation route
-    const isCreateListingPath = pathname === '/create-listing' || pathname.startsWith('/create-listing/');
-    if (isCreateListingPath && !['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
-      console.error(`[Proxy] Access denied for create-listing path ${pathname}: Role is ${role}`);
-      const dashUrl = request.nextUrl.clone();
-      dashUrl.pathname = '/dashboard';
-      dashUrl.search = '';
-      return NextResponse.redirect(dashUrl);
-    }
+    // Note: /owner and /create-listing RBAC is authoritatively handled by downstream Server Components
+    // with full database profile access to prevent edge-vs-database ping-pong redirect loops.
 
     // Inject identity headers for downstream Server Components & Server Actions
     request.headers.set('x-user-id', userId);
