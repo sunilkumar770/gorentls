@@ -55,10 +55,10 @@ export function CalendarDayCell({
 
   if (isPast) {
     stateClasses =
-      'bg-surface-subtle/30 dark:bg-slate-900/30 text-text-muted/40 border border-transparent opacity-40 line-through cursor-not-allowed pointer-events-none';
+      'bg-surface-subtle/30 dark:bg-slate-900/30 text-text-muted/40 border border-transparent opacity-40 line-through cursor-not-allowed pointer-events-none rounded-xl';
   } else if (isConflicted) {
     stateClasses =
-      'bg-rose-500/20 dark:bg-rose-950/60 border-2 border-rose-500 text-rose-800 dark:text-rose-200 font-black ring-2 ring-rose-400/40 z-20 animate-pulse';
+      'bg-rose-500/20 dark:bg-rose-950/60 border-2 border-rose-500 text-rose-800 dark:text-rose-200 font-black ring-2 ring-rose-400/40 z-20 animate-pulse rounded-xl';
   } else if (isSingleSelected) {
     stateClasses =
       'bg-brand-primary text-white font-extrabold rounded-2xl shadow-md ring-2 ring-brand-primary/40 scale-105 z-10 transition-transform';
@@ -73,17 +73,17 @@ export function CalendarDayCell({
       'bg-brand-100 dark:bg-brand-950/70 text-brand-900 dark:text-brand-100 font-bold rounded-none border-y border-brand-200/80 dark:border-brand-800/80';
   } else if (isBookingLocked) {
     stateClasses =
-      'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 font-semibold cursor-not-allowed';
+      'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 font-semibold cursor-not-allowed rounded-xl';
   } else if (isManuallyBlocked) {
     stateClasses =
-      'bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 font-semibold hover:bg-amber-100/80 dark:hover:bg-amber-900/60 cursor-pointer';
+      'bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 font-semibold hover:bg-amber-100/80 dark:hover:bg-amber-900/60 cursor-pointer rounded-xl';
   } else if (isToday) {
     stateClasses =
-      'bg-surface-lowest dark:bg-surface-subtle border-2 border-brand-primary text-brand-primary font-bold shadow-xs hover:bg-brand-50/50 dark:hover:bg-brand-950/30 cursor-pointer';
+      'bg-surface-lowest dark:bg-surface-subtle border-2 border-brand-primary text-brand-primary font-bold shadow-xs hover:bg-brand-50/50 dark:hover:bg-brand-950/30 cursor-pointer rounded-xl';
   } else {
     // Available
     stateClasses =
-      'bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/80 text-text-primary hover:border-brand-primary hover:bg-brand-50/40 dark:hover:bg-slate-800/80 cursor-pointer';
+      'bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/80 text-text-primary hover:border-brand-primary hover:bg-brand-50/40 dark:hover:bg-slate-800/80 cursor-pointer rounded-xl';
   }
 
   // Disabled attribute if past or booking locked (unless part of conflict inspection)

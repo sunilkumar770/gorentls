@@ -42,6 +42,33 @@ export async function GET() {
       .eq('owner_id', ownerId)
       .order('created_at', { ascending: false });
 
+    // Compute nextBookingDate for each listing from active bookings
+    const listingIds = (listingsData || []).map((l) => l.id);
+    const todayStr = new Date().toISOString().split('T')[0];
+    const nextBookingsMap: Record<string, string> = {};
+
+    if (listingIds.length > 0) {
+      const { data: upcomingBookings } = await adminSupabase
+        .from('bookings')
+        .select('listing_id, start_date')
+        .in('listing_id', listingIds)
+        .gte('end_date', todayStr)
+        .order('start_date', { ascending: true });
+
+      if (upcomingBookings) {
+        for (const b of upcomingBookings) {
+          if (!nextBookingsMap[b.listing_id]) {
+            nextBookingsMap[b.listing_id] = b.start_date;
+          }
+        }
+      }
+    }
+
+    const enrichedListings = (listingsData || []).map((l) => ({
+      ...l,
+      nextBookingDate: nextBookingsMap[l.id] || null,
+    }));
+
     return Response.json({
       success: true,
       metrics: {
@@ -51,7 +78,7 @@ export async function GET() {
         platformFeesCollected
       },
       analytics,
-      listings: listingsData || []
+      listings: enrichedListings
     }, { status: 200 });
 
   } catch (err: any) {

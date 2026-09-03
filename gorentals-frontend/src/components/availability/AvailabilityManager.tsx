@@ -26,19 +26,45 @@ export function AvailabilityManager({
   listings = [],
   className = '',
 }: AvailabilityManagerProps) {
+  // Effective listings with self-healing fetch fallback
+  const [internalListings, setInternalListings] = useState<ListingSummary[]>(listings);
+  const effectiveListings = listings.length > 0 ? listings : internalListings;
+
   // Current active listing
   const [selectedListingId, setSelectedListingId] = useState<string>(
-    () => initialListingId || (listings.length > 0 ? listings[0].id : '')
+    () => initialListingId || (effectiveListings.length > 0 ? effectiveListings[0].id : '')
   );
+
+  // Auto-fetch listings fallback if empty
+  useEffect(() => {
+    if (listings.length > 0) {
+      setInternalListings(listings);
+      if (!selectedListingId) {
+        setSelectedListingId(listings[0].id);
+      }
+    } else if (internalListings.length === 0) {
+      fetch('/api/owner/metrics')
+        .then((res) => res.json())
+        .then((json) => {
+          if (json.success && json.listings && json.listings.length > 0) {
+            setInternalListings(json.listings);
+            setSelectedListingId((prev) => prev || json.listings[0].id);
+          }
+        })
+        .catch(() => {
+          // Graceful fallback
+        });
+    }
+  }, [listings, selectedListingId, internalListings.length]);
 
   // Sync selected listing if props change
   useEffect(() => {
     if (initialListingId && initialListingId !== selectedListingId) {
       setSelectedListingId(initialListingId);
-    } else if (!selectedListingId && listings.length > 0) {
-      setSelectedListingId(listings[0].id);
+    } else if (!selectedListingId && effectiveListings.length > 0) {
+      setSelectedListingId(effectiveListings[0].id);
     }
-  }, [initialListingId, listings, selectedListingId]);
+  }, [initialListingId, effectiveListings, selectedListingId]);
 
   // Operational state
   const [blockedRanges, setBlockedRanges] = useState<BlockedRange[]>([]);
@@ -57,8 +83,8 @@ export function AvailabilityManager({
 
   // Current active listing object
   const activeListing = useMemo(() => {
-    return listings.find((l) => l.id === selectedListingId) || null;
-  }, [listings, selectedListingId]);
+    return effectiveListings.find((l) => l.id === selectedListingId) || null;
+  }, [effectiveListings, selectedListingId]);
 
   // Fetch availability data for the selected listing
   const loadAvailability = useCallback(async (listingId: string) => {
@@ -248,14 +274,12 @@ export function AvailabilityManager({
         onRetry={() => selectedListingId && loadAvailability(selectedListingId)}
       />
 
-      {/* Inventory Switcher (rendered on dashboard or when multiple items exist) */}
-      {(listings.length > 1 || (!initialListingId && Boolean(listings))) && (
-        <InventorySwitcher
-          listings={listings}
-          selectedListingId={selectedListingId}
-          onSelectListing={(id) => setSelectedListingId(id)}
-        />
-      )}
+      {/* Inventory Switcher: Always displayed so owner has complete visual inventory context */}
+      <InventorySwitcher
+        listings={effectiveListings}
+        selectedListingId={selectedListingId}
+        onSelectListing={(id) => setSelectedListingId(id)}
+      />
 
       {/* Main Calendar & Operations Layout */}
       {selectedListingId ? (
@@ -273,19 +297,32 @@ export function AvailabilityManager({
 
           {/* Right Column (Desktop 40% / 5 cols): Contextual Action Panel & Blocked Periods */}
           <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
-            {/* Desktop / Tablet Contextual Action Panel */}
-            {selectedRange?.from && (
-              <ActionPanel
-                selectedRange={selectedRange}
-                activeListing={activeListing}
-                blockedRanges={blockedRanges}
-                isSubmitting={isSubmitting}
-                onBlockRange={handleBlockRange}
-                onCancel={() => setSelectedRange(undefined)}
-                isOpenMobile={isMobileActionOpen}
-                onCloseMobile={() => setIsMobileActionOpen(false)}
-              />
+            {/* Desktop / Tablet Idle Selection Helper */}
+            {!selectedRange?.from && (
+              <div className="hidden md:block bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/70 p-5 shadow-xs">
+                <div className="flex items-center justify-between pb-3 mb-3 border-b border-border-subtle">
+                  <h3 className="text-sm font-bold text-text-primary">Block Dates</h3>
+                  <span className="text-xs text-text-muted">No selection</span>
+                </div>
+                <div className="p-5 bg-surface-base dark:bg-slate-900/40 rounded-2xl border border-dashed border-border-subtle text-center space-y-2">
+                  <p className="text-xs italic text-text-muted">
+                    Select a date range on the calendar to block dates.
+                  </p>
+                </div>
+              </div>
             )}
+
+            {/* Desktop / Tablet Contextual Action Panel */}
+            <ActionPanel
+              selectedRange={selectedRange}
+              activeListing={activeListing}
+              blockedRanges={blockedRanges}
+              isSubmitting={isSubmitting}
+              onBlockRange={handleBlockRange}
+              onCancel={() => setSelectedRange(undefined)}
+              isOpenMobile={isMobileActionOpen}
+              onCloseMobile={() => setIsMobileActionOpen(false)}
+            />
 
             {/* Blocked Periods Management List */}
             <div className="bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/70 p-4 sm:p-6 shadow-xs">
@@ -297,7 +334,7 @@ export function AvailabilityManager({
             </div>
           </div>
         </div>
-      ) : listings.length > 0 ? (
+      ) : effectiveListings.length > 0 ? (
         /* Prompt to pick a listing if listings exist but none selected */
         <div className="p-8 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-dashed border-border-subtle text-center space-y-3">
           <p className="text-xs font-bold text-text-secondary">
