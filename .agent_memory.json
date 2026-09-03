@@ -359,6 +359,14 @@
       "output_excerpt": "tsc 0 errors, 190/190 tests, 75 routes build pass, pushed 0a9edf4 to origin/main",
       "fingerprint": "d816efc6908e",
       "status": "success"
+    },
+    {
+      "ts": 1788442381,
+      "task": "Canonical Owner Workspace Model, Crash Fix & Widget Visibility",
+      "action": "Fixed redirect loop crash, hardened auth against 500s, added OWNER_LOADING and setup checklist, guaranteed widget visibility with 44px targets",
+      "output_excerpt": "192/192 tests pass, build pass, pushed 1f5c9a5 to main",
+      "fingerprint": "dcf24742ad0b",
+      "status": "success"
     }
   ],
   "failed_patterns": [

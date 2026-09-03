@@ -17,7 +17,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { MessagePreview } from '../components/MessagePreview'
 import { Booking, Profile, BookingStatus, PaymentStatus } from '@/types'
 import { getSupabaseServerClientCached } from '@/lib/supabase'
-import { parseToken, isTokenExpired } from '@/utils/jwt'
+import { parseToken, isTokenExpired, verifyAndParseToken } from '@/utils/jwt'
 import { resolveAccountType, getOwnerWorkspaceState } from '@/lib/roleResolver'
 
 interface DbBooking {
@@ -346,10 +346,13 @@ interface PageProps {
 
 export default async function RenterDashboardPage({ searchParams }: PageProps) {
   const cookieStore = await cookies();
-  const token = cookieStore.get('gorentals_token')?.value ?? '';
+  const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value || '';
   
   if (!token) redirect('/login?clear=true&from=/dashboard');
-  const payload = parseToken(token);
+  let payload = parseToken(token);
+  if (!payload || isTokenExpired(payload)) {
+    payload = await verifyAndParseToken(token);
+  }
   if (!payload || isTokenExpired(payload)) redirect('/login?clear=true&from=/dashboard');
   
   const userId = payload.sub;
@@ -359,7 +362,7 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
     .from('users')
     .select('full_name, user_type')
     .eq('id', userId)
-    .single();
+    .maybeSingle();
 
   // Pre-fetch auth and renter data in parallel to defeat waterfalls
   const renterDataPromise = getRenterData(userId, token);

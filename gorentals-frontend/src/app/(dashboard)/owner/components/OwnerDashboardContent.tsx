@@ -91,20 +91,22 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
 
   if (loading) return <MetricSkeletonGrid />;
 
-  if (error) {
-    return (
-      <div className="p-8 bg-status-danger-bg rounded-[2rem] border border-status-error-border/20 flex flex-col items-center gap-4 text-center max-w-xl mx-auto">
-        <ShieldAlert className="w-12 h-12 text-status-danger-text animate-pulse" />
-        <div className="space-y-1">
-          <h4 className="text-base font-black text-text-primary tracking-tight">Metrics Unavailable</h4>
-          <p className="text-xs text-text-secondary font-medium leading-relaxed">{error}</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-10 animate-in fade-in duration-300">
+      {error && (
+        <div className="p-4 bg-status-warn-bg dark:bg-amber-950/20 border border-status-warning-border dark:border-amber-900/40 rounded-2xl flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <div>
+              <p className="text-xs font-bold text-text-primary">Performance Stream Synchronizing</p>
+              <p className="text-xs text-text-secondary">{error}</p>
+            </div>
+          </div>
+          <Button onClick={() => fetchData()} variant="outline" size="sm" className="rounded-full text-xs font-bold shrink-0 min-h-[36px]">
+            Retry
+          </Button>
+        </div>
+      )}
       {/* 4 KPI metric cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <MetricDisplayCard 

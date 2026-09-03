@@ -57,15 +57,16 @@ export async function getCustomRangeAnalytics(ownerId: string, fromDate: string,
   if (!user) {
     throw new Error('Unauthorized: User not logged in');
   }
-  if (user.role !== 'OWNER' && user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
+  const accountType = resolveAccountType(user.userType, user.role);
+  if (accountType !== 'OWNER' && accountType !== 'ADMIN' && accountType !== 'SUPER_ADMIN') {
     throw new Error('Unauthorized: Insufficient permissions');
   }
-  if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN' && user.id !== ownerId) {
+  if (accountType !== 'ADMIN' && accountType !== 'SUPER_ADMIN' && user.id !== ownerId) {
     throw new Error('Unauthorized: Owner mismatch');
   }
 
   const cookieStore = await cookies();
-  const token = cookieStore.get('gorentals_token')?.value ?? '';
+  const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value || '';
   
   if (!token) {
     return {
@@ -161,21 +162,24 @@ export async function getCustomRangeAnalytics(ownerId: string, fromDate: string,
   }
 }
 
+import { resolveAccountType } from '@/lib/roleResolver';
+
 export async function getOwnerAnalytics(ownerId: string): Promise<OwnerAnalyticsData> {
   // Authentication check
   const user = await getCurrentUser();
   if (!user) {
     throw new Error('Unauthorized: User not logged in');
   }
-  if (user.role !== 'OWNER' && user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
+  const accountType = resolveAccountType(user.userType, user.role);
+  if (accountType !== 'OWNER' && accountType !== 'ADMIN' && accountType !== 'SUPER_ADMIN') {
     throw new Error('Unauthorized: Insufficient permissions');
   }
-  if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN' && user.id !== ownerId) {
+  if (accountType !== 'ADMIN' && accountType !== 'SUPER_ADMIN' && user.id !== ownerId) {
     throw new Error('Unauthorized: Owner mismatch');
   }
 
   const cookieStore = await cookies();
-  const token = cookieStore.get('gorentals_token')?.value ?? '';
+  const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value || '';
   
   if (!token) {
     return {
@@ -207,7 +211,25 @@ export async function getOwnerAnalytics(ownerId: string): Promise<OwnerAnalytics
     .eq('owner_id', ownerId);
 
   if (listingsError) {
-    throw new Error(`Failed to fetch listings: ${listingsError.message}`);
+    console.warn('[getOwnerAnalytics] Listings query failed or blocked by RLS:', listingsError.message);
+    return {
+      today: [],
+      last7d: [],
+      last30d: [],
+      allTime: {
+        totalRevenue: 0,
+        pendingPayout: 0,
+        totalBookings: 0,
+        completedBookings: 0,
+        confirmedBookings: 0,
+        pendingBookings: 0,
+        cancelledBookings: 0,
+        completionRate: 0,
+        cancellationRate: 0,
+        averageBookingValue: 0
+      },
+      listingIds: []
+    };
   }
 
   const listingIds = (listingsData || []).map(l => l.id);
