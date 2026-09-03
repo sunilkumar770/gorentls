@@ -376,8 +376,27 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
     user.fullName = dbUser.full_name;
   }
 
+  const resolvedParams = await searchParams;
+  const isExplicitRenterView = resolvedParams?.mode === 'renter';
+
+  // Canonical Owner Workspace: Verified or active owners land on /owner by default
+  if (user.role === 'OWNER' && !isExplicitRenterView) {
+    redirect('/owner');
+  }
+
   return (
     <div className="space-y-8 animate-in fade-in duration-normal">
+      {/* Owner Preview Banner */}
+      {user.role === 'OWNER' && (
+        <div className="bg-brand-50 dark:bg-brand-950/30 border border-brand-200/60 dark:border-brand-800/30 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-brand-primary">
+            <span>You are previewing GoRentls as a Renter. Your store inventory remains active.</span>
+          </div>
+          <Button asChild variant="primary" size="sm" className="rounded-full shrink-0 font-bold">
+            <Link href="/owner">Return to Owner Command Center &rarr;</Link>
+          </Button>
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">

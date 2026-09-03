@@ -10,14 +10,21 @@ import { updateAutoApproveAction } from '@/app/actions/settings'
 interface AutoApproveToggleProps {
   initialState: boolean
   userId: string
+  isVerified?: boolean
 }
 
-export function AutoApproveToggle({ initialState }: AutoApproveToggleProps) {
+export function AutoApproveToggle({ initialState, isVerified = true }: AutoApproveToggleProps) {
   const [enabled, setEnabled] = useState<boolean>(initialState)
   const [isPending, startTransition] = useTransition()
 
   const handleToggleStateMutation = async () => {
     if (isPending) return
+
+    if (!isVerified) {
+      toast.error('Complete store verification (KYC) to unlock Instant Booking Approval.')
+      return
+    }
+
     const targetState = !enabled
 
     // Optimistic UI state switch
@@ -68,6 +75,13 @@ export function AutoApproveToggle({ initialState }: AutoApproveToggleProps) {
           <Typography variant="body-sm" className="text-slate-300 leading-relaxed font-medium">
             Automate your rental pipeline. Let renters book instantly when your gear is available, or manually verify each inquiry to match your schedule.
           </Typography>
+
+          {!isVerified && (
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-semibold">
+              <Shield className="w-3.5 h-3.5 shrink-0" />
+              <span>Complete store verification (KYC) to activate Instant Booking</span>
+            </div>
+          )}
         </div>
 
         {/* The Premium Toggle Switch */}

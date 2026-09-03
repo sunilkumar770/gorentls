@@ -3,7 +3,8 @@ import {
   resolveAccountType,
   resolveActiveMode,
   getShellRoleBadge,
-  buildViewer
+  buildViewer,
+  getOwnerWorkspaceState
 } from './roleResolver'
 
 describe('roleResolver Matrix Tests', () => {
@@ -128,6 +129,26 @@ describe('roleResolver Matrix Tests', () => {
       const viewer = buildViewer(null, '/dashboard', null)
       expect(viewer.shellBadge).toBe('Loading mode...')
       expect(viewer.accountType).toBe('RENTER')
+    })
+  })
+
+  describe('getOwnerWorkspaceState', () => {
+    it('should return RENTER_ONLY for renter accounts', () => {
+      expect(getOwnerWorkspaceState('RENTER', true, 5)).toBe('RENTER_ONLY')
+      expect(getOwnerWorkspaceState(null, false, 0)).toBe('RENTER_ONLY')
+    })
+
+    it('should return OWNER_SETUP when owner is not verified', () => {
+      expect(getOwnerWorkspaceState('OWNER', false, 3)).toBe('OWNER_SETUP')
+    })
+
+    it('should return OWNER_SETUP when owner has 0 listings', () => {
+      expect(getOwnerWorkspaceState('OWNER', true, 0)).toBe('OWNER_SETUP')
+    })
+
+    it('should return OWNER_READY when owner is verified and has at least 1 listing', () => {
+      expect(getOwnerWorkspaceState('OWNER', true, 1)).toBe('OWNER_READY')
+      expect(getOwnerWorkspaceState('OWNER', true, 12)).toBe('OWNER_READY')
     })
   })
 })

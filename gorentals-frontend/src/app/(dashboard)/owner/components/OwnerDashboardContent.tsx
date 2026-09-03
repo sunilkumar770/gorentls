@@ -25,8 +25,14 @@ interface ListingSummary {
   price_per_day?: number;
 }
 
-export function OwnerDashboardContent() {
+interface OwnerDashboardContentProps {
+  userId?: string;
+  isVerified?: boolean;
+}
+
+export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardContentProps = {}) {
   const { user } = useAuth();
+  const effectiveUserId = userId || user?.id;
   const [metrics, setMetrics] = useState<MetricPayload | null>(null);
   const [analytics, setAnalytics] = useState<OwnerAnalyticsData | null>(null);
   const [listings, setListings] = useState<ListingSummary[]>([]);
@@ -116,21 +122,33 @@ export function OwnerDashboardContent() {
       </div>
 
       {/* Real-time Visual Analytics & Performance Graphs (Live, Today, 7D, 30D, Custom, Views, Clicks, CTR) */}
-      {analytics && user && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <Typography variant="h3" className="text-text-primary font-black tracking-tight">
-                Store Analytics & Real-Time Performance
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <Typography variant="h3" className="text-text-primary font-black tracking-tight">
+              Store Analytics & Real-Time Performance
+            </Typography>
+            <Typography variant="body-xs" className="text-text-secondary mt-0.5">
+              Real-time booking volume, gross earnings, views, clicks, and conversion rates
+            </Typography>
+          </div>
+        </div>
+        {effectiveUserId && analytics ? (
+          <RealtimeAnalytics ownerId={effectiveUserId} initialStats={analytics} />
+        ) : (
+          <div className="p-8 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-dashed border-border-subtle text-center space-y-3">
+            <TrendingUp className="w-10 h-10 text-brand-primary/60 mx-auto" />
+            <div className="space-y-1">
+              <Typography variant="body-md" className="font-bold text-text-primary">
+                Performance Analytics Engine
               </Typography>
-              <Typography variant="body-xs" className="text-text-secondary mt-0.5">
-                Real-time booking volume, gross earnings, views, clicks, and conversion rates
+              <Typography variant="body-xs" className="text-text-secondary max-w-sm mx-auto">
+                Live metrics, views, click-through rates, and gross earnings will automatically chart here as renters view and book your gear.
               </Typography>
             </div>
           </div>
-          <RealtimeAnalytics ownerId={user.id} initialStats={analytics} />
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Dedicated Calendar Dates Blocker Section */}
       <div className="space-y-4 pt-2">

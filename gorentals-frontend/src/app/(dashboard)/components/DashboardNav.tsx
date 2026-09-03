@@ -22,7 +22,8 @@ import {
   ShieldCheck,
   Banknote,
   Store,
-  Shield
+  Shield,
+  ShoppingBag
 } from 'lucide-react'
 
 const RENTER_NAV = [
@@ -39,6 +40,7 @@ const OWNER_NAV = [
   { href: '/owner/kyc',           label: 'Verify Store', icon: <ShieldCheck className="w-4 h-4" /> },
   { href: '/owner/payouts',       label: 'Payouts',   icon: <Banknote className="w-4 h-4" /> },
   { href: '/dashboard/messages',  label: 'Messages',  icon: <MessageSquare className="w-4 h-4" /> },
+  { href: '/search',              label: 'Browse Gear', icon: <ShoppingBag className="w-4 h-4" /> },
   { href: '/owner/profile',       label: 'Store Profile', icon: <Store className="w-4 h-4" /> },
 ]
 

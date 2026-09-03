@@ -2,11 +2,13 @@
 
 export type AccountType = 'OWNER' | 'RENTER' | 'ADMIN' | 'SUPER_ADMIN';
 export type ActiveMode = 'OWNER' | 'RENTER';
+export type OwnerWorkspaceState = 'RENTER_ONLY' | 'OWNER_SETUP' | 'OWNER_READY';
 
 export interface Viewer {
   userId?: string;
   accountType: AccountType;
   activeMode: ActiveMode;
+  workspaceState?: OwnerWorkspaceState;
   shellBadge: string;
   isOwner: boolean;
 }
@@ -19,6 +21,27 @@ export function resolveAccountType(userType?: string | null, role?: string | nul
   if (raw === 'OWNER') return 'OWNER';
   if (raw === 'ADMIN' || raw === 'SUPER_ADMIN') return raw as AccountType;
   return 'RENTER';
+}
+
+/**
+ * Categorizes an account into one of three canonical workspace states:
+ * - RENTER_ONLY: Not an owner or admin account.
+ * - OWNER_SETUP: Owner account that has not completed verification or published at least 1 listing.
+ * - OWNER_READY: Verified owner with at least 1 published listing.
+ */
+export function getOwnerWorkspaceState(
+  accountType?: string | null,
+  isVerified?: boolean,
+  listingCount?: number
+): OwnerWorkspaceState {
+  const account = resolveAccountType(accountType);
+  if (account !== 'OWNER' && account !== 'ADMIN' && account !== 'SUPER_ADMIN') {
+    return 'RENTER_ONLY';
+  }
+  if (!isVerified || (listingCount !== undefined && listingCount < 1)) {
+    return 'OWNER_SETUP';
+  }
+  return 'OWNER_READY';
 }
 
 /**
@@ -84,7 +107,15 @@ export function getShellRoleBadge(
  * Builds a single canonical Viewer object to drive all shell headers, badges, navigation, and modes.
  */
 export function buildViewer(
-  user?: { id?: string; role?: string; userType?: string; fullName?: string; activeMode?: string | null } | null,
+  user?: { 
+    id?: string; 
+    role?: string; 
+    userType?: string; 
+    fullName?: string; 
+    activeMode?: string | null;
+    isVerified?: boolean;
+    listingCount?: number;
+  } | null,
   pathname?: string | null,
   savedMode?: string | null
 ): Viewer {
@@ -92,11 +123,13 @@ export function buildViewer(
   const accountType = resolveAccountType(user?.userType, user?.role);
   const activeMode = resolveActiveMode(accountType, pathname, savedMode, user?.activeMode);
   const shellBadge = getShellRoleBadge(accountType, pathname, activeMode, isLoaded);
+  const workspaceState = getOwnerWorkspaceState(accountType, user?.isVerified, user?.listingCount);
 
   return {
     userId: user?.id,
     accountType,
     activeMode,
+    workspaceState,
     shellBadge: isLoaded ? shellBadge : 'Loading mode...',
     isOwner: accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN'
   };

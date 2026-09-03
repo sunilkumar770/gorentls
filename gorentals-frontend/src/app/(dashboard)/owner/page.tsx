@@ -73,7 +73,11 @@ export default async function OwnerDashboardPage() {
 
       {/* Auto-Approve Toggle Card */}
       <div className="bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/50 dark:border-slate-800 p-6 shadow-[0_4px_20px_rgba(11,28,48,0.03)]">
-        <AutoApproveToggle initialState={user.autoApproveBookings ?? false} userId={user.id} />
+        <AutoApproveToggle 
+          initialState={user.autoApproveBookings ?? false} 
+          userId={user.id} 
+          isVerified={user.isVerified} 
+        />
       </div>
 
       {/* Store Analytics & KPI Performance Grid */}
@@ -85,7 +89,7 @@ export default async function OwnerDashboardPage() {
             <span>Synchronizing real-time analytics stream...</span>
           </div>
         }>
-          <OwnerDashboardContent />
+          <OwnerDashboardContent userId={user.id} isVerified={user.isVerified} />
         </Suspense>
       </div>
     </PageContainer>
