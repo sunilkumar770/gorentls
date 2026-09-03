@@ -17,6 +17,7 @@ import { PRICING_CONFIG } from '@/lib/pricing';
 import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField';
 import { validateVerifiedAddress } from '@/lib/addressValidation';
 import type { VerifiedAddress } from '@/types';
+import CalendarManager from '@/components/listing/CalendarManager';
 
 const CONDITIONS = ['New', 'Like New', 'Good', 'Fair'];
 
@@ -422,6 +423,11 @@ export default function EditListingPage() {
             </button>
           </div>
         </Card>
+
+        {/* Date Blocker Calendar */}
+        <div className="pt-2">
+          <CalendarManager listingId={id} />
+        </div>
 
         {/* Images — interactive manager (LST-01) */}
         <Card className="p-6 space-y-4">
