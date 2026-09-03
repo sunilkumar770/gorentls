@@ -1,4 +1,4 @@
-# Technical Audit Report: 2026-08-30 07:34:30
+# Technical Audit Report: 2026-09-03 10:28:01
 
 **Target Site:** https://gorentls.com
 
@@ -29,11 +29,12 @@
 
 ### Path: `/about`
 - **URL:** https://gorentls.com/about
-- **Title:** About Us — GoRentls | GoRentls
+- **Title:** About Us | GoRentls
 - **Word Count:** 447 words
 - **Structured Data (Schema):** ❌ Missing
 - **Internal Links:** 0
 - **Optimizations & Warnings:**
+  - ⚠️ Title length (19 chars) should be between 30 and 60 chars (Title: 'About Us | GoRentls')
   - ⚠️ No schema/JSON-LD structured data detected
   - ⚠️ Low internal link count (0 internal links found)
 
