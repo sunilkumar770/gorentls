@@ -5,43 +5,39 @@ import { Card } from '@/components/ui/Card'
 import { Typography } from '@/components/ui/Typography'
 import { toast } from 'react-hot-toast'
 import { Sparkles, Shield, Clock, Loader2 } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
+import { updateAutoApproveAction } from '@/app/actions/settings'
 
 interface AutoApproveToggleProps {
   initialState: boolean
   userId: string
 }
 
-export function AutoApproveToggle({ initialState, userId }: AutoApproveToggleProps) {
+export function AutoApproveToggle({ initialState }: AutoApproveToggleProps) {
   const [enabled, setEnabled] = useState<boolean>(initialState)
   const [isPending, startTransition] = useTransition()
 
   const handleToggleStateMutation = async () => {
+    if (isPending) return
     const targetState = !enabled
 
-    // 1. Trigger instant optimistic state switch update on screen to capture instant tactile response
+    // Optimistic UI state switch
     setEnabled(targetState)
 
-    // 2. Wrap database network execution within non-blocking transition lane
     startTransition(async () => {
       try {
-        const { error } = await supabase
-          .from('user_settings')
-          .upsert({
-            user_id: userId,
-            auto_approve_bookings: targetState
-          })
-
-        if (error) throw error
+        const res = await updateAutoApproveAction(targetState)
+        if (res.error) {
+          throw new Error(res.error)
+        }
 
         toast.success(
           targetState
-            ? '⚡ Instant Booking Enabled! All incoming requests will be approved instantly.'
-            : '🔒 Manual Booking Enabled. You will review all requests manually.'
+            ? 'Instant Booking Enabled. All incoming requests will be approved instantly.'
+            : 'Manual Booking Enabled. You will review all requests manually.'
         )
       } catch (err: any) {
         console.error('[AutoApproveToggle] Reversal rollback:', err.message || err)
-        // 3. Rollback: Instantly revert state
+        // Rollback state
         setEnabled(!targetState)
         toast.error('Network synchronization failure. State reverted safely.')
       }
@@ -77,22 +73,25 @@ export function AutoApproveToggle({ initialState, userId }: AutoApproveTogglePro
         {/* The Premium Toggle Switch */}
         <div className="flex flex-col items-center sm:items-end justify-center shrink-0">
           <button
+            type="button"
+            role="switch"
+            aria-checked={enabled}
             onClick={handleToggleStateMutation}
             disabled={isPending}
-            className={`w-20 h-10 rounded-full p-1 transition-all duration-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/30 ${
+            className={`w-20 h-11 rounded-full p-1 transition-all duration-500 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500/40 ${
               enabled ? 'bg-gradient-to-r from-emerald-500 to-teal-500' : 'bg-slate-700'
             } relative shadow-lg ${isPending ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
             aria-label="Toggle Instant Booking"
           >
             <div
-              className={`w-8 h-8 rounded-full bg-white shadow-md transform transition-transform duration-500 flex items-center justify-center ${
-                enabled ? 'translate-x-10' : 'translate-x-0'
+              className={`w-9 h-9 rounded-full bg-white shadow-md transform transition-transform duration-500 flex items-center justify-center ${
+                enabled ? 'translate-x-9' : 'translate-x-0'
               }`}
             >
               {isPending ? (
                 <Loader2 className="w-4 h-4 text-indigo-600 animate-spin" />
               ) : (
-                <span className={`w-2 h-2 rounded-full ${enabled ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                <span className={`w-2.5 h-2.5 rounded-full ${enabled ? 'bg-emerald-500' : 'bg-slate-400'}`} />
               )}
             </div>
           </button>
@@ -118,13 +117,15 @@ export function AutoApproveToggle({ initialState, userId }: AutoApproveTogglePro
 
       {/* Feature cards for explanation */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8 relative z-10 pt-6 border-t border-white/10">
-        <div
+        <button
+          type="button"
           onClick={() => !enabled && handleToggleStateMutation()}
-          className={`flex gap-4 p-4 rounded-xl transition-all duration-300 cursor-pointer ${
+          disabled={isPending}
+          className={`flex gap-4 p-4 rounded-xl text-left transition-all duration-300 ${
             enabled 
               ? 'bg-white/5 border border-emerald-500/30 shadow-md shadow-emerald-500/5 scale-[1.02]' 
-              : 'hover:bg-white/5 border border-transparent'
-          }`}
+              : 'hover:bg-white/5 border border-transparent cursor-pointer'
+          } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400`}
         >
           <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
             enabled ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-800 text-slate-400'
@@ -139,15 +140,17 @@ export function AutoApproveToggle({ initialState, userId }: AutoApproveTogglePro
               Bookings are approved immediately. Blocked dates are generated instantly to maximize occupancy and revenue.
             </Typography>
           </div>
-        </div>
+        </button>
 
-        <div
+        <button
+          type="button"
           onClick={() => enabled && handleToggleStateMutation()}
-          className={`flex gap-4 p-4 rounded-xl transition-all duration-300 cursor-pointer ${
+          disabled={isPending}
+          className={`flex gap-4 p-4 rounded-xl text-left transition-all duration-300 ${
             !enabled 
               ? 'bg-white/5 border border-indigo-500/30 shadow-md shadow-indigo-500/5 scale-[1.02]' 
-              : 'hover:bg-white/5 border border-transparent'
-          }`}
+              : 'hover:bg-white/5 border border-transparent cursor-pointer'
+          } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400`}
         >
           <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
             !enabled ? 'bg-indigo-500/20 text-indigo-400' : 'bg-slate-800 text-slate-400'
@@ -162,7 +165,7 @@ export function AutoApproveToggle({ initialState, userId }: AutoApproveTogglePro
               You retain 100% control. Every booking request must be manually accepted or declined via your requests panel.
             </Typography>
           </div>
-        </div>
+        </button>
       </div>
     </Card>
   )

@@ -34,15 +34,24 @@ export async function GET() {
     const grossEarnings = analytics.allTime.totalRevenue;
     const platformFeesCollected = Math.round(grossEarnings * PRICING_CONFIG.PLATFORM_FEE_RATE);
 
+    // Fetch owner listings for calendar & inventory control
+    const adminSupabase = getSupabaseAdminClient();
+    const { data: listingsData } = await adminSupabase
+      .from('listings')
+      .select('id, title, is_published, price_per_day')
+      .eq('owner_id', ownerId)
+      .order('created_at', { ascending: false });
+
     return Response.json({
       success: true,
       metrics: {
-        totalListings,
+        totalListings: (listingsData?.length ?? totalListings),
         activeRentalsCount,
         grossEarnings,
         platformFeesCollected
       },
-      analytics
+      analytics,
+      listings: listingsData || []
     }, { status: 200 });
 
   } catch (err: any) {

@@ -57,6 +57,8 @@ export async function blockDatesAction(
     }
 
     revalidatePath(`/listings/${listingId}`);
+    revalidatePath(`/owner/listings/${listingId}/edit`);
+    revalidatePath('/owner');
     return { success: true, data };
   } catch (err) {
     console.error('[blockDatesAction] unexpected error:', err);
@@ -102,6 +104,8 @@ export async function unblockDatesAction(listingId: string, blockId: string) {
     }
 
     revalidatePath(`/listings/${listingId}`);
+    revalidatePath(`/owner/listings/${listingId}/edit`);
+    revalidatePath('/owner');
     return { success: true };
   } catch (err) {
     console.error('[unblockDatesAction] unexpected error:', err);

@@ -55,3 +55,45 @@ Generate `AUDIT_REPORT.md` with:
 - [ ] Zero source code files modified in the project directory.
 
 Maintain your `plan.md`, `progress.md`, and `BRIEFING.md` in your working directory `.agents/project_orchestrator_audit/`. When complete, write `handoff.md` and report completion.
+
+## Follow-up — 2026-09-03T11:35:06Z
+
+GoRentls is a production P2P rental marketplace (Next.js 16 App Router + Tailwind CSS v4 + Supabase). Perform a comprehensive senior-level frontend engineering audit of the **Owner Dashboard flow** — every page an owner interacts with from login through KYC, listing management, booking management, analytics, calendar date blocking, and payouts. Identify bugs, UX issues, accessibility violations, performance problems, and broken real-time features.
+
+Working directory: c:\Users\sunil\Downloads\gorentls\gorentals-frontend
+Integrity mode: development
+
+## Requirements
+
+### R1. End-to-End Owner Flow Audit
+Trace the complete owner journey through every page and component: `/owner` (command center with AutoApproveToggle, KPI metrics, RealtimeAnalytics charts, CalendarManager), `/owner/listings` (inventory with onboarding checklist), `/owner/listings/[id]/edit` (edit listing with CalendarManager), `/owner/bookings` (manage requests with approve/decline/handover), `/owner/kyc` (KYC verification), `/owner/payouts` (payout management), `/owner/profile` (profile settings). Report any redirect loops, broken navigation, dead links, or unreachable states.
+
+### R2. Real-Time Feature Verification
+Verify that the Supabase Realtime integration works correctly: the `useOwnerBookingsRealtime` hook subscribes to `postgres_changes` on the `bookings` table filtered by `listingIds`, the `RealtimeAnalytics` component renders live data points from the socket feed, the `AutoApproveToggle` optimistic UI correctly rolls back on failure, and the `CalendarManager` correctly blocks/unblocks dates via `blockDatesAction`/`unblockDatesAction` server actions.
+
+### R3. Design System Compliance & Accessibility
+Audit all owner pages for: sub-12px text violations (`text-[9px]`, `text-[10px]`, `text-[11px]` are banned — minimum is `text-xs` / 12px), emoji icons that should be Lucide React components, hardcoded hex colors that should use semantic design tokens (e.g., `text-gray-900` → `text-text-primary`), missing dark mode support, form labels not linked to inputs via `htmlFor`/`id`, missing `aria-label` on interactive elements, and touch targets smaller than 44x44px on mobile.
+
+### R4. Component Architecture & Performance
+Review component architecture for: unnecessary re-renders (missing `useCallback`/`useMemo` where needed), proper loading/error/empty states on every data-fetching component, proper Suspense boundaries, correct use of `'use client'` vs server components, bundle size concerns from large imports, and image optimization (raw `<img>` tags that should use `next/image`).
+
+## Acceptance Criteria
+
+### Owner Flow Integrity
+- [ ] Every owner page (`/owner`, `/owner/listings`, `/owner/listings/[id]/edit`, `/owner/bookings`, `/owner/kyc`, `/owner/payouts`, `/owner/profile`) loads without errors
+- [ ] No redirect loops between dashboard <-> onboarding <-> KYC
+- [ ] CalendarManager is accessible from the main `/owner` dashboard (not just listing edit)
+- [ ] AutoApproveToggle correctly persists state to `user_settings` table
+- [ ] RealtimeAnalytics charts render for owners with bookings (no blank chart states)
+- [ ] KPI metric cards show correct data from `/api/owner/metrics`
+
+### Design System
+- [ ] Zero instances of `text-[9px]`, `text-[10px]`, or `text-[11px]` across all owner pages
+- [ ] Zero emoji icons used as UI elements (all replaced with Lucide React)
+- [ ] All interactive elements have proper focus rings and aria labels
+- [ ] Dark mode renders correctly on every owner page
+
+### Verification
+- [ ] `npx tsc --noEmit` exits with 0 errors
+- [ ] `npm test -- --run` passes all 168 tests
+- [ ] `SKIP_ENV_VALIDATION=true npm run build` compiles all 75 routes

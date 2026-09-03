@@ -9,9 +9,10 @@ import { Typography } from '@/components/ui/Typography'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Loader2, Rocket, Trash2, AlertCircle } from 'lucide-react'
+import { Loader2, Rocket, Trash2, AlertCircle, FileText, Camera } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Link from 'next/link'
+import Image from 'next/image'
 
 export default function OwnerDraftsPage() {
   const { user } = useAuth()
@@ -108,7 +109,7 @@ export default function OwnerDraftsPage() {
             <AlertCircle className="w-5 h-5 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
             <p className="text-sm font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
               You cannot publish these drafts until your KYC is approved. 
-              <Link href="/dashboard/profile" className="ml-2 text-brand-primary dark:text-brand-400 hover:underline font-bold inline-flex items-center gap-0.5">
+              <Link href="/owner/kyc" className="ml-2 text-brand-primary dark:text-brand-400 hover:underline font-bold inline-flex items-center gap-0.5">
                 Complete KYC now &rarr;
               </Link>
             </p>
@@ -117,9 +118,9 @@ export default function OwnerDraftsPage() {
       )}
 
       {drafts.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 p-12">
+        <div className="bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-dashed border-border-subtle p-12">
           <EmptyState
-            icon="📝"
+            icon={<FileText className="w-12 h-12 text-text-muted opacity-40 mx-auto" />}
             title="No drafts found"
             description="All your listings are either published or you haven't created any yet."
             cta={{ label: 'Create Listing', href: '/create-listing' }}
@@ -129,15 +130,19 @@ export default function OwnerDraftsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {drafts.map((draft) => (
             <Card key={draft.id} variant="bordered" className="overflow-hidden flex flex-col group">
-              <div className="aspect-[16/9] relative overflow-hidden bg-slate-100 dark:bg-slate-800">
+              <div className="aspect-[16/9] relative overflow-hidden bg-surface-raised">
                 {draft.images?.[0] ? (
-                  <img 
+                  <Image 
                     src={draft.images[0]} 
                     alt={draft.title} 
-                    className="w-full h-full object-cover transition-transform group-hover:scale-105" 
+                    fill
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                    className="object-cover transition-transform group-hover:scale-105" 
                   />
                 ) : (
-                  <div className="flex items-center justify-center h-full text-slate-300">📷</div>
+                  <div className="flex items-center justify-center h-full text-text-muted">
+                    <Camera className="w-10 h-10 opacity-30" />
+                  </div>
                 )}
                 <div className="absolute top-3 right-3">
                   <Badge variant="warning" size="sm">DRAFT</Badge>
@@ -146,22 +151,22 @@ export default function OwnerDraftsPage() {
               
               <div className="p-5 flex-1 flex flex-col">
                 <div className="flex-1">
-                  <Typography variant="body-md" className="font-bold text-slate-900 dark:text-white truncate">
+                  <Typography variant="body-md" className="font-bold text-text-primary truncate">
                     {draft.title}
                   </Typography>
-                  <Typography variant="body-xs" className="mt-1 line-clamp-2 text-slate-500">
+                  <Typography variant="body-xs" className="mt-1 line-clamp-2 text-text-secondary">
                     {draft.description}
                   </Typography>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
+                <div className="mt-6 pt-4 border-t border-border-subtle flex items-center justify-between gap-4">
                   <div className="flex items-center gap-2">
                     <Button 
                       variant="primary" 
                       size="sm"
                       disabled={!isKycApproved || isPublishing === draft.id}
                       onClick={() => handlePublish(draft.id)}
-                      className="flex-1 sm:flex-none"
+                      className="flex-1 sm:flex-none min-h-[44px]"
                     >
                       {isPublishing === draft.id ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -170,14 +175,15 @@ export default function OwnerDraftsPage() {
                       )}
                       <span>Publish</span>
                     </Button>
-                    <Button asChild variant="secondary" size="sm">
+                    <Button asChild variant="secondary" size="sm" className="min-h-[44px]">
                       <Link href={`/owner/listings/${draft.id}/edit`}>Edit</Link>
                     </Button>
                   </div>
                   <button 
                     onClick={() => handleDelete(draft.id)}
-                    className="p-2 text-slate-400 hover:text-red-500 transition-colors"
+                    className="p-2 text-text-muted hover:text-status-danger-text transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-error-border"
                     title="Delete draft"
+                    aria-label={`Delete ${draft.title}`}
                   >
                     <Trash2 size={18} />
                   </button>

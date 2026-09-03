@@ -1,9 +1,9 @@
-// src/app/(dashboard)/owner/components/OwnerDashboardContent.tsx - Owner Dashboard with Analytics + Calendar Manager
+// src/app/(dashboard)/owner/components/OwnerDashboardContent.tsx - Owner Dashboard with Real-Time Analytics & Calendar Manager
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { ShieldAlert, Layers, Sparkles, TrendingUp, DollarSign, Calendar, ChevronDown } from 'lucide-react';
+import { ShieldAlert, Layers, Sparkles, TrendingUp, DollarSign, Calendar, PlusCircle } from 'lucide-react';
 import { RealtimeAnalytics } from '@/components/analytics/RealtimeAnalytics';
 import { useAuth } from '@/hooks/useAuth';
 import { OwnerAnalyticsData } from '@/types/analytics';
@@ -21,19 +21,18 @@ interface MetricPayload {
 interface ListingSummary {
   id: string;
   title: string;
+  is_published?: boolean;
+  price_per_day?: number;
 }
 
 export function OwnerDashboardContent() {
   const { user } = useAuth();
   const [metrics, setMetrics] = useState<MetricPayload | null>(null);
   const [analytics, setAnalytics] = useState<OwnerAnalyticsData | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Calendar Manager state
   const [listings, setListings] = useState<ListingSummary[]>([]);
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
-  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
@@ -46,19 +45,10 @@ export function OwnerDashboardContent() {
         setMetrics(json.metrics);
         setAnalytics(json.analytics);
 
-        // Build listings summary from analytics listingIds
-        if (json.analytics?.listingIds?.length > 0) {
-          const { supabase } = await import('@/lib/supabase');
-          const { data: listingData } = await supabase
-            .from('listings')
-            .select('id, title')
-            .in('id', json.analytics.listingIds)
-            .order('title');
-
-          if (listingData && listingData.length > 0) {
-            setListings(listingData.map((l: any) => ({ id: l.id, title: l.title })));
-            setSelectedListingId(listingData[0].id);
-          }
+        const loadedListings: ListingSummary[] = json.listings || [];
+        setListings(loadedListings);
+        if (loadedListings.length > 0) {
+          setSelectedListingId((prev) => prev || loadedListings[0].id);
         }
       } else {
         throw new Error(json.error || 'Unknown error loading metrics');
@@ -98,6 +88,7 @@ export function OwnerDashboardContent() {
           icon={<Layers className="w-5 h-5" />} 
           description="Published listings" 
           trend={metrics?.totalListings && metrics.totalListings > 0 ? { value: '+2 new', isPositive: true, label: 'this month' } : null}
+          href="/owner/listings"
         />
         <MetricDisplayCard 
           title="Live Orders" 
@@ -105,6 +96,7 @@ export function OwnerDashboardContent() {
           icon={<Sparkles className="w-5 h-5" />} 
           description="Active bookings" 
           trend={metrics?.activeRentalsCount && metrics.activeRentalsCount > 0 ? { value: '+8%', isPositive: true, label: 'vs last week' } : null}
+          href="/owner/bookings"
         />
         <MetricDisplayCard 
           title="Gross Vol" 
@@ -123,65 +115,106 @@ export function OwnerDashboardContent() {
         />
       </div>
 
-      {/* Analytics Charts — always visible when data exists */}
+      {/* Real-time Visual Analytics & Performance Graphs (Live, Today, 7D, 30D, Custom, Views, Clicks, CTR) */}
       {analytics && user && (
-        <div className="pt-2">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <Typography variant="h3" className="text-text-primary font-black tracking-tight">
+                Store Analytics & Real-Time Performance
+              </Typography>
+              <Typography variant="body-xs" className="text-text-secondary mt-0.5">
+                Real-time booking volume, gross earnings, views, clicks, and conversion rates
+              </Typography>
+            </div>
+          </div>
           <RealtimeAnalytics ownerId={user.id} initialStats={analytics} />
         </div>
       )}
 
-      {/* Calendar Date Blocker Section */}
-      {listings.length > 0 && (
-        <div className="space-y-4">
-          <button
-            onClick={() => setCalendarOpen(!calendarOpen)}
-            className="w-full flex items-center justify-between bg-surface-lowest dark:bg-surface-subtle rounded-2xl border border-border-subtle/50 dark:border-slate-800 p-5 hover:shadow-md transition-all"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-brand-selected text-brand-primary rounded-xl flex items-center justify-center">
-                <Calendar className="w-5 h-5" />
-              </div>
-              <div className="text-left">
-                <Typography variant="body-md" className="font-bold text-text-primary">
-                  Availability Calendar
-                </Typography>
-                <Typography variant="body-xs" className="text-text-secondary">
-                  Block or unblock dates for your listings
-                </Typography>
-              </div>
+      {/* Dedicated Calendar Dates Blocker Section */}
+      <div className="space-y-4 pt-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-brand-primary" />
+              <Typography variant="h3" className="text-text-primary font-black tracking-tight">
+                Availability & Calendar Date Blocker
+              </Typography>
             </div>
-            <ChevronDown className={`w-5 h-5 text-text-tertiary transition-transform duration-300 ${calendarOpen ? 'rotate-180' : ''}`} />
-          </button>
-
-          {calendarOpen && (
-            <div className="animate-in slide-in-from-top-3 duration-300 space-y-4">
-              {/* Listing selector */}
-              {listings.length > 1 && (
-                <div className="flex flex-wrap gap-2 px-1">
-                  {listings.map((listing) => (
-                    <button
-                      key={listing.id}
-                      onClick={() => setSelectedListingId(listing.id)}
-                      className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                        selectedListingId === listing.id
-                          ? 'bg-brand-primary text-white shadow-sm'
-                          : 'bg-surface-lowest dark:bg-surface-subtle text-text-secondary border border-border-subtle/50 hover:border-brand-primary/30'
-                      }`}
-                    >
-                      {listing.title.length > 30 ? listing.title.slice(0, 30) + '\u2026' : listing.title}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Calendar component */}
-              {selectedListingId && (
-                <CalendarManager listingId={selectedListingId} />
-              )}
-            </div>
-          )}
+            <Typography variant="body-xs" className="text-text-secondary mt-1">
+              Select dates on the calendar to manually block them for maintenance or personal use, or unblock previously reserved dates in real time.
+            </Typography>
+          </div>
+          <Button asChild variant="outline" size="sm" className="rounded-full text-xs font-bold gap-1.5 shrink-0 self-start sm:self-auto min-h-[44px]">
+            <Link href="/owner/listings">Manage All Inventory</Link>
+          </Button>
         </div>
-      )}
+
+        {listings.length > 0 ? (
+          <div className="space-y-4">
+            {/* Listing selector pills if owner has multiple items */}
+            {listings.length > 1 && (
+              <div className="bg-surface-lowest dark:bg-surface-subtle p-3 rounded-2xl border border-border-subtle/50 dark:border-slate-800 flex flex-col gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-text-muted px-1">Select Gear to Manage:</span>
+                <div className="flex flex-wrap gap-2">
+                  {listings.map((listing) => {
+                    const isSelected = selectedListingId === listing.id;
+                    return (
+                      <button
+                        key={listing.id}
+                        type="button"
+                        onClick={() => setSelectedListingId(listing.id)}
+                        className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+                          isSelected
+                            ? 'bg-brand-primary text-white shadow-md'
+                            : 'bg-surface-base dark:bg-slate-800 text-text-secondary hover:text-text-primary border border-border-subtle/50'
+                        }`}
+                        aria-pressed={isSelected}
+                      >
+                        <span className="truncate max-w-[200px]">{listing.title}</span>
+                        {listing.is_published ? (
+                          <span className={`text-xs px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400'}`}>
+                            Live
+                          </span>
+                        ) : (
+                          <span className={`text-xs px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400'}`}>
+                            Draft
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Render CalendarManager for currently selected item */}
+            {selectedListingId && (
+              <div className="bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/50 dark:border-slate-800 p-2 sm:p-4 shadow-sm">
+                <CalendarManager listingId={selectedListingId} />
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="p-8 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-dashed border-border-subtle text-center space-y-3">
+            <Calendar className="w-10 h-10 text-brand-primary/60 mx-auto" />
+            <div className="space-y-1">
+              <Typography variant="body-md" className="font-bold text-text-primary">
+                No items in inventory yet
+              </Typography>
+              <Typography variant="body-xs" className="text-text-secondary max-w-sm mx-auto">
+                Once you publish your first rental listing, you can block out custom dates right here to manage your availability schedule.
+              </Typography>
+            </div>
+            <Button asChild variant="primary" size="sm" className="rounded-full gap-1.5 min-h-[44px]">
+              <Link href="/create-listing">
+                <PlusCircle className="w-4 h-4" /> Create First Listing
+              </Link>
+            </Button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -219,7 +252,7 @@ function MetricDisplayCard({
       
       {trend ? (
         <div className="flex items-center gap-1 mt-2 text-xs border-t border-border-subtle/20 pt-2">
-          <span className={trend.isPositive ? "text-green-600 font-bold" : "text-red-600 font-bold"}>
+          <span className={trend.isPositive ? "text-green-600 dark:text-emerald-400 font-bold" : "text-red-600 dark:text-rose-400 font-bold"}>
             {trend.isPositive ? '\u2191' : '\u2193'} {trend.value}
           </span>
           <span className="text-text-tertiary text-xs font-medium">{trend.label}</span>
@@ -267,7 +300,7 @@ function MetricSkeletonGrid() {
         ))}
       </div>
       <div className="h-[340px] bg-surface-lowest rounded-3xl border border-border-subtle/50" />
-      <div className="h-16 bg-surface-lowest rounded-2xl border border-border-subtle/50" />
+      <div className="h-64 bg-surface-lowest rounded-2xl border border-border-subtle/50" />
     </div>
   );
 }

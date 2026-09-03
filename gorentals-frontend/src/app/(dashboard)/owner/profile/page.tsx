@@ -238,7 +238,11 @@ export default function OwnerProfilePage() {
       <div className="bg-surface-lowest dark:bg-surface-subtle p-6 md:p-8 rounded-3xl border border-border-subtle/50 dark:border-slate-800 shadow-[0_4px_25px_rgba(11,28,48,0.03)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <Link href="/owner" className="p-2 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border-subtle transition">
+            <Link 
+              href="/owner" 
+              aria-label="Back to Owner Dashboard"
+              className="p-2.5 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border-subtle transition min-h-[44px] min-w-[44px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+            >
               <ArrowLeft className="w-4 h-4 text-text-secondary" />
             </Link>
             <Typography variant="h2" className="text-text-primary font-manrope font-black tracking-tight leading-tight">
@@ -258,7 +262,7 @@ export default function OwnerProfilePage() {
           ) : (
             <Link
               href="/owner/kyc"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-primary text-white text-xs font-bold hover:bg-brand-hover transition shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-primary text-white text-xs font-bold hover:bg-brand-hover transition shadow-sm min-h-[44px] flex items-center"
             >
               Complete Store KYC →
             </Link>
@@ -276,8 +280,9 @@ export default function OwnerProfilePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Public Name *</label>
+              <label htmlFor="storeName" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Public Name *</label>
               <Input
+                id="storeName"
                 type="text"
                 required
                 value={storeName}
@@ -287,8 +292,9 @@ export default function OwnerProfilePage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Contact Phone *</label>
+              <label htmlFor="storePhone" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Contact Phone *</label>
               <Input
+                id="storePhone"
                 type="tel"
                 required
                 value={storePhone}
@@ -298,8 +304,9 @@ export default function OwnerProfilePage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Public Email *</label>
+              <label htmlFor="storeEmail" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Public Email *</label>
               <Input
+                id="storeEmail"
                 type="email"
                 required
                 value={storeEmail}
@@ -309,8 +316,9 @@ export default function OwnerProfilePage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Category</label>
+              <label htmlFor="storeType" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Category</label>
               <select
+                id="storeType"
                 value={storeType}
                 onChange={(e) => setStoreType(e.target.value)}
                 className="w-full h-11 px-4 bg-surface border border-border rounded-xl text-sm text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition"
@@ -371,8 +379,9 @@ export default function OwnerProfilePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Full Legal Name</label>
+              <label htmlFor="fullName" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Full Legal Name</label>
               <Input
+                id="fullName"
                 type="text"
                 value={formData.fullName}
                 onChange={(e) => setFormData(prev => ({ ...prev, fullName: e.target.value }))}
@@ -382,8 +391,9 @@ export default function OwnerProfilePage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Personal Phone</label>
+              <label htmlFor="personalPhone" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Personal Phone</label>
               <Input
+                id="personalPhone"
                 type="tel"
                 value={formData.phone}
                 onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}

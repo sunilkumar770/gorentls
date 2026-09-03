@@ -117,10 +117,10 @@ export default function PayoutsPage() {
   return (
     <PageContainer className="py-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-normal">
       <div>
-        <Typography variant="h1" className="text-slate-900 dark:text-white tracking-tight font-display font-black">
+        <Typography variant="h1" className="text-text-primary tracking-tight font-display font-black">
           Payouts
         </Typography>
-        <p className="text-slate-500 dark:text-slate-400 mt-1 font-medium text-sm">
+        <p className="text-text-secondary mt-1 font-medium text-sm">
           Track your rental earnings, escrow status, and withdraw funds
         </p>
       </div>
@@ -130,18 +130,18 @@ export default function PayoutsPage() {
           <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl mb-4">
             <Wallet className="w-5 h-5" />
           </div>
-          <Typography variant="body-xs" className="font-bold text-slate-400 uppercase tracking-widest">Available Balance</Typography>
-          <Typography variant="h2" className="text-2xl font-black text-slate-900 dark:text-white mt-1">
+          <Typography variant="body-xs" className="font-bold text-text-muted uppercase tracking-widest">Available Balance</Typography>
+          <Typography variant="h2" className="text-2xl font-black text-text-primary mt-1">
             {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : `₹${ledgerBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
           </Typography>
         </div>
 
         <div className="bg-surface-lowest dark:bg-surface-subtle p-6 rounded-3xl border border-border-subtle/50 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
-          <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl mb-4">
+          <div className="w-10 h-10 rounded-2xl bg-brand-50 dark:bg-brand-950/30 text-brand-primary dark:text-brand-400 flex items-center justify-center text-xl mb-4">
             <Landmark className="w-5 h-5" />
           </div>
-          <Typography variant="body-xs" className="font-bold text-slate-400 uppercase tracking-widest">Escrow Held</Typography>
-          <Typography variant="h2" className="text-2xl font-black text-slate-900 dark:text-white mt-1">
+          <Typography variant="body-xs" className="font-bold text-text-muted uppercase tracking-widest">Escrow Held</Typography>
+          <Typography variant="h2" className="text-2xl font-black text-text-primary mt-1">
             {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : `₹${escrowHeld.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
           </Typography>
         </div>
@@ -150,8 +150,8 @@ export default function PayoutsPage() {
           <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl mb-4">
             <ShieldCheck className="w-5 h-5" />
           </div>
-          <Typography variant="body-xs" className="font-bold text-slate-400 uppercase tracking-widest">RazorpayX Status</Typography>
-          <Typography variant="h2" className="text-2xl font-black text-slate-900 dark:text-white mt-1">
+          <Typography variant="body-xs" className="font-bold text-text-muted uppercase tracking-widest">RazorpayX Status</Typography>
+          <Typography variant="h2" className="text-2xl font-black text-text-primary mt-1">
             {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : isLinked ? 'Linked' : 'Unlinked'}
           </Typography>
         </div>
@@ -165,9 +165,9 @@ export default function PayoutsPage() {
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <Typography variant="h4" className="font-bold text-slate-900 dark:text-white">Bank Account Linked</Typography>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                {payoutAccount?.bank_beneficiary_name && <span className="font-medium text-slate-700 dark:text-slate-300">{payoutAccount.bank_beneficiary_name}</span>}
+              <Typography variant="h4" className="font-bold text-text-primary">Bank Account Linked</Typography>
+              <p className="text-sm text-text-secondary">
+                {payoutAccount?.bank_beneficiary_name && <span className="font-medium text-text-primary">{payoutAccount.bank_beneficiary_name}</span>}
                 {maskedAccount && <span className="ml-2">Account {maskedAccount}</span>}
                 {payoutAccount?.bank_ifsc && <span className="ml-2">IFSC: {payoutAccount.bank_ifsc}</span>}
               </p>
@@ -176,21 +176,21 @@ export default function PayoutsPage() {
           </div>
         ) : (
           <div className="text-center py-6 space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-950/20 text-[#4f46e5] flex items-center justify-center text-3xl mx-auto border border-indigo-100 dark:border-indigo-950/50">
+            <div className="w-16 h-16 rounded-2xl bg-brand-50 dark:bg-brand-950/20 text-brand-primary flex items-center justify-center text-3xl mx-auto border border-brand-100 dark:border-brand-950/50">
               <Landmark className="w-8 h-8" />
             </div>
             <div className="space-y-2">
-              <Typography variant="h3" className="font-black text-slate-900 dark:text-white">
+              <Typography variant="h3" className="font-black text-text-primary">
                 Link Your Bank Account
               </Typography>
-              <Typography variant="body-sm" className="text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              <Typography variant="body-sm" className="text-text-secondary max-w-md mx-auto">
                 Connect your bank account via RazorpayX to receive automatic payouts when rentals are completed. Your KYC details will be used for verification.
               </Typography>
             </div>
             <Button
               onClick={handleLinkBankAccount}
               disabled={linking}
-              className="rounded-full font-bold px-8"
+              className="rounded-full font-bold px-8 min-h-[44px]"
             >
               {linking ? (
                 <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Linking...</>
@@ -198,7 +198,7 @@ export default function PayoutsPage() {
                 <><ExternalLink className="w-4 h-4 mr-2" /> Link Bank Account via RazorpayX</>
               )}
             </Button>
-            <p className="text-xs text-slate-400 flex items-center justify-center gap-1">
+            <p className="text-xs text-text-muted flex items-center justify-center gap-1">
               <AlertCircle className="w-3 h-3" /> Requires completed KYC verification
             </p>
           </div>

@@ -57,7 +57,7 @@ export function BookingRequestCard({ booking }: BookingRequestCardProps) {
         <Button
           variant="success"
           size="sm"
-          className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 min-h-[36px]"
+          className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 min-h-[44px]"
           onClick={() => handleAction('CONFIRMED')}
           disabled={processingAction !== null}
         >
@@ -71,7 +71,7 @@ export function BookingRequestCard({ booking }: BookingRequestCardProps) {
         <Button
           variant="secondary"
           size="sm"
-          className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 min-h-[36px]"
+          className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 min-h-[44px]"
           onClick={() => handleAction('CANCELLED')}
           disabled={processingAction !== null}
         >

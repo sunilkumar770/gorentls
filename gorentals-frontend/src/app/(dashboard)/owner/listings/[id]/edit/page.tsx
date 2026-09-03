@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { Typography } from '@/components/ui/Typography';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -262,10 +263,11 @@ export default function EditListingPage() {
           </Typography>
 
           <div className="space-y-2">
-            <label className="text-sm font-semibold text-foreground/80">
+            <label htmlFor="title" className="text-sm font-semibold text-foreground/80">
               Title <span className="text-destructive">*</span>
             </label>
             <Input
+              id="title"
               name="title"
               value={form.title}
               onChange={handleChange}
@@ -275,8 +277,9 @@ export default function EditListingPage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-semibold text-foreground/80">Description</label>
+            <label htmlFor="description" className="text-sm font-semibold text-foreground/80">Description</label>
             <textarea
+              id="description"
               name="description"
               value={form.description}
               onChange={handleChange}
@@ -288,8 +291,9 @@ export default function EditListingPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground/80">Category</label>
+              <label htmlFor="category" className="text-sm font-semibold text-foreground/80">Category</label>
               <select
+                id="category"
                 name="category"
                 value={form.category}
                 onChange={handleChange}
@@ -308,8 +312,9 @@ export default function EditListingPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground/80">Condition</label>
+              <label htmlFor="condition" className="text-sm font-semibold text-foreground/80">Condition</label>
               <select
+                id="condition"
                 name="condition"
                 value={form.condition}
                 onChange={handleChange}
@@ -331,10 +336,11 @@ export default function EditListingPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground/80">
+              <label htmlFor="pricePerDay" className="text-sm font-semibold text-foreground/80">
                 Price per day (₹) <span className="text-destructive">*</span>
               </label>
               <Input
+                id="pricePerDay"
                 type="number"
                 name="pricePerDay"
                 value={form.pricePerDay}
@@ -346,10 +352,11 @@ export default function EditListingPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground/80">
+              <label htmlFor="securityDeposit" className="text-sm font-semibold text-foreground/80">
                 Security deposit (₹)
               </label>
               <Input
+                id="securityDeposit"
                 type="number"
                 name="securityDeposit"
                 value={form.securityDeposit}
@@ -412,7 +419,8 @@ export default function EditListingPage() {
             <button
               type="button"
               onClick={handleToggleAvailability}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all ${
+              aria-label="Toggle listing availability"
+              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold min-h-[44px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 form.isAvailable
                   ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 hover:bg-emerald-200'
                   : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 hover:bg-slate-200'
@@ -485,15 +493,15 @@ export default function EditListingPage() {
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
               {listing.images.map((url, i) => (
                 <div key={i} className="relative aspect-square rounded-xl overflow-hidden bg-muted group border border-border">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={url} alt={`Image ${i + 1}`} className="w-full h-full object-cover" />
+                  <Image src={url} alt={`Image ${i + 1}`} fill sizes="120px" className="object-cover" />
                   {i === 0 && (
-                    <span className="absolute top-1 left-1 text-xs font-bold bg-black/60 text-white px-1.5 py-0.5 rounded uppercase tracking-wide">
+                    <span className="absolute top-1 left-1 text-xs font-bold bg-black/60 text-white px-1.5 py-0.5 rounded uppercase tracking-wide z-10">
                       Primary
                     </span>
                   )}
                   <button
                     type="button"
+                    aria-label="Remove image"
                     onClick={async () => {
                       if (!listing) return;
                       const confirmed = confirm('Remove this image?');
@@ -510,10 +518,9 @@ export default function EditListingPage() {
                         toast.success('Image removed');
                       }
                     }}
-                    className="absolute top-1 right-1 p-1 bg-red-500/80 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                    title="Remove image"
+                    className="absolute top-1 right-1 p-2 bg-red-500/80 hover:bg-red-600 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity min-h-[44px] min-w-[44px] flex items-center justify-center z-10 focus:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               ))}

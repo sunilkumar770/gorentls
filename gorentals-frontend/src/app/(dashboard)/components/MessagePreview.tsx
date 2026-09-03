@@ -1,6 +1,7 @@
 'use client'
 import Link from 'next/link'
 import Image from 'next/image'
+import { User } from 'lucide-react'
 
 export function MessagePreview({ conversation }: { conversation: any }) {
   const lastMsg = conversation.lastMessage
@@ -15,11 +16,11 @@ export function MessagePreview({ conversation }: { conversation: any }) {
           : 'bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-700'
       } hover:shadow-sm hover:border-indigo-300 dark:hover:border-indigo-700`}
     >
-      <div className="relative w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xl shrink-0 overflow-hidden">
+      <div className="relative w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 overflow-hidden">
         {conversation.otherUser?.avatarUrl ? (
           <Image src={conversation.otherUser.avatarUrl} alt={conversation.otherUser.fullName} fill sizes="48px" className="object-cover" />
         ) : (
-          <span>👤</span>
+          <User className="w-5 h-5 text-text-muted opacity-60" />
         )}
       </div>
       
@@ -28,7 +29,7 @@ export function MessagePreview({ conversation }: { conversation: any }) {
           <p className="font-semibold text-black dark:text-white text-sm truncate">
             {conversation.otherUser?.fullName ?? 'User'}
           </p>
-          <span className="text-[10px] text-black dark:text-slate-400 shrink-0">
+          <span className="text-xs text-black dark:text-slate-400 shrink-0">
             {lastMsg?.timestamp ? new Date(lastMsg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
           </span>
         </div>

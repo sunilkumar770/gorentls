@@ -163,7 +163,7 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
   const chartData = useMemo(() => {
     switch (timeframe) {
       case 'live':
-        return liveBuffer;
+        return liveBuffer.length > 0 ? liveBuffer : (initialStats.today || []);
       case 'today':
         return initialStats.today;
       case '30d':
@@ -208,7 +208,7 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
     let dataPoints: AnalyticsDataPoint[] = [];
 
     if (timeframe === 'live') {
-      dataPoints = liveBuffer;
+      dataPoints = liveBuffer.length > 0 ? liveBuffer : (initialStats.today || []);
     } else if (timeframe === 'custom') {
       dataPoints = customData?.dataPoints || [];
     } else {
@@ -465,8 +465,8 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
               {activeTab === 'bookings' ? (
                 <BarChart data={computedChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickLine={false} axisLine={false} />
-                  <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickLine={false} axisLine={false} allowDecimals={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: 'var(--text-muted)' }} tickLine={false} axisLine={false} />
+                  <YAxis tick={{ fontSize: 12, fill: 'var(--text-muted)' }} tickLine={false} axisLine={false} allowDecimals={false} />
                   <Tooltip content={<CustomTooltip activeTab={activeTab} />} />
                   <Bar dataKey="bookings" fill="#6366f1" radius={[4, 4, 0, 0]} maxBarSize={40} />
                 </BarChart>
@@ -483,9 +483,9 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: 'var(--text-muted)' }} tickLine={false} axisLine={false} />
                   <YAxis
-                    tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                    tick={{ fontSize: 12, fill: 'var(--text-muted)' }}
                     tickFormatter={(v) => activeTab === 'earnings' ? `₹${v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v}` : `${v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v}`}
                     tickLine={false}
                     axisLine={false}

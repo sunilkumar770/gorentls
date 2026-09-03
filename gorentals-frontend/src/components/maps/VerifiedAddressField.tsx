@@ -758,7 +758,7 @@ export function VerifiedAddressField({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className={cn(
-                  "px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider",
+                  "px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider",
                   state === 'resolved_high_confidence' ? "bg-emerald-500/10 text-emerald-600 border border-emerald-500/20" :
                   state === 'resolved_medium_confidence' ? "bg-amber-500/10 text-amber-600 border border-amber-500/20" :
                   "bg-slate-500/10 text-slate-600 border border-slate-500/20"
@@ -1020,7 +1020,7 @@ export function VerifiedAddressField({
                     Resolve
                   </button>
                 </div>
-                <p className="text-[11px] text-[var(--text-muted)]">
+                <p className="text-xs text-[var(--text-muted)]">
                   Supports mobile share links (maps.app.goo.gl) and full browser share links.
                 </p>
               </div>
@@ -1035,7 +1035,7 @@ export function VerifiedAddressField({
               ref={mapContainerRef}
               className="w-full h-52 sm:h-64 rounded-xl border border-[var(--border)] overflow-hidden shadow-inner bg-slate-100 dark:bg-slate-900"
             />
-            <p className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+            <p className="text-xs text-[var(--text-muted)] flex items-center gap-1.5">
               <Compass className="w-3.5 h-3.5 text-[var(--brand)] shrink-0" />
               <span>Click anywhere on the map or drag the pin to refine exact pickup location in real-time.</span>
             </p>

@@ -1,6 +1,7 @@
 'use client'
 import Link from 'next/link'
 import Image from 'next/image'
+import { Package, Flame } from 'lucide-react'
 
 const STATUS_STYLES: Record<string, string> = {
   ACTIVE:    'bg-status-success-bg text-status-success-text',
@@ -64,7 +65,9 @@ export function BookingCard({ booking }: { booking: any }) {
             );
           }
           return (
-            <div className="w-full h-full flex items-center justify-center text-text-muted text-xl">📦</div>
+            <div className="w-full h-full flex items-center justify-center text-text-muted">
+              <Package className="w-6 h-6 opacity-40" />
+            </div>
           );
         })()}
       </div>
@@ -78,7 +81,7 @@ export function BookingCard({ booking }: { booking: any }) {
           {startDate} – {endDate}
         </p>
         {computedStatus === 'EXPIRED' && (
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold mt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-1">
             Owner didn&apos;t confirm in time — no charge was made.
           </p>
         )}
@@ -88,11 +91,11 @@ export function BookingCard({ booking }: { booking: any }) {
       <div className="text-right shrink-0">
         <div className="flex flex-col items-end gap-1">
           {startsToday && (
-            <span className="inline-block text-[8px] font-black px-1.5 py-0.5 rounded bg-orange-600 text-white uppercase tracking-wider animate-pulse mb-1">
-              Starts Today! 🔥
+            <span className="inline-flex items-center gap-1 text-xs font-black px-2 py-0.5 rounded bg-orange-600 text-white uppercase tracking-wider animate-pulse mb-1">
+              <Flame className="w-3 h-3 inline" /> Starts Today!
             </span>
           )}
-          <span className={`inline-block text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${STATUS_STYLES[computedStatus] ?? 'bg-status-muted-bg text-status-muted-text'}`}>
+          <span className={`inline-block text-xs font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${STATUS_STYLES[computedStatus] ?? 'bg-status-muted-bg text-status-muted-text'}`}>
             {displayStatus}
           </span>
         </div>

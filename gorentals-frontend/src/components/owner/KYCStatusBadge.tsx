@@ -85,7 +85,7 @@ export function KYCStatusBadge({ userId }: { userId?: string }) {
         <p className="text-xs text-text-secondary leading-relaxed">
           You must verify your store details to publish items and accept rentals.
         </p>
-        <Button asChild size="sm" variant="primary" className="rounded-full h-8 px-4 text-xs font-semibold mt-1">
+        <Button asChild size="sm" variant="primary" className="rounded-full min-h-[44px] px-5 text-xs font-semibold mt-1">
           <Link href="/owner/kyc">Verify Store Now</Link>
         </Button>
       </div>
@@ -135,7 +135,7 @@ export function KYCStatusBadge({ userId }: { userId?: string }) {
         </div>
 
         {kyc.video_call_link && (
-          <Button asChild size="sm" variant="success" className="w-full rounded-full h-8 gap-1.5 text-xs font-bold text-white shadow-sm mt-1">
+          <Button asChild size="sm" variant="success" className="w-full rounded-full min-h-[44px] gap-1.5 text-xs font-bold text-white shadow-sm mt-1">
             <a href={kyc.video_call_link} target="_blank" rel="noopener noreferrer">
               <Video className="w-3.5 h-3.5" /> Join Call Room
             </a>
@@ -150,7 +150,7 @@ export function KYCStatusBadge({ userId }: { userId?: string }) {
     return (
       <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-950/10 border border-emerald-200 dark:border-emerald-900/30 rounded-2xl text-emerald-800 dark:text-emerald-400">
         <ShieldCheck className="w-5 h-5 shrink-0" />
-        <span className="font-bold text-xs uppercase tracking-wider">Store Verified ✅</span>
+        <span className="font-bold text-xs uppercase tracking-wider">Store Verified</span>
       </div>
     );
   }
@@ -166,7 +166,7 @@ export function KYCStatusBadge({ userId }: { userId?: string }) {
         <p className="text-xs text-text-secondary leading-relaxed">
           Reason: <span className="text-text-primary font-semibold font-sans">{kyc.rejection_reason || 'Verification criteria not met.'}</span>
         </p>
-        <Button asChild size="sm" variant="outline" className="rounded-full h-8 px-4 text-xs font-semibold mt-1 border-red-200 text-red-600 hover:bg-red-50">
+        <Button asChild size="sm" variant="outline" className="rounded-full min-h-[44px] px-5 text-xs font-semibold mt-1 border-red-200 text-red-600 hover:bg-red-50">
           <Link href="/owner/kyc">Reapply Store KYC</Link>
         </Button>
       </div>

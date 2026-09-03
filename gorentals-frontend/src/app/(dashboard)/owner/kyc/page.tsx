@@ -7,7 +7,7 @@ import {
   Building2, Phone, Mail, MapPin, 
   Sparkles, KeyRound, FileUp, Loader2, 
   CheckCircle2, ArrowLeft, ShieldAlert,
-  Eye, EyeOff
+  Eye, EyeOff, AlertCircle
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
@@ -505,15 +505,17 @@ export default function OwnerKYCPage() {
                     <button
                       type="button"
                       onClick={() => setShowPasskey(!showPasskey)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-text-faint hover:text-text-secondary transition focus:outline-none"
+                      aria-label={showPasskey ? "Hide passkey" : "Show passkey"}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 p-2 text-text-faint hover:text-text-secondary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center"
                       title={showPasskey ? "Hide passkey" : "Show passkey"}
                     >
                       {showPasskey ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                     </button>
                   </div>
                 </div>
-                <p className="text-xs text-text-secondary font-sans leading-relaxed">
-                  ⚠️ <span className="font-semibold text-text-primary">User Hint:</span> We will ask you to read out this exact 6-digit numeric passkey during the live video verification call to certify your identity. Keep this code completely secure and do not share it with anyone else.
+                <p className="text-xs text-text-secondary font-sans leading-relaxed flex items-start gap-1.5">
+                  <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                  <span><span className="font-semibold text-text-primary">User Hint:</span> We will ask you to read out this exact 6-digit numeric passkey during the live video verification call to certify your identity. Keep this code completely secure and do not share it with anyone else.</span>
                 </p>
               </div>
             </Card>
@@ -533,7 +535,7 @@ export default function OwnerKYCPage() {
                     <h5 className="text-xs font-bold text-text-primary">Aadhaar Card Front *</h5>
                     <p className="text-xs text-text-secondary mt-1">JPEG/PNG/PDF (Max 5MB)</p>
                   </div>
-                  <input type="file" required={!existingKyc} accept="image/*,application/pdf" onChange={(e) => setAadhaarFront(e.target.files?.[0] || null)}
+                  <input id="aadhaar-front" aria-label="Aadhaar Card Front" type="file" required={!existingKyc} accept="image/*,application/pdf" onChange={(e) => setAadhaarFront(e.target.files?.[0] || null)}
                     className="text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-primary file:cursor-pointer hover:file:bg-brand-100 cursor-pointer" />
                 </div>
 
@@ -544,7 +546,7 @@ export default function OwnerKYCPage() {
                     <h5 className="text-xs font-bold text-text-primary">Aadhaar Card Back *</h5>
                     <p className="text-xs text-text-secondary mt-1">JPEG/PNG/PDF (Max 5MB)</p>
                   </div>
-                  <input type="file" required={!existingKyc} accept="image/*,application/pdf" onChange={(e) => setAadhaarBack(e.target.files?.[0] || null)}
+                  <input id="aadhaar-back" aria-label="Aadhaar Card Back" type="file" required={!existingKyc} accept="image/*,application/pdf" onChange={(e) => setAadhaarBack(e.target.files?.[0] || null)}
                     className="text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-primary file:cursor-pointer hover:file:bg-brand-100 cursor-pointer" />
                 </div>
 
@@ -555,7 +557,7 @@ export default function OwnerKYCPage() {
                     <h5 className="text-xs font-bold text-text-primary">Current Store/Electricity Bill</h5>
                     <p className="text-xs text-text-secondary mt-1">Optional · JPEG/PNG/PDF (Max 5MB)</p>
                   </div>
-                  <input type="file" accept="image/*,application/pdf" onChange={(e) => setStoreBill(e.target.files?.[0] || null)}
+                  <input id="store-bill" aria-label="Current Store or Electricity Bill" type="file" accept="image/*,application/pdf" onChange={(e) => setStoreBill(e.target.files?.[0] || null)}
                     className="text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-primary file:cursor-pointer hover:file:bg-brand-100 cursor-pointer" />
                 </div>
 
@@ -566,7 +568,7 @@ export default function OwnerKYCPage() {
                     <h5 className="text-xs font-bold text-text-primary">Store Front/Interior Photo</h5>
                     <p className="text-xs text-text-secondary mt-1">Optional · JPEG/PNG/PDF (Max 5MB)</p>
                   </div>
-                  <input type="file" accept="image/*,application/pdf" onChange={(e) => setStorePhoto(e.target.files?.[0] || null)}
+                  <input id="store-photo" aria-label="Store Front or Interior Photo" type="file" accept="image/*,application/pdf" onChange={(e) => setStorePhoto(e.target.files?.[0] || null)}
                     className="text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-primary file:cursor-pointer hover:file:bg-brand-100 cursor-pointer" />
                 </div>
               </div>

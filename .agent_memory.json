@@ -303,6 +303,14 @@
       "output_excerpt": "All 75 routes compiled in production build. All 168 tests pass. Pushed to origin/main.",
       "fingerprint": "b012ab6b80e9",
       "status": "success"
+    },
+    {
+      "ts": 1788435261,
+      "task": "Owner Dashboard Features",
+      "action": "Embedded CalendarManager + always-visible analytics + sub-12px cleanup across 9 owner files",
+      "output_excerpt": "tsc 0 errors, 168/168 tests pass, 75 routes build, pushed e172b9d to origin/main",
+      "fingerprint": "a7567e678825",
+      "status": "success"
     }
   ],
   "failed_patterns": [

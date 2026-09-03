@@ -50,7 +50,7 @@ export function RecentBookingsTable({ bookings }: { bookings: RecentBooking[] })
                   <td className="px-6 py-4 text-sm text-slate-300">{booking.renterName}</td>
                   <td className="px-6 py-4 text-sm font-semibold text-white">₹{booking.amount.toLocaleString('en-IN')}</td>
                   <td className="px-6 py-4">
-                    <span className={`text-[10px] px-2 py-1 rounded-full font-bold uppercase ${getStatusStyles(booking.status)}`}>
+                    <span className={`text-xs px-2.5 py-1 rounded-full font-bold uppercase ${getStatusStyles(booking.status)}`}>
                       {booking.status.replace('_', ' ')}
                     </span>
                   </td>
