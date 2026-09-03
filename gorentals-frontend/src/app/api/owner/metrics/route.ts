@@ -38,7 +38,7 @@ export async function GET() {
     const adminSupabase = getSupabaseAdminClient();
     const { data: listingsData } = await adminSupabase
       .from('listings')
-      .select('id, title, is_published, price_per_day')
+      .select('id, title, is_published, price_per_day, images, is_available')
       .eq('owner_id', ownerId)
       .order('created_at', { ascending: false });
 

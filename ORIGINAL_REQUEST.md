@@ -138,3 +138,84 @@ Add regression tests to the test suite covering:
 - [ ] npx tsc --noEmit exits with 0 errors.
 - [ ] Production build (npm run build) compiles cleanly with 0 errors.
 
+## Follow-up — 2026-09-03T16:09:20Z
+
+Requested team: Full multi-agent product engineering team (orchestrator, frontend specialist, full-stack backend engineer, QA reviewer)
+
+Redesign the GoRentls Availability Calendar into a high-trust, responsive "Availability Command Center" for owners. Transform the passive calendar into an active inventory management hub with an inventory switcher, visual state encoding (11 states + legend), real-time sync indicators, conflict-aware range blocking, and mobile bottom-sheet ergonomics wired directly into existing Supabase server actions.
+
+Working directory: c:\Users\sunil\Downloads\gorentls\gorentals-frontend  
+Integrity mode: development
+
+## Requirements
+
+### R1. Inventory Switcher & Operations Header
+Replace the simple listing pills with an active inventory switcher:
+- Card-based selector displaying listing thumbnail/icon, title, status badge (Live / Draft / Paused), item count, and next booking date.
+- Unambiguous active selection indicator (bold border, accent background, checkmark).
+- Availability header displaying title, helper context, and real-time sync status indicator (`Synced` with timestamp, `Syncing...` with spinner, `Sync failed` with retry, `Conflict detected` with warning).
+
+### R2. Visual State System & Interactive Calendar Grid
+Build a clear visual calendar grid with an always-visible legend:
+- 11 distinct date states: Available (white with hover), Today (indigo border + dot marker), Selected Range (start/end rounded caps with connecting gradient), Booking Reserved (red background with 🔒 lock icon), Manually Blocked (amber background with − minus icon), and Past Dates (dimmed, non-interactive).
+- Two-tap range selection with live visual feedback, deselect on double-tap, and date bounds validation.
+- Month navigation (previous/next controls, keyboard arrow support) preserving selections.
+- Touch target sizing: 64px on desktop, minimum 44px on mobile viewports.
+
+### R3. Date-Range Action Panel & Conflict Prevention
+Contextual action panel (desktop sticky side panel, mobile draggable bottom sheet) activated upon date range selection:
+- Summary showing active listing title, selected date range, and calculated total days.
+- Conflict detection: checks selected date range against existing renter bookings (`reason === 'BOOKING'`) and renders an explicit warning banner preventing submission.
+- Reason selector for manual blocks (Maintenance, Personal use, Temporarily unavailable, Custom with optional note textarea).
+- Action buttons ("Block X Dates", "Cancel") with inline spinner during mutation.
+- Direct integration with `blockDatesAction` with optimistic UI update and safe rollback on error.
+
+### R4. Blocked Periods Management List
+Dedicated list section displaying all active blocked periods for the selected listing:
+- Visual distinction between `MANUAL` blocks and `BOOKING` reservations.
+- Actionable "Unblock" button for manual blocks wired to `unblockDatesAction` with optimistic removal and rollback.
+- "Locked" indicator for booking-reserved dates explaining they cannot be manually unblocked.
+- Empty state with illustration/guidance when no dates are blocked.
+
+### R5. Real-Time Sync & Server Action Persistence
+- Wire all read operations to `getAvailabilityAction(listingId)` with dual-cookie resolution and admin fallback.
+- Wire write operations to `blockDatesAction` and `unblockDatesAction` with listing ownership verification and path revalidation (`/owner`, `/owner/listings`).
+- Track sync state transitions (`synced` -> `syncing` -> `synced` | `error`) to give owners complete confidence that changes persisted.
+
+### R6. Responsive Architecture & Accessibility
+- Desktop (≥1024px): 60/40 two-column layout with sticky side panel.
+- Tablet (768px-1023px): Stacked single column with calendar on top and action panel below.
+- Mobile (≤767px): Full-width calendar, horizontally scrollable listing chips, and draggable bottom sheet for action panel.
+- WCAG 2.1 AA accessibility: visible focus rings, full keyboard navigability (Tab, Enter, Escape, Arrow keys), ARIA labels announcing date states.
+
+## Acceptance Criteria
+
+### Inventory & Selection
+- [ ] Active listing card is visually distinct with status badge, item count, and selection checkmark.
+- [ ] Switching active listing immediately updates calendar dates and blocked periods.
+- [ ] Empty state with "Add Your First Item" CTA rendered when owner has 0 listings.
+
+### Calendar & Visual States
+- [ ] Calendar legend is always visible and accurately matches rendered date cell styles.
+- [ ] Dates booked by renters display 🔒 lock icon and cannot be selected or blocked.
+- [ ] Manually blocked dates render in amber with − minus icon.
+- [ ] Selecting start and end dates renders connected gradient highlight with rounded caps.
+- [ ] Past dates are disabled and cannot be clicked.
+
+### Action Panel & Blocking Flow
+- [ ] Selecting a range opens action panel on desktop and bottom sheet on mobile.
+- [ ] Selected date range, listing name, and total days count display accurately.
+- [ ] Conflict detection flags overlap with renter bookings and disables blocking.
+- [ ] Submitting manual block calls `blockDatesAction` with selected reason and note.
+- [ ] Successful block updates calendar optimistically and adds period to blocked list.
+- [ ] Unblocking calls `unblockDatesAction` and frees calendar dates upon confirmation.
+
+### Sync & Ergonomics
+- [ ] Sync status pill displays current state (Synced / Saving... / Sync failed).
+- [ ] All interactive touch targets are ≥44px on mobile screens.
+- [ ] Bottom sheet on mobile is draggable and dismissible via close button or backdrop tap.
+
+### Verification & Quality Gates
+- [ ] `npx vitest run` passes 100% of test suites (including new unit & component tests for AvailabilityManager, CalendarGrid, ActionPanel, BlockedPeriodsList).
+- [ ] `npx tsc --noEmit` exits with 0 errors.
+- [ ] Production build (`npm run build`) compiles all routes with 0 errors.

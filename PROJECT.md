@@ -1,65 +1,141 @@
-# Project: GoRentls Full-Stack Audit, Defect Remediation & Verification
+# Project: GoRentls Availability Command Center Redesign
 
 ## Architecture
-GoRentls is a peer-to-peer rental marketplace operating on a dual-engine architecture:
-- **Frontend / Edge Layer (`gorentals-frontend`)**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Supabase SSR Auth, Razorpay Client SDK, Google Maps / Leaflet fallback.
-- **Backend / Financial Layer (`GORENTALS`)**: Java 21, Spring Boot 3.3.6, Spring Security with stateless JWT + blacklist, JPA / Hibernate with optimistic & pessimistic locking, Double-entry Ledger (`LedgerService`), ShedLock scheduled payout engine, RazorpayX payouts, WebSocket STOMP messaging.
-- **Database & Identity Layer (`supabase/`)**: PostgreSQL 15, Row Level Security (RLS) policies, PostGIS spatial indexing, PostgreSQL Triggers, Stored Procedures (`SECURITY DEFINER` transactional functions), Supabase Storage.
-
-## Code Layout & Ownership Boundaries
-- **Frontend Core**: `gorentals-frontend/src/app/`, `gorentals-frontend/src/components/`, `gorentals-frontend/src/lib/`, `gorentals-frontend/src/utils/`, `gorentals-frontend/src/hooks/`
-- **Backend Core**: `GORENTALS/src/main/java/com/rentit/`, `GORENTALS/src/main/resources/application.yml`
-- **Database Migrations & Policies**: `supabase/migrations/`, `GORENTALS/src/main/resources/db/migration/`
-- **Testing Suites**: `gorentals-frontend/__tests__/`, `gorentals-frontend/src/**/*.test.ts`, `GORENTALS/src/test/java/com/rentit/`
-
----
-
-## Feature & Defect Inventory
-
-| # | ID | Category | Description | Primary File | Milestone | Status |
-|---|---|---|---|---|---|---|
-| 1 | VULN-01 | Security / DB | Fix client-supplied role bypass in `transition_booking_status` SP; enforce `auth.uid()` & `public.is_admin()` | `supabase/migrations/` | M1 | REMEDIATED & VERIFIED |
-| 2 | VULN-02 | Security / DB | Drop permissive public SELECT policy from `owner_kyc_applications`; create secure view `store_public_ratings` | `supabase/migrations/` | M1 | REMEDIATED & VERIFIED |
-| 3 | VULN-03 | Security / DB | Restrict owner UPDATE permissions on `owner_kyc_applications` status to prevent KYC self-approval | `supabase/migrations/` | M1 | REMEDIATED & VERIFIED |
-| 4 | VULN-04 | Security / Auth | Strip `user_metadata` trust from `jwt.ts`, `middleware.ts`, `auth.ts`, `admin.ts`; enforce `app_metadata` & DB checks | `gorentals-frontend/src/` | M1 | REMEDIATED & VERIFIED |
-| 5 | VULN-05 | Security / DB | Revoke public execute on financial & admin stored procedures (`create_booking_transaction`, `process_refund_split`, etc.) | `supabase/migrations/` | M1 | REMEDIATED & VERIFIED |
-| 6 | VULN-06 | Security / DB | Replace non-existent `auth.jwt()->>'user_type'` with `public.is_admin(auth.uid())` in financial RLS policies | `supabase/migrations/` | M1 | REMEDIATED & VERIFIED |
-| 7 | VULN-11 | Storage / DB | Standardize KYC storage bucket naming to `'kyc-documents'` across policies and server actions | `supabase/migrations/`, `admin.ts` | M1 | REMEDIATED & VERIFIED |
-| 8 | BUG-BE-01 | Security / Backdoor | Remove hardcoded `"999999"` master OTP backdoor in `AuthService.java` | `com/rentit/service/AuthService.java` | M2 | REMEDIATED & VERIFIED |
-| 9 | BUG-BE-02 | Runtime Crash | Fix `UUID.fromString(principal.getUsername())` crash in `DisputeController.java` using `resolveUserId` | `com/rentit/controller/DisputeController.java` | M2 | REMEDIATED & VERIFIED |
-| 10 | BUG-BE-03 | Security / Auth | Fix mock payment signature bypass in `RazorpayIntegrationService.java` (remove `activeProfiles.isEmpty()`) | `com/rentit/service/RazorpayIntegrationService.java` | M2 | REMEDIATED & VERIFIED |
-| 11 | BUG-BE-04 | Realtime / WebSocket | Fix WebSocket destination user resolution in `NotificationService.java` (use email instead of UUID) | `com/rentit/service/NotificationService.java` | M2 | REMEDIATED & VERIFIED |
-| 12 | BUG-BE-05 | State Machine | Add `CONFIRMED` transition from `PENDING_PAYMENT` in `BookingStatus.java` for auto-approved rentals | `com/rentit/model/enums/BookingStatus.java` | M2 | REMEDIATED & VERIFIED |
-| 13 | BUG-BE-06 | Authorization / RBAC | Add `OWNER` role to `@PreAuthorize` on booking creation in `BookingController.java` | `com/rentit/controller/BookingController.java` | M2 | REMEDIATED & VERIFIED |
-| 14 | BUG-BE-07 | Data Privacy | Implement `OwnerPayoutAccountResponse` DTO with masked account numbers in `OwnerOnboardingController.java` | `com/rentit/controller/OwnerOnboardingController.java` | M2 | REMEDIATED & VERIFIED |
-| 15 | BUG-BE-08 | Webhook Resilience | Exclude `/api/webhooks/` from `PaymentRateLimitFilter.java` IP throttling | `com/rentit/config/PaymentRateLimitFilter.java` | M2 | REMEDIATED & VERIFIED |
-| 16 | BUG-BE-09 | Concurrency / Booking | Include `RETURNED` and `DISPUTED` statuses in `BookingRepository` overlap conflict queries | `com/rentit/repository/BookingRepository.java` | M2 | REMEDIATED & VERIFIED |
-| 17 | BUG-BE-11 | Validation | Align password complexity regex on `ResetPasswordRequest.java` with registration rules | `com/rentit/dto/ResetPasswordRequest.java` | M2 | REMEDIATED & VERIFIED |
-| 18 | BUG-BE-12 | Security / Upload | Add MIME type validation and folder name sanitization in `FileUploadController.java` | `com/rentit/controller/FileUploadController.java` | M2 | REMEDIATED & VERIFIED |
-| 19 | BUG-BE-13 | Exception Mapping | Add explicit exception handlers for `ResponseStatusException` and `AccessDeniedException` in `GlobalExceptionHandler` | `com/rentit/exception/GlobalExceptionHandler.java` | M2 | REMEDIATED & VERIFIED |
-| 20 | VULN-08 | Network / CORS | Remove wildcard allowed headers when credentials are true in `application.yml` and `CorsConfig.java` | `GORENTALS/src/main/resources/application.yml` | M2 | REMEDIATED & VERIFIED |
-| 21 | BUG-FE-01 | UI / Layout | Fix broken desktop checkout 12-column grid nesting in `src/app/checkout/page.tsx` | `gorentals-frontend/src/app/checkout/page.tsx` | M3 | REMEDIATED & VERIFIED |
-| 22 | BUG-FE-02 | Logic / Listing | Fix inverted draft listing logic in `create-listing/page.tsx` (do not set `is_published: true` on draft save) | `gorentals-frontend/src/app/(protected)/create-listing/page.tsx` | M3 | REMEDIATED & VERIFIED |
-| 23 | BUG-FE-03 | Database Sync | Atomically update both `status` and `booking_status` to `'CANCELLED'` on payment failure in webhook | `gorentals-frontend/src/app/api/webhooks/razorpay/route.ts` | M3 | REMEDIATED & VERIFIED |
-| 24 | BUG-FE-04 | Error Handling | Implement `/api/errors` route handler to capture client-side error telemetry from `error.tsx` | `gorentals-frontend/src/app/api/errors/route.ts` | M3 | REMEDIATED & VERIFIED |
-| 25 | BUG-FE-05 | Resilience | Implement `src/app/global-error.tsx` for Next.js root layout crash trapping | `gorentals-frontend/src/app/global-error.tsx` | M3 | REMEDIATED & VERIFIED |
-| 26 | BUG-FE-06 | State / Maps | Fix loading state checks in `VerifiedAddressField.tsx` for geolocation permission and resolution | `gorentals-frontend/src/components/maps/VerifiedAddressField.tsx` | M3 | REMEDIATED & VERIFIED |
-| 27 | BUG-FE-07 | Architecture | Wrap `adminAuthClient` initialization in lazy getter in `src/app/actions/auth.ts` | `gorentals-frontend/src/app/actions/auth.ts` | M3 | REMEDIATED & VERIFIED |
-| 28 | BUG-FE-08 | SSR Cookies | Update `src/app/auth/callback/route.ts` to standard `@supabase/ssr` `getAll()` / `setAll()` pattern | `gorentals-frontend/src/app/auth/callback/route.ts` | M3 | REMEDIATED & VERIFIED |
-| 29 | VULN-07 | Security / Auth | Whitelist trusted origins in password recovery link generator `src/app/actions/recovery.ts` | `gorentals-frontend/src/app/actions/recovery.ts` | M3 | REMEDIATED & VERIFIED |
-| 30 | VULN-10 | Cryptography | Use `crypto.timingSafeEqual()` in `confirmPaymentAction` in `src/app/actions/payments.ts` | `gorentals-frontend/src/app/actions/payments.ts` | M3 | REMEDIATED & VERIFIED |
-| 31 | BUG-FE-09 | Checkout Display | Fix display amount to reflect charged advance amount vs total in `CheckoutFormRenderer.tsx` | `gorentals-frontend/src/app/checkout/[id]/CheckoutFormRenderer.tsx` | M3 | REMEDIATED & VERIFIED |
-| 32 | E2E-TEST | Testing Track | Comprehensive 4-Tier Opaque-Box E2E Test Suite (Tiers 1-4, 148 tests) | `gorentals-frontend/__tests__/` | M4 | IMPLEMENTED & VERIFIED |
-| 33 | VERIFY-ALL | Build Gate | Clean `npx tsc --noEmit`, Vitest pass, Maven clean test pass, Next.js `npm run build` production build | Full Workspace | M5 | COMPLETED & VERIFIED |
+The Availability Command Center redesign transforms the passive date picker into an active, high-trust inventory operations hub:
+- **Presentation & Ergonomics Layer (`src/components/availability/`)**:
+  - `AvailabilityManager`: Master coordinator handling data loading, listing selection, sync status machine, and layout responsiveness.
+  - `InventorySwitcher`: Card-based listing carousel with thumbnails, status tags (Live, Draft, Paused), item count, and active checkmark indicators.
+  - `AvailabilityHeader` & `SyncStatusIndicator`: Operational header voicing real-time sync state (`Synced`, `Syncing...`, `Sync failed`, `Conflict detected`).
+  - `CalendarGrid`: 11 visual states rendering engine with always-visible legend, 2-tap range selection, 64px desktop / 44px mobile touch targets, and keyboard navigation.
+  - `ActionPanel`: Contextual drawer (desktop 60/40 sticky side panel, mobile draggable Radix bottom sheet) with date summary, conflict warning banner, reason picker, and optimistic mutation triggers.
+  - `BlockedPeriodsList`: Chronological management list distinguishing `MANUAL` blocks (with actionable unblock button) from `BOOKING` reservations (with locked indicator).
+- **Service & Server Action Layer (`src/app/actions/availability.ts`, `src/services/availability.ts`)**:
+  - `getAvailabilityAction`: Dual-cookie resolution (`gorentals_token` / `token`), JWT verification, RBAC check (`owner_id === claims.sub`), and deduplicated query of `blocked_dates` and `bookings`.
+  - `blockDatesAction`: Validates ownership, checks conflict against bookings and existing blocks, safely encodes custom reasons/notes into `reason VARCHAR(50)`, enforces GiST exclusion safety, and revalidates paths (`/listings/[id]`, `/owner/listings/[id]/edit`, `/owner`, `/owner/listings`).
+  - `unblockDatesAction`: Validates ownership, rejects customer booking unblocks with `PERMISSION_DENIED`, removes manual block, and revalidates paths.
+- **Verification & Test Layer (`__tests__/`, `src/components/availability/__tests__/`)**:
+  - Tier 1: Component & Action Unit Tests (`InventorySwitcher`, `CalendarGrid`, `ActionPanel`, `BlockedPeriodsList`, `AvailabilityManager`).
+  - Tier 2: Boundary & Corner Cases (`availability-boundaries.test.ts`).
+  - Tier 3: Conflict Prevention & Rollback (`availability-conflict-rollback.test.ts`).
+  - Tier 4: Real-World Workflows (`availability-command-center-e2e.test.tsx`).
 
 ---
 
-## Milestones Roadmap
+## Feature Inventory
 
-| # | Milestone Name | Scope | Dependencies | Status |
-|---|----------------|-------|--------------|--------|
-| **M1** | Database, RLS & Auth Security Hardening | VULN-01, VULN-02, VULN-03, VULN-04, VULN-05, VULN-06, VULN-11 | None | DONE |
-| **M2** | Backend Defect Remediation & Concurrency | BUG-BE-01 through BUG-BE-13, VULN-08 | M1 | DONE |
-| **M3** | Frontend Defect Remediation & UI/State | BUG-FE-01 through BUG-FE-09, VULN-07, VULN-10 | M1 | DONE |
-| **M4** | Comprehensive E2E Testing Suite (Tiers 1-4) | Opaque-box E2E test harness & automated scenarios (148 tests) | None (Parallel Track) | DONE |
-| **M5** | Full-Stack Integration Verification & Hardening | Adversarial testing (Tier 5), 100% build pass (`tsc`, `vitest`, `mvn test`, `npm run build`), Forensic Integrity Audit | M1, M2, M3, M4 | DONE |
+| # | Feature | Description | Milestone | Source |
+|---|---------|-------------|-----------|--------|
+| 1 | Card-Based Gear Switcher | Horizontal card carousel displaying thumbnail, title, status (`Live`, `Draft`, `Paused`), item count, next booking | M2 | ORIGINAL_REQUEST R1 |
+| 2 | Active Selection Indicator | Distinct active card indicator (bold border, accent background, checkmark) | M2 | ORIGINAL_REQUEST R1 |
+| 3 | Zero-Inventory Empty State | Empty state card with "Add Your First Item" CTA when owner has 0 listings | M2 | ORIGINAL_REQUEST R1 |
+| 4 | Operations Header & Sync Pill | Section header with real-time sync status (`Synced`, `Syncing...`, `Sync failed`, `Conflict detected`) | M2 | ORIGINAL_REQUEST R1, R5 |
+| 5 | Always-Visible Calendar Legend | Accessible persistent legend matching all rendered date cell styles | M2 | ORIGINAL_REQUEST R2 |
+| 6 | 11 Visual Date States | Formal state encoding for Available, Today, Start, Middle, End, Single, Booking Reserved (🔒), Manually Blocked (−), Past, Hover Preview, Conflicted | M2 | ORIGINAL_REQUEST R2 |
+| 7 | Two-Tap Range Selection | Deterministic 2-tap range engine with double-tap deselect and bounds validation | M2 | ORIGINAL_REQUEST R2 |
+| 8 | Month Navigation & Keyboard Traversal | Month pagination controls preserving active selections; arrow key navigation | M2 | ORIGINAL_REQUEST R2, R6 |
+| 9 | Touch Target Compliance | Touch target sizing: 64px on desktop, minimum 44px on mobile viewports | M2 | ORIGINAL_REQUEST R2, R6 |
+| 10 | Contextual Action Panel | Desktop sticky 60/40 side panel and mobile draggable bottom sheet | M2 | ORIGINAL_REQUEST R3, R6 |
+| 11 | Date Range Summary | Header display showing active listing, selected dates, and calculated total days | M2 | ORIGINAL_REQUEST R3 |
+| 12 | Preemptive Conflict Guard | Client overlap detection flagging conflicts with renter bookings and disabling submit | M2 | ORIGINAL_REQUEST R3 |
+| 13 | Reason Selector & Custom Note | Reason picker (Maintenance, Personal use, Temporarily unavailable, Custom) with note | M2 | ORIGINAL_REQUEST R3 |
+| 14 | Optimistic Blocking & Rollback | Optimistic local block insertion with rollback and toast error on network failure | M2 | ORIGINAL_REQUEST R3, R5 |
+| 15 | Blocked Periods Segregated List | Chronological list distinguishing `MANUAL` blocks from `BOOKING` reservations | M2 | ORIGINAL_REQUEST R4 |
+| 16 | Actionable Unblocking | "Unblock" button on manual blocks with optimistic removal and rollback | M2 | ORIGINAL_REQUEST R4, R5 |
+| 17 | Locked Booking Protection | Booking reservations display 🔒 "Locked" label and prevent unblocking | M2 | ORIGINAL_REQUEST R4 |
+| 18 | Blocked Periods Empty State | Friendly illustration when 0 dates are blocked | M2 | ORIGINAL_REQUEST R4 |
+| 19 | Extend `blockDatesAction` | Support optional `reason` and `note` safely encoded in `VARCHAR(50)` | M1 | ORIGINAL_REQUEST R3, R5 |
+| 20 | Server Pre-Insert Overlap & GiST Handling | Server checks `blocked_dates` overlaps and catches Postgres `23P01` exclusion errors | M1 | ORIGINAL_REQUEST R3, R5 |
+| 21 | Booking Deduplication in Query | Deduplicate confirmed bookings present in both `blocked_dates` and `bookings` | M1 | Backend Explorer O4 |
+| 22 | Path Revalidation for `/owner/listings` | Add `/owner/listings` to revalidation in `blockDatesAction` and `unblockDatesAction` | M1 | ORIGINAL_REQUEST R5 |
+| 23 | Metrics API Inventory Enrichment | Select `images` and `is_available` in `/api/owner/metrics` | M1 | Backend Explorer O6 |
+| 24 | Client Service Alignment | Forward `reason` and `note` in `src/services/availability.ts` | M1 | Backend Explorer |
+| 25 | Legacy Wrapper & Dashboard Integration | Re-export from `CalendarManager.tsx` and integrate on `/owner` and `/owner/listings/[id]/edit` | M2 | Frontend Explorer |
+| 26 | Tier 1 Component Unit Tests | 5 test suites for Switcher, Grid, ActionPanel, BlockedList, Manager | M3 | Spec Miner QA |
+| 27 | Tier 2 Boundary & Corner Tests | Boundary test suite for min/max days, leap years, month crossing, 0 listings | M3 | Spec Miner QA |
+| 28 | Tier 3 Conflict & Rollback Tests | Conflict collision matrix, optimistic rollback, dual-cookie resolution tests | M3 | Spec Miner QA |
+| 29 | Tier 4 Real-World E2E Scenarios | Multi-persona end-to-end workflows and mobile bottom-sheet ergonomics | M3 | Spec Miner QA |
+| 30 | Quality Gates Verification | Clean `vitest`, `tsc --noEmit`, and `npm run build` across all 75 routes | M3 | ORIGINAL_REQUEST Gates |
+
+---
+
+## Milestones
+
+| # | Name | Scope | Dependencies | Status |
+|---|------|-------|-------------|--------|
+| **M1** | Backend Server Actions, Conflict Engine & Data Enrichment | Features #19, #20, #21, #22, #23, #24 | None | DONE |
+| **M2** | Frontend Availability Command Center Components & Visual State | Features #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17, #18, #25 | M1 | DONE |
+| **M3** | Comprehensive 4-Tier Test Suite, Verification Gates & Quality Audits | Features #26, #27, #28, #29, #30 | M1, M2 | DONE |
+
+---
+
+## Interface Contracts
+
+### Server Action: `blockDatesAction`
+```typescript
+export async function blockDatesAction(
+  listingId: string,
+  startDate: string,
+  endDate: string,
+  reason?: string,
+  note?: string
+): Promise<AvailabilityActionResponse<{ id: string }>>
+```
+- **Error codes**: `SESSION_EXPIRED`, `PERMISSION_DENIED`, `LISTING_NOT_FOUND`, `INVALID_DATE_RANGE`, `AVAILABILITY_UPDATE_FAILED`
+- **Side effects**: Inserts into `public.blocked_dates`, revalidates `/listings/${listingId}`, `/owner/listings/${listingId}/edit`, `/owner`, and `/owner/listings`.
+
+### Server Action: `unblockDatesAction`
+```typescript
+export async function unblockDatesAction(
+  listingId: string,
+  blockId: string
+): Promise<AvailabilityActionResponse<void>>
+```
+- **Guards**: Rejects if `blockId.startsWith('booking-')` or if corresponding record has `reason === 'BOOKING'`.
+- **Side effects**: Deletes from `public.blocked_dates`, revalidates paths.
+
+### Server Action: `getAvailabilityAction`
+```typescript
+export interface BlockedRange {
+  id: string;
+  startDate: string;
+  endDate: string;
+  reason: 'BOOKING' | 'MANUAL';
+  reasonLabel?: string;
+}
+export async function getAvailabilityAction(
+  listingId: string
+): Promise<AvailabilityActionResponse<{ blockedRanges: BlockedRange[]; nextBookingDate?: string | null }>>
+```
+
+### Component: `AvailabilityManager`
+```typescript
+export interface AvailabilityManagerProps {
+  initialListingId?: string;
+  listings?: ListingSummary[];
+  className?: string;
+}
+```
+
+---
+
+## Code Layout
+
+- **Backend / Actions**: `gorentals-frontend/src/app/actions/availability.ts`, `gorentals-frontend/src/services/availability.ts`, `gorentals-frontend/src/app/api/owner/metrics/route.ts`
+- **Frontend Components**: `gorentals-frontend/src/components/availability/`
+  - `AvailabilityManager.tsx`
+  - `InventorySwitcher.tsx`
+  - `AvailabilityHeader.tsx`
+  - `SyncStatusIndicator.tsx`
+  - `CalendarGrid.tsx`
+  - `ActionPanel.tsx`
+  - `BlockedPeriodsList.tsx`
+  - `types.ts`
+  - `index.ts`
+- **Backward Compatibility**: `gorentals-frontend/src/components/listing/CalendarManager.tsx`
+- **Page Integrations**: `gorentals-frontend/src/app/(dashboard)/owner/components/OwnerDashboardContent.tsx`, `gorentals-frontend/src/app/(dashboard)/owner/listings/[id]/edit/page.tsx`
+- **Testing Suites**:
+  - `gorentals-frontend/src/components/availability/__tests__/` (Component Unit Tests)
+  - `gorentals-frontend/__tests__/tier1-feature-coverage/`
+  - `gorentals-frontend/__tests__/tier2-boundary-corner-cases/`
+  - `gorentals-frontend/__tests__/tier3-cross-feature-combinations/`
+  - `gorentals-frontend/__tests__/tier4-real-world-scenarios/`

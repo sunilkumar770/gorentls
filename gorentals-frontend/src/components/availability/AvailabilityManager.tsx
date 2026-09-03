@@ -1,0 +1,310 @@
+'use client';
+
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { toast } from 'react-hot-toast';
+import { Loader2, AlertCircle, RefreshCw } from 'lucide-react';
+import { getAvailability, blockDates, unblockDates } from '@/services/availability';
+import { Button } from '@/components/ui/Button';
+import { format } from 'date-fns';
+
+import {
+  AvailabilityManagerProps,
+  BlockedRange,
+  DateRange,
+  SyncStatus,
+  BlockReason,
+  ListingSummary,
+} from './types';
+import { AvailabilityHeader } from './AvailabilityHeader';
+import { InventorySwitcher } from './InventorySwitcher';
+import { CalendarGrid } from './CalendarGrid';
+import { ActionPanel } from './ActionPanel';
+import { BlockedPeriodsList } from './BlockedPeriodsList';
+
+export function AvailabilityManager({
+  initialListingId,
+  listings = [],
+  className = '',
+}: AvailabilityManagerProps) {
+  // Current active listing
+  const [selectedListingId, setSelectedListingId] = useState<string>(
+    () => initialListingId || (listings.length > 0 ? listings[0].id : '')
+  );
+
+  // Sync selected listing if props change
+  useEffect(() => {
+    if (initialListingId && initialListingId !== selectedListingId) {
+      setSelectedListingId(initialListingId);
+    } else if (!selectedListingId && listings.length > 0) {
+      setSelectedListingId(listings[0].id);
+    }
+  }, [initialListingId, listings, selectedListingId]);
+
+  // Operational state
+  const [blockedRanges, setBlockedRanges] = useState<BlockedRange[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('synced');
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+
+  // Calendar interaction state
+  const [selectedRange, setSelectedRange] = useState<DateRange | undefined>(undefined);
+  const [currentMonth, setCurrentMonth] = useState<Date>(() => new Date());
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [unblockingId, setUnblockingId] = useState<string | null>(null);
+  const [isMobileActionOpen, setIsMobileActionOpen] = useState<boolean>(false);
+
+  // Current active listing object
+  const activeListing = useMemo(() => {
+    return listings.find((l) => l.id === selectedListingId) || null;
+  }, [listings, selectedListingId]);
+
+  // Fetch availability data for the selected listing
+  const loadAvailability = useCallback(async (listingId: string) => {
+    if (!listingId) {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+      setErrorCode(null);
+      setSyncStatus('syncing');
+
+      const data = await getAvailability(listingId);
+      setBlockedRanges(data.blockedRanges || []);
+      setSyncStatus('synced');
+      setLastSyncedAt(new Date());
+    } catch (err: any) {
+      console.error('[AvailabilityManager] Failed to load schedule:', err);
+      const code = err?.code || 'AVAILABILITY_LOAD_FAILED';
+      const msg = err?.message || 'Unable to load availability schedule. Retry available.';
+      setErrorCode(code);
+      setError(msg);
+      setSyncStatus('error');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Trigger load when active listing changes
+  useEffect(() => {
+    if (selectedListingId) {
+      setSelectedRange(undefined);
+      setIsMobileActionOpen(false);
+      loadAvailability(selectedListingId);
+    } else {
+      setLoading(false);
+    }
+  }, [selectedListingId, loadAvailability]);
+
+  // Handle date range selection changes
+  const handleRangeSelect = useCallback((range: DateRange | undefined) => {
+    setSelectedRange(range);
+    if (range?.from && typeof window !== 'undefined' && window.innerWidth < 768) {
+      setIsMobileActionOpen(true);
+    } else {
+      setIsMobileActionOpen(false);
+    }
+  }, []);
+
+  // Optimistic Block Dates Handler
+  const handleBlockRange = async (reason: BlockReason, note?: string) => {
+    if (!selectedListingId || !selectedRange?.from) return;
+
+    const fromDate = selectedRange.from;
+    const toDate = selectedRange.to || selectedRange.from;
+
+    const startStr = format(fromDate, 'yyyy-MM-dd');
+    const endStr = format(toDate, 'yyyy-MM-dd');
+
+    const tempId = `temp-block-${Date.now()}`;
+    const optimisticBlock: BlockedRange = {
+      id: tempId,
+      startDate: startStr,
+      endDate: endStr,
+      reason: 'MANUAL',
+      reasonLabel: note ? `Custom: ${note}` : reason,
+    };
+
+    // Save previous state for rollback
+    const previousBlockedRanges = [...blockedRanges];
+
+    // Optimistic UI update
+    setBlockedRanges((prev) => [...prev, optimisticBlock]);
+    setSyncStatus('syncing');
+    setIsSubmitting(true);
+
+    try {
+      await blockDates(selectedListingId, startStr, endStr, reason, note);
+      toast.success('Dates blocked successfully');
+      setSelectedRange(undefined);
+      setIsMobileActionOpen(false);
+      setSyncStatus('synced');
+      setLastSyncedAt(new Date());
+      // Re-fetch to ensure exact server IDs and state alignment
+      await loadAvailability(selectedListingId);
+    } catch (err: any) {
+      // Rollback to prior state
+      setBlockedRanges(previousBlockedRanges);
+      setSyncStatus('error');
+      const message = err?.message || 'Unable to block selected dates. Rolling back.';
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Optimistic Unblock Dates Handler
+  const handleUnblock = async (blockId: string) => {
+    if (!selectedListingId || !blockId) return;
+
+    // Reject unblocking booking reservations defensively
+    if (blockId.startsWith('booking-')) {
+      toast.error('Active confirmed bookings cannot be manually unblocked.');
+      return;
+    }
+
+    // Save previous state for rollback
+    const previousBlockedRanges = [...blockedRanges];
+
+    // Optimistic removal
+    setBlockedRanges((prev) => prev.filter((b) => b.id !== blockId));
+    setSyncStatus('syncing');
+    setUnblockingId(blockId);
+
+    try {
+      await unblockDates(selectedListingId, blockId);
+      toast.success('Dates unblocked successfully');
+      setSyncStatus('synced');
+      setLastSyncedAt(new Date());
+      await loadAvailability(selectedListingId);
+    } catch (err: any) {
+      // Rollback
+      setBlockedRanges(previousBlockedRanges);
+      setSyncStatus('error');
+      toast.error(err?.message || 'Unable to unblock dates. Rolling back.');
+    } finally {
+      setUnblockingId(null);
+    }
+  };
+
+  // Initial loading state when no data exists yet
+  if (loading && blockedRanges.length === 0 && selectedListingId) {
+    return (
+      <div className="flex flex-col items-center justify-center p-12 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle gap-3 text-text-muted">
+        <Loader2 className="w-7 h-7 animate-spin text-brand-primary" />
+        <span className="text-xs font-semibold">Loading availability command center...</span>
+      </div>
+    );
+  }
+
+  // Initial error state when schedule failed to load
+  if (error && blockedRanges.length === 0 && selectedListingId) {
+    return (
+      <div className="p-8 bg-status-danger-bg rounded-3xl border border-status-error-border/20 text-center space-y-4">
+        <AlertCircle className="w-10 h-10 text-status-danger-text mx-auto" />
+        <div className="space-y-1">
+          <p className="text-sm font-bold text-text-primary">
+            {errorCode === 'SESSION_EXPIRED'
+              ? 'Session Expired'
+              : errorCode === 'PERMISSION_DENIED'
+              ? 'Permission Denied'
+              : errorCode === 'LISTING_NOT_FOUND'
+              ? 'Listing Not Found'
+              : 'Availability Synchronization Failed'}
+          </p>
+          <p className="text-xs text-text-secondary max-w-md mx-auto">{error}</p>
+        </div>
+        <div className="flex items-center justify-center gap-3">
+          {errorCode === 'SESSION_EXPIRED' ? (
+            <Button asChild variant="primary" size="sm" className="gap-1.5 min-h-[44px]">
+              <a href="/login?from=/owner">Sign In Again</a>
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => loadAvailability(selectedListingId)}
+              className="gap-1.5 min-h-[44px]"
+            >
+              <RefreshCw className="w-4 h-4" /> Retry
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`space-y-6 ${className}`}>
+      {/* Operations Header */}
+      <AvailabilityHeader
+        listingTitle={activeListing?.title}
+        syncStatus={syncStatus}
+        lastSyncedAt={lastSyncedAt}
+        onRetry={() => selectedListingId && loadAvailability(selectedListingId)}
+      />
+
+      {/* Inventory Switcher (rendered on dashboard or when multiple items exist) */}
+      {(listings.length > 1 || (!initialListingId && Boolean(listings))) && (
+        <InventorySwitcher
+          listings={listings}
+          selectedListingId={selectedListingId}
+          onSelectListing={(id) => setSelectedListingId(id)}
+        />
+      )}
+
+      {/* Main Calendar & Operations Layout */}
+      {selectedListingId ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+          {/* Left Column (Desktop 60% / 7 cols): Interactive Calendar Grid */}
+          <div className="lg:col-span-7 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/70 p-4 sm:p-6 shadow-xs">
+            <CalendarGrid
+              selectedRange={selectedRange}
+              onRangeSelect={handleRangeSelect}
+              blockedRanges={blockedRanges}
+              currentMonth={currentMonth}
+              onMonthChange={setCurrentMonth}
+            />
+          </div>
+
+          {/* Right Column (Desktop 40% / 5 cols): Contextual Action Panel & Blocked Periods */}
+          <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
+            {/* Desktop / Tablet Contextual Action Panel */}
+            {selectedRange?.from && (
+              <ActionPanel
+                selectedRange={selectedRange}
+                activeListing={activeListing}
+                blockedRanges={blockedRanges}
+                isSubmitting={isSubmitting}
+                onBlockRange={handleBlockRange}
+                onCancel={() => setSelectedRange(undefined)}
+                isOpenMobile={isMobileActionOpen}
+                onCloseMobile={() => setIsMobileActionOpen(false)}
+              />
+            )}
+
+            {/* Blocked Periods Management List */}
+            <div className="bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/70 p-4 sm:p-6 shadow-xs">
+              <BlockedPeriodsList
+                blockedRanges={blockedRanges}
+                onUnblock={handleUnblock}
+                unblockingId={unblockingId}
+              />
+            </div>
+          </div>
+        </div>
+      ) : listings.length > 0 ? (
+        /* Prompt to pick a listing if listings exist but none selected */
+        <div className="p-8 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-dashed border-border-subtle text-center space-y-3">
+          <p className="text-xs font-bold text-text-secondary">
+            No item selected. Choose a gear item above to view its availability calendar.
+          </p>
+        </div>
+      ) : null}
+    </div>
+  );
+}

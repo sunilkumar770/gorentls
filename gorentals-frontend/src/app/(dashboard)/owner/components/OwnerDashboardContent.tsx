@@ -9,20 +9,13 @@ import { useAuth } from '@/hooks/useAuth';
 import { OwnerAnalyticsData } from '@/types/analytics';
 import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
-import CalendarManager from '@/components/listing/CalendarManager';
+import { AvailabilityManager, ListingSummary } from '@/components/availability';
 
 interface MetricPayload {
   totalListings: number;
   activeRentalsCount: number;
   grossEarnings: number;
   platformFeesCollected: number;
-}
-
-interface ListingSummary {
-  id: string;
-  title: string;
-  is_published?: boolean;
-  price_per_day?: number;
 }
 
 const DEFAULT_EMPTY_ANALYTICS: OwnerAnalyticsData = {
@@ -177,88 +170,18 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
         )}
       </div>
 
-      {/* Dedicated Calendar Dates Blocker Section */}
+      {/* Dedicated Availability Command Center Section */}
       <div className="space-y-4 pt-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-brand-primary" />
-              <Typography variant="h3" className="text-text-primary font-black tracking-tight">
-                Availability calendar
-              </Typography>
-            </div>
-            <Typography variant="body-xs" className="text-text-secondary mt-1">
-              Select dates on the calendar to manually block them for maintenance or personal use, or unblock previously reserved dates in real time.
-            </Typography>
-          </div>
-          <Button asChild variant="outline" size="sm" className="rounded-full text-xs font-bold gap-1.5 shrink-0 self-start sm:self-auto min-h-[44px]">
+        <div className="flex justify-end">
+          <Button asChild variant="outline" size="sm" className="rounded-full text-xs font-bold gap-1.5 shrink-0 min-h-[44px]">
             <Link href="/owner/listings">Manage All Inventory</Link>
           </Button>
         </div>
 
-        {listings.length > 0 ? (
-          <div className="space-y-4">
-            {/* Listing selector pills if owner has multiple items */}
-            {listings.length > 1 && (
-              <div className="bg-surface-lowest dark:bg-surface-subtle p-3 rounded-2xl border border-border-subtle/50 dark:border-slate-800 flex flex-col gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-text-muted px-1">Select Gear to Manage:</span>
-                <div className="flex flex-wrap gap-2">
-                  {listings.map((listing) => {
-                    const isSelected = selectedListingId === listing.id;
-                    return (
-                      <button
-                        key={listing.id}
-                        type="button"
-                        onClick={() => setSelectedListingId(listing.id)}
-                        className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-                          isSelected
-                            ? 'bg-brand-primary text-white shadow-md'
-                            : 'bg-surface-base dark:bg-slate-800 text-text-secondary hover:text-text-primary border border-border-subtle/50'
-                        }`}
-                        aria-pressed={isSelected}
-                      >
-                        <span className="truncate max-w-[200px]">{listing.title}</span>
-                        {listing.is_published ? (
-                          <span className={`text-xs px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400'}`}>
-                            Live
-                          </span>
-                        ) : (
-                          <span className={`text-xs px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400'}`}>
-                            Draft
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Render CalendarManager for currently selected item */}
-            {selectedListingId && (
-              <div className="bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/50 dark:border-slate-800 p-2 sm:p-4 shadow-sm">
-                <CalendarManager listingId={selectedListingId} />
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="p-8 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-dashed border-border-subtle text-center space-y-4">
-            <Calendar className="w-10 h-10 text-brand-primary/60 mx-auto" />
-            <div className="space-y-1">
-              <Typography variant="h4" className="font-bold text-text-primary">
-                Availability calendar
-              </Typography>
-              <Typography variant="body-xs" className="text-text-secondary max-w-sm mx-auto">
-                Publish your first listing to block unavailable dates.
-              </Typography>
-            </div>
-            <Button asChild variant="primary" size="sm" className="rounded-full gap-1.5 min-h-[44px]">
-              <Link href="/create-listing">
-                <PlusCircle className="w-4 h-4" /> Create Listing
-              </Link>
-            </Button>
-          </div>
-        )}
+        <AvailabilityManager
+          initialListingId={selectedListingId || undefined}
+          listings={listings}
+        />
       </div>
     </div>
   );

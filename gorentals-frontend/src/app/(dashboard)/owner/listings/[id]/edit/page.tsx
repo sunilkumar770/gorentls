@@ -18,7 +18,7 @@ import { PRICING_CONFIG } from '@/lib/pricing';
 import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField';
 import { validateVerifiedAddress } from '@/lib/addressValidation';
 import type { VerifiedAddress } from '@/types';
-import CalendarManager from '@/components/listing/CalendarManager';
+import { AvailabilityManager } from '@/components/availability';
 
 const CONDITIONS = ['New', 'Like New', 'Good', 'Fair'];
 
@@ -434,7 +434,23 @@ export default function EditListingPage() {
 
         {/* Date Blocker Calendar */}
         <div className="pt-2">
-          <CalendarManager listingId={id} />
+          <AvailabilityManager
+            initialListingId={id}
+            listings={
+              listing
+                ? [
+                    {
+                      id,
+                      title: form.title || listing.title,
+                      is_published: listing.is_published,
+                      price_per_day: form.pricePerDay || listing.price_per_day,
+                      images: listing.images,
+                      is_available: form.isAvailable,
+                    },
+                  ]
+                : undefined
+            }
+          />
         </div>
 
         {/* Images — interactive manager (LST-01) */}

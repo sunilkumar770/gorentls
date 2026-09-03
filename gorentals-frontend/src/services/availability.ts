@@ -24,8 +24,10 @@ export async function blockDates(
   listingId: string,
   startDate: string,
   endDate: string,
+  reason?: string,
+  note?: string
 ): Promise<void> {
-  const result = await blockDatesAction(listingId, startDate, endDate);
+  const result = await blockDatesAction(listingId, startDate, endDate, reason, note);
   if (result.error) {
     const err = new Error(result.message || result.error) as AvailabilityError;
     err.code = result.error;
