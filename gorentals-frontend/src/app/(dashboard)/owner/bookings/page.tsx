@@ -176,7 +176,7 @@ export default function OwnerBookingsPage() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-tighter border ${
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-tighter border ${
                         expired ? 'bg-status-danger-bg text-status-danger-text border-status-error-border/50' :
                         booking.status === 'PENDING' ? 'bg-status-warning-bg text-status-warning-text border-status-warning-border/50' :
                         booking.status === 'CONFIRMED' ? 'bg-status-info-bg text-status-info-text border-status-info-border/50' :
@@ -185,7 +185,7 @@ export default function OwnerBookingsPage() {
                       }`}>
                         {expired ? 'EXPIRED' : booking.status}
                       </span>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                      <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">
                         ID: {booking.id.slice(0, 8)}
                       </span>
                     </div>
@@ -202,13 +202,13 @@ export default function OwnerBookingsPage() {
                 {/* Renter & Price */}
                 <div className="grid grid-cols-2 sm:flex sm:flex-col justify-between sm:justify-center items-start gap-4 px-0 sm:px-6 sm:border-x border-slate-100 dark:border-slate-800 shrink-0 min-w-[140px]">
                   <div>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Renter</p>
+                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-0.5">Renter</p>
                     <p className="text-sm font-bold text-slate-900 dark:text-white truncate max-w-[120px]">
                       {booking.renter?.fullName || 'Customer'}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Earnings</p>
+                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-0.5">Earnings</p>
                     <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
                       ₹{booking.totalAmount?.toLocaleString('en-IN')}
                     </p>

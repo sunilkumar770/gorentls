@@ -135,7 +135,7 @@ export default function OwnerListingsPage() {
                       {step.label}
                     </span>
                   </div>
-                  <p className="text-[10px] text-gray-500 leading-normal">
+                  <p className="text-xs text-gray-500 leading-normal">
                     {step.description}
                   </p>
                 </div>

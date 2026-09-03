@@ -139,7 +139,7 @@ export default function CalendarManager({ listingId }: CalendarManagerProps) {
                       <p className="text-sm font-bold text-gray-900">
                         {format(new Date(range.startDate), 'MMM d')} - {format(new Date(range.endDate), 'MMM d, yyyy')}
                       </p>
-                      <span className={`text-[10px] font-black uppercase tracking-widest ${range.reason === 'BOOKING' ? 'text-blue-600' : 'text-amber-600'}`}>
+                      <span className={`text-xs font-black uppercase tracking-widest ${range.reason === 'BOOKING' ? 'text-blue-600' : 'text-amber-600'}`}>
                         {range.reason}
                       </span>
                     </div>

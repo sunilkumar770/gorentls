@@ -488,7 +488,7 @@ export default function EditListingPage() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={url} alt={`Image ${i + 1}`} className="w-full h-full object-cover" />
                   {i === 0 && (
-                    <span className="absolute top-1 left-1 text-[9px] font-bold bg-black/60 text-white px-1.5 py-0.5 rounded uppercase tracking-wide">
+                    <span className="absolute top-1 left-1 text-xs font-bold bg-black/60 text-white px-1.5 py-0.5 rounded uppercase tracking-wide">
                       Primary
                     </span>
                   )}

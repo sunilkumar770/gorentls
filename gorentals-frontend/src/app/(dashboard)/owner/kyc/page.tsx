@@ -531,7 +531,7 @@ export default function OwnerKYCPage() {
                   <FileUp className="w-8 h-8 text-brand-primary opacity-60" />
                   <div>
                     <h5 className="text-xs font-bold text-text-primary">Aadhaar Card Front *</h5>
-                    <p className="text-[10px] text-text-secondary mt-1">JPEG/PNG/PDF (Max 5MB)</p>
+                    <p className="text-xs text-text-secondary mt-1">JPEG/PNG/PDF (Max 5MB)</p>
                   </div>
                   <input type="file" required={!existingKyc} accept="image/*,application/pdf" onChange={(e) => setAadhaarFront(e.target.files?.[0] || null)}
                     className="text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-primary file:cursor-pointer hover:file:bg-brand-100 cursor-pointer" />
@@ -542,7 +542,7 @@ export default function OwnerKYCPage() {
                   <FileUp className="w-8 h-8 text-brand-primary opacity-60" />
                   <div>
                     <h5 className="text-xs font-bold text-text-primary">Aadhaar Card Back *</h5>
-                    <p className="text-[10px] text-text-secondary mt-1">JPEG/PNG/PDF (Max 5MB)</p>
+                    <p className="text-xs text-text-secondary mt-1">JPEG/PNG/PDF (Max 5MB)</p>
                   </div>
                   <input type="file" required={!existingKyc} accept="image/*,application/pdf" onChange={(e) => setAadhaarBack(e.target.files?.[0] || null)}
                     className="text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-primary file:cursor-pointer hover:file:bg-brand-100 cursor-pointer" />
@@ -553,7 +553,7 @@ export default function OwnerKYCPage() {
                   <FileUp className="w-8 h-8 text-brand-primary opacity-60" />
                   <div>
                     <h5 className="text-xs font-bold text-text-primary">Current Store/Electricity Bill</h5>
-                    <p className="text-[10px] text-text-secondary mt-1">Optional · JPEG/PNG/PDF (Max 5MB)</p>
+                    <p className="text-xs text-text-secondary mt-1">Optional · JPEG/PNG/PDF (Max 5MB)</p>
                   </div>
                   <input type="file" accept="image/*,application/pdf" onChange={(e) => setStoreBill(e.target.files?.[0] || null)}
                     className="text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-primary file:cursor-pointer hover:file:bg-brand-100 cursor-pointer" />
@@ -564,7 +564,7 @@ export default function OwnerKYCPage() {
                   <FileUp className="w-8 h-8 text-brand-primary opacity-60" />
                   <div>
                     <h5 className="text-xs font-bold text-text-primary">Store Front/Interior Photo</h5>
-                    <p className="text-[10px] text-text-secondary mt-1">Optional · JPEG/PNG/PDF (Max 5MB)</p>
+                    <p className="text-xs text-text-secondary mt-1">Optional · JPEG/PNG/PDF (Max 5MB)</p>
                   </div>
                   <input type="file" accept="image/*,application/pdf" onChange={(e) => setStorePhoto(e.target.files?.[0] || null)}
                     className="text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-primary file:cursor-pointer hover:file:bg-brand-100 cursor-pointer" />

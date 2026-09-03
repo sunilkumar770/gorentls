@@ -8,7 +8,7 @@ import { OwnerDashboardContent } from './components/OwnerDashboardContent';
 import { AutoApproveToggle } from '@/app/(dashboard)/components/AutoApproveToggle';
 import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
-import { AlertCircle, ShieldCheck, Loader2 } from 'lucide-react';
+import { AlertCircle, ShieldCheck, Loader2, Store } from 'lucide-react';
 
 export const preferredRegion = 'bom1'; // Pin execution directly to Vercel Mumbai data hub
 export const maxDuration = 15;
@@ -47,8 +47,8 @@ export default async function OwnerDashboardPage() {
       {/* Header Banner - Store Overview Command Center */}
       <div className="bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/50 dark:border-slate-800 p-6 md:p-8 shadow-[0_4px_25px_rgba(11,28,48,0.03)] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-brand-50 dark:bg-brand-950/20 text-brand-primary dark:text-brand-400 flex items-center justify-center text-3xl shadow-sm border border-brand-200/20">
-            🏬
+          <div className="w-16 h-16 rounded-2xl bg-brand-50 dark:bg-brand-950/20 text-brand-primary dark:text-brand-400 flex items-center justify-center shadow-sm border border-brand-200/20">
+            <Store className="w-7 h-7" />
           </div>
           <div>
             <Typography variant="h1" className="text-2xl sm:text-3xl text-text-primary font-manrope font-black tracking-tight leading-tight">

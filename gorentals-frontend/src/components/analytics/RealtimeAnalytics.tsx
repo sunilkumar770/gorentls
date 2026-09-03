@@ -28,7 +28,7 @@ const CustomTooltip = ({ active, payload, label, activeTab }: any) => {
             <p className="text-sm font-black text-brand-primary">
               Earnings: ₹{data.earnings.toLocaleString('en-IN')}
             </p>
-            <p className="text-[10px] text-text-secondary">
+            <p className="text-xs text-text-secondary">
               Bookings: {data.bookings}
             </p>
           </div>
@@ -38,7 +38,7 @@ const CustomTooltip = ({ active, payload, label, activeTab }: any) => {
             <p className="text-sm font-black text-[#6366f1]">
               Bookings: {data.bookings}
             </p>
-            <p className="text-[10px] text-text-secondary">
+            <p className="text-xs text-text-secondary">
               Earnings: ₹{data.earnings.toLocaleString('en-IN')}
             </p>
           </div>
@@ -360,7 +360,7 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
           }`}
         >
           <div className="flex justify-between items-start">
-            <Typography variant="label" className="text-text-tertiary font-bold text-[10px] uppercase tracking-wider">
+            <Typography variant="label" className="text-text-tertiary font-bold text-xs uppercase tracking-wider">
               Earnings
             </Typography>
             <div className={`p-2 rounded-xl ${activeTab === 'earnings' ? 'bg-brand-50 dark:bg-brand-950/30 text-brand-primary' : 'bg-surface-base dark:bg-slate-800 text-text-secondary'}`}>
@@ -388,7 +388,7 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
           }`}
         >
           <div className="flex justify-between items-start">
-            <Typography variant="label" className="text-text-tertiary font-bold text-[10px] uppercase tracking-wider">
+            <Typography variant="label" className="text-text-tertiary font-bold text-xs uppercase tracking-wider">
               Completed Bookings
             </Typography>
             <div className={`p-2 rounded-xl ${activeTab === 'bookings' ? 'bg-brand-50 dark:bg-brand-950/30 text-brand-primary' : 'bg-surface-base dark:bg-slate-800 text-text-secondary'}`}>
@@ -416,7 +416,7 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
           }`}
         >
           <div className="flex justify-between items-start">
-            <Typography variant="label" className="text-text-tertiary font-bold text-[10px] uppercase tracking-wider">
+            <Typography variant="label" className="text-text-tertiary font-bold text-xs uppercase tracking-wider">
               Store Engagement ({timeframe === 'live' ? 'Live' : timeframe === 'today' ? 'Today' : timeframe === '7d' ? 'Last 7 Days' : timeframe === '30d' ? 'Last 30 Days' : 'Custom Range'})
             </Typography>
             <div className={`p-2 rounded-xl ${activeTab === 'metrics' ? 'bg-brand-50 dark:bg-brand-950/30 text-brand-primary' : 'bg-surface-base dark:bg-slate-800 text-text-secondary'}`}>
@@ -508,7 +508,7 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
       {/* Secondary breakdown grid */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-surface-lowest dark:bg-surface-subtle p-5 rounded-2xl border border-border-subtle/40 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
-          <Typography variant="label" className="text-text-tertiary font-bold text-[10px] uppercase tracking-wider block mb-1">
+          <Typography variant="label" className="text-text-tertiary font-bold text-xs uppercase tracking-wider block mb-1">
             Total Revenue (All Time)
           </Typography>
           <Typography variant="h4" className="text-xl font-black text-text-primary">
@@ -520,7 +520,7 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
         </div>
 
         <div className="bg-surface-lowest dark:bg-surface-subtle p-5 rounded-2xl border border-border-subtle/40 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
-          <Typography variant="label" className="text-text-tertiary font-bold text-[10px] uppercase tracking-wider block mb-1">
+          <Typography variant="label" className="text-text-tertiary font-bold text-xs uppercase tracking-wider block mb-1">
             Avg. Booking Value
           </Typography>
           <Typography variant="h4" className="text-xl font-black text-amber-600 dark:text-amber-400">
@@ -533,10 +533,10 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
 
         <div className="bg-surface-lowest dark:bg-surface-subtle p-5 rounded-2xl border border-border-subtle/40 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
           <div className="flex items-center justify-between">
-            <Typography variant="label" className="text-text-tertiary font-bold text-[10px] uppercase tracking-wider block mb-1">
+            <Typography variant="label" className="text-text-tertiary font-bold text-xs uppercase tracking-wider block mb-1">
               Escrow Success Rate
             </Typography>
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 uppercase">
+            <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 uppercase">
               Healthy
             </span>
           </div>

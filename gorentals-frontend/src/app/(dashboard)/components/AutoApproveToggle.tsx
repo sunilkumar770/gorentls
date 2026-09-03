@@ -98,14 +98,14 @@ export function AutoApproveToggle({ initialState, userId }: AutoApproveTogglePro
           </button>
           
           <div className="mt-3 flex gap-2">
-            <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-extrabold uppercase tracking-wider border transition-all duration-350 ${
+            <span className={`text-xs px-2.5 py-0.5 rounded-full font-extrabold uppercase tracking-wider border transition-all duration-350 ${
               !enabled 
                 ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40' 
                 : 'bg-slate-800/50 text-slate-500 border-slate-700/30'
             }`}>
               Manual Review
             </span>
-            <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-extrabold uppercase tracking-wider border transition-all duration-350 ${
+            <span className={`text-xs px-2.5 py-0.5 rounded-full font-extrabold uppercase tracking-wider border transition-all duration-350 ${
               enabled 
                 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' 
                 : 'bg-slate-800/50 text-slate-500 border-slate-700/30'
