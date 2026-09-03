@@ -1,29 +1,23 @@
-// src/services/availability.ts — SUPABASE DIRECT ACCESS
-import { supabase } from '@/lib/supabase';
+// src/services/availability.ts — SERVER ACTION INTEGRATED ACCESS
 import { AvailabilityResponse } from '@/types';
-import { blockDatesAction, unblockDatesAction } from '@/app/actions/availability';
+import { 
+  getAvailabilityAction, 
+  blockDatesAction, 
+  unblockDatesAction 
+} from '@/app/actions/availability';
+
+export interface AvailabilityError extends Error {
+  code?: string;
+}
 
 export async function getAvailability(listingId: string): Promise<AvailabilityResponse> {
-  // Query manual blocked dates and active bookings from Supabase
-  const { data: blocks, error: blocksError } = await supabase
-    .from('blocked_dates')
-    .select('id, start_date, end_date, reason')
-    .eq('listing_id', listingId);
-
-  if (blocksError) {
-    console.error('[getAvailability] Failed to fetch blocked dates:', blocksError);
-    throw new Error('Failed to fetch availability');
+  const result = await getAvailabilityAction(listingId);
+  if (result.error) {
+    const err = new Error(result.message || result.error) as AvailabilityError;
+    err.code = result.error;
+    throw err;
   }
-
-  // Format dates matching the React interface: BlockedRange[]
-  const blockedRanges = (blocks || []).map(b => ({
-    id: b.id,
-    startDate: b.start_date,
-    endDate: b.end_date,
-    reason: b.reason as 'BOOKING' | 'MANUAL'
-  }));
-
-  return { blockedRanges };
+  return result.data || { blockedRanges: [] };
 }
 
 export async function blockDates(
@@ -33,14 +27,18 @@ export async function blockDates(
 ): Promise<void> {
   const result = await blockDatesAction(listingId, startDate, endDate);
   if (result.error) {
-    throw new Error(result.error);
+    const err = new Error(result.message || result.error) as AvailabilityError;
+    err.code = result.error;
+    throw err;
   }
 }
 
 export async function unblockDates(listingId: string, blockId: string): Promise<void> {
   const result = await unblockDatesAction(listingId, blockId);
   if (result.error) {
-    throw new Error(result.error);
+    const err = new Error(result.message || result.error) as AvailabilityError;
+    err.code = result.error;
+    throw err;
   }
 }
 

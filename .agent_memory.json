@@ -375,6 +375,14 @@
       "output_excerpt": "192/192 tests pass, build pass, pushed e54c18b to main",
       "fingerprint": "ff69eaa1f4c9",
       "status": "success"
+    },
+    {
+      "ts": 1788444311,
+      "task": "Fix dashboard reloading redirect loop and deploy",
+      "action": "Removed edge middleware redirects for /owner and /create-listing, delegating RBAC to server components with full DB access",
+      "output_excerpt": "192/192 tests pass, build pass, pushed 06341b2 to main",
+      "fingerprint": "8be2e5be32c6",
+      "status": "success"
     }
   ],
   "failed_patterns": [

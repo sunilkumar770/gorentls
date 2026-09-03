@@ -36,7 +36,7 @@ export function AutoApproveToggle({ initialState, isVerified = true }: AutoAppro
       try {
         const res = await updateAutoApproveAction(targetState)
         if (res.error) {
-          throw new Error(res.error)
+          throw new Error(res.message || res.error)
         }
 
         toast.success(
@@ -48,7 +48,7 @@ export function AutoApproveToggle({ initialState, isVerified = true }: AutoAppro
         console.error('[AutoApproveToggle] Reversal rollback:', err.message || err)
         // Rollback state
         setEnabled(!targetState)
-        toast.error('Network synchronization failure. State reverted safely.')
+        toast.error(err.message || 'Failed to update instant booking preference. Retry available.')
       }
     })
   }

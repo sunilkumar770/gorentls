@@ -17,20 +17,30 @@ export default function CalendarManager({ listingId }: CalendarManagerProps) {
   const [blockedRanges, setBlockedRanges] = useState<BlockedRange[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [selectedRange, setSelectedRange] = useState<DateRange | undefined>();
 
   const loadAvailability = useCallback(async () => {
+    let isMounted = true;
     try {
       setLoading(true);
       setError(null);
+      setErrorCode(null);
       const data = await getAvailability(listingId);
-      setBlockedRanges(data.blockedRanges || []);
+      if (isMounted) {
+        setBlockedRanges(data.blockedRanges || []);
+      }
     } catch (err: any) {
-      console.error('Failed to load availability', err);
-      setError(err?.message || 'Failed to load availability schedule');
+      if (isMounted) {
+        console.error('[CalendarManager] Failed to load availability:', err);
+        setErrorCode(err?.code || 'AVAILABILITY_LOAD_FAILED');
+        setError(err?.message || 'Unable to load availability schedule. Retry available.');
+      }
     } finally {
-      setLoading(false);
+      if (isMounted) {
+        setLoading(false);
+      }
     }
   }, [listingId]);
 
@@ -40,7 +50,7 @@ export default function CalendarManager({ listingId }: CalendarManagerProps) {
 
   const handleBlockDates = async () => {
     if (!selectedRange?.from || !selectedRange?.to) {
-      toast.error('Please select a date range');
+      toast.error('Please select a valid date range');
       return;
     }
 
@@ -54,9 +64,8 @@ export default function CalendarManager({ listingId }: CalendarManagerProps) {
       toast.success('Dates blocked successfully');
       setSelectedRange(undefined);
       await loadAvailability();
-    } catch (err: unknown) {
-      const _err = err as { response?: { data?: { message?: string } }; message?: string };
-      const message = _err.message || _err.response?.data?.message || 'Failed to block dates';
+    } catch (err: any) {
+      const message = err?.message || 'Unable to block selected dates. Retry available.';
       toast.error(message);
     } finally {
       setSubmitting(false);
@@ -66,10 +75,10 @@ export default function CalendarManager({ listingId }: CalendarManagerProps) {
   const handleUnblock = async (blockId: string) => {
     try {
       await unblockDates(listingId, blockId);
-      toast.success('Dates unblocked');
+      toast.success('Dates unblocked successfully');
       await loadAvailability();
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to unblock dates');
+      toast.error(err?.message || 'Unable to unblock dates. Retry available.');
     }
   };
 
@@ -85,7 +94,7 @@ export default function CalendarManager({ listingId }: CalendarManagerProps) {
 
   if (loading && blockedRanges.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center p-8 bg-surface-lowest dark:bg-surface-subtle rounded-2xl border border-border-subtle gap-2 text-text-muted">
+      <div className="flex flex-col items-center justify-center p-8 bg-surface-lowest dark:bg-surface-subtle rounded-2xl border border-border-subtle gap-3 text-text-muted">
         <Loader2 className="w-6 h-6 animate-spin text-brand-primary" />
         <span className="text-xs font-semibold">Loading availability calendar...</span>
       </div>
@@ -94,12 +103,31 @@ export default function CalendarManager({ listingId }: CalendarManagerProps) {
 
   if (error && blockedRanges.length === 0) {
     return (
-      <div className="p-6 bg-status-danger-bg rounded-2xl border border-status-error-border/20 text-center space-y-3">
+      <div className="p-6 bg-status-danger-bg rounded-2xl border border-status-error-border/20 text-center space-y-4">
         <AlertCircle className="w-8 h-8 text-status-danger-text mx-auto" />
-        <p className="text-xs text-text-secondary">{error}</p>
-        <Button variant="outline" size="sm" onClick={loadAvailability} className="gap-1.5 min-h-[44px]">
-          <RefreshCw className="w-4 h-4" /> Retry
-        </Button>
+        <div className="space-y-1">
+          <p className="text-xs font-bold text-text-primary">
+            {errorCode === 'SESSION_EXPIRED'
+              ? 'Session Expired'
+              : errorCode === 'PERMISSION_DENIED'
+              ? 'Permission Denied'
+              : errorCode === 'LISTING_NOT_FOUND'
+              ? 'Listing Not Found'
+              : 'Availability Synchronization Failed'}
+          </p>
+          <p className="text-xs text-text-secondary max-w-sm mx-auto">{error}</p>
+        </div>
+        <div className="flex items-center justify-center gap-3">
+          {errorCode === 'SESSION_EXPIRED' ? (
+            <Button asChild variant="primary" size="sm" className="gap-1.5 min-h-[44px]">
+              <a href="/login?from=/owner">Sign In Again</a>
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" onClick={loadAvailability} className="gap-1.5 min-h-[44px]">
+              <RefreshCw className="w-4 h-4" /> Retry
+            </Button>
+          )}
+        </div>
       </div>
     );
   }

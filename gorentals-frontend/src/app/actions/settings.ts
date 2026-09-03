@@ -7,16 +7,20 @@ import { verifyAndParseToken } from '@/utils/jwt';
 
 async function getAuthToken() {
   const cookieStore = await cookies();
-  return cookieStore.get('gorentals_token')?.value;
+  return cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
 }
 
 export async function updateAutoApproveAction(enabled: boolean) {
   try {
     const token = await getAuthToken();
-    if (!token) return { error: 'UNAUTHORIZED' };
+    if (!token) {
+      return { error: 'SESSION_EXPIRED', message: 'Your session has expired. Please sign in again.' };
+    }
 
     const claims = await verifyAndParseToken(token);
-    if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
+    if (!claims || !claims.sub) {
+      return { error: 'SESSION_EXPIRED', message: 'Your session has expired. Please sign in again.' };
+    }
 
     const supabase = getSupabaseServerClient(token);
 
@@ -33,13 +37,13 @@ export async function updateAutoApproveAction(enabled: boolean) {
 
     if (error) {
       console.error('[updateAutoApproveAction] Supabase error:', error);
-      return { error: error.message || 'Failed to update instant booking preference' };
+      return { error: 'UPDATE_FAILED', message: 'Failed to update instant booking preference. Retry available.' };
     }
 
     revalidatePath('/owner');
     return { success: true, autoApprove: enabled };
   } catch (err) {
     console.error('[updateAutoApproveAction] unexpected error:', err);
-    return { error: err instanceof Error ? err.message : 'Internal server error' };
+    return { error: 'UPDATE_FAILED', message: 'Failed to update instant booking preference. Retry available.' };
   }
 }
