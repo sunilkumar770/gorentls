@@ -14,17 +14,17 @@ interface TypographyProps {
 }
 
 const VARIANT_STYLES: Record<TypographyVariant, string> = {
-  h1: 'text-3xl sm:text-4xl font-bold tracking-tight text-text-primary dark:text-text-primary font-display',
-  h2: 'text-2xl sm:text-3xl font-bold tracking-tight text-text-primary dark:text-text-primary font-display',
-  h3: 'text-xl sm:text-2xl font-bold tracking-tight text-text-primary dark:text-text-primary font-display',
-  h4: 'text-lg sm:text-xl font-bold tracking-tight text-text-primary dark:text-text-primary font-display',
+  h1: 'text-3xl sm:text-4xl font-bold tracking-tight text-text-primary font-display',
+  h2: 'text-2xl sm:text-3xl font-bold tracking-tight text-text-primary font-display',
+  h3: 'text-xl sm:text-2xl font-bold tracking-tight text-text-primary font-display',
+  h4: 'text-lg sm:text-xl font-bold tracking-tight text-text-primary font-display',
   
-  'body-lg': 'text-lg leading-relaxed text-text-secondary dark:text-text-secondary font-sans',
-  'body-md': 'text-base leading-relaxed text-text-secondary dark:text-text-secondary font-sans',
-  'body-sm': 'text-sm leading-normal text-text-secondary dark:text-text-secondary font-sans',
-  'body-xs': 'text-xs leading-normal text-text-tertiary dark:text-text-tertiary font-sans',
+  'body-lg': 'text-lg leading-relaxed text-text-secondary font-sans',
+  'body-md': 'text-base leading-relaxed text-text-secondary font-sans',
+  'body-sm': 'text-sm leading-normal text-text-secondary font-sans',
+  'body-xs': 'text-xs leading-normal text-text-tertiary font-sans',
 
-  label: 'text-xs font-semibold tracking-wide uppercase text-text-tertiary dark:text-text-tertiary font-sans',
+  label: 'text-xs font-semibold tracking-wide uppercase text-text-tertiary font-sans',
   code:  'font-mono text-sm bg-surface-raised px-1.5 py-0.5 rounded text-brand-600',
 }
 
@@ -34,21 +34,31 @@ const DEFAULT_ELEMENT: Record<TypographyVariant, React.ElementType> = {
   label: 'span', code: 'code',
 }
 
+/** Default text-color classes that should be dropped when the caller passes a custom text color */
+const DEFAULT_TEXT_COLORS = new Set([
+  'text-text-primary',
+  'text-text-secondary',
+  'text-text-tertiary',
+  'text-text-muted',
+  'text-brand-600',
+]);
+
 function getTypographyClassName(variant: TypographyVariant, className?: string): string {
   const baseStyle = VARIANT_STYLES[variant];
   if (!className) return baseStyle;
 
-  // Check if className has a custom text color class like text-black, text-white, text-slate-*, etc.
-  const hasCustomTextColor = className.split(/\s+/).some(cls => {
-    return cls.startsWith('text-') && !/^(text-(xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl|7xl|8xl|9xl|left|center|right|justify|wrap|nowrap|balance|pretty))$/.test(cls);
-  });
+  // If className includes any text-* color class (not a text size/alignment utility),
+  // strip our default text color so it doesn't fight in specificity.
+  const hasCustomTextColor = className.split(/\s+/).some(cls =>
+    cls.startsWith('text-') &&
+    !cls.startsWith('text-xs') && !cls.startsWith('text-sm') && !cls.startsWith('text-base') &&
+    !cls.startsWith('text-lg') && !cls.startsWith('text-xl') && !cls.startsWith('text-2xl') &&
+    !cls.startsWith('text-3xl') && !cls.startsWith('text-4xl') &&
+    !['text-left', 'text-center', 'text-right', 'text-justify', 'text-wrap', 'text-nowrap', 'text-balance', 'text-pretty'].includes(cls)
+  );
 
   if (hasCustomTextColor) {
-    // Strip default text colors from the base style
-    return baseStyle
-      .split(/\s+/)
-      .filter(cls => !/^(text-(text-primary|text-secondary|text-tertiary|text-muted|slate-900|slate-600|slate-500|brand-600))$/.test(cls) && cls !== 'dark:text-text-primary' && cls !== 'dark:text-text-secondary' && cls !== 'dark:text-text-tertiary' && cls !== 'dark:text-slate-100' && cls !== 'dark:text-slate-300' && cls !== 'dark:text-slate-400')
-      .join(' ');
+    return baseStyle.split(/\s+/).filter(cls => !DEFAULT_TEXT_COLORS.has(cls)).join(' ');
   }
 
   return baseStyle;

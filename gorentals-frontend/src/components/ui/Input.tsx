@@ -38,7 +38,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className={cn("block text-xs font-semibold text-text-secondary dark:text-text-secondary", labelClassName)}
+            className={cn("block text-xs font-semibold text-text-secondary", labelClassName)}
           >
             {label}
           </label>
@@ -59,8 +59,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             )}
             className={cn(
               // Base
-              'w-full rounded-lg border bg-surface-lowest text-text-primary dark:text-text-primary',
-              'placeholder:text-text-muted dark:placeholder:text-text-muted',
+              'w-full rounded-lg border bg-surface-lowest text-text-primary',
+              'placeholder:text-text-muted',
               SIZE_STYLES[size],
               // Focus
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
@@ -68,7 +68,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               'transition-shadow duration-fast',
               // State
               error
-                ? 'border-red-400 focus-visible:ring-red-400'
+                ? 'border-status-error-border focus-visible:ring-status-error-border'
                 : 'border-border-subtle hover:border-border-default',
               // Icons
               leftIcon  && ICON_PADDING[size].left,
@@ -85,13 +85,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error && (
-          <p id={errorId} role="alert" className="text-xs text-red-600 dark:text-red-400 flex items-center gap-1">
+          <p id={errorId} role="alert" className="text-xs text-status-error-text flex items-center gap-1">
             <span aria-hidden="true">⚠</span>
             {error}
           </p>
         )}
         {hint && !error && (
-          <p id={hintId} className="text-xs text-text-tertiary dark:text-text-tertiary">{hint}</p>
+          <p id={hintId} className="text-xs text-text-tertiary">{hint}</p>
         )}
       </div>
     )

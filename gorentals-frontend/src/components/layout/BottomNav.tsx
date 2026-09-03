@@ -71,7 +71,7 @@ export function BottomNav({
               key={item.href}
               href={item.href}
               className={cn(
-                "relative flex flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1 text-[9px] font-semibold transition-all min-h-[44px] min-w-[48px] active:scale-[0.98] duration-100 ease-in-out transform",
+                "relative flex flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1 text-xs font-semibold transition-all min-h-[44px] min-w-[48px] active:scale-[0.98] duration-100 ease-in-out transform",
                 isActive
                   ? "text-brand-600 dark:text-brand-400 bg-brand-selected border border-brand-selected-border/30"
                   : "text-text-tertiary hover:text-text-primary hover:bg-surface-subtle"
@@ -86,7 +86,7 @@ export function BottomNav({
                   )}
                 />
                 {item.badge !== undefined && item.badge > 0 && (
-                  <span className="absolute -top-1.5 -right-2 bg-destructive text-white text-[9px] font-bold rounded-full min-w-[15px] h-4 flex items-center justify-center px-1 ring-2 ring-surface-base animate-in zoom-in-50 duration-200">
+                  <span className="absolute -top-1.5 -right-2 bg-destructive text-white text-xs font-bold rounded-full min-w-[15px] h-4 flex items-center justify-center px-1 ring-2 ring-surface-base animate-in zoom-in-50 duration-200">
                     {item.badge > 9 ? "9+" : item.badge}
                   </span>
                 )}

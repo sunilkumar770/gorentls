@@ -153,7 +153,7 @@ export function Navbar() {
                     >
                       <Bell className="w-4.5 h-4.5" />
                       {notificationUnread > 0 && (
-                        <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-rose-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                        <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-rose-600 text-white text-xs font-bold rounded-full flex items-center justify-center">
                           {notificationUnread > 9 ? '9+' : notificationUnread}
                         </span>
                       )}
@@ -166,7 +166,7 @@ export function Navbar() {
                     >
                       <MessageSquare className="w-4.5 h-4.5" />
                       {chatUnread > 0 && (
-                        <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-indigo-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                        <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-indigo-600 text-white text-xs font-bold rounded-full flex items-center justify-center">
                           {chatUnread > 9 ? '9+' : chatUnread}
                         </span>
                       )}
@@ -202,8 +202,8 @@ export function Navbar() {
                               <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                                 {user.fullName}
                               </p>
-                              <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
-                              <span className="text-[9px] font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 px-1.5 py-0.5 rounded-full inline-block mt-0.5">
+                              <p className="text-xs text-slate-400 truncate">{user.email}</p>
+                              <span className="text-xs font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 px-1.5 py-0.5 rounded-full inline-block mt-0.5">
                                 {userRole}
                               </span>
                             </div>
@@ -288,7 +288,7 @@ export function Navbar() {
                 <Menu className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                 <span>Explore Menu</span>
               </button>
-              <span className="text-[10px] font-medium text-slate-400">P2P Rental Marketplace</span>
+              <span className="text-xs font-medium text-slate-400">P2P Rental Marketplace</span>
             </div>
 
             {/* DESKTOP RIGHT CONTROLS */}
@@ -349,7 +349,7 @@ export function Navbar() {
                             <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
                               {user.fullName}
                             </p>
-                            <span className="text-[10px] font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 px-2 py-0.5 rounded-full inline-block mt-0.5">
+                            <span className="text-xs font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 px-2 py-0.5 rounded-full inline-block mt-0.5">
                               {userRole}
                             </span>
                           </div>
@@ -467,7 +467,7 @@ export function Navbar() {
 
             <div className="p-5 space-y-6 flex-1">
               <div className="space-y-1">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-1.5">
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest px-3 mb-1.5">
                   Navigation
                 </p>
                 <DrawerNavLink
@@ -494,7 +494,7 @@ export function Navbar() {
               </div>
 
               <div className="space-y-1 pt-4 border-t border-slate-100 dark:border-slate-800">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-1.5">
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest px-3 mb-1.5">
                   Popular Categories
                 </p>
                 <DrawerNavLink
@@ -564,7 +564,7 @@ export function Navbar() {
             </div>
 
             <div className="p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-center">
-              <p className="text-[11px] font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-500">
                 GoRentls · Premium P2P Rental Marketplace
               </p>
             </div>

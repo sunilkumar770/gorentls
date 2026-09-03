@@ -3,6 +3,14 @@
 import React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CATEGORIES } from '@/constants';
+import { Car, Bike, Camera, PartyPopper } from 'lucide-react';
+
+const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  car: Car,
+  bike: Bike,
+  camera: Camera,
+  'party-popper': PartyPopper,
+};
 
 export function CategoryGrid() {
   const router = useRouter();
@@ -42,7 +50,12 @@ export function CategoryGrid() {
                     : 'border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] dark:bg-[var(--surface-raised)]'
                 }`}
               >
-                <span className="mr-1.5 text-sm">{cat.icon}</span>
+                {(() => {
+                  const IconComponent = CATEGORY_ICONS[cat.icon];
+                  return IconComponent 
+                    ? <IconComponent className="mr-1.5 w-4 h-4 shrink-0" aria-hidden="true" />
+                    : null;
+                })()}
                 {cat.label}
               </button>
             );

@@ -122,3 +122,13 @@ export function resolveImageUrl(path: string | null | undefined): string | null 
   return `${supabaseUrl}/storage/v1/object/public/listing-images/${cleanPath}`;
 }
 
+/** Format a number as Indian Rupees (₹1,23,456) */
+export function formatINR(amount: number): string {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+

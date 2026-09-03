@@ -1,8 +1,8 @@
 export const CATEGORIES = [
-  { value: 'cars',    label: 'Cars',             icon: '🚗' },
-  { value: 'bikes',   label: 'Bikes',            icon: '🚲' },
-  { value: 'cameras', label: 'Cameras',          icon: '📷' },
-  { value: 'events',  label: 'Parties & Events', icon: '🎉' },
+  { value: 'cars',    label: 'Cars',             icon: 'car' },
+  { value: 'bikes',   label: 'Bikes',            icon: 'bike' },
+  { value: 'cameras', label: 'Cameras',          icon: 'camera' },
+  { value: 'events',  label: 'Parties & Events', icon: 'party-popper' },
 ] as const;
 
 export type CategoryValue = (typeof CATEGORIES)[number]['value'];

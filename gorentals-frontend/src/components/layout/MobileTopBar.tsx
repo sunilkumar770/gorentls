@@ -91,7 +91,7 @@ export function MobileTopBar({ title: propTitle, showBack: propShowBack, rightAc
             >
               <Bell className="h-5 w-5" />
               {notificationsUnread > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 bg-destructive text-white text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-surface-base">
+                <span className="absolute top-1 right-1 w-4 h-4 bg-destructive text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-surface-base">
                   {notificationsUnread > 9 ? "9+" : notificationsUnread}
                 </span>
               )}

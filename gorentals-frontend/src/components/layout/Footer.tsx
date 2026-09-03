@@ -103,7 +103,7 @@ export function Footer() {
 
         {/* Intermediary Legal Disclaimer */}
         <div className="pt-8 mt-8 border-t border-border-subtle">
-          <p className="text-[10px] text-text-muted leading-relaxed max-w-5xl font-medium">
+          <p className="text-xs text-text-muted leading-relaxed max-w-5xl font-medium">
             <strong>Intermediary Disclaimer:</strong> GoRentls is a technology platform. GoRentls is not the owner of listed items. Verification does not constitute: inspection, warranty, certification, endorsement, guarantee of item condition. Renters are advised to perform physical verification of items at handover.
           </p>
         </div>

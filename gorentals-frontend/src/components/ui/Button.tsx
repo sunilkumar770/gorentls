@@ -21,8 +21,8 @@ const VARIANT_STYLES: Record<ButtonVariant, string> = {
   secondary: 'bg-surface-base border border-border-subtle hover:bg-surface-subtle text-text-primary focus-visible:ring-brand-500',
   outline:   'bg-transparent border border-border-default hover:bg-surface-subtle text-text-secondary hover:text-text-primary focus-visible:ring-brand-500',
   ghost:     'bg-transparent hover:bg-surface-subtle text-text-secondary hover:text-text-primary focus-visible:ring-brand-500',
-  danger:    'bg-red-600 hover:bg-red-700 active:bg-red-700 text-white focus-visible:ring-red-500',
-  success:   'bg-emerald-600 hover:bg-emerald-700 text-white focus-visible:ring-emerald-500',
+  danger:    'bg-status-error-bg hover:bg-status-error-bg/80 active:bg-status-error-bg/80 text-status-error-text border border-status-error-border focus-visible:ring-status-error-border',
+  success:   'bg-status-success-bg hover:bg-status-success-bg/80 text-status-success-text border border-status-success-border focus-visible:ring-status-success-border',
   gradient:  'bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-text-inverse shadow-lg shadow-brand-500/20 focus-visible:ring-brand-500',
 }
 
