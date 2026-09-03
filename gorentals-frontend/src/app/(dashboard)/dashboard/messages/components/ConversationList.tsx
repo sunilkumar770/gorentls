@@ -8,7 +8,7 @@ import { Typography } from '@/components/ui/Typography'
 import { Badge } from '@/components/ui/Badge'
 import { Input } from '@/components/ui/Input'
 import { Avatar } from '@/components/ui/Avatar'
-import { Search as SearchIcon } from 'lucide-react'
+import { Search as SearchIcon, MessageSquare } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export function ConversationList({
@@ -53,7 +53,7 @@ export function ConversationList({
       <div className="flex-1 overflow-y-auto">
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center px-6 py-12">
-            <Typography variant="h3" className="mb-2">💬</Typography>
+            <MessageSquare className="w-10 h-10 text-text-muted opacity-40 mb-2" />
             <Typography variant="body-sm" className="font-bold text-text-primary mb-1">No conversations</Typography>
             <Typography variant="body-xs" className="text-text-tertiary">
               Start a conversation by messaging an owner from a listing.

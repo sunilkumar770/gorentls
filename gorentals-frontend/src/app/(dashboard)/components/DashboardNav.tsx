@@ -12,6 +12,7 @@ import { Typography } from '@/components/ui/Typography'
 import { cn } from '@/lib/utils'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useChat } from '@/context/ChatContext'
+import { resolveAccountType, resolveActiveMode, getShellRoleBadge } from '@/lib/roleResolver'
 import {
   Home,
   ClipboardList,
@@ -54,17 +55,25 @@ export function DashboardNav({
   const { logout } = useAuth()
   const { totalUnread: chatUnread } = useChat()
   const totalUnread = unreadMessages !== undefined ? unreadMessages : chatUnread
-  const isOwner = user.role === 'OWNER' || ['ADMIN', 'SUPER_ADMIN'].includes(user.role || '');
+  const accountType = resolveAccountType(user.userType, user.role);
+  const isOwner = accountType === 'OWNER' || ['ADMIN', 'SUPER_ADMIN'].includes(accountType);
   
-  const [activeMode, setActiveMode] = useState<'renter' | 'owner'>('renter')
+  const [activeMode, setActiveMode] = useState<'renter' | 'owner'>(() => {
+    if (pathname?.startsWith('/owner')) return 'owner';
+    return isOwner ? 'owner' : 'renter';
+  })
 
   useEffect(() => {
-    if (pathname === '/owner' || pathname.startsWith('/owner/')) {
+    if (pathname === '/owner' || pathname?.startsWith('/owner/')) {
       localStorage.setItem('dashboard_mode', 'owner')
       setActiveMode('owner')
     } else if (pathname === '/dashboard') {
-      localStorage.setItem('dashboard_mode', 'renter')
-      setActiveMode('renter')
+      const savedMode = localStorage.getItem('dashboard_mode') as 'renter' | 'owner' | null
+      if (savedMode) {
+        setActiveMode(savedMode)
+      } else {
+        setActiveMode(isOwner ? 'owner' : 'renter')
+      }
     } else {
       const savedMode = localStorage.getItem('dashboard_mode') as 'renter' | 'owner' | null
       if (savedMode) {
@@ -74,6 +83,8 @@ export function DashboardNav({
       }
     }
   }, [pathname, isOwner])
+
+  const roleBadgeText = getShellRoleBadge(accountType, pathname, activeMode);
 
   // Resolve baseNav dynamically based on current mode
   let baseNav = RENTER_NAV;
@@ -143,8 +154,8 @@ export function DashboardNav({
                     {(user?.fullName || 'User').split(' ')[0]}
                   </Typography>
                 </div>
-                <Typography variant="body-xs" className="capitalize leading-tight">
-                  {(user.role || 'RENTER').toLowerCase()}
+                <Typography variant="body-xs" className="leading-tight font-semibold text-brand-primary">
+                  {roleBadgeText}
                 </Typography>
               </div>
             </div>

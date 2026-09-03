@@ -392,7 +392,7 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
               Hey {user?.fullName?.split(' ')[0] ?? user?.email?.split('@')[0] ?? 'there'},
             </Typography>
             <Typography variant="body-sm" className="font-medium text-text-secondary">
-              You&apos;re logged in as a <span className="text-brand-primary capitalize">{user.role.toLowerCase()}</span>
+              You&apos;re logged in as {user.role === 'OWNER' ? 'an' : 'a'} <span className="text-brand-primary font-bold">{user.role === 'OWNER' ? 'Owner' : 'Renter'}</span>
             </Typography>
             <Typography variant="body-xs" className="font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1.5 block">
               {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}

@@ -17,6 +17,8 @@ import { useChat } from "@/context/ChatContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotifications } from "@/hooks/useNotifications";
 
+import { resolveAccountType } from "@/lib/roleResolver";
+
 export function BottomNav({
   unreadMessages,
   unreadNotifications,
@@ -34,8 +36,8 @@ export function BottomNav({
   const totalUnreadMessages = unreadMessages !== undefined ? unreadMessages : chatUnread;
   const totalUnreadNotifications = unreadNotifications !== undefined ? unreadNotifications : notificationsUnread;
 
-  const effectiveRole = userRole || user?.role;
-  const isOwnerUser = effectiveRole === "OWNER" || effectiveRole === "ADMIN" || effectiveRole === "SUPER_ADMIN";
+  const accountType = resolveAccountType(userRole || user?.userType, user?.role);
+  const isOwnerUser = accountType === "OWNER" || accountType === "ADMIN" || accountType === "SUPER_ADMIN";
   const isOwnerPath = pathname === '/owner' || pathname.startsWith('/owner/');
   const isOwner = isOwnerUser && isOwnerPath;
 

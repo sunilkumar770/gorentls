@@ -79,17 +79,24 @@ export function AuthProvider({
             role: cleanRole,
             userType: cleanRole
           };
-          // OWN-04: Fetch kycStatus and isVerified from DB (JWT doesn't carry these)
+          // OWN-04: Fetch user_type, full_name, kycStatus, isVerified from DB
           if (parsedClaims.sub) {
             try {
-              const { data: profileRow } = await supabase
-                .from('user_profiles')
-                .select('kyc_status, is_verified')
-                .eq('user_id', parsedClaims.sub)
-                .maybeSingle();
-              if (profileRow) {
-                profile.kycStatus = profileRow.kyc_status || 'NOT_SUBMITTED';
-                profile.isVerified = profileRow.is_verified || false;
+              const [userRes, profileRes] = await Promise.all([
+                supabase.from('users').select('user_type, full_name').eq('id', parsedClaims.sub).maybeSingle(),
+                supabase.from('user_profiles').select('kyc_status, is_verified').eq('user_id', parsedClaims.sub).maybeSingle()
+              ]);
+              if (userRes?.data?.user_type) {
+                const dbRole = userRes.data.user_type.replace(/^ROLE_/, '').toUpperCase();
+                profile.role = dbRole;
+                profile.userType = dbRole;
+              }
+              if (userRes?.data?.full_name) {
+                profile.fullName = userRes.data.full_name;
+              }
+              if (profileRes?.data) {
+                profile.kycStatus = profileRes.data.kyc_status || 'NOT_SUBMITTED';
+                profile.isVerified = profileRes.data.is_verified || false;
               }
             } catch {
               // Non-blocking: fallback to no KYC info

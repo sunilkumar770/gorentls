@@ -44,9 +44,19 @@ export default function RenterBookingsPage() {
 
   if (authLoading || (bookingsLoading && user)) {
     return (
-      <div className="py-24 flex flex-col items-center justify-center gap-4 text-text-muted">
-        <Loader2 className="w-8 h-8 animate-spin text-brand-primary" />
-        <p className="text-sm font-medium">Loading your bookings...</p>
+      <div className="max-w-4xl mx-auto space-y-8 animate-pulse">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="h-8 bg-surface-subtle rounded-xl w-48" />
+            <div className="h-4 bg-surface-subtle rounded-xl w-64" />
+          </div>
+          <div className="h-10 bg-surface-subtle rounded-2xl w-64" />
+        </div>
+        <div className="space-y-4">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="h-36 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/50" />
+          ))}
+        </div>
       </div>
     )
   }
@@ -78,7 +88,7 @@ export default function RenterBookingsPage() {
               <button
                 key={tab.key}
                 onClick={() => setFilter(tab.key)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all uppercase tracking-wider whitespace-nowrap ${
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all uppercase tracking-wider whitespace-nowrap min-h-[40px] ${
                   filter === tab.key
                     ? 'bg-brand-primary text-white shadow-lg shadow-brand-500/20'
                     : 'text-text-secondary hover:text-text-primary'
@@ -95,7 +105,7 @@ export default function RenterBookingsPage() {
       {filteredBookings.length === 0 ? (
         <div className="bg-surface-base rounded-3xl border border-dashed border-border-subtle p-12">
           <EmptyState
-            icon="📅"
+            icon={<Calendar className="w-12 h-12 text-text-muted opacity-40 mx-auto" />}
             title="No bookings found"
             description={filter === 'ALL' ? "You haven't booked anything yet." : `No ${filter.toLowerCase()} bookings found.`}
             cta={filter === 'ALL' ? { label: 'Explore Gear', href: '/search' } : undefined}

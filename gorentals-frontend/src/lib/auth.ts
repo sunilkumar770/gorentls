@@ -91,18 +91,21 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
     const payload = await verifyAndParseToken(token);
     if (!payload || isTokenExpired(payload)) return null;
 
-    const userType = (payload.role || 'RENTER') as UserRole;
-
+    let userType = (payload.role || 'RENTER') as UserRole;
     let dbFullName = '';
+
     try {
       const supabase = getSupabaseServerClientCached(token);
       const { data: dbUser } = await supabase
         .from('users')
-        .select('full_name')
+        .select('full_name, user_type')
         .eq('id', payload.sub)
         .single();
       if (dbUser?.full_name) {
         dbFullName = dbUser.full_name;
+      }
+      if (dbUser?.user_type) {
+        userType = dbUser.user_type.replace(/^ROLE_/, '').toUpperCase() as UserRole;
       }
     } catch (e) {
       // ignore
