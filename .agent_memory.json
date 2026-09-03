@@ -327,6 +327,14 @@
       "output_excerpt": "tsc 0 errors, 168/168 tests, 75 routes build pass, pushed 7ba2b24 to origin/main",
       "fingerprint": "df4296e1fe6a",
       "status": "success"
+    },
+    {
+      "ts": 1788439784,
+      "task": "Hardened Shell Badge & buildViewer Role Resolution",
+      "action": "Added admin fallback query in getLightweightUser, wired buildViewer with clientUser merge in DashboardNav, and added root layout revalidation",
+      "output_excerpt": "tsc 0 errors, 168/168 tests, 75 routes build pass, pushed a2dbd9c to origin/main",
+      "fingerprint": "f3d82718187b",
+      "status": "success"
     }
   ],
   "failed_patterns": [

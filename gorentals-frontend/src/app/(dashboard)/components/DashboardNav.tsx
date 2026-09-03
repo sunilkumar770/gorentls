@@ -1,7 +1,7 @@
 // src/app/(dashboard)/components/DashboardNav.tsx
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useMemo } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
@@ -12,7 +12,7 @@ import { Typography } from '@/components/ui/Typography'
 import { cn } from '@/lib/utils'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useChat } from '@/context/ChatContext'
-import { resolveAccountType, resolveActiveMode, getShellRoleBadge, buildViewer } from '@/lib/roleResolver'
+import { buildViewer } from '@/lib/roleResolver'
 import {
   Home,
   ClipboardList,
@@ -43,7 +43,7 @@ const OWNER_NAV = [
 ]
 
 export function DashboardNav({ 
-  user: initialUser,
+  user,
   unreadMessages,
   unreadNotifications
 }: { 
@@ -54,39 +54,30 @@ export function DashboardNav({
   const pathname = usePathname()
   const { user: clientUser, logout } = useAuth()
   const { totalUnread: chatUnread } = useChat()
-  const totalUnread = unreadMessages !== undefined ? unreadMessages : chatUnread
+  const totalUnread = unreadMessages ?? chatUnread
   
   // Prefer dynamic client auth state over static initial RSC prop for real-time reactivity
-  const activeUser = clientUser || initialUser;
+  const activeUser = clientUser || user;
+  const savedMode = typeof window !== 'undefined' ? localStorage.getItem('dashboard_mode') : null;
 
-  const [savedMode, setSavedMode] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setSavedMode(localStorage.getItem('dashboard_mode'))
-    }
-  }, [pathname])
-
-  const viewer = buildViewer(activeUser, pathname, savedMode);
+  const viewer = useMemo(() => {
+    return buildViewer(activeUser, pathname, savedMode);
+  }, [activeUser?.id, activeUser?.userType, activeUser?.role, activeUser?.fullName, pathname, savedMode]);
 
   // Resolve baseNav dynamically based on canonical viewer object
-  let baseNav = RENTER_NAV;
-  if (viewer.isOwner) {
-    if (viewer.activeMode === 'OWNER' || pathname?.startsWith('/owner')) {
-      baseNav = OWNER_NAV;
-    } else {
-      baseNav = RENTER_NAV;
+  const nav = useMemo(() => {
+    let items = RENTER_NAV;
+    if (viewer.isOwner) {
+      items = (viewer.activeMode === 'OWNER' || pathname?.startsWith('/owner')) ? OWNER_NAV : RENTER_NAV;
     }
-  }
-
-  if (['ADMIN', 'SUPER_ADMIN'].includes(viewer.accountType)) {
-    baseNav = [
-      { href: '/admin', label: 'Control Center', icon: <Shield className="w-4 h-4" /> },
-      ...baseNav
-    ];
-  }
-  
-  const nav = [...baseNav];
+    if (['ADMIN', 'SUPER_ADMIN'].includes(viewer.accountType)) {
+      items = [
+        { href: '/admin', label: 'Control Center', icon: <Shield className="w-4 h-4" /> },
+        ...items
+      ];
+    }
+    return items;
+  }, [viewer.isOwner, viewer.activeMode, viewer.accountType, pathname]);
 
   return (
     <nav className="border-b border-border-subtle bg-surface-base sticky top-0 z-50">
@@ -129,12 +120,12 @@ export function DashboardNav({
             </div>
             <div className="flex items-center gap-2">
               <div className="relative">
-                <Avatar name={activeUser?.fullName || initialUser?.fullName} size="sm" />
+                <Avatar name={activeUser?.fullName || 'User'} size="sm" />
               </div>
               <div className="hidden sm:block text-left">
                 <div className="flex items-center gap-1">
                   <Typography variant="body-xs" className="font-bold text-text-primary leading-tight">
-                    {(activeUser?.fullName || initialUser?.fullName || 'User').split(' ')[0]}
+                    {(activeUser?.fullName || 'User').split(' ')[0]}
                   </Typography>
                 </div>
                 <Typography variant="body-xs" className="leading-tight font-semibold text-brand-primary">

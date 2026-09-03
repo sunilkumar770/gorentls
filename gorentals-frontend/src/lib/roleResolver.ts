@@ -46,8 +46,13 @@ export function resolveActiveMode(
 export function getShellRoleBadge(
   accountType?: string | null,
   pathname?: string | null,
-  savedMode?: string | null
+  savedMode?: string | null,
+  isUserLoaded?: boolean
 ): string {
+  if (isUserLoaded === false) {
+    return 'Loading mode...';
+  }
+
   const account = resolveAccountType(accountType);
   if (account === 'ADMIN' || account === 'SUPER_ADMIN') {
     return 'Admin';
@@ -70,15 +75,16 @@ export function buildViewer(
   pathname?: string | null,
   savedMode?: string | null
 ): Viewer {
+  const isLoaded = Boolean(user && (user.id || user.role || user.userType));
   const accountType = resolveAccountType(user?.userType, user?.role);
   const activeMode = resolveActiveMode(accountType, pathname, savedMode);
-  const shellBadge = getShellRoleBadge(accountType, pathname, activeMode);
+  const shellBadge = getShellRoleBadge(accountType, pathname, savedMode, isLoaded);
 
   return {
     userId: user?.id,
     accountType,
     activeMode,
-    shellBadge,
+    shellBadge: isLoaded ? shellBadge : 'Loading mode...',
     isOwner: accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN'
   };
 }
