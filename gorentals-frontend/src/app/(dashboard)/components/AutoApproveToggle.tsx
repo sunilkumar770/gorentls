@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState, useEffect, useTransition } from 'react'
 import { Card } from '@/components/ui/Card'
 import { Typography } from '@/components/ui/Typography'
 import { toast } from 'react-hot-toast'
@@ -18,6 +18,10 @@ interface AutoApproveToggleProps {
 export function AutoApproveToggle({ initialState, isVerified = true }: AutoApproveToggleProps) {
   const [enabled, setEnabled] = useState<boolean>(initialState)
   const [isPending, startTransition] = useTransition()
+
+  useEffect(() => {
+    setEnabled(initialState)
+  }, [initialState])
 
   const handleToggleStateMutation = async () => {
     if (isPending) return

@@ -435,11 +435,32 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
     let autoApproveBookings = false;
     try {
       const supabase = getSupabaseServerClientCached(token);
-      const { data: settingsData } = await supabase
+      let { data: settingsData, error: settingsError } = await supabase
         .from('user_settings')
         .select('auto_approve_bookings')
         .eq('user_id', payload.sub)
         .maybeSingle();
+
+      if ((settingsError || !settingsData) && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+        try {
+          const { createClient } = await import('@supabase/supabase-js');
+          const adminClient = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL,
+            process.env.SUPABASE_SERVICE_ROLE_KEY
+          );
+          const adminSettings = await adminClient
+            .from('user_settings')
+            .select('auto_approve_bookings')
+            .eq('user_id', payload.sub)
+            .maybeSingle();
+          if (adminSettings.data) {
+            settingsData = adminSettings.data;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
       if (settingsData?.auto_approve_bookings !== undefined) {
         autoApproveBookings = settingsData.auto_approve_bookings;
       }

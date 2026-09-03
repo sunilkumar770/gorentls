@@ -97,7 +97,7 @@ export function getShellRoleBadge(
   activeMode?: string | null,
   isUserLoaded?: boolean
 ): ShellBadge {
-  if (isUserLoaded === false || workspaceState === 'OWNER_LOADING') {
+  if (isUserLoaded === false || !accountType) {
     return 'Loading mode...';
   }
 
@@ -138,7 +138,14 @@ export function buildViewer(
   const workspaceState = isLoaded 
     ? getOwnerWorkspaceState(accountType, user?.isVerified, user?.listingCount)
     : 'OWNER_LOADING';
-  const shellBadge = getShellRoleBadge(accountType, workspaceState, activeMode, isLoaded);
+  // Admin accounts always resolve immediately to 'Admin'
+  // When an owner is operating within the /owner route hierarchy, the shell badge resolves to 'Owner'
+  // (or 'Owner setup' if the owner is explicitly in setup state)
+  const shellBadge = (accountType === 'ADMIN' || accountType === 'SUPER_ADMIN')
+    ? 'Admin'
+    : (pathname?.startsWith('/owner') && accountType === 'OWNER')
+    ? (workspaceState === 'OWNER_SETUP' ? 'Owner setup' : 'Owner')
+    : getShellRoleBadge(accountType, workspaceState, activeMode, isLoaded);
 
   return {
     userId: user?.id,

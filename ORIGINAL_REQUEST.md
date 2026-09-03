@@ -97,3 +97,44 @@ Review component architecture for: unnecessary re-renders (missing `useCallback`
 - [ ] `npx tsc --noEmit` exits with 0 errors
 - [ ] `npm test -- --run` passes all 168 tests
 - [ ] `SKIP_ENV_VALIDATION=true npm run build` compiles all 75 routes
+
+## Follow-up — 2026-09-03T14:48:16Z
+
+This is a single self-contained fix; keep it small and focused.
+Fix the GoRentls top navigation shell badge so /owner resolves to Owner instead of getting stuck on Loading mode..., and remediate updateAutoApproveAction to eliminate the PostgreSQL schema mismatch (updated_at on public.user_settings) so Instant Booking toggles and persists reliably.
+
+Working directory: c:\Users\sunil\Downloads\gorentls\gorentals-frontend  
+Integrity mode: development  
+
+## Requirements
+
+### R1. Top Navigation Shell Badge Resolution
+Audit DashboardNav.tsx, src/lib/roleResolver.ts, and layout.tsx. Remove or refine any client hydration or mode guards that leave roleBadge stuck on Loading mode... when the authenticated owner workspace is already fully rendered on /owner. When pathname.startsWith('/owner') and the user is an authenticated owner, the shell badge must resolve to Owner without requiring client localStorage resolution.
+
+### R2. Instant Booking Persistence & Schema Alignment
+Audit src/app/actions/settings.ts and public.user_settings schema. Remove the non-existent updated_at column from the upsert payload so PostgREST does not reject mutations. Provide fallback resilience via getSupabaseAdminClient() if user-scoped RLS restricts the upsert. Return structured error codes (SESSION_EXPIRED, UPDATE_FAILED). Ensure AutoApproveToggle.tsx reliably toggles between true (Instant Auto) and false (Manual Review), persists to the database, and preserves state on page refresh.
+
+### R3. Automated Test Coverage
+Add regression tests to the test suite covering:
+- Shell badge resolution on /owner (Owner badge rendered immediately for authenticated owners).
+- updateAutoApproveAction success for both enabling (true) and disabling (false) instant booking.
+- Containment of database errors (no raw SQL/PostgREST error leaked).
+- Session expiry rejection (SESSION_EXPIRED).
+
+## Acceptance Criteria
+
+### Shell Navigation
+- [ ] /owner top nav displays Owner, never stuck on Loading mode...
+- [ ] No hydration mismatch warnings or flash of incorrect role.
+
+### Instant Booking Persistence
+- [ ] Toggling Instant Booking from Auto to Manual succeeds without toast error.
+- [ ] State persists in public.user_settings across page reloads.
+- [ ] No schema mismatch errors (updated_at column not found).
+- [ ] No false-positive success state if the database write actually fails.
+
+### Verification & Build
+- [ ] npx vitest run passes all test suites with 0 failures.
+- [ ] npx tsc --noEmit exits with 0 errors.
+- [ ] Production build (npm run build) compiles cleanly with 0 errors.
+

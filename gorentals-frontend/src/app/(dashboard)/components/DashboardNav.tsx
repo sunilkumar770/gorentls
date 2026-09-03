@@ -86,8 +86,11 @@ export function DashboardNav({
     return buildViewer(activeUser, pathname, savedMode)
   }, [activeUser?.id, activeUser?.userType, activeUser?.role, activeUser?.fullName, pathname, savedMode])
 
-  // Neutral loading badge before hydration completes to prevent premature Renter flash
-  const roleBadge = (!activeUser || !modeReady) ? 'Loading mode...' : viewer.shellBadge
+  // Immediate authoritative badge from canonical viewer across SSR and client renders
+  const roleBadge = useMemo(() => {
+    if (!activeUser) return 'Loading mode...'
+    return viewer.shellBadge
+  }, [activeUser, viewer.shellBadge])
 
   // Resolve baseNav dynamically based on canonical viewer object
   const nav = useMemo(() => {

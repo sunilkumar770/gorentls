@@ -80,9 +80,21 @@ describe('roleResolver Matrix Tests', () => {
       expect(getShellRoleBadge('RENTER', 'RENTER_ONLY', 'RENTER', true)).toBe('Renter')
     })
 
-    it('should display "Admin" for ADMIN or SUPER_ADMIN accounts', () => {
+    it('should display "Admin" for ADMIN or SUPER_ADMIN accounts regardless of workspaceState', () => {
       expect(getShellRoleBadge('ADMIN', 'OWNER_READY', 'OWNER', true)).toBe('Admin')
       expect(getShellRoleBadge('SUPER_ADMIN', 'OWNER_READY', 'OWNER', true)).toBe('Admin')
+      expect(getShellRoleBadge('ADMIN', 'OWNER_LOADING', 'OWNER', true)).toBe('Admin')
+      expect(getShellRoleBadge('SUPER_ADMIN', 'OWNER_LOADING', 'OWNER', true)).toBe('Admin')
+    })
+
+    it('should display "Owner" for loaded OWNER even if workspaceState is OWNER_LOADING', () => {
+      expect(getShellRoleBadge('OWNER', 'OWNER_LOADING', 'OWNER', true)).toBe('Owner')
+      expect(getShellRoleBadge('OWNER', null, 'OWNER', true)).toBe('Owner')
+    })
+
+    it('should return "Loading mode..." if accountType is null or empty', () => {
+      expect(getShellRoleBadge(null, 'OWNER_LOADING', 'OWNER', true)).toBe('Loading mode...')
+      expect(getShellRoleBadge('', 'OWNER_READY', 'OWNER', true)).toBe('Loading mode...')
     })
   })
 
@@ -140,6 +152,109 @@ describe('roleResolver Matrix Tests', () => {
       expect(viewer.shellBadge).toBe('Loading mode...')
       expect(viewer.workspaceState).toBe('OWNER_LOADING')
       expect(viewer.accountType).toBe('RENTER')
+    })
+
+    it('should immediately resolve shell badge to Owner on /owner for authenticated owners even when workspace is loading', () => {
+      const viewer = buildViewer(
+        { id: 'usr-1', role: 'OWNER', userType: 'OWNER', fullName: 'Alice Owner' },
+        '/owner',
+        null
+      )
+      expect(viewer.accountType).toBe('OWNER')
+      expect(viewer.workspaceState).toBe('OWNER_LOADING')
+      expect(viewer.shellBadge).toBe('Owner')
+      expect(viewer.isOwner).toBe(true)
+    })
+
+    it('should immediately resolve shell badge to Owner on /owner for authenticated verified owners with listings', () => {
+      const viewer = buildViewer(
+        { id: 'usr-1', role: 'OWNER', userType: 'OWNER', fullName: 'Alice Owner', isVerified: true, listingCount: 3 },
+        '/owner/listings',
+        null
+      )
+      expect(viewer.accountType).toBe('OWNER')
+      expect(viewer.workspaceState).toBe('OWNER_READY')
+      expect(viewer.shellBadge).toBe('Owner')
+      expect(viewer.isOwner).toBe(true)
+    })
+
+    it('should resolve shell badge to Owner across all /owner subpaths even when listing count is loading', () => {
+      const subpaths = [
+        '/owner/listings',
+        '/owner/bookings',
+        '/owner/kyc',
+        '/owner/payouts',
+        '/owner/profile',
+        '/owner/drafts'
+      ]
+
+      for (const path of subpaths) {
+        const viewer = buildViewer(
+          { id: 'usr-1', role: 'OWNER', userType: 'OWNER', fullName: 'Alice Owner' },
+          path,
+          null
+        )
+        expect(viewer.accountType).toBe('OWNER')
+        expect(viewer.shellBadge).toBe('Owner')
+      }
+    })
+
+    it('should resolve shell badge to Owner across /dashboard subpaths for authenticated owners even when listing count is loading', () => {
+      const dashPaths = [
+        '/dashboard',
+        '/dashboard/messages',
+        '/dashboard/profile',
+        '/dashboard/bookings'
+      ]
+
+      for (const path of dashPaths) {
+        const viewer = buildViewer(
+          { id: 'usr-1', role: 'OWNER', userType: 'OWNER', fullName: 'Alice Owner' },
+          path,
+          null
+        )
+        expect(viewer.accountType).toBe('OWNER')
+        expect(viewer.shellBadge).toBe('Owner')
+      }
+    })
+
+    it('should resolve shell badge to Owner setup across subpaths when owner is unverified', () => {
+      const paths = ['/owner/kyc', '/owner/profile', '/dashboard/profile']
+      for (const path of paths) {
+        const viewer = buildViewer(
+          { id: 'usr-1', role: 'OWNER', userType: 'OWNER', fullName: 'Alice Owner', isVerified: false, listingCount: 0 },
+          path,
+          null
+        )
+        expect(viewer.shellBadge).toBe('Owner setup')
+      }
+    })
+
+    it('should immediately resolve shell badge to Admin on /owner for authenticated admin even when workspace is loading', () => {
+      const viewer = buildViewer(
+        { id: 'admin-1', role: 'ADMIN', userType: 'ADMIN', fullName: 'Admin User' },
+        '/owner',
+        null
+      )
+      expect(viewer.accountType).toBe('ADMIN')
+      expect(viewer.shellBadge).toBe('Admin')
+      expect(viewer.isOwner).toBe(true)
+    })
+
+    it('should resolve shell badge to Admin on /admin and /dashboard for authenticated admin', () => {
+      const viewerAdmin = buildViewer(
+        { id: 'admin-1', role: 'ADMIN', userType: 'ADMIN', fullName: 'Admin User' },
+        '/admin',
+        null
+      )
+      expect(viewerAdmin.shellBadge).toBe('Admin')
+
+      const viewerDash = buildViewer(
+        { id: 'admin-1', role: 'SUPER_ADMIN', userType: 'SUPER_ADMIN', fullName: 'Super Admin' },
+        '/dashboard',
+        null
+      )
+      expect(viewerDash.shellBadge).toBe('Admin')
     })
   })
 
