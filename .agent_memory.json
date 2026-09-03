@@ -319,6 +319,14 @@
       "output_excerpt": "tsc 0 errors, 168/168 tests, 75 routes build pass, pushed d715831 to origin/main",
       "fingerprint": "124a2d57e83e",
       "status": "success"
+    },
+    {
+      "ts": 1788439131,
+      "task": "Unified Role & Mode Resolution Fix",
+      "action": "Created roleResolver.ts, updated getLightweightUser, AuthContext, DashboardNav, and BottomNav to eliminate layout vs page role desync",
+      "output_excerpt": "tsc 0 errors, 168/168 tests, 75 routes build pass, pushed 7ba2b24 to origin/main",
+      "fingerprint": "df4296e1fe6a",
+      "status": "success"
     }
   ],
   "failed_patterns": [

@@ -12,7 +12,7 @@ import { Typography } from '@/components/ui/Typography'
 import { cn } from '@/lib/utils'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useChat } from '@/context/ChatContext'
-import { resolveAccountType, resolveActiveMode, getShellRoleBadge } from '@/lib/roleResolver'
+import { resolveAccountType, resolveActiveMode, getShellRoleBadge, buildViewer } from '@/lib/roleResolver'
 import {
   Home,
   ClipboardList,
@@ -43,7 +43,7 @@ const OWNER_NAV = [
 ]
 
 export function DashboardNav({ 
-  user,
+  user: initialUser,
   unreadMessages,
   unreadNotifications
 }: { 
@@ -52,51 +52,34 @@ export function DashboardNav({
   unreadNotifications?: number;
 }) {
   const pathname = usePathname()
-  const { logout } = useAuth()
+  const { user: clientUser, logout } = useAuth()
   const { totalUnread: chatUnread } = useChat()
   const totalUnread = unreadMessages !== undefined ? unreadMessages : chatUnread
-  const accountType = resolveAccountType(user.userType, user.role);
-  const isOwner = accountType === 'OWNER' || ['ADMIN', 'SUPER_ADMIN'].includes(accountType);
   
-  const [activeMode, setActiveMode] = useState<'renter' | 'owner'>(() => {
-    if (pathname?.startsWith('/owner')) return 'owner';
-    return isOwner ? 'owner' : 'renter';
-  })
+  // Prefer dynamic client auth state over static initial RSC prop for real-time reactivity
+  const activeUser = clientUser || initialUser;
+
+  const [savedMode, setSavedMode] = useState<string | null>(null)
 
   useEffect(() => {
-    if (pathname === '/owner' || pathname?.startsWith('/owner/')) {
-      localStorage.setItem('dashboard_mode', 'owner')
-      setActiveMode('owner')
-    } else if (pathname === '/dashboard') {
-      const savedMode = localStorage.getItem('dashboard_mode') as 'renter' | 'owner' | null
-      if (savedMode) {
-        setActiveMode(savedMode)
-      } else {
-        setActiveMode(isOwner ? 'owner' : 'renter')
-      }
-    } else {
-      const savedMode = localStorage.getItem('dashboard_mode') as 'renter' | 'owner' | null
-      if (savedMode) {
-        setActiveMode(savedMode)
-      } else {
-        setActiveMode(isOwner ? 'owner' : 'renter')
-      }
+    if (typeof window !== 'undefined') {
+      setSavedMode(localStorage.getItem('dashboard_mode'))
     }
-  }, [pathname, isOwner])
+  }, [pathname])
 
-  const roleBadgeText = getShellRoleBadge(accountType, pathname, activeMode);
+  const viewer = buildViewer(activeUser, pathname, savedMode);
 
-  // Resolve baseNav dynamically based on current mode
+  // Resolve baseNav dynamically based on canonical viewer object
   let baseNav = RENTER_NAV;
-  if (isOwner) {
-    if (activeMode === 'owner') {
+  if (viewer.isOwner) {
+    if (viewer.activeMode === 'OWNER' || pathname?.startsWith('/owner')) {
       baseNav = OWNER_NAV;
     } else {
       baseNav = RENTER_NAV;
     }
   }
 
-  if (['ADMIN', 'SUPER_ADMIN'].includes(user.role || '')) {
+  if (['ADMIN', 'SUPER_ADMIN'].includes(viewer.accountType)) {
     baseNav = [
       { href: '/admin', label: 'Control Center', icon: <Shield className="w-4 h-4" /> },
       ...baseNav
@@ -146,16 +129,16 @@ export function DashboardNav({
             </div>
             <div className="flex items-center gap-2">
               <div className="relative">
-                <Avatar name={user.fullName} size="sm" />
+                <Avatar name={activeUser?.fullName || initialUser?.fullName} size="sm" />
               </div>
               <div className="hidden sm:block text-left">
                 <div className="flex items-center gap-1">
                   <Typography variant="body-xs" className="font-bold text-text-primary leading-tight">
-                    {(user?.fullName || 'User').split(' ')[0]}
+                    {(activeUser?.fullName || initialUser?.fullName || 'User').split(' ')[0]}
                   </Typography>
                 </div>
                 <Typography variant="body-xs" className="leading-tight font-semibold text-brand-primary">
-                  {roleBadgeText}
+                  {viewer.shellBadge}
                 </Typography>
               </div>
             </div>

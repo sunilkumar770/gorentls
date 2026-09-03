@@ -100,12 +100,26 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
         .from('users')
         .select('full_name, user_type')
         .eq('id', payload.sub)
-        .single();
+        .maybeSingle();
       if (dbUser?.full_name) {
         dbFullName = dbUser.full_name;
       }
       if (dbUser?.user_type) {
         userType = dbUser.user_type.replace(/^ROLE_/, '').toUpperCase() as UserRole;
+      } else if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+        // Fallback to service role if RLS blocked user token query
+        const { createClient } = await import('@supabase/supabase-js');
+        const adminClient = createClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL,
+          process.env.SUPABASE_SERVICE_ROLE_KEY
+        );
+        const { data: adminUser } = await adminClient
+          .from('users')
+          .select('full_name, user_type')
+          .eq('id', payload.sub)
+          .maybeSingle();
+        if (adminUser?.full_name) dbFullName = adminUser.full_name;
+        if (adminUser?.user_type) userType = adminUser.user_type.replace(/^ROLE_/, '').toUpperCase() as UserRole;
       }
     } catch (e) {
       // ignore

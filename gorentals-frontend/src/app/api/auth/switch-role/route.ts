@@ -81,6 +81,7 @@ export async function POST(req: Request) {
 
     // 4. Clear server-side cache and revalidate layout trees
     clearAuthCache();
+    revalidatePath('/', 'layout');
     revalidatePath('/dashboard', 'layout');
     revalidatePath('/owner', 'layout');
 
