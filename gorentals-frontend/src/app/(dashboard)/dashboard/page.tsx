@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { Key, Calendar, MessageSquare, Package } from 'lucide-react'
 import { getLightweightUser, getCurrentUserFull } from '@/lib/auth'
 
 export const preferredRegion = 'bom1'; // Pin serverless execution to Mumbai (Asia-Pacific)
@@ -260,21 +261,21 @@ async function RenterDashboardContent({
         <StatCard
           label="Active Rentals"
           value={activeBookings.length}
-          icon="🔑"
+          icon={<Key className="w-6 h-6" aria-hidden="true" />}
           empty="No active gear"
           variant="success"
         />
         <StatCard
           label="Upcoming"
           value={upcomingBookings.length}
-          icon="📅"
+          icon={<Calendar className="w-6 h-6" aria-hidden="true" />}
           empty="Nothing planned"
           variant="info"
         />
         <StatCard
           label="Unread Messages"
           value={messages.filter((m: DashboardConversation) => m.unreadCount > 0).length}
-          icon="💬"
+          icon={<MessageSquare className="w-6 h-6" aria-hidden="true" />}
           empty={messages.length > 0 ? "All caught up" : "Inbox empty"}
           variant="brand"
         />
@@ -284,7 +285,7 @@ async function RenterDashboardContent({
         {/* Active bookings */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <Typography variant="h4">Rentals</Typography>
+            <Typography variant="h2">Rentals</Typography>
             <Link
               href="/dashboard/bookings"
               className="text-sm text-brand-primary hover:underline font-semibold"
@@ -294,7 +295,7 @@ async function RenterDashboardContent({
           </div>
           {visibleBookings.length === 0 ? (
             <EmptyState
-              icon="📦"
+              icon={<Package className="w-8 h-8 text-text-muted" aria-hidden="true" />}
               title="No bookings found"
               description="Your active and upcoming rentals will appear here."
               action={<Button asChild variant="secondary" size="sm"><Link href="/search">Start Browsing</Link></Button>}
@@ -311,7 +312,7 @@ async function RenterDashboardContent({
         {/* Recent messages */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <Typography variant="h4">Messages</Typography>
+            <Typography variant="h2">Messages</Typography>
             <Link
               href="/dashboard/messages"
               className="text-sm text-brand-primary hover:underline font-semibold"
@@ -321,7 +322,7 @@ async function RenterDashboardContent({
           </div>
           {messages.length === 0 ? (
             <EmptyState
-              icon="💬"
+              icon={<MessageSquare className="w-8 h-8 text-text-muted" aria-hidden="true" />}
               title="No chats yet"
               description="Conversations with owners will show up here."
             />
@@ -413,23 +414,24 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
 function StatCard({
   label, value, icon, empty, variant
 }: {
-  label: string; value: number; icon: string; empty: string; variant: 'success' | 'info' | 'brand'
+  label: string; value: number; icon: React.ReactNode; empty: string; variant: 'success' | 'info' | 'brand'
 }) {
   const styles = {
-    success: 'bg-status-success-bg text-status-success-text border border-status-success-border/30 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800/30',
-    info:    'bg-status-info-bg text-status-info-text border border-status-info-border/30 dark:bg-blue-950/30 dark:text-blue-400 dark:border-blue-800/30',
-    brand:   'bg-surface-subtle text-brand-primary border border-brand-selected-border/30 dark:bg-brand-950/20 dark:text-brand-400 dark:border-brand-800/30',
+    success: 'bg-status-success-bg text-status-success-text border border-status-success-border/30',
+    info:    'bg-status-info-bg text-status-info-text border border-status-info-border/30',
+    brand:   'bg-surface-subtle text-brand-primary border border-brand-selected-border/30',
   }
 
   return (
-    <div className="bg-surface-lowest dark:bg-surface-subtle p-6 rounded-3xl border border-border-subtle/50 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(11,28,48,0.02)] hover:shadow-[0_12px_32px_rgba(11,28,48,0.06)] hover:-translate-y-0.5 transition-all duration-300 flex flex-col group cursor-pointer">
-      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl mb-4 shrink-0 transition-transform group-hover:scale-105 duration-300 ${styles[variant]}`}>
+    <div className="bg-surface-lowest p-6 rounded-3xl border border-border-subtle/50 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col group cursor-pointer">
+      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-4 shrink-0 transition-transform group-hover:scale-105 duration-300 ${styles[variant]}`}>
         {icon}
       </div>
-      <Typography variant="h2" className="text-3xl font-black font-display text-text-primary dark:text-white mb-1 tracking-tight">{value}</Typography>
+      <Typography variant="h2" className="text-3xl font-black font-display text-text-primary mb-1 tracking-tight">{value}</Typography>
       <Typography variant="body-sm" className="font-bold text-text-secondary">
         {value === 0 ? empty : label}
       </Typography>
     </div>
   )
 }
+

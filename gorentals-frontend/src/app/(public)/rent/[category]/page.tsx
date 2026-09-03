@@ -179,13 +179,15 @@ export default async function CategoryHubPage({ params }: Props) {
       )}
 
       {/* Breadcrumb Header Nav (Visible HTML) */}
-      <div className="bg-[var(--bg-card)] py-4 px-4 sm:px-6 lg:px-8 border-b border-[var(--border)]">
-        <div className="max-w-7xl mx-auto flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-          <Link href="/" className="hover:text-[var(--primary)] transition-colors">Home</Link>
-          <span>/</span>
-          <span className="text-[var(--text)] font-bold">{config.label}</span>
-        </div>
-      </div>
+      <nav aria-label="Breadcrumb" className="bg-[var(--bg-card)] py-4 px-4 sm:px-6 lg:px-8 border-b border-[var(--border)]">
+        <ol className="max-w-7xl mx-auto flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          <li>
+            <Link href="/" className="hover:text-[var(--primary)] transition-colors">Home</Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page" className="text-[var(--text)] font-bold">{config.label}</li>
+        </ol>
+      </nav>
 
       {/* Hub Hero */}
       <section className="bg-[var(--bg-card)] py-14 px-4 sm:px-6 lg:px-8 border-b border-[var(--border)] shadow-sm mb-12">

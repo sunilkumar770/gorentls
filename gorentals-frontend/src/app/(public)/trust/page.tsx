@@ -58,7 +58,7 @@ export default function TrustPage() {
                 
                 {/* Evidence Metric Card */}
                 <div className="w-full mt-4 pt-4 border-t border-[var(--border)] flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">{metricLabel}</span>
+                  <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">{metricLabel}</span>
                   <span className="text-xs font-extrabold text-[var(--primary)] px-2.5 py-1 rounded-lg bg-[var(--primary-light)]">
                     {metricValue}
                   </span>

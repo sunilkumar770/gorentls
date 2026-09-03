@@ -109,7 +109,7 @@ export function ChatPanel({ conversation, initialMessages, currentUser, token }:
       <div className="px-4 py-3 border-b border-border-subtle flex items-center gap-3 shrink-0">
         <Link
           href="/dashboard/messages"
-          className="md:hidden p-1.5 rounded-lg hover:bg-surface-raised transition-colors text-text-secondary focus-ring"
+          className="md:hidden p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-surface-raised transition-colors text-text-secondary focus-ring"
           aria-label="Back to conversations"
         >
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -186,7 +186,7 @@ export function ChatPanel({ conversation, initialMessages, currentUser, token }:
               <span className="w-1.5 h-1.5 rounded-full bg-text-muted animate-bounce" style={{ animationDelay: '150ms' }} />
               <span className="w-1.5 h-1.5 rounded-full bg-text-muted animate-bounce" style={{ animationDelay: '300ms' }} />
             </div>
-            <span className="text-[10px] text-text-muted font-medium">
+            <span className="text-xs text-text-muted font-medium">
               {conversation?.participantName || 'User'} is typing
             </span>
           </div>

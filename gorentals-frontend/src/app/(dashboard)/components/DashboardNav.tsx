@@ -12,22 +12,33 @@ import { Typography } from '@/components/ui/Typography'
 import { cn } from '@/lib/utils'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useChat } from '@/context/ChatContext'
+import {
+  Home,
+  ClipboardList,
+  MessageSquare,
+  User,
+  Tags,
+  ShieldCheck,
+  Banknote,
+  Store,
+  Shield
+} from 'lucide-react'
 
 const RENTER_NAV = [
-  { href: '/dashboard',           label: 'Overview',  icon: '🏠' },
-  { href: '/dashboard/bookings',  label: 'Bookings',  icon: '📋' },
-  { href: '/dashboard/messages',  label: 'Messages',  icon: '💬' },
-  { href: '/dashboard/profile',   label: 'Profile',   icon: '👤' },
+  { href: '/dashboard',           label: 'Overview',  icon: <Home className="w-4 h-4" /> },
+  { href: '/dashboard/bookings',  label: 'Bookings',  icon: <ClipboardList className="w-4 h-4" /> },
+  { href: '/dashboard/messages',  label: 'Messages',  icon: <MessageSquare className="w-4 h-4" /> },
+  { href: '/dashboard/profile',   label: 'Profile',   icon: <User className="w-4 h-4" /> },
 ]
 
 const OWNER_NAV = [
-  { href: '/owner',               label: 'Overview',  icon: '🏠' },
-  { href: '/owner/listings',      label: 'Listings',  icon: '🏷️' },
-  { href: '/owner/bookings',      label: 'Bookings',  icon: '📋' },
-  { href: '/owner/kyc',           label: 'Verify Store', icon: '🛡️' },
-  { href: '/owner/payouts',       label: 'Payouts',   icon: '💰' },
-  { href: '/dashboard/messages',  label: 'Messages',  icon: '💬' },
-  { href: '/owner/profile',       label: 'Store Profile', icon: '🏬' },
+  { href: '/owner',               label: 'Overview',  icon: <Home className="w-4 h-4" /> },
+  { href: '/owner/listings',      label: 'Listings',  icon: <Tags className="w-4 h-4" /> },
+  { href: '/owner/bookings',      label: 'Bookings',  icon: <ClipboardList className="w-4 h-4" /> },
+  { href: '/owner/kyc',           label: 'Verify Store', icon: <ShieldCheck className="w-4 h-4" /> },
+  { href: '/owner/payouts',       label: 'Payouts',   icon: <Banknote className="w-4 h-4" /> },
+  { href: '/dashboard/messages',  label: 'Messages',  icon: <MessageSquare className="w-4 h-4" /> },
+  { href: '/owner/profile',       label: 'Store Profile', icon: <Store className="w-4 h-4" /> },
 ]
 
 export function DashboardNav({ 
@@ -76,7 +87,7 @@ export function DashboardNav({
 
   if (['ADMIN', 'SUPER_ADMIN'].includes(user.role || '')) {
     baseNav = [
-      { href: '/admin', label: 'Control Center', icon: '🛡️' },
+      { href: '/admin', label: 'Control Center', icon: <Shield className="w-4 h-4" /> },
       ...baseNav
     ];
   }
@@ -91,7 +102,7 @@ export function DashboardNav({
           <Logo />
 
           {/* Nav items — horizontal on desktop */}
-          <div className="hidden md:flex items-center gap-1 overflow-x-auto scrollbar-hide max-w-[45%] lg:max-w-[60%] xl:max-w-none flex-nowrap shrink-0">
+          <div className="hidden md:flex flex-1 items-center gap-1 overflow-x-auto scrollbar-hide scroll-fade-right flex-nowrap shrink px-2 mx-2">
             {nav.map((item) => {
               const isMessages = item.label === 'Messages'
               return (
@@ -105,10 +116,10 @@ export function DashboardNav({
                       : 'text-text-secondary hover:bg-surface-subtle hover:text-text-primary'
                   )}
                 >
-                  <span className="text-base" aria-hidden="true">{item.icon}</span>
+                  <span className="flex items-center justify-center" aria-hidden="true">{item.icon}</span>
                   {item.label}
                   {isMessages && totalUnread > 0 && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-surface-base">
+                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center ring-2 ring-surface-base">
                       {totalUnread > 9 ? '9+' : totalUnread}
                     </span>
                   )}
@@ -147,33 +158,6 @@ export function DashboardNav({
               Sign out
             </button>
           </div>
-        </div>
-
-        {/* Mobile bottom nav */}
-        <div className="md:hidden flex items-center gap-1.5 pb-2 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:-mx-6 sm:px-6 scroll-smooth flex-nowrap">
-          {nav.map((item) => {
-            const isMessages = item.label === 'Messages'
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  'relative shrink-0 flex flex-col items-center gap-0.5 px-4 py-2 rounded-full text-[10px] font-bold transition-all min-h-[44px] justify-center active:scale-[0.98] duration-100 ease-in-out transform',
-                  pathname === item.href
-                    ? 'bg-brand-selected text-brand-600 border border-brand-selected-border/30'
-                    : 'text-text-tertiary hover:text-text-primary hover:bg-surface-subtle'
-                )}
-              >
-                <span className="text-base" aria-hidden="true">{item.icon}</span>
-                {item.label === 'Verify Store' ? 'Verify' : item.label}
-                {isMessages && totalUnread > 0 && (
-                  <span className="absolute top-1 right-2 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-surface-base">
-                    {totalUnread > 9 ? '9+' : totalUnread}
-                  </span>
-                )}
-              </Link>
-            )
-          })}
         </div>
       </div>
     </nav>

@@ -65,17 +65,17 @@ export function ListingCard({ listing, item }: ListingCardProps) {
       <div className="flex flex-1 flex-col p-5 space-y-3">
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <span className="inline-block text-[10px] font-black tracking-widest text-indigo-400 uppercase">
+            <span className="inline-block text-xs font-bold tracking-wider text-brand-primary uppercase">
               {activeListing.category || 'General Asset'}
             </span>
             {averageRating ? (
               <div className="flex items-center gap-1 text-xs font-bold text-[var(--trust-gold)]">
                 <span className="text-amber-500">★</span>
                 <span>{averageRating}</span>
-                <span className="text-[var(--text-tertiary)] font-normal text-[10px]">({ratingCount})</span>
+                <span className="text-[var(--text-tertiary)] font-normal text-xs">({ratingCount})</span>
               </div>
             ) : activeListing.created_at && (Date.now() - new Date(activeListing.created_at).getTime()) < 30 * 24 * 60 * 60 * 1000 ? (
-              <span className="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold rounded uppercase tracking-wider shrink-0">
+              <span className="px-2 py-0.5 bg-brand-50 text-brand-700 text-xs font-bold rounded uppercase tracking-wider shrink-0">
                 New
               </span>
             ) : null}
@@ -84,7 +84,7 @@ export function ListingCard({ listing, item }: ListingCardProps) {
             {activeListing.title || 'Untitled Rental'}
           </h3>
           <p className="text-xs font-medium text-[var(--text-tertiary)] line-clamp-2">
-            {activeListing.description || 'Available for rent. Message the owner for details.'}
+            {activeListing.description || (activeListing.city ? `Verified rental in ${activeListing.city}` : 'Verified peer-to-peer rental')}
           </p>
         </div>
 
@@ -93,8 +93,8 @@ export function ListingCard({ listing, item }: ListingCardProps) {
           <Link
             href={`/listings/${activeListing.id}`}
             onMouseEnter={prefetchData}
-            className="flex min-h-[44px] w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold tracking-tight text-white transition-colors duration-200 hover:bg-indigo-500 active:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-base)]"
-            aria-label={`View details configuration for ${activeListing.title}`}
+            className="flex min-h-[44px] w-full items-center justify-center rounded-xl bg-brand-primary px-4 py-2.5 text-sm font-bold tracking-tight text-white transition-colors duration-200 hover:bg-brand-hover active:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-base)]"
+            aria-label={`View details for ${activeListing.title || 'listing'}`}
           >
             View Details
           </Link>

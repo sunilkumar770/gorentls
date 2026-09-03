@@ -234,11 +234,11 @@ function SearchListingCard({
           {/* Top Left: Rank Tag / Availability Badge */}
           <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 z-10 items-start">
             {!isAvailable ? (
-              <span className="bg-rose-600 text-white rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shadow-md">
+              <span className="bg-rose-600 text-white rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wider shadow-md">
                 Booked / Unavailable
               </span>
             ) : listing.rankTag ? (
-              <span className="bg-indigo-600/95 backdrop-blur text-white rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide shadow-md flex items-center gap-1">
+              <span className="bg-indigo-600/95 backdrop-blur text-white rounded-full px-2.5 py-1 text-xs font-bold tracking-wide shadow-md flex items-center gap-1">
                 <Sparkles className="w-3 h-3 text-amber-300" />
                 {listing.rankTag}
               </span>
@@ -247,7 +247,7 @@ function SearchListingCard({
 
           {/* Bottom Left: Distance Badge (Gated strictly behind GPS) */}
           {showDistanceBadge ? (
-            <div className="absolute bottom-2.5 left-2.5 bg-slate-900/85 backdrop-blur text-white rounded-full px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 shadow-sm border border-white/20">
+            <div className="absolute bottom-2.5 left-2.5 bg-slate-900/85 backdrop-blur text-white rounded-full px-2.5 py-1 text-xs font-semibold flex items-center gap-1 shadow-sm border border-white/20">
               <Navigation className="w-3 h-3 text-emerald-400 fill-emerald-400" />
               <span>{listing.calculatedDistanceKm} km away</span>
             </div>
@@ -255,7 +255,7 @@ function SearchListingCard({
             isVerified && (
               <div className="absolute bottom-2.5 left-2.5 bg-white/90 dark:bg-slate-900/90 backdrop-blur rounded-full px-2.5 py-1 flex items-center gap-1 shadow-sm border border-slate-200/50">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span className="text-[11px] font-semibold text-slate-900 dark:text-white">
+                <span className="text-xs font-semibold text-slate-900 dark:text-white">
                   Verified Store
                 </span>
               </div>
@@ -275,11 +275,11 @@ function SearchListingCard({
                 <span className="text-xs font-bold text-slate-900 dark:text-white">
                   {(listing.total_ratings / listing.rating_count).toFixed(1)}
                 </span>
-                <span className="text-[10px] text-slate-500">({listing.rating_count})</span>
+                <span className="text-xs text-slate-500">({listing.rating_count})</span>
               </div>
             ) : listing.created_at &&
               Date.now() - new Date(listing.created_at).getTime() < 30 * 24 * 60 * 60 * 1000 ? (
-              <span className="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold rounded uppercase tracking-wider shrink-0">
+              <span className="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 text-xs font-bold rounded uppercase tracking-wider shrink-0">
                 New
               </span>
             ) : null}
@@ -299,7 +299,7 @@ function SearchListingCard({
               <span className="text-xs text-slate-500">/day</span>
             </div>
             {listing.category && (
-              <span className="text-[11px] font-medium text-slate-500 capitalize bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+              <span className="text-xs font-medium text-slate-500 capitalize bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
                 {listing.category}
               </span>
             )}
@@ -356,6 +356,7 @@ function LocationSelectorModal({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close location modal"
             className="p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
           >
             <X className="w-5 h-5" />
@@ -383,7 +384,7 @@ function LocationSelectorModal({
               <p className="text-sm font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
                 Use My Current Location (GPS)
                 {locationState.source === 'geolocation' && (
-                  <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">
+                  <span className="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">
                     Active ✓
                   </span>
                 )}
@@ -444,7 +445,7 @@ function LocationSelectorModal({
                     <span className="text-sm font-bold">{city.name}</span>
                     {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600" />}
                   </div>
-                  <span className="text-[11px] text-slate-400 truncate w-full mt-0.5">
+                  <span className="text-xs text-slate-400 truncate w-full mt-0.5">
                     {city.areas.slice(0, 2).join(', ')}
                   </span>
                 </button>
@@ -841,7 +842,7 @@ function SearchPageContent() {
                 <MapPin className="w-3.5 h-3.5" />
               </div>
               <div className="flex flex-col items-start text-left leading-tight">
-                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">
                   Location
                 </span>
                 <span className="text-xs font-bold truncate max-w-[140px]">
@@ -979,7 +980,7 @@ function SearchPageContent() {
                 </strong>
               </span>
               {locationState.source === 'geolocation' && (
-                <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-2 py-0.5 rounded-full">
                   GPS High Precision
                 </span>
               )}

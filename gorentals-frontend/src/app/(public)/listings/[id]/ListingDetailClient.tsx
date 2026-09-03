@@ -600,7 +600,7 @@ export default function ListingDetailClient({
                     <Package className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider mb-0.5">Category</p>
+                    <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Category</p>
                     <p className="font-bold text-text-primary text-sm">{listing.category}</p>
                   </div>
                 </div>
@@ -610,7 +610,7 @@ export default function ListingDetailClient({
                     <UserCheck className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider mb-0.5">Condition</p>
+                    <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Condition</p>
                     <p className="font-bold text-text-primary text-sm">{condition}</p>
                   </div>
                 </div>
@@ -620,7 +620,7 @@ export default function ListingDetailClient({
                     <MapPin className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider mb-0.5">Location</p>
+                    <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Location</p>
                     <p className="font-bold text-text-primary text-sm">{listing.stores?.store_city || listing.city || 'Hyderabad'}</p>
                   </div>
                 </div>
@@ -630,7 +630,7 @@ export default function ListingDetailClient({
                     <ShieldCheck className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider mb-0.5">Assurance</p>
+                    <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Assurance</p>
                     <p className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">Escrow Safe Protection</p>
                   </div>
                 </div>
@@ -700,7 +700,7 @@ export default function ListingDetailClient({
               <div className="p-6 sm:p-8 rounded-[2rem] bg-surface-lowest border border-border-subtle/40 shadow-md flex flex-col gap-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-text-tertiary font-bold text-[10px] uppercase tracking-widest mb-1">Rental Price</p>
+                    <p className="text-text-tertiary font-bold text-xs uppercase tracking-widest mb-1">Rental Price</p>
                     <div className="flex items-end gap-1.5">
                       <span className="text-3xl font-extrabold text-text-primary tracking-tight">{formatCurrency(price)}</span>
                       <span className="text-text-secondary font-bold text-sm pb-0.5">/ day</span>
@@ -722,7 +722,7 @@ export default function ListingDetailClient({
 
                 <div className="space-y-3 pt-4 border-t border-border-subtle/40">
                   {selectedRange?.from && selectedRange?.to && (
-                    <div className="text-[10px] text-text-tertiary bg-surface-subtle p-2.5 rounded-xl border border-border-subtle/50 mb-3 font-semibold">
+                    <div className="text-xs text-text-tertiary bg-surface-subtle p-2.5 rounded-xl border border-border-subtle/50 mb-3 font-semibold">
                       Range: {format(selectedRange.from, 'dd MMM')} → {format(selectedRange.to, 'dd MMM')} ({days} rental day{days > 1 ? 's' : ''})
                     </div>
                   )}
@@ -845,7 +845,7 @@ export default function ListingDetailClient({
                               ))}
                             </div>
                           </div>
-                          <span className="text-[10px] font-semibold text-text-muted">
+                          <span className="text-xs font-semibold text-text-muted">
                             {new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                           </span>
                         </div>
@@ -895,10 +895,10 @@ export default function ListingDetailClient({
             <div className="sticky top-24 p-8 rounded-[2.2rem] bg-surface-lowest border border-border-subtle/40 shadow-[0px_10px_40px_rgba(11,28,48,0.06)] flex flex-col gap-6">
               
               <div>
-                <p className="text-black dark:text-slate-400 font-bold text-[10px] uppercase tracking-widest mb-1.5">Rental Price</p>
+                <p className="text-text-muted font-bold text-xs uppercase tracking-widest mb-1.5">Rental Price</p>
                 <div className="flex items-end gap-1.5">
                   <span className="text-4xl font-extrabold text-text-primary tracking-tight">{formatCurrency(price)}</span>
-                  <span className="text-black dark:text-slate-400 font-bold text-base pb-1">/ day</span>
+                  <span className="text-text-secondary font-bold text-base pb-1">/ day</span>
                 </div>
               </div>
 
@@ -913,7 +913,7 @@ export default function ListingDetailClient({
 
               <div className="space-y-4 pt-6 bg-surface-subtle -mx-8 px-8 py-6 rounded-b-[2.2rem] border-t border-border-subtle/30">
                 {selectedRange?.from && selectedRange?.to && (
-                  <div className="text-[10px] text-text-tertiary bg-surface-lowest p-2.5 rounded-xl border border-border-subtle/50 font-semibold mb-1">
+                  <div className="text-xs text-text-tertiary bg-surface-lowest p-2.5 rounded-xl border border-border-subtle/50 font-semibold mb-1">
                     Range: {format(selectedRange.from, 'dd MMM')} → {format(selectedRange.to, 'dd MMM')} ({days} rental day{days > 1 ? 's' : ''})
                   </div>
                 )}
@@ -968,7 +968,7 @@ export default function ListingDetailClient({
                   </div>
                 )}
 
-                <div className="flex justify-center items-center gap-4 mt-2 pt-4 border-t border-border-subtle/40 text-[10px] font-bold text-black dark:text-slate-400 uppercase tracking-wider">
+                <div className="flex justify-center items-center gap-4 mt-2 pt-4 border-t border-border-subtle/40 text-xs font-bold text-text-muted uppercase tracking-wider">
                   <div className="flex items-center gap-1">
                     <ShieldCheck className="w-4 h-4 text-trust-gold" />
                     <span>KYC Verified</span>

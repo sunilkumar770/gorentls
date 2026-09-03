@@ -147,44 +147,45 @@ function AdminDashboard() {
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
 
       {/* Header */}
-      <div className="flex items-center justify-between pt-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4">
         <div className="flex items-center gap-4">
           <button
             onClick={() => router.push('/')}
             aria-label="Back to home"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e0c0b1]/30 bg-[#251913]/5 text-[#8c7164] hover:text-[#251913] hover:bg-[#251913]/10 transition-colors"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface-lowest text-text-secondary hover:text-text-primary hover:bg-surface-subtle transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <div className="w-12 h-12 bg-[#251913] rounded-2xl flex items-center justify-center shadow-ambient">
-            <Shield size={24} className="text-[#f97316]" />
+          <div className="w-12 h-12 bg-brand-primary rounded-2xl flex items-center justify-center shadow-md">
+            <Shield size={24} className="text-text-inverse" />
           </div>
           <div>
-            <h1 className="font-display text-4xl font-bold text-[#251913] tracking-tight">Control Center</h1>
-            <p className="text-xs font-bold text-[#8c7164] uppercase tracking-widest mt-1">System-wide Authority</p>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold text-text-primary tracking-tight">Control Center</h1>
+            <p className="text-xs font-bold text-text-muted uppercase tracking-widest mt-1">System-wide Authority</p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           <button onClick={() => router.push('/admin/kyc-review')}
             title="Go to KYC Review Queue"
-            className="flex items-center gap-2 px-4 py-3 rounded-2xl glass-editorial shadow-ambient hover:scale-105 transition-all border border-[#e0c0b1]/30 font-bold text-xs text-[#f97316] uppercase tracking-wider">
+            className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-surface-lowest shadow-sm hover:bg-surface-subtle transition-all border border-border-subtle font-bold text-xs text-brand-primary uppercase tracking-wider">
             <ClipboardList size={15} /> KYC Queue
           </button>
           <button onClick={loadStats}
             title="Refresh all data"
-            className="p-3 rounded-2xl glass-editorial shadow-ambient hover:scale-110 transition-all border border-[#e0c0b1]/30">
-            <RefreshCw size={18} className="text-[#f97316]" />
+            aria-label="Refresh all data"
+            className="p-3 rounded-2xl bg-surface-lowest shadow-sm hover:bg-surface-subtle transition-all border border-border-subtle text-text-secondary hover:text-text-primary">
+            <RefreshCw size={18} />
           </button>
         </div>
       </div>
 
       {/* Tab Bar */}
-      <div className="flex gap-2 glass-editorial p-2 rounded-[2rem] shadow-ambient overflow-x-auto">
+      <div className="flex gap-2 bg-surface-lowest border border-border-subtle p-2 rounded-[2rem] shadow-sm overflow-x-auto scrollbar-hide scroll-fade-right">
         {tabs.map(t => (
           <button key={t.id} onClick={() => setActiveTab(t.id)}
             className={`flex items-center gap-2 px-6 py-3 rounded-2xl text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all ${activeTab === t.id
-                ? 'gradient-sunset text-white shadow-ambient scale-[1.05]'
-                : 'text-[#8c7164] hover:text-[#251913] hover:bg-[#251913]/5'
+                ? 'bg-brand-primary text-text-inverse shadow-sm scale-[1.02]'
+                : 'text-text-secondary hover:text-text-primary hover:bg-surface-subtle'
               }`}>
             {t.icon} {t.label}
           </button>

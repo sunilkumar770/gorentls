@@ -19,13 +19,15 @@ import {
   Phone,
   Mail,
   Building,
-  CheckCircle2
+  CheckCircle2,
+  ShoppingBag
 } from 'lucide-react'
 
 import { useAuth } from '@/hooks/useAuth'
 import { authService } from '@/services/auth'
 import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField'
 import { validateVerifiedAddress } from '@/lib/addressValidation'
+import { Skeleton } from '@/components/ui/Skeleton'
 import type { Profile, VerifiedAddress } from '@/types'
 
 function cx(...classes: Array<string | false | null | undefined>) {
@@ -40,15 +42,15 @@ function StatusBadge({
   children: React.ReactNode
 }) {
   const styles = {
-    success: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
-    warning: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
-    neutral: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200',
+    success: 'bg-status-success-bg text-status-success-text ring-1 ring-status-success-border',
+    warning: 'bg-status-warning-bg text-status-warning-text ring-1 ring-status-warning-border',
+    neutral: 'bg-surface-subtle text-text-secondary ring-1 ring-border-subtle',
   }
 
   return (
     <span
       className={cx(
-        'inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide',
+        'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide',
         styles[tone]
       )}
     >
@@ -300,9 +302,24 @@ export default function ProfilePage() {
 
   if (authLoading || isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] p-8">
-        <Loader2 className="h-10 w-10 animate-spin mb-3 text-indigo-600" />
-        <p className="text-sm font-medium text-gray-600">Loading account settings...</p>
+      <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-6 lg:px-8 space-y-6 animate-in fade-in duration-300">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-48 rounded-xl" />
+          <Skeleton className="h-4 w-96 max-w-full rounded-md" />
+        </div>
+        <div className="rounded-2xl border border-border-subtle bg-surface-lowest p-6 space-y-5">
+          <Skeleton className="h-6 w-36 rounded-lg" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Skeleton className="h-11 rounded-xl" />
+            <Skeleton className="h-11 rounded-xl" />
+            <Skeleton className="h-11 rounded-xl" />
+            <Skeleton className="h-11 rounded-xl" />
+          </div>
+        </div>
+        <div className="rounded-2xl border border-border-subtle bg-surface-lowest p-6 space-y-5">
+          <Skeleton className="h-6 w-48 rounded-lg" />
+          <Skeleton className="h-28 rounded-xl" />
+        </div>
       </div>
     )
   }
@@ -356,8 +373,8 @@ export default function ProfilePage() {
       {/* ── PAGE TITLE HEADER ─────────────────────────────────────────── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Account Settings</h1>
-          <p className="mt-1 text-sm text-gray-600">
+          <h1 className="text-2xl font-semibold tracking-tight text-text-primary">Account Settings</h1>
+          <p className="mt-1 text-sm text-text-muted">
             Manage your credentials, contact information, and verified base address.
           </p>
         </div>
@@ -365,7 +382,7 @@ export default function ProfilePage() {
         {(profile?.userType === 'OWNER' || user?.role === 'OWNER') && (
           <Link
             href="/owner/profile"
-            className="inline-flex h-10 items-center justify-center rounded-xl bg-gray-900 px-4 text-xs font-semibold text-white transition hover:bg-gray-800 shrink-0 shadow-sm"
+            className="inline-flex h-10 items-center justify-center rounded-xl bg-brand-primary px-4 text-xs font-semibold text-text-inverse transition hover:bg-brand-hover shrink-0 shadow-sm"
           >
             <Store className="w-3.5 h-3.5 mr-1.5" />
             Manage Store Profile & Location →
@@ -375,11 +392,11 @@ export default function ProfilePage() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* ── 1. PERSONAL DETAILS SECTION ────────────────────────────── */}
-        <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm md:p-6 space-y-5">
+        <section className="rounded-2xl border border-border-subtle bg-surface-lowest p-5 shadow-sm md:p-6 space-y-5">
           <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
             <div>
-              <h2 className="text-lg font-semibold text-gray-900">Personal details</h2>
-              <p className="mt-0.5 text-sm text-gray-500">Keep only the essentials here.</p>
+              <h2 className="text-lg font-semibold text-text-primary">Personal details</h2>
+              <p className="mt-0.5 text-sm text-text-muted">Keep only the essentials here.</p>
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -392,79 +409,85 @@ export default function ProfilePage() {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-gray-700">Full Name</label>
+              <label htmlFor="fullName" className="text-sm font-medium text-text-secondary">Full Name</label>
               <input
+                id="fullName"
                 name="fullName"
                 value={formData.fullName}
                 onChange={handleInputChange}
                 required
-                className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm text-gray-900 outline-none transition focus:border-indigo-600 focus:bg-white"
+                className="h-11 w-full rounded-xl border border-border-subtle bg-surface-subtle px-3.5 text-sm text-text-primary outline-none transition focus:border-brand-primary focus:bg-surface-lowest"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-gray-700">Phone Number</label>
+              <label htmlFor="phone" className="text-sm font-medium text-text-secondary">Phone Number</label>
               <input
+                id="phone"
                 name="phone"
                 value={formData.phone}
                 onChange={handleInputChange}
                 placeholder="+91 98765 43210"
                 required
-                className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm text-gray-900 outline-none transition focus:border-indigo-600 focus:bg-white"
+                className="h-11 w-full rounded-xl border border-border-subtle bg-surface-subtle px-3.5 text-sm text-text-primary outline-none transition focus:border-brand-primary focus:bg-surface-lowest"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-gray-700">Email</label>
+              <label htmlFor="email" className="text-sm font-medium text-text-secondary">Email</label>
               <input
+                id="email"
                 value={profile?.email || ''}
                 readOnly
                 disabled
-                className="h-11 w-full rounded-xl border border-gray-200 bg-gray-100 px-3.5 text-sm text-gray-500 outline-none cursor-not-allowed"
+                className="h-11 w-full rounded-xl border border-border-subtle bg-surface-subtle px-3.5 text-sm text-text-muted outline-none cursor-not-allowed"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-gray-700">Account Type</label>
+                <label htmlFor="accountType" className="text-sm font-medium text-text-secondary">Account Type</label>
                 <input
+                  id="accountType"
                   value={profile?.userType || user?.role || 'Renter'}
                   readOnly
                   disabled
-                  className="h-11 w-full rounded-xl border border-gray-200 bg-gray-100 px-3.5 text-sm text-gray-900 capitalize outline-none cursor-not-allowed font-medium"
+                  className="h-11 w-full rounded-xl border border-border-subtle bg-surface-subtle px-3.5 text-sm text-text-primary capitalize outline-none cursor-not-allowed font-medium"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-gray-700">Joined Since</label>
+                <label htmlFor="joinedSince" className="text-sm font-medium text-text-secondary">Joined Since</label>
                 <input
+                  id="joinedSince"
                   value={joinedSinceFormatted}
                   readOnly
                   disabled
-                  className="h-11 w-full rounded-xl border border-gray-200 bg-gray-100 px-3.5 text-sm text-gray-900 outline-none cursor-not-allowed font-medium"
+                  className="h-11 w-full rounded-xl border border-border-subtle bg-surface-subtle px-3.5 text-sm text-text-primary outline-none cursor-not-allowed font-medium"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5 md:col-span-2">
-              <label className="text-sm font-medium text-gray-700">Date of Birth</label>
+              <label htmlFor="dateOfBirth" className="text-sm font-medium text-text-secondary">Date of Birth</label>
               <input
+                id="dateOfBirth"
                 type="date"
                 name="dateOfBirth"
                 max={maxDobDate}
                 value={formData.dateOfBirth}
                 onChange={handleInputChange}
-                className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm text-gray-900 outline-none transition focus:border-indigo-600 focus:bg-white"
+                className="h-11 w-full rounded-xl border border-border-subtle bg-surface-subtle px-3.5 text-sm text-text-primary outline-none transition focus:border-brand-primary focus:bg-surface-lowest"
               />
             </div>
           </div>
         </section>
 
         {/* ── 2. VERIFIED BASE LOCATION SECTION ──────────────────────── */}
-        <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm md:p-6 space-y-5">
+        <section className="rounded-2xl border border-border-subtle bg-surface-lowest p-5 shadow-sm md:p-6 space-y-5">
           <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
             <div>
-              <h2 className="text-lg font-semibold text-gray-900">Verified base location</h2>
-              <p className="text-sm text-gray-500 mt-0.5">
+              <h2 className="text-lg font-semibold text-text-primary">Verified base location</h2>
+              <p className="text-sm text-text-muted mt-0.5">
                 Simpler, tighter, and easier to scan on your GoRentls account.
               </p>
             </div>
@@ -478,7 +501,7 @@ export default function ProfilePage() {
           </div>
 
           {/* Compact Location Summary Metadata Grid */}
-          <div className="rounded-xl bg-gray-50 border border-gray-200 p-4 space-y-3">
+          <div className="rounded-xl bg-surface-subtle border border-border-subtle p-4 space-y-3">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700">
                 <MapPin className="w-4 h-4 text-emerald-600" /> Verified ✓
@@ -486,41 +509,41 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => setShowAddressPicker(!showAddressPicker)}
-                className="text-sm font-medium text-indigo-600 hover:text-indigo-700 transition"
+                className="text-sm font-medium text-brand-primary hover:underline transition"
               >
                 {showAddressPicker ? 'Hide Search' : 'Change'}
               </button>
             </div>
 
-            <p className="text-sm text-gray-800 leading-relaxed font-medium">{displayAddress}</p>
+            <p className="text-sm text-text-primary leading-relaxed font-medium">{displayAddress}</p>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
               <div>
-                <p className="text-gray-400 uppercase tracking-wide font-medium">Locality</p>
-                <p className="text-gray-800 font-semibold mt-0.5">{displayLocality}</p>
+                <p className="text-text-muted uppercase tracking-wide font-medium">Locality</p>
+                <p className="text-text-primary font-semibold mt-0.5">{displayLocality}</p>
               </div>
               <div>
-                <p className="text-gray-400 uppercase tracking-wide font-medium">City</p>
-                <p className="text-gray-800 font-semibold mt-0.5">{displayCity}</p>
+                <p className="text-text-muted uppercase tracking-wide font-medium">City</p>
+                <p className="text-text-primary font-semibold mt-0.5">{displayCity}</p>
               </div>
               <div>
-                <p className="text-gray-400 uppercase tracking-wide font-medium">State</p>
-                <p className="text-gray-800 font-semibold mt-0.5">{displayState}</p>
+                <p className="text-text-muted uppercase tracking-wide font-medium">State</p>
+                <p className="text-text-primary font-semibold mt-0.5">{displayState}</p>
               </div>
               <div>
-                <p className="text-gray-400 uppercase tracking-wide font-medium">Pincode</p>
-                <p className="text-gray-800 font-semibold mt-0.5">{displayPincode}</p>
+                <p className="text-text-muted uppercase tracking-wide font-medium">Pincode</p>
+                <p className="text-text-primary font-semibold mt-0.5">{displayPincode}</p>
               </div>
             </div>
 
-            <p className="text-xs text-gray-400 pt-1">
+            <p className="text-xs text-text-muted pt-1">
               Coordinates: {displayLat}, {displayLng}
             </p>
           </div>
 
           {/* Interactive Search Picker Drawer (When "Change" is clicked) */}
           {showAddressPicker && (
-            <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50/40 animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 rounded-xl border border-brand-300 bg-brand-50/20 animate-in fade-in zoom-in-95 duration-150">
               <VerifiedAddressField
                 value={{
                   addressLine: formData.address,
@@ -554,14 +577,14 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={() => setShowAddressPicker(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition shadow-sm"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-primary text-text-inverse text-sm font-medium hover:bg-brand-hover transition shadow-sm"
             >
               <Navigation className="w-4 h-4" /> Use My Current Location
             </button>
             <button
               type="button"
               onClick={() => setShowAddressPicker(!showAddressPicker)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50 transition"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border-default text-text-secondary text-sm font-medium hover:bg-surface-subtle transition"
             >
               <Search className="w-4 h-4" /> Search a different address
             </button>
@@ -571,37 +594,37 @@ export default function ProfilePage() {
           <button
             type="button"
             onClick={openGoogleMaps}
-            className="w-full text-left rounded-xl border border-gray-200 bg-gradient-to-r from-indigo-50/80 via-white to-white p-4 flex items-center justify-between hover:border-indigo-300 hover:shadow-md transition group"
+            className="w-full text-left rounded-xl border border-border-subtle bg-surface-lowest p-4 flex items-center justify-between hover:border-brand-300 hover:shadow-md transition group"
           >
             <div className="flex items-start gap-3">
-              <div className="rounded-full bg-indigo-100 p-2 shrink-0">
-                <MapPin className="w-4 h-4 text-indigo-600" />
+              <div className="rounded-full bg-brand-50 p-2 shrink-0 text-brand-primary">
+                <MapPin className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-sm font-semibold text-gray-900">
+                <p className="text-sm font-semibold text-text-primary">
                   Pick exact spot in Google Maps
                 </p>
-                <p className="text-xs text-gray-500 mt-0.5">
+                <p className="text-xs text-text-muted mt-0.5">
                   Open Google Maps to drop or refine your pin for exact pickup and return.
                 </p>
               </div>
             </div>
-            <ArrowUpRight className="w-4 h-4 text-indigo-500 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition shrink-0 ml-2" />
+            <ArrowUpRight className="w-4 h-4 text-brand-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition shrink-0 ml-2" />
           </button>
 
           {/* ── SHARED PIN LINK SYNC INPUT ────────────────────────────── */}
           <div className="flex items-center gap-2 pt-1">
-            <Link2 className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+            <Link2 className="w-3.5 h-3.5 text-text-muted shrink-0" />
             <input
               value={pinLink}
               onChange={(e) => setPinLink(e.target.value)}
               placeholder="Paste shared Google Maps pin link or coordinates (e.g. 18.89018, 79.44623)"
-              className="flex-1 text-xs border border-gray-200 rounded-lg px-3 py-2 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+              className="flex-1 text-xs border border-border-subtle bg-surface-subtle rounded-lg px-3 py-2 text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
             />
             <button
               type="button"
               onClick={handleSyncPinLink}
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 px-3 py-2 rounded-lg hover:bg-indigo-50 transition"
+              className="text-xs font-semibold text-brand-primary hover:underline px-3 py-2 rounded-lg hover:bg-surface-subtle transition"
             >
               Sync
             </button>
@@ -609,92 +632,98 @@ export default function ProfilePage() {
         </section>
 
         {/* ── 3. UNIT & BUILDING DETAILS SECTION ──────────────────────── */}
-        <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm md:p-6 space-y-5">
+        <section className="rounded-2xl border border-border-subtle bg-surface-lowest p-5 shadow-sm md:p-6 space-y-5">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Unit & Building Details</h2>
-            <p className="text-sm text-gray-500 mt-0.5">
+            <h2 className="text-lg font-semibold text-text-primary">Unit & Building Details</h2>
+            <p className="text-sm text-text-muted mt-0.5">
               Add precise door number and landmark so delivery drivers can find you in 30 seconds.
             </p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-gray-700">Flat / Door / Shop / Floor No.</label>
+              <label htmlFor="address" className="text-sm font-medium text-text-secondary">Flat / Door / Shop / Floor No.</label>
               <input
+                id="address"
                 name="address"
                 value={formData.address}
                 onChange={handleInputChange}
                 placeholder="e.g. Flat 402, 4th Floor"
-                className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm text-gray-900 outline-none transition focus:border-indigo-600 focus:bg-white"
+                className="h-11 w-full rounded-xl border border-border-subtle bg-surface-subtle px-3.5 text-sm text-text-primary outline-none transition focus:border-brand-primary focus:bg-surface-lowest"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-gray-700">Building / Apartment / Complex Name</label>
+              <label htmlFor="building" className="text-sm font-medium text-text-secondary">Building / Apartment / Complex Name</label>
               <input
+                id="building"
                 name="building"
                 value={formData.building}
                 onChange={handleInputChange}
                 placeholder="e.g. Signature Towers"
-                className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm text-gray-900 outline-none transition focus:border-indigo-600 focus:bg-white"
+                className="h-11 w-full rounded-xl border border-border-subtle bg-surface-subtle px-3.5 text-sm text-text-primary outline-none transition focus:border-brand-primary focus:bg-surface-lowest"
               />
             </div>
 
             <div className="space-y-1.5 md:col-span-2">
-              <label className="text-sm font-medium text-gray-700">Nearby Landmark</label>
+              <label htmlFor="landmark" className="text-sm font-medium text-text-secondary">Nearby Landmark</label>
               <input
+                id="landmark"
                 name="landmark"
                 value={formData.landmark}
                 onChange={handleInputChange}
                 placeholder="e.g. Opposite Metro Pillar 140"
-                className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm text-gray-900 outline-none transition focus:border-indigo-600 focus:bg-white"
+                className="h-11 w-full rounded-xl border border-border-subtle bg-surface-subtle px-3.5 text-sm text-text-primary outline-none transition focus:border-brand-primary focus:bg-surface-lowest"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-gray-700">City</label>
+              <label htmlFor="city" className="text-sm font-medium text-text-secondary">City</label>
               <input
+                id="city"
                 name="city"
                 value={formData.city}
                 onChange={handleInputChange}
-                className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm text-gray-900 outline-none transition focus:border-indigo-600 focus:bg-white"
+                className="h-11 w-full rounded-xl border border-border-subtle bg-surface-subtle px-3.5 text-sm text-text-primary outline-none transition focus:border-brand-primary focus:bg-surface-lowest"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-gray-700">State</label>
+              <label htmlFor="state" className="text-sm font-medium text-text-secondary">State</label>
               <input
+                id="state"
                 name="state"
                 value={formData.state}
                 onChange={handleInputChange}
-                className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm text-gray-900 outline-none transition focus:border-indigo-600 focus:bg-white"
+                className="h-11 w-full rounded-xl border border-border-subtle bg-surface-subtle px-3.5 text-sm text-text-primary outline-none transition focus:border-brand-primary focus:bg-surface-lowest"
               />
             </div>
 
             <div className="space-y-1.5 md:col-span-2">
-              <label className="text-sm font-medium text-gray-700">Pincode</label>
+              <label htmlFor="pincode" className="text-sm font-medium text-text-secondary">Pincode</label>
               <input
+                id="pincode"
                 name="pincode"
                 value={formData.pincode}
                 onChange={handleInputChange}
                 placeholder="e.g. 504208"
-                className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm text-gray-900 outline-none transition focus:border-indigo-600 focus:bg-white"
+                className="h-11 w-full rounded-xl border border-border-subtle bg-surface-subtle px-3.5 text-sm text-text-primary outline-none transition focus:border-brand-primary focus:bg-surface-lowest"
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-gray-100">
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-border-subtle">
             <button
               type="button"
               onClick={() => fetchProfile()}
-              className="inline-flex h-10 items-center justify-center rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+              className="inline-flex h-10 items-center justify-center rounded-xl border border-border-default bg-surface-lowest px-4 text-sm font-semibold text-text-secondary transition hover:bg-surface-subtle"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="inline-flex h-10 items-center justify-center rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50 shadow-sm"
+              className="inline-flex h-10 items-center justify-center rounded-xl bg-brand-primary px-5 text-sm font-semibold text-text-inverse transition hover:bg-brand-hover disabled:opacity-50 shadow-sm"
             >
               {isSaving ? (
                 <>
@@ -710,16 +739,16 @@ export default function ProfilePage() {
       </form>
 
       {/* ── 4. ACCOUNT MODE & SESSION FOOTER ────────────────────────── */}
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm md:p-6">
+      <section className="rounded-2xl border border-border-subtle bg-surface-lowest p-5 shadow-sm md:p-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h3 className="text-base font-semibold text-gray-900 flex items-center gap-2">
-              <RefreshCw className="w-4 h-4 text-indigo-600" />
+            <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
+              <RefreshCw className="w-4 h-4 text-brand-primary" />
               Account Mode & Session
             </h3>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-text-muted">
               Active Mode:{' '}
-              <strong className="text-gray-900 uppercase">
+              <strong className="text-text-primary uppercase">
                 {profile?.userType || user?.role || 'RENTER'} MODE
               </strong>
             </p>
@@ -730,14 +759,20 @@ export default function ProfilePage() {
               type="button"
               onClick={() => handleRoleSwitch(profile?.userType === 'OWNER' ? 'renter' : 'owner')}
               disabled={isSwitchingRole}
-              className="inline-flex h-10 items-center justify-center rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-800 transition hover:bg-gray-50 disabled:opacity-50"
+              className="inline-flex h-10 items-center justify-center rounded-xl border border-border-default bg-surface-lowest px-4 text-sm font-semibold text-text-primary transition hover:bg-surface-subtle disabled:opacity-50"
             >
               {isSwitchingRole ? (
                 <Loader2 className="w-4 h-4 animate-spin mr-2" />
               ) : profile?.userType === 'OWNER' ? (
-                '🛒 Switch to Renter Mode'
+                <>
+                  <ShoppingBag className="w-4 h-4 mr-1.5" />
+                  Switch to Renter Mode
+                </>
               ) : (
-                '🏪 Switch to Owner Mode'
+                <>
+                  <Store className="w-4 h-4 mr-1.5" />
+                  Switch to Owner Mode
+                </>
               )}
             </button>
 
@@ -747,7 +782,7 @@ export default function ProfilePage() {
                 logout()
                 router.push('/')
               }}
-              className="inline-flex h-10 items-center justify-center rounded-xl bg-rose-50 text-rose-700 border border-rose-200 px-4 text-sm font-semibold transition hover:bg-rose-100"
+              className="inline-flex h-10 items-center justify-center rounded-xl bg-status-error-bg text-status-error-text border border-status-error-border px-4 text-sm font-semibold transition hover:bg-status-error-bg/80"
             >
               <LogOut className="w-4 h-4 mr-1.5" />
               Sign Out

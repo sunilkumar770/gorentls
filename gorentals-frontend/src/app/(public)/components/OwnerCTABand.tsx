@@ -74,7 +74,7 @@ export function OwnerCTABand() {
                   <button
                     key={cat}
                     onClick={() => handleCatChange(cat)}
-                    className={`flex flex-col items-center gap-1 py-2 rounded-lg text-[10px] font-bold uppercase transition-all ${
+                    className={`flex flex-col items-center gap-1 py-2 rounded-lg text-xs font-bold uppercase transition-all ${
                       isActive 
                         ? 'bg-white text-[#4f46e5] shadow-sm' 
                         : 'text-white/70 hover:text-white hover:bg-white/5'
@@ -124,13 +124,13 @@ export function OwnerCTABand() {
 
             {/* Income Display */}
             <div className="p-4 bg-white/5 border border-white/10 rounded-2xl flex flex-col items-center text-center">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-white/70">Estimated Monthly Earnings</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-white/70">Estimated Monthly Earnings</span>
               <span className="text-3xl font-black text-amber-300 mt-1">₹{calculatedIncome.toLocaleString('en-IN')}</span>
-              <span className="text-[9px] text-white/60 font-semibold mt-1">net of 5% platform fee</span>
+              <span className="text-xs text-white/60 font-semibold mt-1">net of 5% platform fee</span>
             </div>
 
             {/* Disclaimer */}
-            <p className="text-[10px] text-white/60 leading-relaxed text-center font-medium">
+            <p className="text-xs text-white/60 leading-relaxed text-center font-medium">
               *Estimates are illustrative, capped at 50% occupancy (15 days/mo). Actual earnings depend on rental rates, local demand, and seasons in Hyderabad. Subject to platform fees and applicable taxes.
             </p>
           </div>

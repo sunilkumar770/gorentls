@@ -369,4 +369,9 @@
     text-decoration-color: #FECACA !important;
     border-color: #991B1B !important;
   }
+
+  .scroll-fade-right {
+    mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
+  }
 }

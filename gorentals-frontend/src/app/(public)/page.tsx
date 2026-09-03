@@ -86,7 +86,7 @@ export default async function HomePage() {
   return (
     <main className="min-h-screen bg-surface-base">
       <HeroSection />
-      <div className="space-y-4">
+      <div className="space-y-8 md:space-y-12">
         <CategoryGrid />
         <ListingGrid listings={listings} />
         <TestimonialsSection />
