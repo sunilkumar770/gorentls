@@ -25,6 +25,25 @@ interface ListingSummary {
   price_per_day?: number;
 }
 
+const DEFAULT_EMPTY_ANALYTICS: OwnerAnalyticsData = {
+  today: [],
+  last7d: [],
+  last30d: [],
+  allTime: {
+    totalRevenue: 0,
+    pendingPayout: 0,
+    totalBookings: 0,
+    completedBookings: 0,
+    confirmedBookings: 0,
+    pendingBookings: 0,
+    cancelledBookings: 0,
+    completionRate: 0,
+    cancellationRate: 0,
+    averageBookingValue: 0,
+  },
+  listingIds: [],
+};
+
 interface OwnerDashboardContentProps {
   userId?: string;
   isVerified?: boolean;
@@ -133,20 +152,26 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
             </Typography>
           </div>
         </div>
-        {effectiveUserId && analytics ? (
-          <RealtimeAnalytics ownerId={effectiveUserId} initialStats={analytics} />
-        ) : (
-          <div className="p-8 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-dashed border-border-subtle text-center space-y-3">
+        {listings.length === 0 ? (
+          <div className="p-8 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-dashed border-border-subtle text-center space-y-4">
             <TrendingUp className="w-10 h-10 text-brand-primary/60 mx-auto" />
             <div className="space-y-1">
-              <Typography variant="body-md" className="font-bold text-text-primary">
-                Performance Analytics Engine
+              <Typography variant="h4" className="font-bold text-text-primary">
+                Performance analytics
               </Typography>
               <Typography variant="body-xs" className="text-text-secondary max-w-sm mx-auto">
-                Live metrics, views, click-through rates, and gross earnings will automatically chart here as renters view and book your gear.
+                Publish a listing to start tracking interest and bookings.
               </Typography>
             </div>
+            <Button asChild variant="primary" size="sm" className="rounded-full min-h-[44px]">
+              <Link href="/create-listing">+ Create Listing</Link>
+            </Button>
           </div>
+        ) : (
+          <RealtimeAnalytics 
+            ownerId={effectiveUserId || ''} 
+            initialStats={analytics || DEFAULT_EMPTY_ANALYTICS} 
+          />
         )}
       </div>
 
@@ -157,7 +182,7 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
             <div className="flex items-center gap-2">
               <Calendar className="w-5 h-5 text-brand-primary" />
               <Typography variant="h3" className="text-text-primary font-black tracking-tight">
-                Availability & Calendar Date Blocker
+                Availability calendar
               </Typography>
             </div>
             <Typography variant="body-xs" className="text-text-secondary mt-1">
@@ -215,19 +240,19 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
             )}
           </div>
         ) : (
-          <div className="p-8 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-dashed border-border-subtle text-center space-y-3">
+          <div className="p-8 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-dashed border-border-subtle text-center space-y-4">
             <Calendar className="w-10 h-10 text-brand-primary/60 mx-auto" />
             <div className="space-y-1">
-              <Typography variant="body-md" className="font-bold text-text-primary">
-                No items in inventory yet
+              <Typography variant="h4" className="font-bold text-text-primary">
+                Availability calendar
               </Typography>
               <Typography variant="body-xs" className="text-text-secondary max-w-sm mx-auto">
-                Once you publish your first rental listing, you can block out custom dates right here to manage your availability schedule.
+                Publish your first listing to block unavailable dates.
               </Typography>
             </div>
             <Button asChild variant="primary" size="sm" className="rounded-full gap-1.5 min-h-[44px]">
               <Link href="/create-listing">
-                <PlusCircle className="w-4 h-4" /> Create First Listing
+                <PlusCircle className="w-4 h-4" /> Create Listing
               </Link>
             </Button>
           </div>

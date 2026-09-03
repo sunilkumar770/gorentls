@@ -57,60 +57,69 @@ describe('roleResolver Matrix Tests', () => {
   })
 
   describe('getShellRoleBadge', () => {
-    it('should return "Loading mode..." when isUserLoaded is false', () => {
-      expect(getShellRoleBadge('OWNER', '/dashboard', 'OWNER', false)).toBe('Loading mode...')
-      expect(getShellRoleBadge('RENTER', '/dashboard', 'RENTER', false)).toBe('Loading mode...')
+    it('should return "Loading mode..." when isUserLoaded is false or state is OWNER_LOADING', () => {
+      expect(getShellRoleBadge('OWNER', 'OWNER_LOADING', 'OWNER', false)).toBe('Loading mode...')
+      expect(getShellRoleBadge('RENTER', 'RENTER_ONLY', 'RENTER', false)).toBe('Loading mode...')
     })
 
-    it('should display "Owner" on /owner routes for an Owner account', () => {
-      expect(getShellRoleBadge('OWNER', '/owner', 'OWNER', true)).toBe('Owner')
-      expect(getShellRoleBadge('OWNER', '/owner/listings', 'OWNER', true)).toBe('Owner')
+    it('should display "Owner" for an OWNER_READY account', () => {
+      expect(getShellRoleBadge('OWNER', 'OWNER_READY', 'OWNER', true)).toBe('Owner')
+      expect(getShellRoleBadge('OWNER', 'OWNER_READY', 'RENTER', true)).toBe('Owner')
     })
 
     it('should display "Owner" on /dashboard routes when Owner mode is active', () => {
-      expect(getShellRoleBadge('OWNER', '/dashboard', 'OWNER', true)).toBe('Owner')
-      expect(getShellRoleBadge('OWNER', '/dashboard/profile', 'OWNER', true)).toBe('Owner')
+      expect(getShellRoleBadge('OWNER', 'OWNER_READY', 'OWNER', true)).toBe('Owner')
+      expect(getShellRoleBadge('OWNER', 'OWNER_READY', 'RENTER', true)).toBe('Owner')
     })
 
-    it('should display "Owner · Renter view" on /dashboard routes after deliberate switch to renter mode', () => {
-      expect(getShellRoleBadge('OWNER', '/dashboard', 'RENTER', true)).toBe('Owner · Renter view')
-      expect(getShellRoleBadge('OWNER', '/dashboard/profile', 'RENTER', true)).toBe('Owner · Renter view')
+    it('should display "Owner setup" when in OWNER_SETUP state', () => {
+      expect(getShellRoleBadge('OWNER', 'OWNER_SETUP', 'OWNER', true)).toBe('Owner setup')
     })
 
     it('should display "Renter" for RENTER accounts regardless of path', () => {
-      expect(getShellRoleBadge('RENTER', '/dashboard', 'RENTER', true)).toBe('Renter')
-      expect(getShellRoleBadge('RENTER', '/dashboard/profile', 'RENTER', true)).toBe('Renter')
+      expect(getShellRoleBadge('RENTER', 'RENTER_ONLY', 'RENTER', true)).toBe('Renter')
     })
 
     it('should display "Admin" for ADMIN or SUPER_ADMIN accounts', () => {
-      expect(getShellRoleBadge('ADMIN', '/dashboard', 'OWNER', true)).toBe('Admin')
-      expect(getShellRoleBadge('SUPER_ADMIN', '/admin', 'OWNER', true)).toBe('Admin')
+      expect(getShellRoleBadge('ADMIN', 'OWNER_READY', 'OWNER', true)).toBe('Admin')
+      expect(getShellRoleBadge('SUPER_ADMIN', 'OWNER_READY', 'OWNER', true)).toBe('Admin')
     })
   })
 
   describe('buildViewer', () => {
-    it('should produce canonical viewer for OWNER with no saved mode', () => {
+    it('should produce canonical viewer for OWNER_READY with no saved mode', () => {
       const viewer = buildViewer(
-        { id: 'usr-1', role: 'OWNER', userType: 'OWNER', fullName: 'Alice Owner' },
+        { id: 'usr-1', role: 'OWNER', userType: 'OWNER', fullName: 'Alice Owner', isVerified: true, listingCount: 2 },
         '/dashboard/profile',
         null
       )
       expect(viewer.accountType).toBe('OWNER')
-      expect(viewer.activeMode).toBe('OWNER')
+      expect(viewer.workspaceState).toBe('OWNER_READY')
       expect(viewer.shellBadge).toBe('Owner')
       expect(viewer.isOwner).toBe(true)
     })
 
-    it('should produce canonical viewer for OWNER deliberately viewing as renter', () => {
+    it('should produce canonical viewer with Owner badge even when viewing as customer', () => {
       const viewer = buildViewer(
-        { id: 'usr-1', role: 'OWNER', userType: 'OWNER', fullName: 'Alice Owner' },
+        { id: 'usr-1', role: 'OWNER', userType: 'OWNER', fullName: 'Alice Owner', isVerified: true, listingCount: 2 },
         '/dashboard/profile',
         'renter'
       )
       expect(viewer.accountType).toBe('OWNER')
+      expect(viewer.workspaceState).toBe('OWNER_READY')
       expect(viewer.activeMode).toBe('RENTER')
-      expect(viewer.shellBadge).toBe('Owner · Renter view')
+      expect(viewer.shellBadge).toBe('Owner')
       expect(viewer.isOwner).toBe(true)
+    })
+
+    it('should produce canonical viewer for OWNER in OWNER_SETUP', () => {
+      const viewer = buildViewer(
+        { id: 'usr-1', role: 'OWNER', userType: 'OWNER', fullName: 'Alice Owner', isVerified: false, listingCount: 0 },
+        '/owner',
+        null
+      )
+      expect(viewer.workspaceState).toBe('OWNER_SETUP')
+      expect(viewer.shellBadge).toBe('Owner setup')
     })
 
     it('should produce canonical viewer for RENTER with bogus owner preference', () => {
@@ -121,6 +130,7 @@ describe('roleResolver Matrix Tests', () => {
       )
       expect(viewer.accountType).toBe('RENTER')
       expect(viewer.activeMode).toBe('RENTER')
+      expect(viewer.workspaceState).toBe('RENTER_ONLY')
       expect(viewer.shellBadge).toBe('Renter')
       expect(viewer.isOwner).toBe(false)
     })
@@ -128,6 +138,7 @@ describe('roleResolver Matrix Tests', () => {
     it('should return "Loading mode..." for null or uninitialized user identity', () => {
       const viewer = buildViewer(null, '/dashboard', null)
       expect(viewer.shellBadge).toBe('Loading mode...')
+      expect(viewer.workspaceState).toBe('OWNER_LOADING')
       expect(viewer.accountType).toBe('RENTER')
     })
   })
@@ -136,6 +147,13 @@ describe('roleResolver Matrix Tests', () => {
     it('should return RENTER_ONLY for renter accounts', () => {
       expect(getOwnerWorkspaceState('RENTER', true, 5)).toBe('RENTER_ONLY')
       expect(getOwnerWorkspaceState(null, false, 0)).toBe('RENTER_ONLY')
+    })
+
+    it('should return OWNER_LOADING when verification or listing count is null or undefined', () => {
+      expect(getOwnerWorkspaceState('OWNER', undefined, 2)).toBe('OWNER_LOADING')
+      expect(getOwnerWorkspaceState('OWNER', null, 2)).toBe('OWNER_LOADING')
+      expect(getOwnerWorkspaceState('OWNER', true, undefined)).toBe('OWNER_LOADING')
+      expect(getOwnerWorkspaceState('OWNER', true, null)).toBe('OWNER_LOADING')
     })
 
     it('should return OWNER_SETUP when owner is not verified', () => {

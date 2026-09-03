@@ -277,6 +277,7 @@ export interface Profile {
   kycStatus?:  'NOT_SUBMITTED' | 'PENDING' | 'APPROVED' | 'REJECTED';
   isActive?:   boolean;
   autoApproveBookings?: boolean;
+  listingCount?:        number;
   createdAt:   string;
   updatedAt:   string;
   subscriptionStatus?: string;

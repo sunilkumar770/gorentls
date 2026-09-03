@@ -6,6 +6,8 @@ import { Typography } from '@/components/ui/Typography'
 import { toast } from 'react-hot-toast'
 import { Sparkles, Shield, Clock, Loader2 } from 'lucide-react'
 import { updateAutoApproveAction } from '@/app/actions/settings'
+import Link from 'next/link'
+import { Button } from '@/components/ui/Button'
 
 interface AutoApproveToggleProps {
   initialState: boolean
@@ -69,17 +71,22 @@ export function AutoApproveToggle({ initialState, isVerified = true }: AutoAppro
           </div>
 
           <Typography variant="h3" className="text-white font-extrabold tracking-tight animate-in slide-in-from-left duration-500">
-            Instant Booking Approval
+            Instant booking
           </Typography>
 
           <Typography variant="body-sm" className="text-slate-300 leading-relaxed font-medium">
-            Automate your rental pipeline. Let renters book instantly when your gear is available, or manually verify each inquiry to match your schedule.
+            {!isVerified 
+              ? 'Complete store verification to activate instant booking.' 
+              : 'Automate your rental pipeline. Let renters book instantly when your gear is available, or manually verify each inquiry to match your schedule.'}
           </Typography>
 
           {!isVerified && (
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-              <Shield className="w-3.5 h-3.5 shrink-0" />
-              <span>Complete store verification (KYC) to activate Instant Booking</span>
+            <div className="pt-2">
+              <Button asChild variant="primary" size="sm" className="rounded-full bg-indigo-600 hover:bg-indigo-500 text-white min-h-[44px]">
+                <Link href="/owner/kyc">
+                  <Shield className="w-4 h-4 mr-2" /> Complete verification
+                </Link>
+              </Button>
             </div>
           )}
         </div>
@@ -90,12 +97,13 @@ export function AutoApproveToggle({ initialState, isVerified = true }: AutoAppro
             type="button"
             role="switch"
             aria-checked={enabled}
+            aria-disabled={!isVerified}
             onClick={handleToggleStateMutation}
-            disabled={isPending}
+            disabled={isPending || !isVerified}
             className={`w-20 h-11 rounded-full p-1 transition-all duration-500 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500/40 ${
               enabled ? 'bg-gradient-to-r from-emerald-500 to-teal-500' : 'bg-slate-700'
-            } relative shadow-lg ${isPending ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
-            aria-label="Toggle Instant Booking"
+            } relative shadow-lg ${isPending || !isVerified ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+            aria-label="Instant booking toggle"
           >
             <div
               className={`w-9 h-9 rounded-full bg-white shadow-md transform transition-transform duration-500 flex items-center justify-center ${
