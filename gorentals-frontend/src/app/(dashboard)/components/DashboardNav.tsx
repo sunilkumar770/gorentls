@@ -1,7 +1,7 @@
 // src/app/(dashboard)/components/DashboardNav.tsx
 'use client'
 
-import React, { useMemo } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
@@ -56,28 +56,51 @@ export function DashboardNav({
   const { totalUnread: chatUnread } = useChat()
   const totalUnread = unreadMessages ?? chatUnread
   
-  // Prefer dynamic client auth state over static initial RSC prop for real-time reactivity
-  const activeUser = clientUser || user;
-  const savedMode = typeof window !== 'undefined' ? localStorage.getItem('dashboard_mode') : null;
+  // Safe merge: Preserve authoritative server role data until client has loaded
+  const activeUser = useMemo(() => ({
+    ...user,
+    ...clientUser,
+    userType: clientUser?.userType ?? user?.userType,
+    role: clientUser?.role ?? user?.role,
+    fullName: clientUser?.fullName ?? user?.fullName,
+  }), [user, clientUser])
+
+  // Hydration-safe localStorage reading via mounted state
+  const [savedMode, setSavedMode] = useState<string | null>(null)
+  const [modeReady, setModeReady] = useState(false)
+
+  useEffect(() => {
+    try {
+      const mode = window.localStorage.getItem('dashboard_mode')
+      setSavedMode(mode)
+    } catch {
+      // ignore
+    } finally {
+      setModeReady(true)
+    }
+  }, [pathname])
 
   const viewer = useMemo(() => {
-    return buildViewer(activeUser, pathname, savedMode);
-  }, [activeUser?.id, activeUser?.userType, activeUser?.role, activeUser?.fullName, pathname, savedMode]);
+    return buildViewer(activeUser, pathname, savedMode)
+  }, [activeUser?.id, activeUser?.userType, activeUser?.role, activeUser?.fullName, pathname, savedMode])
+
+  // Neutral loading badge before hydration completes to prevent premature Renter flash
+  const roleBadge = (!activeUser || !modeReady) ? 'Loading mode...' : viewer.shellBadge
 
   // Resolve baseNav dynamically based on canonical viewer object
   const nav = useMemo(() => {
-    let items = RENTER_NAV;
+    let items = RENTER_NAV
     if (viewer.isOwner) {
-      items = (viewer.activeMode === 'OWNER' || pathname?.startsWith('/owner')) ? OWNER_NAV : RENTER_NAV;
+      items = (viewer.activeMode === 'OWNER' || pathname?.startsWith('/owner')) ? OWNER_NAV : RENTER_NAV
     }
     if (['ADMIN', 'SUPER_ADMIN'].includes(viewer.accountType)) {
       items = [
         { href: '/admin', label: 'Control Center', icon: <Shield className="w-4 h-4" /> },
         ...items
-      ];
+      ]
     }
-    return items;
-  }, [viewer.isOwner, viewer.activeMode, viewer.accountType, pathname]);
+    return items
+  }, [viewer.isOwner, viewer.activeMode, viewer.accountType, pathname])
 
   return (
     <nav className="border-b border-border-subtle bg-surface-base sticky top-0 z-50">
@@ -129,7 +152,7 @@ export function DashboardNav({
                   </Typography>
                 </div>
                 <Typography variant="body-xs" className="leading-tight font-semibold text-brand-primary">
-                  {viewer.shellBadge}
+                  {roleBadge}
                 </Typography>
               </div>
             </div>

@@ -15,28 +15,41 @@ export interface Viewer {
  * Resolves canonical account capability/role from userType or role fields.
  */
 export function resolveAccountType(userType?: string | null, role?: string | null): AccountType {
-  const raw = (userType || role || '').replace(/^ROLE_/, '').toUpperCase();
+  const raw = (userType || role || '').replace(/^ROLE_/, '').toUpperCase().trim();
   if (raw === 'OWNER') return 'OWNER';
   if (raw === 'ADMIN' || raw === 'SUPER_ADMIN') return raw as AccountType;
   return 'RENTER';
 }
 
 /**
- * Resolves current UI active mode based on account capability, current route, and saved preference.
+ * Resolves current UI active mode based on account capability, route context, client preference, and database preference.
+ * Security guard: Renter accounts with bogus 'OWNER' preferences are prevented from activating OWNER mode.
  */
 export function resolveActiveMode(
   accountType?: string | null,
   pathname?: string | null,
-  savedMode?: string | null
+  savedMode?: string | null,
+  databaseMode?: string | null
 ): ActiveMode {
-  if (pathname?.startsWith('/owner')) return 'OWNER';
-  if (savedMode === 'owner' || savedMode === 'OWNER') return 'OWNER';
-  if (savedMode === 'renter' || savedMode === 'RENTER') return 'RENTER';
-  
   const account = resolveAccountType(accountType);
+
+  if (pathname?.startsWith('/owner')) {
+    return 'OWNER';
+  }
+
+  const candidate = (savedMode ?? databaseMode ?? '').trim().toUpperCase();
+  if (candidate === 'OWNER' || candidate === 'RENTER') {
+    // Only users with OWNER or ADMIN capabilities can activate OWNER mode
+    if (candidate === 'OWNER' && account !== 'OWNER' && account !== 'ADMIN' && account !== 'SUPER_ADMIN') {
+      return 'RENTER';
+    }
+    return candidate as ActiveMode;
+  }
+
   if (account === 'OWNER' || account === 'ADMIN' || account === 'SUPER_ADMIN') {
     return 'OWNER';
   }
+
   return 'RENTER';
 }
 
@@ -46,7 +59,7 @@ export function resolveActiveMode(
 export function getShellRoleBadge(
   accountType?: string | null,
   pathname?: string | null,
-  savedMode?: string | null,
+  activeMode?: string | null,
   isUserLoaded?: boolean
 ): string {
   if (isUserLoaded === false) {
@@ -57,13 +70,13 @@ export function getShellRoleBadge(
   if (account === 'ADMIN' || account === 'SUPER_ADMIN') {
     return 'Admin';
   }
-  
+
   if (account === 'OWNER') {
     if (pathname?.startsWith('/owner')) return 'Owner';
-    if (savedMode === 'owner' || savedMode === 'OWNER') return 'Owner';
-    return 'Owner (Renter View)';
+    if (activeMode === 'RENTER') return 'Owner · Renter view';
+    return 'Owner';
   }
-  
+
   return 'Renter';
 }
 
@@ -71,14 +84,14 @@ export function getShellRoleBadge(
  * Builds a single canonical Viewer object to drive all shell headers, badges, navigation, and modes.
  */
 export function buildViewer(
-  user?: { id?: string; role?: string; userType?: string; fullName?: string } | null,
+  user?: { id?: string; role?: string; userType?: string; fullName?: string; activeMode?: string | null } | null,
   pathname?: string | null,
   savedMode?: string | null
 ): Viewer {
   const isLoaded = Boolean(user && (user.id || user.role || user.userType));
   const accountType = resolveAccountType(user?.userType, user?.role);
-  const activeMode = resolveActiveMode(accountType, pathname, savedMode);
-  const shellBadge = getShellRoleBadge(accountType, pathname, savedMode, isLoaded);
+  const activeMode = resolveActiveMode(accountType, pathname, savedMode, user?.activeMode);
+  const shellBadge = getShellRoleBadge(accountType, pathname, activeMode, isLoaded);
 
   return {
     userId: user?.id,
