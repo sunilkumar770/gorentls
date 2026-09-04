@@ -44,6 +44,7 @@ export type BlockReason = 'MAINTENANCE' | 'PERSONAL' | 'UNAVAILABLE' | 'CUSTOM';
 export interface AvailabilityManagerProps {
   initialListingId?: string;
   listings?: ListingSummary[];
+  onListingChange?: (listingId: string) => void;
   className?: string;
 }
 

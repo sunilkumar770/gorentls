@@ -431,6 +431,22 @@
       "output_excerpt": "331/331 tests passed, tsc 0 errors, build successful, production DB returns 0 active blocked intervals and 0 live orders",
       "fingerprint": "7682dddbe63d",
       "status": "success"
+    },
+    {
+      "ts": 1788501831,
+      "task": "Production deployment and verification pass",
+      "action": "Verified live production deployment, verified migration 20260904000000 on Supabase, proved live invariant (0 Live Orders == 0 Bookings == 0 Active Blocked Intervals), verified Realtime publication and cron 401 guard",
+      "output_excerpt": "Live SQL query verified: owner_live_order_count=0, active_rental_bookings=0, camping_tent_active_intervals=0, mountain_bike_active_intervals=0, migration_version=20260904000000",
+      "fingerprint": "8a890b7771cb",
+      "status": "success"
+    },
+    {
+      "ts": 1788503302,
+      "task": "Fix Availability gear selector switching bug and full dashboard audit",
+      "action": "Fixed useEffect initialListingId reset loop, added onListingChange callback, prevented unmounting of InventorySwitcher during loading/error, added in-flight race condition guard, added ArrowLeft/ArrowRight keyboard navigation and touch optimization, added 4 new unit tests",
+      "output_excerpt": "All 48 test files and 335 tests passed, tsc 0 errors, Next.js build 74/74 routes compiled successfully",
+      "fingerprint": "26c2a7fde2ef",
+      "status": "success"
     }
   ],
   "failed_patterns": [

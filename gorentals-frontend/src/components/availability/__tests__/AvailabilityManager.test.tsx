@@ -284,15 +284,186 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
 
     await waitFor(() => {
       expect(screen.getByText('Availability Synchronization Failed')).toBeDefined();
-      expect(screen.getByRole('button', { name: /Retry/i })).toBeDefined();
+      expect(screen.getByRole('button', { name: /^Retry$/i })).toBeDefined();
     });
 
     // Click retry
     vi.mocked(getAvailability).mockResolvedValueOnce({ blockedRanges: [] });
-    fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Retry$/i }));
 
     await waitFor(() => {
       expect(screen.getByText('Availability Command Center')).toBeDefined();
+    });
+  });
+
+  it('1.5.8: switches gear when initialListingId prop is provided and persists selection across re-renders (production bug fix)', async () => {
+    const onListingChangeSpy = vi.fn();
+    vi.mocked(getAvailability).mockResolvedValue({
+      blockedRanges: [],
+    });
+
+    const { rerender } = render(
+      <AvailabilityManager
+        initialListingId="listing-1"
+        listings={mockListings}
+        onListingChange={onListingChangeSpy}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Managing: Sony Alpha A7 IV')).toBeDefined();
+      expect(getAvailability).toHaveBeenCalledWith('listing-1');
+    });
+
+    // User clicks listing-2
+    const listing2Card = screen.getByRole('button', {
+      name: /Select DJI Ronin RS3 Pro/i,
+    });
+    fireEvent.click(listing2Card);
+
+    await waitFor(() => {
+      expect(getAvailability).toHaveBeenCalledWith('listing-2');
+      expect(screen.getByText('Managing: DJI Ronin RS3 Pro')).toBeDefined();
+      expect(onListingChangeSpy).toHaveBeenCalledWith('listing-2');
+    });
+
+    // Re-render parent with the original initialListingId prop (simulating parent re-render)
+    rerender(
+      <AvailabilityManager
+        initialListingId="listing-1"
+        listings={mockListings}
+        onListingChange={onListingChangeSpy}
+      />
+    );
+
+    // CRITICAL: The user's selection must NOT be reverted back to listing-1!
+    expect(screen.getByText('Managing: DJI Ronin RS3 Pro')).toBeDefined();
+    expect(listing2Card.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('1.5.9: supports keyboard arrow keys in InventorySwitcher to navigate and switch gear', async () => {
+    vi.mocked(getAvailability).mockResolvedValue({
+      blockedRanges: [],
+    });
+
+    render(
+      <AvailabilityManager
+        initialListingId="listing-1"
+        listings={mockListings}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Managing: Sony Alpha A7 IV')).toBeDefined();
+    });
+
+    const listing1Card = screen.getByRole('button', {
+      name: /Select Sony Alpha A7 IV/i,
+    });
+
+    // Press ArrowRight on listing-1
+    fireEvent.keyDown(listing1Card, { key: 'ArrowRight' });
+
+    await waitFor(() => {
+      expect(getAvailability).toHaveBeenCalledWith('listing-2');
+      expect(screen.getByText('Managing: DJI Ronin RS3 Pro')).toBeDefined();
+    });
+
+    // Press ArrowLeft on listing-2
+    const listing2Card = screen.getByRole('button', {
+      name: /Select DJI Ronin RS3 Pro/i,
+    });
+    fireEvent.keyDown(listing2Card, { key: 'ArrowLeft' });
+
+    await waitFor(() => {
+      expect(screen.getByText('Managing: Sony Alpha A7 IV')).toBeDefined();
+    });
+  });
+
+  it('1.5.10: maintains InventorySwitcher visibility and allows switching even when an error occurs', async () => {
+    const error: any = new Error('Listing schedule restricted');
+    error.code = 'PERMISSION_DENIED';
+    vi.mocked(getAvailability).mockRejectedValueOnce(error);
+
+    render(
+      <AvailabilityManager
+        initialListingId="listing-1"
+        listings={mockListings}
+      />
+    );
+
+    // Even in error state, InventorySwitcher and header must stay rendered
+    await waitFor(() => {
+      expect(screen.getByText('Permission Denied')).toBeDefined();
+      expect(screen.getByRole('region', { name: /Gear inventory selector/i })).toBeDefined();
+      expect(screen.getByRole('button', { name: /Select DJI Ronin RS3 Pro/i })).toBeDefined();
+    });
+
+    // Switch to listing-2 from error state
+    vi.mocked(getAvailability).mockResolvedValueOnce({ blockedRanges: [] });
+    fireEvent.click(screen.getByRole('button', { name: /Select DJI Ronin RS3 Pro/i }));
+
+    await waitFor(() => {
+      expect(getAvailability).toHaveBeenCalledWith('listing-2');
+      expect(screen.getByText('Managing: DJI Ronin RS3 Pro')).toBeDefined();
+      expect(screen.queryByText('Permission Denied')).toBeNull();
+    });
+  });
+
+  it('1.5.11: race condition protection discards slower stale response from previous listing', async () => {
+    let resolveListing1: (val: any) => void;
+    let resolveListing2: (val: any) => void;
+
+    vi.mocked(getAvailability).mockImplementation((id: string) => {
+      if (id === 'listing-1') {
+        return new Promise((resolve) => {
+          resolveListing1 = resolve;
+        });
+      }
+      if (id === 'listing-2') {
+        return new Promise((resolve) => {
+          resolveListing2 = resolve;
+        });
+      }
+      return Promise.resolve({ blockedRanges: [] });
+    });
+
+    render(
+      <AvailabilityManager
+        initialListingId="listing-1"
+        listings={mockListings}
+      />
+    );
+
+    // While listing-1 is still loading, user switches to listing-2
+    const listing2Card = screen.getByRole('button', {
+      name: /Select DJI Ronin RS3 Pro/i,
+    });
+    fireEvent.click(listing2Card);
+
+    // listing-2 resolves first with empty blocks
+    resolveListing2!({ blockedRanges: [] });
+
+    await waitFor(() => {
+      expect(screen.getByText('Managing: DJI Ronin RS3 Pro')).toBeDefined();
+    });
+
+    // Now stale listing-1 resolves with old blocked range
+    resolveListing1!({
+      blockedRanges: [
+        {
+          id: 'stale-block-1',
+          startDate: '2026-11-20',
+          endDate: '2026-11-25',
+          reason: 'BOOKING',
+        },
+      ],
+    });
+
+    // Assert that the stale block does NOT appear because listing-2 is active
+    await waitFor(() => {
+      expect(screen.queryByText('2026-11-20')).toBeNull();
+      expect(screen.getByText('Managing: DJI Ronin RS3 Pro')).toBeDefined();
     });
   });
 });

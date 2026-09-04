@@ -181,6 +181,7 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
         <AvailabilityManager
           initialListingId={selectedListingId || undefined}
           listings={listings}
+          onListingChange={(id) => setSelectedListingId(id)}
         />
       </div>
     </div>
@@ -233,18 +234,19 @@ function MetricDisplayCard({
     </>
   );
 
-  const cardStyles = "bg-surface-lowest p-6 rounded-[2rem] border border-border-subtle/40 shadow-sm space-y-4 hover:shadow-md transition-all flex flex-col justify-between hover:scale-[1.01] active:scale-[0.99] text-left w-full";
+  const baseCardStyles = "bg-surface-lowest p-6 rounded-[2rem] border border-border-subtle/40 shadow-sm space-y-4 hover:shadow-md transition-all flex flex-col justify-between text-left w-full";
+  const interactiveCardStyles = `${baseCardStyles} hover:scale-[1.01] active:scale-[0.99] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500`;
 
   if (href) {
     return (
-      <Link href={href} className={cardStyles}>
+      <Link href={href} className={interactiveCardStyles}>
         {content}
       </Link>
     );
   }
 
   return (
-    <div className={cardStyles}>
+    <div className={baseCardStyles}>
       {content}
     </div>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { toast } from 'react-hot-toast';
 import { Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 import { getAvailability, blockDates, unblockDates } from '@/services/availability';
@@ -25,6 +25,7 @@ import { BlockedPeriodsList } from './BlockedPeriodsList';
 export function AvailabilityManager({
   initialListingId,
   listings = [],
+  onListingChange,
   className = '',
 }: AvailabilityManagerProps) {
   // Effective listings with self-healing fetch fallback
@@ -36,14 +37,34 @@ export function AvailabilityManager({
     () => initialListingId || (effectiveListings.length > 0 ? effectiveListings[0].id : '')
   );
 
-  // Auto-fetch listings fallback if empty
+  // Track the initialListingId prop across renders to detect when parent genuinely updates it
+  const prevInitialListingIdRef = useRef<string | undefined>(initialListingId);
+
+  // Sync internalListings when external listings prop changes
   useEffect(() => {
     if (listings.length > 0) {
       setInternalListings(listings);
-      if (!selectedListingId) {
-        setSelectedListingId(listings[0].id);
-      }
-    } else if (internalListings.length === 0) {
+    }
+  }, [listings]);
+
+  // Sync selected listing ONLY when parent intentionally updates initialListingId
+  useEffect(() => {
+    if (initialListingId && initialListingId !== prevInitialListingIdRef.current) {
+      prevInitialListingIdRef.current = initialListingId;
+      setSelectedListingId(initialListingId);
+    }
+  }, [initialListingId]);
+
+  // Fallback: if no listing is selected yet, default to first available
+  useEffect(() => {
+    if (!selectedListingId && effectiveListings.length > 0) {
+      setSelectedListingId(effectiveListings[0].id);
+    }
+  }, [selectedListingId, effectiveListings]);
+
+  // Auto-fetch listings fallback if no listings were provided
+  useEffect(() => {
+    if (listings.length === 0 && internalListings.length === 0) {
       fetch('/api/owner/metrics')
         .then((res) => res.json())
         .then((json) => {
@@ -56,16 +77,17 @@ export function AvailabilityManager({
           // Graceful fallback
         });
     }
-  }, [listings, selectedListingId, internalListings.length]);
+  }, [listings.length, internalListings.length]);
 
-  // Sync selected listing if props change
-  useEffect(() => {
-    if (initialListingId && initialListingId !== selectedListingId) {
-      setSelectedListingId(initialListingId);
-    } else if (!selectedListingId && effectiveListings.length > 0) {
-      setSelectedListingId(effectiveListings[0].id);
-    }
-  }, [initialListingId, effectiveListings, selectedListingId]);
+  // User-driven selection change handler
+  const handleSelectListing = useCallback(
+    (listingId: string) => {
+      if (listingId === selectedListingId) return;
+      setSelectedListingId(listingId);
+      onListingChange?.(listingId);
+    },
+    [selectedListingId, onListingChange]
+  );
 
   // Operational state
   const [blockedRanges, setBlockedRanges] = useState<BlockedRange[]>([]);
@@ -87,12 +109,17 @@ export function AvailabilityManager({
     return effectiveListings.find((l) => l.id === selectedListingId) || null;
   }, [effectiveListings, selectedListingId]);
 
+  // Active in-flight listing ID ref to eliminate race conditions
+  const activeRequestListingIdRef = useRef<string>(selectedListingId);
+
   // Fetch availability data for the selected listing
   const loadAvailability = useCallback(async (listingId: string) => {
     if (!listingId) {
       setLoading(false);
       return;
     }
+
+    activeRequestListingIdRef.current = listingId;
 
     try {
       setLoading(true);
@@ -101,10 +128,20 @@ export function AvailabilityManager({
       setSyncStatus('syncing');
 
       const data = await getAvailability(listingId);
+
+      // Discard response if user has already switched to another listing
+      if (activeRequestListingIdRef.current !== listingId) {
+        return;
+      }
+
       setBlockedRanges(data.blockedRanges || []);
       setSyncStatus('synced');
       setLastSyncedAt(new Date());
     } catch (err: any) {
+      if (activeRequestListingIdRef.current !== listingId) {
+        return;
+      }
+
       console.error('[AvailabilityManager] Failed to load schedule:', err);
       const code = err?.code || 'AVAILABILITY_LOAD_FAILED';
       const msg = err?.message || 'Unable to load availability schedule. Retry available.';
@@ -112,7 +149,9 @@ export function AvailabilityManager({
       setError(msg);
       setSyncStatus('error');
     } finally {
-      setLoading(false);
+      if (activeRequestListingIdRef.current === listingId) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -121,6 +160,7 @@ export function AvailabilityManager({
     if (selectedListingId) {
       setSelectedRange(undefined);
       setIsMobileActionOpen(false);
+      setBlockedRanges([]);
       loadAvailability(selectedListingId);
     } else {
       setLoading(false);
@@ -270,53 +310,6 @@ export function AvailabilityManager({
     }
   };
 
-  // Initial loading state when no data exists yet
-  if (loading && blockedRanges.length === 0 && selectedListingId) {
-    return (
-      <div className="flex flex-col items-center justify-center p-12 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle gap-3 text-text-muted">
-        <Loader2 className="w-7 h-7 animate-spin text-brand-primary" />
-        <span className="text-xs font-semibold">Loading availability command center...</span>
-      </div>
-    );
-  }
-
-  // Initial error state when schedule failed to load
-  if (error && blockedRanges.length === 0 && selectedListingId) {
-    return (
-      <div className="p-8 bg-status-danger-bg rounded-3xl border border-status-error-border/20 text-center space-y-4">
-        <AlertCircle className="w-10 h-10 text-status-danger-text mx-auto" />
-        <div className="space-y-1">
-          <p className="text-sm font-bold text-text-primary">
-            {errorCode === 'SESSION_EXPIRED'
-              ? 'Session Expired'
-              : errorCode === 'PERMISSION_DENIED'
-              ? 'Permission Denied'
-              : errorCode === 'LISTING_NOT_FOUND'
-              ? 'Listing Not Found'
-              : 'Availability Synchronization Failed'}
-          </p>
-          <p className="text-xs text-text-secondary max-w-md mx-auto">{error}</p>
-        </div>
-        <div className="flex items-center justify-center gap-3">
-          {errorCode === 'SESSION_EXPIRED' ? (
-            <Button asChild variant="primary" size="sm" className="gap-1.5 min-h-[44px]">
-              <a href="/login?from=/owner">Sign In Again</a>
-            </Button>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => loadAvailability(selectedListingId)}
-              className="gap-1.5 min-h-[44px]"
-            >
-              <RefreshCw className="w-4 h-4" /> Retry
-            </Button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className={`space-y-6 ${className}`}>
       {/* Operations Header */}
@@ -331,11 +324,49 @@ export function AvailabilityManager({
       <InventorySwitcher
         listings={effectiveListings}
         selectedListingId={selectedListingId}
-        onSelectListing={(id) => setSelectedListingId(id)}
+        onSelectListing={handleSelectListing}
       />
 
-      {/* Main Calendar & Operations Layout */}
-      {selectedListingId ? (
+      {/* Loading state for calendar & operations while preserving switcher */}
+      {selectedListingId && loading && blockedRanges.length === 0 ? (
+        <div className="flex flex-col items-center justify-center p-12 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle gap-3 text-text-muted">
+          <Loader2 className="w-7 h-7 animate-spin text-brand-primary" />
+          <span className="text-xs font-semibold">Loading availability command center...</span>
+        </div>
+      ) : selectedListingId && error && blockedRanges.length === 0 ? (
+        /* Error state for calendar while preserving switcher so owner can switch gear */
+        <div className="p-8 bg-status-danger-bg rounded-3xl border border-status-error-border/20 text-center space-y-4">
+          <AlertCircle className="w-10 h-10 text-status-danger-text mx-auto" />
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-text-primary">
+              {errorCode === 'SESSION_EXPIRED'
+                ? 'Session Expired'
+                : errorCode === 'PERMISSION_DENIED'
+                ? 'Permission Denied'
+                : errorCode === 'LISTING_NOT_FOUND'
+                ? 'Listing Not Found'
+                : 'Availability Synchronization Failed'}
+            </p>
+            <p className="text-xs text-text-secondary max-w-md mx-auto">{error}</p>
+          </div>
+          <div className="flex items-center justify-center gap-3">
+            {errorCode === 'SESSION_EXPIRED' ? (
+              <Button asChild variant="primary" size="sm" className="gap-1.5 min-h-[44px]">
+                <a href="/login?from=/owner">Sign In Again</a>
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => loadAvailability(selectedListingId)}
+                className="gap-1.5 min-h-[44px]"
+              >
+                <RefreshCw className="w-4 h-4" /> Retry
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : selectedListingId ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           {/* Left Column (Desktop 60% / 7 cols): Interactive Calendar Grid */}
           <div className="lg:col-span-7 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/70 p-4 sm:p-6 shadow-xs">

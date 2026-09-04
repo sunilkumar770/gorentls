@@ -55,6 +55,32 @@ export function InventorySwitcher({
     }
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent, index: number) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const nextIndex = (index + 1) % listings.length;
+      onSelectListing(listings[nextIndex].id);
+      const buttons = document.querySelectorAll<HTMLButtonElement>('[data-inventory-item]');
+      buttons[nextIndex]?.focus();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prevIndex = (index - 1 + listings.length) % listings.length;
+      onSelectListing(listings[prevIndex].id);
+      const buttons = document.querySelectorAll<HTMLButtonElement>('[data-inventory-item]');
+      buttons[prevIndex]?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      onSelectListing(listings[0].id);
+      const buttons = document.querySelectorAll<HTMLButtonElement>('[data-inventory-item]');
+      buttons[0]?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      onSelectListing(listings[listings.length - 1].id);
+      const buttons = document.querySelectorAll<HTMLButtonElement>('[data-inventory-item]');
+      buttons[listings.length - 1]?.focus();
+    }
+  };
+
   return (
     <div className={`space-y-2.5 ${className}`}>
       <div className="flex items-center justify-between">
@@ -71,7 +97,7 @@ export function InventorySwitcher({
         aria-label="Gear inventory selector"
         className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin snap-x focus-visible:outline-none"
       >
-        {listings.map((listing: ListingSummary) => {
+        {listings.map((listing: ListingSummary, idx: number) => {
           const isSelected = selectedListingId === listing.id;
           const thumbnail = listing.images && listing.images.length > 0 ? listing.images[0] : null;
           const hasImage = thumbnail && !imageErrors[listing.id];
@@ -96,11 +122,14 @@ export function InventorySwitcher({
           return (
             <button
               key={listing.id}
+              data-inventory-item="true"
               type="button"
+              tabIndex={0}
               onClick={() => onSelectListing(listing.id)}
+              onKeyDown={(e) => handleKeyDown(e, idx)}
               aria-pressed={isSelected}
               aria-label={`Select ${listing.title}, status ${statusLabel}`}
-              className={`snap-start shrink-0 w-64 sm:w-72 p-3 rounded-2xl text-left transition-all relative flex flex-col justify-between min-h-[80px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+              className={`snap-start shrink-0 w-64 sm:w-72 p-3 rounded-2xl text-left transition-all relative flex flex-col justify-between min-h-[80px] border touch-manipulation cursor-pointer select-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 isSelected
                   ? 'border-2 border-brand-primary bg-brand-50/40 dark:bg-brand-950/20 shadow-sm ring-1 ring-brand-primary/20'
                   : 'border-border-subtle bg-surface-lowest dark:bg-surface-subtle hover:border-brand-200 dark:hover:border-slate-700'
