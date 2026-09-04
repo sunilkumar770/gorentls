@@ -4,6 +4,7 @@ import React from 'react';
 import { format, parseISO, differenceInCalendarDays } from 'date-fns';
 import { Lock, Trash2, CalendarCheck2, Loader2 } from 'lucide-react';
 import { BlockedPeriodsListProps, BlockedRange } from './types';
+import { getTodayIST } from '@/utils/dateIST';
 
 export function BlockedPeriodsList({
   blockedRanges,
@@ -11,7 +12,7 @@ export function BlockedPeriodsList({
   unblockingId,
   className = '',
 }: BlockedPeriodsListProps) {
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getTodayIST();
 
   // Only display active intervals intersecting today or the future (endDate >= todayStr)
   const sortedPeriods = [...blockedRanges]

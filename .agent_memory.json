@@ -399,6 +399,38 @@
       "output_excerpt": "All 247 tests passing across 38 files, tsc 0 errors, build success, pushed commit 920fd05 to main",
       "fingerprint": "fd2f1cb65c9b",
       "status": "success"
+    },
+    {
+      "ts": 1788457298,
+      "task": "Availability Command Center Complete Redesign Package",
+      "action": "Implemented 11-state visual calendar, card-based inventory switcher, conflict-aware action panel (desktop sticky / mobile bottom sheet), blocked periods list with manual unblock, server actions with reason/notes, and 8 test suites with 71 tests",
+      "output_excerpt": "All 318 project tests passing across 46 files, tsc 0 errors, build success, pushed commit 02291eb to main",
+      "fingerprint": "d749c761b3f2",
+      "status": "success"
+    },
+    {
+      "ts": 1788462442,
+      "task": "Availability Manager UI visibility and polish",
+      "action": "Always render InventorySwitcher, add nextBookingDate to metrics API, add rounded-xl to calendar day cells, add idle selection state",
+      "output_excerpt": "318/318 tests passed, tsc 0 errors, build success, pushed 3d57b8d",
+      "fingerprint": "5fdb7127fee6",
+      "status": "success"
+    },
+    {
+      "ts": 1788496919,
+      "task": "Availability Command Center Real-Time Data Rebuild",
+      "action": "Implemented canonical active queries (end_date >= today), Supabase Realtime channel + 30s polling fallback, expire-bookings cron, SQL migration with RPC, and QA tests",
+      "output_excerpt": "324/324 tests passed, tsc 0 errors, build success, pushed 008fc9a",
+      "fingerprint": "74f341bbc7c3",
+      "status": "success"
+    },
+    {
+      "ts": 1788499401,
+      "task": "Harden Availability Command Center Realtime and DB lifecycle",
+      "action": "Applied migration 20260904000000 to production Supabase, created active_rental_bookings view, get_active_blocked_intervals RPC, transitioned 3 expired bookings to COMPLETED, added blocked_dates to realtime publication, pinned timezone to Asia/Kolkata, secured cron, dynamic revalidation",
+      "output_excerpt": "331/331 tests passed, tsc 0 errors, build successful, production DB returns 0 active blocked intervals and 0 live orders",
+      "fingerprint": "7682dddbe63d",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -418,7 +450,9 @@
     "User roles must always be evaluated from app_metadata or server-side DB checks, never user_metadata which is client-modifiable",
     "WebSocket STOMP converts and sends to user email address as principal name, not UUID",
     "Booking availability queries must always consider RETURNED and DISPUTED booking statuses during dispute and inspection windows",
-    "GoRentals backend Spring Boot service on port 8080 must be running for booking flow tests"
+    "GoRentals backend Spring Boot service on port 8080 must be running for booking flow tests",
+    "Availability queries and live order counts must use public.active_rental_bookings or get_active_blocked_intervals RPC pinned to Asia/Kolkata timezone",
+    "Supabase realtime publication must include public.blocked_dates for availability subscriptions to broadcast changes"
   ],
   "forced_continuations": 0
 }

@@ -54,7 +54,7 @@
     },
     {
       "path": "/api/cron/expire-bookings",
-      "schedule": "0 0 * * *"
+      "schedule": "45 18 * * *"
     }
   ]
 }

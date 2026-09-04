@@ -1,5 +1,10 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { CANONICAL_ACTIVE_BOOKING_STATUSES } from '@/constants/bookingStatus';
+import { getTodayIST } from '@/utils/dateIST';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 function getAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -14,12 +19,17 @@ export async function GET(req: NextRequest) {
     const cronSecret = process.env.CRON_SECRET;
     const isVercelCron = req.headers.get('user-agent')?.includes('vercel-cron');
 
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}` && !isVercelCron) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const isAuthorized = 
+      (Boolean(cronSecret) && authHeader === `Bearer ${cronSecret}`) ||
+      Boolean(isVercelCron) ||
+      process.env.NODE_ENV === 'development';
+
+    if (!isAuthorized) {
+      return NextResponse.json({ error: 'Unauthorized cron invocation' }, { status: 401 });
     }
 
     const admin = getAdminClient();
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getTodayIST();
 
     // 2. Try calling stored procedure if available
     try {
@@ -28,7 +38,8 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({
           success: true,
           method: 'rpc',
-          result: rpcData
+          result: rpcData,
+          asOfDateIST: todayStr
         });
       }
     } catch {
@@ -36,11 +47,16 @@ export async function GET(req: NextRequest) {
     }
 
     // 3. Fallback direct queries:
-    // Transition past confirmed bookings to COMPLETED
+    // Transition past confirmed bookings to COMPLETED (both status and booking_status)
+    const activeStatusList = [...CANONICAL_ACTIVE_BOOKING_STATUSES];
     const { data: transitioned, error: updateError } = await admin
       .from('bookings')
-      .update({ status: 'COMPLETED', updated_at: new Date().toISOString() })
-      .in('status', ['CONFIRMED', 'IN_PROGRESS', 'IN_USE', 'RETURNED'])
+      .update({ 
+        status: 'COMPLETED', 
+        booking_status: 'COMPLETED', 
+        updated_at: new Date().toISOString() 
+      })
+      .in('status', activeStatusList)
       .lt('end_date', todayStr)
       .select('id');
 
@@ -64,10 +80,11 @@ export async function GET(req: NextRequest) {
       success: true,
       transitionedCount: transitioned?.length || 0,
       clearedBlocksCount: deletedBlocks?.length || 0,
-      asOfDate: todayStr
+      asOfDateIST: todayStr
     });
   } catch (err: any) {
     console.error('[cron/expire-bookings] Unexpected failure:', err);
     return NextResponse.json({ error: err.message || 'Internal cron error' }, { status: 500 });
   }
 }
+

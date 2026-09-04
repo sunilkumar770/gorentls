@@ -5,6 +5,8 @@ import { cookies } from 'next/headers';
 import { getSupabaseServerClient } from '@/lib/supabase';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 import { createClient } from '@supabase/supabase-js';
+import { CANONICAL_ACTIVE_BOOKING_STATUSES } from '@/constants/bookingStatus';
+import { getTodayIST } from '@/utils/dateIST';
 export interface BlockedRange {
   id: string;
   startDate: string;
@@ -129,7 +131,51 @@ export async function getAvailabilityAction(
       };
     }
 
-    // 2. Fetch manual blocked dates and active bookings in parallel
+    // 2. Authoritative query: Try canonical RPC get_active_blocked_intervals first
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      try {
+        const adminClient = getSupabaseAdminClient();
+        const { data: rpcIntervals, error: rpcErr } = await adminClient.rpc('get_active_blocked_intervals', {
+          p_listing_id: listingId,
+        });
+
+        if (!rpcErr && Array.isArray(rpcIntervals)) {
+          const blockedRanges: BlockedRange[] = rpcIntervals.map((i: any) => ({
+            id: String(i.id),
+            startDate: String(i.start_date),
+            endDate: String(i.end_date),
+            reason: i.is_booking ? ('BOOKING' as const) : ('MANUAL' as const),
+            reasonLabel: i.reason_label || undefined,
+          }));
+
+          const todayStr = getTodayIST();
+          const futureBookingDates: string[] = [];
+          for (const i of rpcIntervals) {
+            if (i.is_booking) {
+              if (i.start_date >= todayStr) {
+                futureBookingDates.push(i.start_date);
+              } else if (i.end_date >= todayStr) {
+                futureBookingDates.push(todayStr);
+              }
+            }
+          }
+          futureBookingDates.sort();
+          const nextBookingDate = futureBookingDates.length > 0 ? futureBookingDates[0] : null;
+
+          return {
+            success: true,
+            data: {
+              blockedRanges,
+              nextBookingDate,
+            }
+          };
+        }
+      } catch (rpcEx) {
+        console.warn('[getAvailabilityAction] RPC fallback to direct tables:', rpcEx);
+      }
+    }
+
+    // Fallback: Fetch manual blocked dates and active bookings in parallel
     const [blockedRes, bookingsRes] = await Promise.all([
       supabase
         .from('blocked_dates')
@@ -137,9 +183,9 @@ export async function getAvailabilityAction(
         .eq('listing_id', listingId),
       supabase
         .from('bookings')
-        .select('id, start_date, end_date, booking_status')
+        .select('id, start_date, end_date, booking_status, status')
         .eq('listing_id', listingId)
-        .in('booking_status', ['CONFIRMED', 'IN_PROGRESS', 'IN_USE', 'DISPUTED'])
+        .in('booking_status', [...CANONICAL_ACTIVE_BOOKING_STATUSES])
     ]);
 
     let blocks = blockedRes.data;
@@ -164,16 +210,16 @@ export async function getAvailabilityAction(
         const adminClient = getSupabaseAdminClient();
         const adminBookings = await adminClient
           .from('bookings')
-          .select('id, start_date, end_date, booking_status')
+          .select('id, start_date, end_date, booking_status, status')
           .eq('listing_id', listingId)
-          .in('booking_status', ['CONFIRMED', 'IN_PROGRESS', 'IN_USE', 'DISPUTED']);
+          .in('booking_status', [...CANONICAL_ACTIVE_BOOKING_STATUSES]);
         bookings = adminBookings.data;
       } catch {
         // ignore
       }
     }
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getTodayIST();
 
     // Canonical active filter: only include intervals intersecting today or the future (end_date >= todayStr)
     const activeBlocks = (blocks || []).filter(b => !b.end_date || b.end_date >= todayStr);
@@ -379,7 +425,7 @@ export async function blockDatesAction(
       .from('bookings')
       .select('id')
       .eq('listing_id', listingId)
-      .in('booking_status', ['CONFIRMED', 'IN_PROGRESS', 'IN_USE', 'DISPUTED'])
+      .in('booking_status', [...CANONICAL_ACTIVE_BOOKING_STATUSES])
       .lte('start_date', endDate)
       .gte('end_date', startDate)
       .limit(1);
