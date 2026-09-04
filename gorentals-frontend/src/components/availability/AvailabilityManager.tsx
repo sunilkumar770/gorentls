@@ -6,6 +6,7 @@ import { Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 import { getAvailability, blockDates, unblockDates } from '@/services/availability';
 import { Button } from '@/components/ui/Button';
 import { format } from 'date-fns';
+import { supabase } from '@/lib/supabase';
 
 import {
   AvailabilityManagerProps,
@@ -124,6 +125,58 @@ export function AvailabilityManager({
     } else {
       setLoading(false);
     }
+  }, [selectedListingId, loadAvailability]);
+
+  // Realtime subscription & 30s polling fallback for live availability updates
+  useEffect(() => {
+    if (!selectedListingId) return;
+
+    let channel: any = null;
+
+    try {
+      const channelName = `availability-${selectedListingId}-${Date.now()}`;
+      channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'blocked_dates',
+            filter: `listing_id=eq.${selectedListingId}`,
+          },
+          () => {
+            loadAvailability(selectedListingId);
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'bookings',
+            filter: `listing_id=eq.${selectedListingId}`,
+          },
+          () => {
+            loadAvailability(selectedListingId);
+          }
+        )
+        .subscribe();
+    } catch (realtimeErr) {
+      console.warn('[AvailabilityManager] Realtime channel subscription failed:', realtimeErr);
+    }
+
+    // Polling fallback every 30s if websocket disconnects
+    const pollInterval = setInterval(() => {
+      loadAvailability(selectedListingId);
+    }, 30000);
+
+    return () => {
+      clearInterval(pollInterval);
+      if (channel && typeof supabase.removeChannel === 'function') {
+        supabase.removeChannel(channel);
+      }
+    };
   }, [selectedListingId, loadAvailability]);
 
   // Handle date range selection changes

@@ -173,7 +173,13 @@ export async function getAvailabilityAction(
       }
     }
 
-    const blockedList: BlockedRange[] = (blocks || []).map(b => {
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    // Canonical active filter: only include intervals intersecting today or the future (end_date >= todayStr)
+    const activeBlocks = (blocks || []).filter(b => !b.end_date || b.end_date >= todayStr);
+    const activeBookings = (bookings || []).filter(b => !b.end_date || b.end_date >= todayStr);
+
+    const blockedList: BlockedRange[] = activeBlocks.map(b => {
       const isBooking = b.reason === 'BOOKING';
       const range: BlockedRange = {
         id: b.id,
@@ -187,9 +193,9 @@ export async function getAvailabilityAction(
       return range;
     });
 
-    const dedupedBookingsList: BlockedRange[] = (bookings || [])
+    const dedupedBookingsList: BlockedRange[] = activeBookings
       .filter(bkg => {
-        const isAlreadyBlocked = (blocks || []).some(b => {
+        const isAlreadyBlocked = activeBlocks.some(b => {
           const matchesBookingId = Boolean(
             b.booking_id && (b.booking_id === bkg.id || b.booking_id === `booking-${bkg.id}` || `booking-${b.booking_id}` === bkg.id)
           );
@@ -211,7 +217,6 @@ export async function getAvailabilityAction(
     ];
 
     // Compute nextBookingDate (earliest upcoming confirmed booking date)
-    const todayStr = new Date().toISOString().split('T')[0];
     const futureBookingDates: string[] = [];
     for (const b of (bookings || [])) {
       if (b.start_date >= todayStr) {

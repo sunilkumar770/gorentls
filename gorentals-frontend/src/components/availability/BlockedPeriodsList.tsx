@@ -11,14 +11,18 @@ export function BlockedPeriodsList({
   unblockingId,
   className = '',
 }: BlockedPeriodsListProps) {
-  // Sort blocked periods chronologically by startDate
-  const sortedPeriods = [...blockedRanges].sort((a, b) => {
-    try {
-      return parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime();
-    } catch {
-      return 0;
-    }
-  });
+  const todayStr = new Date().toISOString().split('T')[0];
+
+  // Only display active intervals intersecting today or the future (endDate >= todayStr)
+  const sortedPeriods = [...blockedRanges]
+    .filter((p) => !p.endDate || p.endDate >= todayStr)
+    .sort((a, b) => {
+      try {
+        return parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime();
+      } catch {
+        return 0;
+      }
+    });
 
   return (
     <div className={`space-y-3 ${className}`}>

@@ -66,18 +66,26 @@ export default function OwnerBookingsPage() {
     })
   }, [bookings, isExpired])
 
+  const isBookingEnded = useCallback((b: any) => {
+    if (!b.endDate) return false
+    const end = new Date(b.endDate)
+    end.setHours(23, 59, 59, 999)
+    return end < today
+  }, [today])
+
   const upcomingList = useMemo(() => {
     return (bookings || []).filter((b: any) => {
-      return b.status === 'CONFIRMED' || b.status === 'IN_USE' || b.status === 'RETURNED'
+      const isConfirmedState = b.status === 'CONFIRMED' || b.status === 'IN_USE' || b.status === 'RETURNED'
+      return isConfirmedState && !isBookingEnded(b)
     })
-  }, [bookings])
+  }, [bookings, isBookingEnded])
 
   const pastList = useMemo(() => {
     return (bookings || []).filter((b: any) => {
       const isPastStatus = b.status === 'COMPLETED' || b.status === 'CANCELLED' || b.status === 'NO_SHOW' || b.status === 'DISPUTED'
-      return isPastStatus || isExpired(b)
+      return isPastStatus || isExpired(b) || isBookingEnded(b)
     })
-  }, [bookings, isExpired])
+  }, [bookings, isExpired, isBookingEnded])
 
   const currentList = 
     activeTab === 'pending' ? pendingList :

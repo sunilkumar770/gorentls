@@ -28,12 +28,6 @@ export async function GET() {
     // Fetch the unified owner analytics stats
     const analytics = await getOwnerAnalytics(ownerId);
 
-    // Maintain backwards compatibility for the active KPI metrics cards
-    const totalListings = analytics.listingIds.length;
-    const activeRentalsCount = analytics.allTime.confirmedBookings; // Confirmed/in-use/returned active bookings count
-    const grossEarnings = analytics.allTime.totalRevenue;
-    const platformFeesCollected = Math.round(grossEarnings * PRICING_CONFIG.PLATFORM_FEE_RATE);
-
     // Fetch owner listings for calendar & inventory control
     const adminSupabase = getSupabaseAdminClient();
     const { data: listingsData } = await adminSupabase
@@ -42,16 +36,33 @@ export async function GET() {
       .eq('owner_id', ownerId)
       .order('created_at', { ascending: false });
 
-    // Compute nextBookingDate for each listing from active bookings
+    const totalListings = listingsData?.length ?? analytics.listingIds.length;
+    const grossEarnings = analytics.allTime.totalRevenue;
+    const platformFeesCollected = Math.round(grossEarnings * PRICING_CONFIG.PLATFORM_FEE_RATE);
+
+    // Compute nextBookingDate and liveOrdersCount using canonical active status and end_date >= today
     const listingIds = (listingsData || []).map((l) => l.id);
     const todayStr = new Date().toISOString().split('T')[0];
     const nextBookingsMap: Record<string, string> = {};
+    let liveOrdersCount = 0;
 
     if (listingIds.length > 0) {
+      // 1. Canonical count of active live orders
+      const { count } = await adminSupabase
+        .from('bookings')
+        .select('id', { count: 'exact', head: true })
+        .in('listing_id', listingIds)
+        .in('status', ['CONFIRMED', 'IN_PROGRESS', 'IN_USE', 'RETURNED'])
+        .gte('end_date', todayStr);
+
+      liveOrdersCount = count || 0;
+
+      // 2. Earliest upcoming booking date per listing
       const { data: upcomingBookings } = await adminSupabase
         .from('bookings')
         .select('listing_id, start_date')
         .in('listing_id', listingIds)
+        .in('status', ['CONFIRMED', 'IN_PROGRESS', 'IN_USE', 'RETURNED'])
         .gte('end_date', todayStr)
         .order('start_date', { ascending: true });
 
@@ -72,8 +83,8 @@ export async function GET() {
     return Response.json({
       success: true,
       metrics: {
-        totalListings: (listingsData?.length ?? totalListings),
-        activeRentalsCount,
+        totalListings,
+        activeRentalsCount: liveOrdersCount,
         grossEarnings,
         platformFeesCollected
       },

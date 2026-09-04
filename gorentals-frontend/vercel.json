@@ -51,6 +51,10 @@
     {
       "path": "/api/jobs/reconciliation",
       "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/cron/expire-bookings",
+      "schedule": "0 0 * * *"
     }
   ]
 }
