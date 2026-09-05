@@ -203,13 +203,23 @@ describe('Tier 4: Real-World Workflows — Availability Command Center E2E', () 
 
     await waitFor(() => {
       expect(screen.getByText('Availability Command Center')).toBeDefined();
+      expect(screen.getByText('Managing: Sony Alpha A7 IV Full Frame Camera')).toBeDefined();
     });
 
     // Select date
+    await waitFor(() => {
+      const buttons = screen.getAllByRole('button');
+      const cell = buttons.find((btn) =>
+        btn.getAttribute('aria-label')?.includes('Available')
+      );
+      expect(cell).toBeDefined();
+    });
+
     const buttons = screen.getAllByRole('button');
     const availableCell = buttons.find((btn) =>
       btn.getAttribute('aria-label')?.includes('Available')
     );
+    expect(availableCell).toBeDefined();
     fireEvent.click(availableCell!);
 
     await waitFor(() => {

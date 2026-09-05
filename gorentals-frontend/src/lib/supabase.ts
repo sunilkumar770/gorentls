@@ -17,13 +17,22 @@ export const isSupabaseConfigured =
   supabaseKey !== 'placeholder-anon-key' &&
   supabaseKey !== 'placeholder';
 
-export const supabase = createBrowserClient(supabaseUrl || 'https://placeholder.supabase.co', supabaseKey || 'placeholder', {
-  realtime: {
-    params: {
-      eventsPerSecond: 10,
-    },
-  },
-})
+const realtimeConfig =
+  typeof window !== 'undefined' && typeof WebSocket !== 'undefined'
+    ? {
+        realtime: {
+          params: {
+            eventsPerSecond: 10,
+          },
+        },
+      }
+    : undefined;
+
+export const supabase = createBrowserClient(
+  supabaseUrl || 'https://placeholder.supabase.co',
+  supabaseKey || 'placeholder',
+  realtimeConfig
+)
 
 // RSC request-scoped client singleton cache
 export const getSupabaseServerClientCached = cache((token: string) => {
