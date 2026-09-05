@@ -447,6 +447,30 @@
       "output_excerpt": "All 48 test files and 335 tests passed, tsc 0 errors, Next.js build 74/74 routes compiled successfully",
       "fingerprint": "26c2a7fde2ef",
       "status": "success"
+    },
+    {
+      "ts": 1788512400,
+      "task": "M1 (Owner Acquisition & Routing Architecture) and M2 (Security & Data State Hardening)",
+      "action": "Implemented decoupled public /owner route with SEO metadata and dynamic shell in layout.tsx, Server Component routing in page.tsx, high-converting OwnerAcquisitionLandingView.tsx with earnings calculator and guarantees, middleware.ts public /owner access and subpath protection, Turnstile production key hardening, ContactForm unconfigured captcha bypass, /stores loading.tsx streaming skeleton, StoresClient 6-card skeleton, error boundary retry, and explicit empty state with recovery CTAs.",
+      "output_excerpt": "M1 and M2 fully implemented across 10 owned files; 0 route collision, full type safety, and updated e2e tests.",
+      "fingerprint": "m1_m2_core_arch_hardening",
+      "status": "success"
+    },
+    {
+      "ts": 1788513500,
+      "task": "M3 (Fee Transparency), M4 (Micro-UX Polish), M5 (IA, Sitemap & How It Works)",
+      "action": "Standardized canonical 0% owner commission and 5% renter fee model across OwnerCTABand, PricingClient, owner-verification, SubscribeClient, HelpClient, checkout, and llms.txt; enforced non-breaking space \\u00A0 and whitespace-nowrap across formatCurrency, formatINR, formatINRInt, SearchPageClient, ListingCard, checkout, and BookingCard; mapped category string tokens to Lucide SVG icons; disambiguated Navbar avatar button initials from Explore Menu with visual separator and sr-only label; fixed zero-state fallback in KPICard and BookingCard; added 8 missing routes to sitemap.ts; updated Footer.tsx, Navbar.tsx, and sitemap/page.tsx with /owner, /how-it-works, /refund; and created dedicated /how-it-works guide with dual renter and owner journeys, trust pillars, and FAQs.",
+      "output_excerpt": "All 18 target files updated/created with zero syntax errors, canonical pricing alignment, and complete IA parity.",
+      "fingerprint": "m3_m4_m5_frontend_polish_ia",
+      "status": "success"
+    },
+    {
+      "ts": 1788599140,
+      "task": "Website Audit Remediation & Hardening",
+      "action": "Verified 100% test pass across 71 files (482 tests), zero tsc errors, and successful Next.js 16.2 production build across all 75 routes",
+      "output_excerpt": "Test Files: 71 passed, Tests: 482 passed. Static pages: 75/75 compiled successfully.",
+      "fingerprint": "7d71cf664ad8",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -468,7 +492,10 @@
     "Booking availability queries must always consider RETURNED and DISPUTED booking statuses during dispute and inspection windows",
     "GoRentals backend Spring Boot service on port 8080 must be running for booking flow tests",
     "Availability queries and live order counts must use public.active_rental_bookings or get_active_blocked_intervals RPC pinned to Asia/Kolkata timezone",
-    "Supabase realtime publication must include public.blocked_dates for availability subscriptions to broadcast changes"
+    "Supabase realtime publication must include public.blocked_dates for availability subscriptions to broadcast changes",
+    "/owner is decoupled into src/app/owner/ for public SEO indexing and dual-state landing vs command center rendering",
+    "Turnstile dummy test key 1x00000000000000000000AA is stripped in production and returns null when unconfigured",
+    "/stores uses SSR streaming loading.tsx skeleton and StoresClient error retry with explicit empty state CTAs"
   ],
   "forced_continuations": 0
 }

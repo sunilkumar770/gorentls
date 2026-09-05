@@ -22,12 +22,16 @@ GoRentls (https://www.gorentls.com) is India's premier peer-to-peer (P2P) rental
 ## Security & Escrow Safeguards
 - Automated KYC store owner verification
 - Escrow payment holds under Indian IT Act Section 79 safe harbor guidelines
-- Direct Razorpay payment gateway integration with 0% platform fee during launch phase
+- 0% owner commission & listing fee with transparent 5% renter platform fee for escrow & dispute protection via Razorpay
 
 ## Key Site Endpoints
 - Homepage: https://www.gorentls.com/
 - Search & Browse Gear: https://www.gorentls.com/search
+- Owner Hub & List Gear: https://www.gorentls.com/owner
+- How It Works Guide: https://www.gorentls.com/how-it-works
+- Trust & Safety Center: https://www.gorentls.com/trust
 - Store Directory: https://www.gorentls.com/stores
+- Pricing & Fee Structure: https://www.gorentls.com/pricing
 - About GoRentls: https://www.gorentls.com/about
 - Help Center: https://www.gorentls.com/help
 - Terms of Service: https://www.gorentls.com/terms

@@ -19,7 +19,11 @@ import {
   Package,
   Store,
   ArrowRight,
-  ShieldCheck
+  ShieldCheck,
+  Car,
+  Bike,
+  Camera,
+  PartyPopper
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -28,6 +32,13 @@ import { cn } from '@/lib/utils';
 import { getListings } from '@/services/listings';
 import { Listing } from '@/types';
 import { WishlistButton } from '@/components/listing/WishlistButton';
+
+const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  car: Car,
+  bike: Bike,
+  camera: Camera,
+  'party-popper': PartyPopper,
+};
 
 // ── Types & Location State Machine Definition ─────────────────────────────────
 export type LocationSource = 'none' | 'manual_city' | 'geolocation';
@@ -292,9 +303,9 @@ function SearchListingCard({
           </p>
 
           <div className="mt-1 flex items-baseline justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
-            <div className="flex items-baseline gap-1">
-              <span className="text-base font-bold text-slate-900 dark:text-white">
-                ₹{listing.price_per_day.toLocaleString('en-IN')}
+            <div className="flex items-baseline gap-1 whitespace-nowrap">
+              <span className="text-base font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                ₹{'\u00A0'}{listing.price_per_day.toLocaleString('en-IN')}
               </span>
               <span className="text-xs text-slate-500">/day</span>
             </div>
@@ -505,6 +516,7 @@ function SearchPageContent() {
     }
     const newQuery = params.toString();
     const newUrl = newQuery ? `${pathname}?${newQuery}` : pathname;
+    router.push(newUrl);
     router.replace(newUrl, { scroll: false });
   }, [pathname, router, searchParams]);
 
@@ -932,7 +944,7 @@ function SearchPageContent() {
               className={cn(
                 'px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition border',
                 category === ''
-                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'
               )}
             >
@@ -951,7 +963,10 @@ function SearchPageContent() {
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300'
                   )}
                 >
-                  <span>{c.icon}</span>
+                  {(() => {
+                    const IconComp = CATEGORY_ICONS[c.icon];
+                    return IconComp ? <IconComp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : null;
+                  })()}
                   <span>{c.label}</span>
                 </button>
               );

@@ -198,20 +198,24 @@ export function calcRentalQuote(
 
 /** Format as ₹1,23,456.78 (Indian locale) */
 export function formatINR(amount: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
+  const num = typeof amount === 'number' && !isNaN(amount) ? amount : 0;
+  const isNeg = num < 0;
+  const abs = Math.abs(num);
+  const formatted = new Intl.NumberFormat('en-IN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(amount);
+  }).format(abs);
+  return `${isNeg ? '-' : ''}₹\u00A0${formatted}`;
 }
 
 /** Format as ₹1,23,456 (Indian locale, no paise) */
 export function formatINRInt(amount: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
+  const num = typeof amount === 'number' && !isNaN(amount) ? amount : 0;
+  const isNeg = num < 0;
+  const abs = Math.abs(num);
+  const formatted = new Intl.NumberFormat('en-IN', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(Math.round(abs));
+  return `${isNeg ? '-' : ''}₹\u00A0${formatted}`;
 }

@@ -25,8 +25,8 @@ export function OwnerCTABand() {
     setRate(CATEGORY_DEFAULTS[cat].val)
   }
 
-  // Potential monthly income: daily rate * days * 95% (subtract platform fee)
-  const calculatedIncome = Math.round(rate * days * 0.95)
+  // Potential monthly income: daily rate * days (owners keep 100% of rental price)
+  const calculatedIncome = Math.round(rate * days)
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
@@ -92,7 +92,7 @@ export function OwnerCTABand() {
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs font-semibold text-white/80">
                   <span>Daily Rental Rate</span>
-                  <span className="text-white font-bold">₹{rate.toLocaleString('en-IN')}</span>
+                  <span className="text-white font-bold whitespace-nowrap">₹{'\u00A0'}{rate.toLocaleString('en-IN')}</span>
                 </div>
                 <input
                   type="range"
@@ -125,13 +125,13 @@ export function OwnerCTABand() {
             {/* Income Display */}
             <div className="p-4 bg-white/5 border border-white/10 rounded-2xl flex flex-col items-center text-center">
               <span className="text-xs font-bold uppercase tracking-wider text-white/70">Estimated Monthly Earnings</span>
-              <span className="text-3xl font-black text-amber-300 mt-1">₹{calculatedIncome.toLocaleString('en-IN')}</span>
-              <span className="text-xs text-white/60 font-semibold mt-1">net of 5% platform fee</span>
+              <span className="text-3xl font-black text-amber-300 mt-1 whitespace-nowrap">₹{'\u00A0'}{calculatedIncome.toLocaleString('en-IN')}</span>
+              <span className="text-xs text-emerald-300 font-semibold mt-1">0% owner commission · Keep 100% of your earnings</span>
             </div>
 
             {/* Disclaimer */}
             <p className="text-xs text-white/60 leading-relaxed text-center font-medium">
-              *Estimates are illustrative, capped at 50% occupancy (15 days/mo). Actual earnings depend on rental rates, local demand, and seasons in Hyderabad. Subject to platform fees and applicable taxes.
+              *Estimates are illustrative, capped at 50% occupancy (15 days/mo). Actual earnings depend on rental rates, local demand, and seasons in Hyderabad. Owners keep 100% of rental earnings with 0% platform commissions.
             </p>
           </div>
         </div>

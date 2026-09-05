@@ -6,6 +6,8 @@ const sitemapSections = [
     title: 'Discover',
     links: [
       { label: 'Browse All Items', href: '/search' },
+      { label: 'How It Works', href: '/how-it-works' },
+      { label: 'List Gear & Earn', href: '/owner' },
       { label: 'Owner Stores', href: '/stores' },
       { label: 'Car Rentals', href: '/search?category=cars' },
       { label: 'Bike Rentals', href: '/search?category=bikes' },
@@ -20,6 +22,8 @@ const sitemapSections = [
       { label: 'About Us', href: '/about' },
       { label: 'Contact Us', href: '/contact' },
       { label: 'Pricing Plans', href: '/pricing' },
+      { label: 'Trust Center', href: '/trust' },
+      { label: 'Owner Verification', href: '/owner-verification' },
     ],
   },
   {
@@ -27,9 +31,11 @@ const sitemapSections = [
     links: [
       { label: 'Terms of Service', href: '/terms' },
       { label: 'Privacy Policy', href: '/privacy' },
-      { label: 'Cancellation & Refund', href: '/cancellation-policy' },
+      { label: 'Cancellation Policy', href: '/cancellation-policy' },
+      { label: 'Refund Policy', href: '/refund' },
       { label: 'Rental Agreement', href: '/rental-agreement' },
       { label: 'Damage Policy', href: '/damage-policy' },
+      { label: 'Dispute Policy', href: '/dispute-policy' },
     ],
   },
   {

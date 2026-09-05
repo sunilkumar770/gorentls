@@ -99,8 +99,8 @@ export function BookingCard({ booking }: { booking: any }) {
             {displayStatus}
           </span>
         </div>
-        <p className="text-xs font-semibold text-black dark:text-text-primary mt-1">
-          ₹{booking.totalAmount?.toLocaleString('en-IN') ?? '—'}
+        <p className="text-xs font-semibold text-black dark:text-text-primary mt-1 whitespace-nowrap">
+          ₹{'\u00A0'}{(booking.totalAmount || 0).toLocaleString('en-IN')}
         </p>
       </div>
     </Link>

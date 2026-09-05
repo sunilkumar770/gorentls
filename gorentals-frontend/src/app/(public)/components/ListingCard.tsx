@@ -56,8 +56,8 @@ export function ListingCard({ listing, item }: ListingCardProps) {
         <div className="absolute top-3 left-3 z-10">
           <WishlistButton listingId={activeListing.id} size="sm" />
         </div>
-        <div className="absolute top-4 right-4 z-10 rounded-full bg-[var(--surface-base)]/80 px-3 py-1.5 text-xs font-black tracking-tight text-[var(--text-primary)] backdrop-blur-md">
-          ₹{dailyRate.toLocaleString('en-IN')} <span className="text-[var(--text-tertiary)] font-medium">/ day</span>
+        <div className="absolute top-4 right-4 z-10 rounded-full bg-[var(--surface-base)]/80 px-3 py-1.5 text-xs font-black tracking-tight text-[var(--text-primary)] backdrop-blur-md whitespace-nowrap">
+          ₹{'\u00A0'}{dailyRate.toLocaleString('en-IN')}{'\u00A0'}<span className="text-[var(--text-tertiary)] font-medium">/ day</span>
         </div>
       </div>
 

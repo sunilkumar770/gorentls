@@ -219,3 +219,72 @@ Dedicated list section displaying all active blocked periods for the selected li
 - [ ] `npx vitest run` passes 100% of test suites (including new unit & component tests for AvailabilityManager, CalendarGrid, ActionPanel, BlockedPeriodsList).
 - [ ] `npx tsc --noEmit` exits with 0 errors.
 - [ ] Production build (`npm run build`) compiles all routes with 0 errors.
+
+## 2026-09-05T08:04:20Z
+
+Requested team: Full multi-agent product engineering team (orchestrator, senior frontend engineer, full-stack engineer, QA reviewer) instructed by getshutdone and code reviewed via coderabbit with ponytail minimal simplicity
+
+Comprehensive remediation and UX hardening across the GoRentls platform based on the 2026-09-05 Website Audit Report. Transform the /owner acquisition funnel into a high-converting landing + onboarding + command center, eliminate staging leakages (Turnstile test mode), fix stores page loading/empty states, resolve fee contradictions across pricing/marketing copy, fix micro-layout defects (currency wrapping, icon tokens, header text collision), and establish complete footer-to-sitemap parity alongside a dedicated How It Works guide.
+
+Working directory: c:\Users\sunil\Downloads\gorentls\gorentals-frontend
+Integrity mode: development
+
+## Requirements
+
+### R1. Owner Acquisition & Dashboard Routing Architecture (/owner)
+Re-architect the /owner entry path so unauthenticated prospects and renter-role users are not bounced to generic shells or auth walls:
+- If visitor is unauthenticated or has no owner listings: Render a dedicated, high-converting Owner Acquisition Landing View with hero value proposition, transparent earnings calculator, trust/insurance guarantees, KYC roadmap, FAQ, and frictionless CTA to sign up / create a listing.
+- If user is an authenticated owner (or admin): Seamlessly render the full Owner Command Center (including the verified Availability Command Center, analytics, and store controls).
+- Set indexable SEO metadata for public /owner crawlers (title, description, canonical: https://www.gorentls.com/owner).
+
+### R2. Security & Data State Hardening (/contact & /stores)
+Eliminate staging leakages and unresolved loading dead-ends:
+- Contact Turnstile Fix: Remove hardcoded dummy testing keys (1x00000000000000000000AA) in production. Only render Cloudflare Turnstile if NEXT_PUBLIC_TURNSTILE_SITE_KEY is configured or in local development. Never expose "Testing Mode - Always Passes" widget to production users.
+- Stores Data Resolution: Replace the raw client-side spinner in /stores with an instant skeleton loading state, clean error boundaries, and explicit empty state ("No verified stores yet in this area — check back soon or browse all gear") with recovery CTAs.
+
+### R3. Pricing & Fee Transparency Standardization
+Reconcile contradictory fee messaging across all platform marketing, trust, and owner surfaces:
+- Standardize the canonical model: "0% Owner Listing Fee & 0% Deductions on Owner Earnings" (owners keep 100% of their listed price). Renters pay a transparent 5% platform fee at checkout for escrow security, dispute protection, and payment processing.
+- Align /pricing, /trust, /owner-verification, and OwnerCTABand copy so no contradictory "net of 5% platform fee" or "deducted from payout" statements confuse owners.
+
+### R4. Frontend Precision & Micro-UX Polish
+Eliminate visual instability and styling regressions:
+- Currency Wrapping: Ensure the rupee symbol (₹) never breaks onto a separate line from numeric amounts by injecting non-breaking spaces (\u00A0) and whitespace-nowrap across all price displays, search cards, and checkout summaries.
+- Icon Token Rendering: Fix category pill controls in SearchPageClient that render raw string tokens (car, bike, camera, party-popper) instead of rendered Lucide icons. Map them to proper Lucide components (Car, Bike, Camera, PartyPopper).
+- Header Spacing & Text Collision: Disambiguate avatar initials (ST) from adjacent mobile nav buttons (Explore Menu) to eliminate merged text collisions like STExplore Menu.
+- Zero-State Labels: Replace placeholder dash markers (- -) on stat cards with intentional zero-states (0, ₹0, No change data yet).
+
+### R5. Information Architecture, Sitemap Parity & Onboarding Guide
+Ensure complete discovery, crawl parity, and user education:
+- Sitemap & Footer Parity: Synchronize sitemap.ts to include missing legal/trust pages (/trust, /dispute-policy, /damage-policy, /owner-verification, /refund, /sitemap, /owner, /how-it-works). Update footer navigation with dedicated links to /owner and /how-it-works.
+- Dedicated How It Works Page: Create /how-it-works offering dual step-by-step journeys for Renters (Browse → Escrow Pay → Inspect & Enjoy → Return) and Owners (List Gear → Set Availability → Handover → Instant Automated Payout).
+
+## Acceptance Criteria
+
+### Owner Path & Funnel
+- [ ] Navigating to /owner as a guest or renter renders the dedicated Owner Landing Page with earnings estimator, benefits, KYC overview, and signup CTA.
+- [ ] Navigating to /owner as an authenticated owner renders the active Owner Command Center dashboard without redirection loops.
+- [ ] /owner includes valid public SEO metadata and canonical tag (https://www.gorentls.com/owner).
+
+### Captcha & Stores Stability
+- [ ] Contact page at /contact does not render Cloudflare Turnstile "Testing Mode" badge in production.
+- [ ] /stores renders responsive card skeletons while loading and renders an explicit empty state when 0 stores match filters.
+
+### Fee Transparency
+- [ ] All pricing statements across /pricing, /trust, /owner-verification, and OwnerCTABand consistently convey 0% owner commission and 5% renter platform fee.
+
+### Visual & Typography Polish
+- [ ] Price amounts (e.g. ₹1,200/day) do not wrap ₹ to a separate line on any viewport breakpoint.
+- [ ] Category selector buttons in /search display rendered Lucide SVG icons rather than raw string tokens (car, bike, etc.).
+- [ ] Mobile header nav displays proper visual separation between user avatar and drawer toggle with no STExplore Menu text merger.
+
+### Sitemap & Discoverability
+- [ ] sitemap.ts includes all active public policy and trust routes (/trust, /dispute-policy, /damage-policy, /owner-verification, /refund, /sitemap, /owner, /how-it-works).
+- [ ] /how-it-works route is live, responsive, and linked from header and footer navigation.
+
+### Verification & Quality Gates
+- [ ] npx vitest run passes 100% of tests.
+- [ ] npx tsc --noEmit exits with 0 errors.
+- [ ] npm run build compiles all routes without errors.
+- [ ] Ponytail review confirms minimal, stdlib/native-first implementation with no unnecessary abstractions or bloated dependencies.
+

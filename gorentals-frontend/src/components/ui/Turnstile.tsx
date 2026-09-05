@@ -32,9 +32,15 @@ export function Turnstile({ onVerify, onExpire, onError }: TurnstileProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
 
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '1x00000000000000000000AA'; // Dummy key for local testing/dev
+  const isProd = process.env.NODE_ENV === 'production';
+  const configuredSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  // Never fallback to test key in production. Only allow dummy key for local testing/dev.
+  const siteKey = configuredSiteKey || (!isProd ? '1x00000000000000000000AA' : undefined);
 
   useEffect(() => {
+    // If siteKey is absent in production, do not mount script or render widget
+    if (!siteKey) return;
+
     // If turnstile script is not already loaded, append it
     const existingScript = document.getElementById('cf-turnstile-script');
     if (!existingScript) {
@@ -83,6 +89,11 @@ export function Turnstile({ onVerify, onExpire, onError }: TurnstileProps) {
       }
     };
   }, [siteKey, onVerify, onExpire, onError]);
+
+  // If siteKey is absent in production, return null and do not render DOM container
+  if (!siteKey) {
+    return null;
+  }
 
   return (
     <div className="flex justify-center my-4">

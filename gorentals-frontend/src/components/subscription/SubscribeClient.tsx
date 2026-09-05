@@ -118,7 +118,7 @@ export function SubscribeClient({ user }: SubscribeClientProps) {
       price: 799,
       subtitle: 'Maximize earnings & list with visibility',
       features: [
-        '2% Platform Fee (reduced from 5%)',
+        'Priority listing placement & 0% Owner Fees forever',
         'Featured Listings boost (top of search results)',
         'Advanced Analytics & booking dashboards',
         'Automated owner verification checkmark',
@@ -140,7 +140,7 @@ export function SubscribeClient({ user }: SubscribeClientProps) {
           Supercharge Your Experience
         </Typography>
         <Typography variant="body-lg" className="max-w-xl mx-auto text-slate-600 dark:text-slate-400 font-inter">
-          Choose a tailored upgrade to unlock premium perks, lower commissions, and exclusive credentials.
+          Choose a tailored upgrade to unlock premium perks, instant automated payouts, and exclusive credentials.
         </Typography>
       </div>
 

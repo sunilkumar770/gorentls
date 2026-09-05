@@ -24,7 +24,8 @@ import {
   Bike,
   Camera,
   PartyPopper,
-  Sparkles
+  Sparkles,
+  BookOpen
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Logo } from '@/components/ui/Logo';
@@ -104,13 +105,17 @@ export function Navbar() {
   const isDashboard = pathname.startsWith('/dashboard') || pathname === '/owner' || pathname.startsWith('/owner/');
   if (isDashboard) return null;
 
-  const initials =
-    user?.fullName
-      ?.split(' ')
-      .map((w: string) => w[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2) || 'ST';
+  const cleanName = user?.fullName?.trim();
+  const initials = cleanName
+    ? cleanName.includes(' ')
+      ? cleanName
+          .split(/\s+/)
+          .map((w: string) => w[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2)
+      : cleanName.slice(0, 2).toUpperCase()
+    : 'ST';
 
   const userRole = (user?.role || 'RENTER').toLowerCase();
   const isOwner = user?.role === 'OWNER' || ['ADMIN', 'SUPER_ADMIN'].includes(user?.role || '');
@@ -138,6 +143,8 @@ export function Navbar() {
               {/* Desktop Nav Links */}
               <div className="hidden md:flex items-center gap-1.5 pl-6 ml-4 border-l border-slate-200 dark:border-slate-800">
                 <NavLink href="/search" label="Browse" active={pathname.startsWith('/search')} />
+                <NavLink href="/how-it-works" label="How It Works" active={pathname === '/how-it-works'} />
+                <NavLink href="/owner" label="List Gear" active={pathname === '/owner'} />
                 <NavLink href="/stores" label="Stores" active={pathname.startsWith('/stores')} />
                 <NavLink href="/help" label="Help" active={pathname === '/help'} />
               </div>
@@ -178,12 +185,13 @@ export function Navbar() {
                         type="button"
                         onClick={() => setAccountMenuOpen(!accountMenuOpen)}
                         className="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 shrink-0 ml-1 cursor-pointer"
-                        aria-label="User Account Menu"
+                        aria-label={`User Account Menu: ${user.fullName || 'User'}`}
                         aria-haspopup="menu"
                         aria-expanded={accountMenuOpen}
                         aria-controls="mobile-st-profile-dropdown"
                       >
-                        {initials}
+                        <span className="sr-only">Account: {user.fullName || 'User'}</span>
+                        <span aria-hidden="true">{initials}</span>
                       </button>
 
                       {/* Small Floating Corner Dropdown Panel */}
@@ -276,8 +284,11 @@ export function Navbar() {
               </div>
             </div>
 
+            {/* Accessible separation between top bar and mobile drawer row to prevent text merger */}
+            <span className="sr-only">{' '}</span>
+
             {/* SECOND ROW (Mobile): Compact Left 3-Line Drawer Button under Logo */}
-            <div className="flex md:hidden items-center justify-between pt-0.5 pb-0.5">
+            <div className="flex md:hidden items-center justify-between pt-1 pb-1 mt-1 border-t border-slate-100 dark:border-slate-800/60">
               <button
                 type="button"
                 onClick={() => setNavDrawerOpen(true)}
@@ -285,7 +296,7 @@ export function Navbar() {
                 aria-label="Open Site Navigation Drawer"
                 aria-expanded={navDrawerOpen}
               >
-                <Menu className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <Menu className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
                 <span>Explore Menu</span>
               </button>
               <span className="text-xs font-medium text-slate-400">P2P Rental Marketplace</span>
@@ -475,6 +486,20 @@ export function Navbar() {
                   icon={<Compass className="w-4.5 h-4.5 text-indigo-600" />}
                   label="Browse All Rentals"
                   active={pathname === '/search'}
+                  onClick={() => setNavDrawerOpen(false)}
+                />
+                <DrawerNavLink
+                  href="/how-it-works"
+                  icon={<BookOpen className="w-4.5 h-4.5 text-indigo-600" />}
+                  label="How It Works"
+                  active={pathname === '/how-it-works'}
+                  onClick={() => setNavDrawerOpen(false)}
+                />
+                <DrawerNavLink
+                  href="/owner"
+                  icon={<StoreIcon className="w-4.5 h-4.5 text-indigo-600" />}
+                  label="Owner Hub / List Gear"
+                  active={pathname === '/owner'}
                   onClick={() => setNavDrawerOpen(false)}
                 />
                 <DrawerNavLink

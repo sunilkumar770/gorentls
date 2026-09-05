@@ -90,8 +90,8 @@ function PayoutCalculator() {
             <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
               Your daily rate
             </label>
-            <span className="text-lg font-bold text-indigo-600 dark:text-indigo-400 font-display">
-              ₹{dailyRate.toLocaleString('en-IN')}
+            <span className="text-lg font-bold text-indigo-600 dark:text-indigo-400 font-display whitespace-nowrap">
+              ₹{'\u00A0'}{dailyRate.toLocaleString('en-IN')}
             </span>
           </div>
           <input
@@ -100,7 +100,7 @@ function PayoutCalculator() {
             onChange={e => setDailyRate(Number(e.target.value))}
             className="w-full accent-indigo-600 h-1.5 rounded-full cursor-pointer appearance-none bg-slate-200 dark:bg-slate-700"
           />
-          <div className="flex justify-between text-[10px] uppercase tracking-wider font-semibold text-slate-400 mt-2">
+          <div className="flex justify-between text-xs uppercase tracking-wider font-semibold text-slate-400 mt-2">
             <span>₹100</span><span>₹10,000</span>
           </div>
         </div>
@@ -120,7 +120,7 @@ function PayoutCalculator() {
             onChange={e => setDaysPerMonth(Number(e.target.value))}
             className="w-full accent-indigo-600 h-1.5 rounded-full cursor-pointer appearance-none bg-slate-200 dark:bg-slate-700"
           />
-          <div className="flex justify-between text-[10px] uppercase tracking-wider font-semibold text-slate-400 mt-2">
+          <div className="flex justify-between text-xs uppercase tracking-wider font-semibold text-slate-400 mt-2">
             <span>1 day</span><span>30 days</span>
           </div>
         </div>
@@ -129,8 +129,8 @@ function PayoutCalculator() {
         <div className="border-t border-slate-100 dark:border-slate-800 pt-6 space-y-3">
           <div className="flex justify-between text-sm text-slate-600 dark:text-slate-400">
             <span>Gross rental income</span>
-            <span className="font-semibold text-slate-900 dark:text-white">
-              ₹{grossEarnings.toLocaleString('en-IN')}
+            <span className="font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+              ₹{'\u00A0'}{grossEarnings.toLocaleString('en-IN')}
             </span>
           </div>
           <div className="flex justify-between text-sm text-slate-600 dark:text-slate-400">
@@ -139,7 +139,7 @@ function PayoutCalculator() {
           </div>
           <div className="flex justify-between text-xl font-bold text-slate-900 dark:text-white border-t border-slate-100 dark:border-slate-800 pt-4 mt-2 font-display">
             <span>You receive (100%)</span>
-            <span className="text-emerald-600 dark:text-emerald-400">₹{netEarnings.toLocaleString('en-IN')}/mo</span>
+            <span className="text-emerald-600 dark:text-emerald-400 whitespace-nowrap">₹{'\u00A0'}{netEarnings.toLocaleString('en-IN')}/mo</span>
           </div>
         </div>
 
@@ -197,18 +197,18 @@ export default function PricingPage() {
     <main className="min-h-screen bg-slate-50 dark:bg-slate-950 selection:bg-indigo-500/10 selection:text-indigo-500">
       {/* Hero */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-12 text-center">
-        <div className="inline-flex items-center gap-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded-full mb-8 border border-indigo-100 dark:border-indigo-900/50">
+        <div className="inline-flex items-center gap-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 text-xs uppercase tracking-widest font-bold px-3 py-1.5 rounded-full mb-8 border border-indigo-100 dark:border-indigo-900/50">
           Simple, honest pricing
         </div>
         <h1 className="text-4xl sm:text-6xl font-bold text-slate-900 dark:text-white tracking-tight mb-6 font-display leading-[1.1]">
           Earn from your gear.
           <br />
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400">
-            We only earn when you do.
+            Owners keep 100% of earnings.
           </span>
         </h1>
         <p className="text-lg text-slate-500 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
-          No monthly fees. No listing costs. A simple 5% platform fee — only on completed bookings.
+          No monthly fees. No listing costs. 0% owner commission on all payouts — renters pay a transparent 5% platform fee at checkout.
         </p>
       </section>
 
@@ -225,7 +225,7 @@ export default function PricingPage() {
               }`}
             >
               {tier.highlight && (
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-400 text-amber-900 text-[10px] uppercase tracking-wider font-black px-4 py-1.5 rounded-full shadow-lg">
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-400 text-amber-900 text-xs uppercase tracking-wider font-black px-4 py-1.5 rounded-full shadow-lg">
                   How we earn
                 </span>
               )}
@@ -324,7 +324,7 @@ export default function PricingPage() {
             </p>
             <p className="text-sm text-emerald-800/70 dark:text-emerald-400/70 leading-relaxed max-w-xl">
               Rental payments are held securely by GoRentls until the return is confirmed by both parties. 
-              Your gear is never rented without verified payment, and our 5% fee is only deducted from your net payout.
+              Your gear is never rented without verified payment, and owners keep 100% of their earnings with zero platform deductions. Escrow protection and payment processing are covered by a transparent 5% platform fee paid by renters at checkout.
             </p>
           </div>
         </div>

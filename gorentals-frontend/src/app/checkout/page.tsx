@@ -626,9 +626,9 @@ function CheckoutContent() {
                       }`}
                     >
                       <span className={`text-xs font-black uppercase tracking-wider ${isSelected ? 'text-brand-primary' : 'text-text-secondary'}`}>{opt.label}</span>
-                      <span className="text-[10px] text-text-tertiary font-medium mt-1 leading-normal">{opt.desc}</span>
-                      <span className="text-[11px] font-semibold text-indigo-600 mt-1">₹{Math.round(nowAmount)} now</span>
-                      <span className="text-[9px] text-slate-400 mt-0.5">₹{Math.round(laterAmount)} later</span>
+                      <span className="text-xs text-text-tertiary font-medium mt-1 leading-normal">{opt.desc}</span>
+                      <span className="text-xs font-semibold text-indigo-600 mt-1 whitespace-nowrap">₹{'\u00A0'}{Math.round(nowAmount)} now</span>
+                      <span className="text-xs text-slate-400 mt-0.5 whitespace-nowrap">₹{'\u00A0'}{Math.round(laterAmount)} later</span>
                     </button>
                   );
                 })}
@@ -702,34 +702,34 @@ function CheckoutContent() {
                 <div className="space-y-4">
                   <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
                     <span>Rental ({days} days)</span>
-                    <span className="text-text-primary font-sans">{formatCurrency(rentalCost)}</span>
+                    <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(rentalCost)}</span>
                   </div>
                   <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
                     <span>GST ({(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%)</span>
-                    <span className="text-text-primary font-sans">{formatCurrency(gstAmount)}</span>
+                    <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(gstAmount)}</span>
                   </div>
                   <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
-                    <span>Service Fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
-                    <span className="text-text-primary font-sans">{formatCurrency(platformFee)}</span>
+                    <span>Platform Fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
+                    <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(platformFee)}</span>
                   </div>
                   <div className="flex justify-between text-xs font-bold text-brand-primary uppercase tracking-wider bg-brand-selected/60 p-3 rounded-lg border border-brand-selected-border/30">
                     <span>Security Deposit Hold</span>
-                    <span className="font-sans">{formatCurrency(deposit)}</span>
+                    <span className="font-sans whitespace-nowrap">{formatCurrency(deposit)}</span>
                   </div>
                   
                   <div className="pt-6 border-t border-border-subtle/40">
                     <div className="flex justify-between text-text-secondary text-xs font-semibold mb-2">
                       <span>Total Invoice Amount:</span>
-                      <span className="font-sans">{formatCurrency(totalInvoiceAmount)}</span>
+                      <span className="font-sans whitespace-nowrap">{formatCurrency(totalInvoiceAmount)}</span>
                     </div>
                     <div className="flex justify-between text-text-secondary text-xs font-semibold mb-6">
                       <span>Payable at Handover ({Math.round((1-advancePct)*100)}%):</span>
-                      <span className="font-sans">{formatCurrency(remainingDue)}</span>
+                      <span className="font-sans whitespace-nowrap">{formatCurrency(remainingDue)}</span>
                     </div>
                     
                     <div className="mb-6 p-4 bg-surface-subtle border border-border-subtle rounded-2xl">
-                      <p className="text-[9px] font-black text-text-muted uppercase tracking-[0.2em] mb-1">Due Immediately Today ({Math.round(advancePct*100)}% + Deposit)</p>
-                      <p className="text-3xl font-black text-brand-primary tracking-tight font-sans">{formatCurrency(totalToday)}</p>
+                      <p className="text-xs font-bold text-text-muted uppercase tracking-[0.2em] mb-1">Due Immediately Today ({Math.round(advancePct*100)}% + Deposit)</p>
+                      <p className="text-3xl font-black text-brand-primary tracking-tight font-sans whitespace-nowrap">{formatCurrency(totalToday)}</p>
                     </div>
 
                     {/* Trust Notice Warning copy */}
@@ -833,34 +833,34 @@ function CheckoutContent() {
               <div className="space-y-3.5">
                 <div className="flex justify-between text-text-secondary text-xs uppercase tracking-wider font-bold">
                   <span>Rental ({days} days)</span>
-                  <span className="text-text-primary font-sans">{formatCurrency(rentalCost)}</span>
+                  <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(rentalCost)}</span>
                 </div>
                 <div className="flex justify-between text-text-secondary text-xs uppercase tracking-wider font-bold">
                   <span>GST ({(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%)</span>
-                  <span className="text-text-primary font-sans">{formatCurrency(gstAmount)}</span>
+                  <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(gstAmount)}</span>
                 </div>
                 <div className="flex justify-between text-text-secondary text-xs uppercase tracking-wider font-bold">
-                  <span>Service Fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
-                  <span className="text-text-primary font-sans">{formatCurrency(platformFee)}</span>
+                  <span>Platform Fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
+                  <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(platformFee)}</span>
                 </div>
                 <div className="flex justify-between text-brand-primary text-xs uppercase tracking-wider font-black bg-brand-selected/60 p-3 rounded-lg border border-brand-selected-border/30">
                   <span>Security Deposit Hold</span>
-                  <span className="font-sans">{formatCurrency(deposit)}</span>
+                  <span className="font-sans whitespace-nowrap">{formatCurrency(deposit)}</span>
                 </div>
                 
                 <div className="pt-4 border-t border-border-subtle/40 space-y-2">
                   <div className="flex justify-between text-text-secondary text-xs font-semibold">
                     <span>Total Invoice Amount:</span>
-                    <span className="font-sans">{formatCurrency(rentalCost + platformFee + gstAmount + deposit)}</span>
+                    <span className="font-sans whitespace-nowrap">{formatCurrency(rentalCost + platformFee + gstAmount + deposit)}</span>
                   </div>
                   <div className="flex justify-between text-text-secondary text-xs font-semibold">
                     <span>Payable at Handover ({Math.round((1-advancePct)*100)}%):</span>
-                    <span className="font-sans">{formatCurrency(remainingDue)}</span>
+                    <span className="font-sans whitespace-nowrap">{formatCurrency(remainingDue)}</span>
                   </div>
                   
                   <div className="p-4 bg-surface-subtle border border-border-subtle rounded-xl text-center">
-                    <p className="text-[9px] font-black text-text-muted uppercase tracking-[0.2em] mb-1">Due Immediately Today ({Math.round(advancePct*100)}% + Deposit)</p>
-                    <p className="text-2xl font-black text-brand-primary tracking-tight font-sans">{formatCurrency(totalToday)}</p>
+                    <p className="text-xs font-bold text-text-muted uppercase tracking-[0.2em] mb-1">Due Immediately Today ({Math.round(advancePct*100)}% + Deposit)</p>
+                    <p className="text-2xl font-black text-brand-primary tracking-tight font-sans whitespace-nowrap">{formatCurrency(totalToday)}</p>
                   </div>
                 </div>
               </div>

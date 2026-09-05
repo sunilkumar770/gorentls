@@ -25,7 +25,7 @@ const FAQ_SECTIONS = [
     bg: 'rgba(1, 105, 111, 0.08)',
     faqs: [
       { q: 'How does payment work?', a: 'We use Razorpay for secure payments. You pay the rental cost upfront, and the security deposit is held in escrow until you return the item in good condition.' },
-      { q: 'What is the platform fee?', a: 'GoRentls charges a 5% platform fee on the total rental cost. This covers our escrow protection and support services.' },
+      { q: 'What is the platform fee?', a: 'Owners pay 0% listing and commission fees (owners keep 100% of listed prices). Renters pay a transparent 5% platform fee at checkout which funds escrow protection, dispute resolution, and secure payment processing.' },
       { q: 'When do I get the security deposit back?', a: 'Your security deposit is released within 48 hours after the owner confirms the item was returned undamaged.' },
       { q: 'Can I cancel a booking?', a: 'Yes — pending bookings can be cancelled from your dashboard before owner confirmation. Policies may vary for already-confirmed bookings.' },
     ],

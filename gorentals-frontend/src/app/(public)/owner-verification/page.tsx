@@ -52,7 +52,7 @@ export default function OwnerVerificationPage() {
           <div className="space-y-2">
             <h2 className="text-xl font-display font-bold text-[var(--text)]">Why Get Verified?</h2>
             <p className="text-[var(--text-muted)] text-sm leading-relaxed">
-              Renters selectively choose verified profiles to avoid disputes. Verified owners receive a <strong>Verified Owner</strong> badge, get highlighted placement in local search results, and enjoy zero platform fees on their first three completed bookings.
+              Renters selectively choose verified profiles to avoid disputes. Verified owners receive a <strong>Verified Owner</strong> badge, get priority placement in local search results, enjoy 100% earnings retention with 0% platform commissions on every booking, and qualify for instant automated payouts.
             </p>
           </div>
         </div>

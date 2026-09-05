@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Star, MapPin, Search, ShieldCheck, Package, X, Loader2, Store } from 'lucide-react';
+import { Star, MapPin, Search, ShieldCheck, X, Store, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { getListings } from '@/services/listings';
 import type { Listing } from '@/types';
 
@@ -41,30 +42,87 @@ function deriveStores(listings: Listing[]) {
   return Array.from(map.values());
 }
 
+/** 6-Card Responsive Skeleton Grid */
+function StoresGridSkeleton() {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 animate-pulse">
+      {[...Array(6)].map((_, idx) => (
+        <div
+          key={idx}
+          className="bg-surface-base border border-border-subtle rounded-3xl p-7 flex flex-col space-y-5"
+        >
+          {/* Avatar + KYC badge skeleton */}
+          <div className="flex items-start gap-4">
+            <div className="w-16 h-16 bg-surface-raised rounded-2xl shrink-0" />
+            <div className="flex-1 space-y-2">
+              <div className="flex items-center gap-2">
+                <div className="h-5 w-32 bg-surface-raised rounded-lg" />
+                <div className="h-4 w-20 bg-surface-raised rounded-full" />
+              </div>
+              <div className="h-4 w-24 bg-surface-raised rounded" />
+            </div>
+          </div>
+
+          {/* Category Tags */}
+          <div className="flex gap-2">
+            <div className="h-6 w-16 bg-surface-raised rounded-xl" />
+            <div className="h-6 w-20 bg-surface-raised rounded-xl" />
+            <div className="h-6 w-14 bg-surface-raised rounded-xl" />
+          </div>
+
+          {/* Stats row */}
+          <div className="grid grid-cols-2 gap-3 p-4 bg-surface-subtle border border-border-subtle rounded-2xl">
+            <div className="flex flex-col items-center space-y-1">
+              <div className="h-5 w-8 bg-surface-raised rounded" />
+              <div className="h-3 w-12 bg-surface-raised rounded" />
+            </div>
+            <div className="flex flex-col items-center space-y-1">
+              <div className="h-5 w-12 bg-surface-raised rounded" />
+              <div className="h-3 w-10 bg-surface-raised rounded" />
+            </div>
+          </div>
+
+          {/* Action button */}
+          <div className="h-11 w-full bg-surface-raised rounded-2xl mt-auto" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function StoresPage() {
   const [search, setSearch]               = useState('');
   const [selectedCity, setSelectedCity]   = useState('All Cities');
   const [listings, setListings]           = useState<Listing[]>([]);
   const [loading, setLoading]             = useState(true);
+  const [error, setError]                 = useState<string | null>(null);
 
-  useEffect(() => {
+  const fetchStoresData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
     const fetchPromise = getListings({ size: 100 });
-    const timeoutPromise = new Promise<Listing[]>((resolve) => 
+    const timeoutPromise = new Promise<Listing[]>((_, reject) =>
       setTimeout(() => {
-        console.warn('[StoresPage] Fetching listings timed out, falling back to empty list');
-        resolve([]);
-      }, 4000)
+        reject(new Error('Connection timed out while loading stores.'));
+      }, 8000)
     );
 
-    Promise.race([fetchPromise, timeoutPromise])
-      .then(data => {
-        setListings(data);
-      })
-      .catch(err => {
-        console.error('[StoresPage] Error fetching listings:', err);
-      })
-      .finally(() => setLoading(false));
+    try {
+      const data = await Promise.race([fetchPromise, timeoutPromise]);
+      setListings(data);
+      setError(null);
+    } catch (err: any) {
+      console.error('[StoresPage] Error fetching listings:', err);
+      setError(err?.message || 'Unable to retrieve store listings. Please check your connection.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchStoresData();
+  }, [fetchStoresData]);
 
   const stores = useMemo(() => deriveStores(listings), [listings]);
 
@@ -83,6 +141,7 @@ export default function StoresPage() {
     }
     return true;
   });
+
   return (
     <div className="min-h-screen bg-surface-subtle pb-24">
       {/* Header */}
@@ -131,9 +190,24 @@ export default function StoresPage() {
         </div>
 
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-32 gap-4">
-            <Loader2 className="w-10 h-10 text-brand-600 animate-spin" />
-            <p className="text-text-secondary font-medium">Loading owners...</p>
+          <StoresGridSkeleton />
+        ) : error ? (
+          <div className="flex flex-col items-center justify-center py-20 px-4 text-center bg-surface-base border border-border-subtle rounded-3xl p-8 max-w-lg mx-auto shadow-sm">
+            <div className="w-16 h-16 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 rounded-2xl flex items-center justify-center mb-4">
+              <AlertTriangle className="w-8 h-8" />
+            </div>
+            <h3 className="text-xl font-bold text-text-primary mb-2">Unable to Load Stores</h3>
+            <p className="text-text-secondary text-sm mb-6 leading-relaxed">
+              {error}
+            </p>
+            <Button
+              onClick={fetchStoresData}
+              variant="primary"
+              className="rounded-full px-6 font-bold flex items-center gap-2"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Retry Connection
+            </Button>
           </div>
         ) : (
           <>
@@ -142,16 +216,37 @@ export default function StoresPage() {
             </p>
 
             {filtered.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-24 text-center">
-                <div className="w-20 h-20 bg-brand-50 rounded-3xl flex items-center justify-center mb-6">
-                  <MapPin className="w-10 h-10 text-brand-600" strokeWidth={1.5} />
+              <div className="flex flex-col items-center justify-center py-20 px-4 text-center bg-surface-base border border-border-subtle rounded-3xl p-8 max-w-xl mx-auto shadow-sm">
+                <div className="w-20 h-20 bg-brand-50 dark:bg-brand-950/40 text-brand-primary dark:text-brand-400 rounded-3xl flex items-center justify-center mb-6">
+                  <Store className="w-10 h-10 text-brand-600" strokeWidth={1.5} />
                 </div>
-                <h3 className="text-xl font-bold text-text-primary mb-2">No owners found</h3>
-                <p className="text-text-secondary max-w-sm">
-                  {stores.length === 0
-                    ? 'No listings available yet. Check back soon!'
-                    : 'Try a different city or search term.'}
+                <h3 className="text-2xl font-bold text-text-primary mb-3">
+                  No verified stores yet in this area
+                </h3>
+                <p className="text-text-secondary text-base max-w-md mb-8 leading-relaxed">
+                  No verified stores yet in this area — check back soon or browse all gear
                 </p>
+                <div className="flex flex-wrap items-center justify-center gap-3 w-full sm:w-auto">
+                  <Button asChild variant="primary" size="md" className="rounded-full px-6 font-bold shadow-sm">
+                    <Link href="/search">Browse All Gear</Link>
+                  </Button>
+                  {(search || selectedCity !== 'All Cities') && (
+                    <Button
+                      onClick={() => {
+                        setSearch('');
+                        setSelectedCity('All Cities');
+                      }}
+                      variant="outline"
+                      size="md"
+                      className="rounded-full px-6 font-bold"
+                    >
+                      Clear Filters
+                    </Button>
+                  )}
+                  <Button asChild variant="secondary" size="md" className="rounded-full px-6 font-bold">
+                    <Link href="/owner">Open a Store</Link>
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">

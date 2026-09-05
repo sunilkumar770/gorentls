@@ -13,19 +13,25 @@ export default function ContactForm() {
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [turnstileToken, setTurnstileToken] = useState('');
 
+  const isProd = process.env.NODE_ENV === 'production';
+  const hasTurnstileKey = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+  const shouldRenderTurnstile = hasTurnstileKey || !isProd;
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name || !email || !message) return;
 
     setStatus('loading');
 
-    // Turnstile Verification Check (Phase 5)
-    if (!turnstileToken && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
+    // Turnstile Verification Check:
+    // If Turnstile is configured, require token.
+    // If unconfigured in production, safely bypass turnstile verification.
+    if (hasTurnstileKey && !turnstileToken) {
       setStatus('error');
       return;
     }
 
-    if (turnstileToken) {
+    if (turnstileToken && (hasTurnstileKey || !isProd)) {
       try {
         const verifyRes = await fetch('/api/auth/verify-turnstile', {
           method: 'POST',
@@ -41,6 +47,7 @@ export default function ContactForm() {
         return;
       }
     }
+
     try {
       // Simulate API submission
       await new Promise((resolve) => setTimeout(resolve, 1200));
@@ -131,7 +138,7 @@ export default function ContactForm() {
       </div>
 
       {/* Turnstile Verification Widget */}
-      <Turnstile onVerify={setTurnstileToken} />
+      {shouldRenderTurnstile && <Turnstile onVerify={setTurnstileToken} />}
 
       <Button type="submit" disabled={status === 'loading'} className="w-full flex items-center justify-center gap-2">
         {status === 'loading' && <Loader2 className="w-4 h-4 animate-spin" />}

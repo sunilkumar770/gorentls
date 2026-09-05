@@ -54,9 +54,13 @@ export function tomorrowISO(): string {
 
 // ── Currency ──────────────────────────────────────────────────
 export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency', currency: 'INR', maximumFractionDigits: 0,
-  }).format(amount ?? 0);
+  const num = typeof amount === 'number' && !isNaN(amount) ? amount : 0;
+  const isNeg = num < 0;
+  const abs = Math.abs(num);
+  const formatted = new Intl.NumberFormat('en-IN', {
+    maximumFractionDigits: 0,
+  }).format(abs);
+  return `${isNeg ? '-' : ''}₹\u00A0${formatted}`;
 }
 
 // ── Booking date normaliser ───────────────────────────────────
@@ -129,6 +133,6 @@ export function formatINR(amount: number): string {
     currency: 'INR',
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(amount).replace(/\s+/g, '\u00A0');
 }
 

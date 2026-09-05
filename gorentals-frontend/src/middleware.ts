@@ -8,7 +8,7 @@ import { RATE_LIMIT_EXCLUDED } from '@/lib/rateLimitConfig'
 const PROTECTED_PATHS = [
   '/dashboard',
   '/checkout',
-  '/owner',
+  '/owner/', // Protected subroutes only (/owner/listings, etc.); exact /owner is public
   '/create-listing',
   '/profile',
   '/wishlist',
@@ -154,7 +154,13 @@ export async function baseMiddleware(request: NextRequest) {
     return response;
   }
 
-  const isProtected = PROTECTED_PATHS.some(path => pathname === path || pathname.startsWith(path + '/'));
+  // Exact '/owner' and '/owner/' are public (acquisition landing for prospects or dynamic command center for owners).
+  // Any subpath under '/owner/' (e.g. /owner/listings, /owner/bookings, etc.) is strictly protected.
+  const isOwnerSubpath = pathname.startsWith('/owner/') && pathname.replace(/\/+$/, '') !== '/owner';
+  const isProtected = isOwnerSubpath || PROTECTED_PATHS.some(path => {
+    if (path === '/owner/') return false;
+    return pathname === path || pathname.startsWith(path + '/');
+  });
   const isAdminPath = ADMIN_PATHS.some(path => pathname === path || pathname.startsWith(path + '/'));
 
   // 1. Check for gorentals_token cookie and verify cryptographically (prevents Supabase desync loops)
@@ -282,6 +288,33 @@ export async function baseMiddleware(request: NextRequest) {
     });
 
     // Copy cookies from response to nextResponse
+    response.cookies.getAll().forEach(cookie => {
+      nextResponse.cookies.set(cookie.name, cookie.value, {
+        path: cookie.path,
+        domain: cookie.domain,
+        secure: cookie.secure,
+        sameSite: cookie.sameSite,
+        expires: cookie.expires,
+      });
+    });
+
+    nextResponse.headers.set('x-user-id', userId);
+    nextResponse.headers.set('x-user-role', role);
+
+    return nextResponse;
+  }
+ 
+  // Inject identity headers for authenticated users on public/hybrid routes (e.g. /owner)
+  if (userId && role) {
+    request.headers.set('x-user-id', userId);
+    request.headers.set('x-user-role', role);
+
+    const nextResponse = NextResponse.next({
+      request: {
+        headers: request.headers,
+      },
+    });
+
     response.cookies.getAll().forEach(cookie => {
       nextResponse.cookies.set(cookie.name, cookie.value, {
         path: cookie.path,

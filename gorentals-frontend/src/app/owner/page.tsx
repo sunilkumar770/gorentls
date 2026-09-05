@@ -1,37 +1,55 @@
-// src/app/(dashboard)/owner/page.tsx - Owner Command Center Dashboard
-import React, { Suspense } from 'react';
-import { getCurrentUserFull } from '@/lib/auth';
-import { redirect } from 'next/navigation';
-import Link from 'next/link';
-import { PageContainer } from '@/components/layout/PageContainer';
-import { OwnerDashboardContent } from './components/OwnerDashboardContent';
-import { AutoApproveToggle } from '@/app/(dashboard)/components/AutoApproveToggle';
-import { Button } from '@/components/ui/Button';
-import { Typography } from '@/components/ui/Typography';
-import { AlertCircle, ShieldCheck, Loader2, Store, CheckCircle2, Circle, ArrowRight } from 'lucide-react';
-
-export const preferredRegion = 'bom1'; // Pin execution directly to Vercel Mumbai data hub
+// src/app/owner/page.tsx - Dual-State Owner Controller (Public Acquisition vs Command Center)
+export const preferredRegion = 'bom1';
 export const maxDuration = 15;
 export const dynamic = 'force-dynamic';
 
+import React, { Suspense } from 'react';
+import Link from 'next/link';
+import { getCurrentUserFull } from '@/lib/auth';
 import { resolveAccountType, getOwnerWorkspaceState } from '@/lib/roleResolver';
+import { OwnerAcquisitionLandingView } from '@/components/owner/OwnerAcquisitionLandingView';
+import { PageContainer } from '@/components/layout/PageContainer';
+import { OwnerDashboardContent } from '@/app/(dashboard)/owner/components/OwnerDashboardContent';
+import { AutoApproveToggle } from '@/app/(dashboard)/components/AutoApproveToggle';
+import { Button } from '@/components/ui/Button';
+import { Typography } from '@/components/ui/Typography';
+import {
+  AlertCircle,
+  ShieldCheck,
+  Loader2,
+  Store,
+  CheckCircle2,
+  Circle,
+  ArrowRight
+} from 'lucide-react';
 
-interface OwnerDashboardProps {
+interface OwnerPageProps {
   searchParams: Promise<{ state?: string }>;
 }
 
-export default async function OwnerDashboardPage({ searchParams }: OwnerDashboardProps) {
+export default async function OwnerPage({ searchParams }: OwnerPageProps) {
   const user = await getCurrentUserFull();
+  const resolvedParams = await searchParams;
 
-  if (!user) redirect('/login?clear=true&from=/owner');
-  const accountType = resolveAccountType(user.userType, user.role);
-  if (accountType !== 'OWNER' && accountType !== 'ADMIN' && accountType !== 'SUPER_ADMIN') {
-    redirect('/dashboard?mode=renter');
+  const accountType = user ? resolveAccountType(user.userType, user.role) : null;
+  const isOwnerOrAdmin = accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN';
+  const listingCount = user?.listingCount ?? 0;
+
+  // Condition: If unauthenticated or renter -> Render Acquisition Landing View
+  if (!user || resolveAccountType(user.userType, user.role) === 'RENTER') {
+    return (
+      <OwnerAcquisitionLandingView
+        user={user}
+        accountType={accountType}
+        listingCount={listingCount}
+      />
+    );
   }
 
-  const resolvedParams = await searchParams;
-  const workspaceState = getOwnerWorkspaceState(accountType, user.isVerified, user.listingCount);
-  const isSetupMode = resolvedParams?.state === 'setup' || workspaceState === 'OWNER_SETUP';
+  // Otherwise: Render the Full Operational Command Center for authenticated owners / admins
+  // Store Activation Checklist is rendered when listingCount === 0 or in setup mode
+  const workspaceState = getOwnerWorkspaceState(accountType, user.isVerified, listingCount);
+  const isSetupMode = resolvedParams?.state === 'setup' || workspaceState === 'OWNER_SETUP' || listingCount === 0;
 
   const onboardingSteps = [
     {
@@ -46,17 +64,17 @@ export default async function OwnerDashboardPage({ searchParams }: OwnerDashboar
       id: 'listing',
       title: 'Add First Listing',
       description: 'Upload high-resolution gear pictures, set your daily price, and provide specifications.',
-      isComplete: (user.listingCount ?? 0) > 0,
+      isComplete: listingCount > 0,
       href: '/create-listing',
-      actionText: (user.listingCount ?? 0) > 0 ? 'Listing Added' : '+ Add Listing',
+      actionText: listingCount > 0 ? 'Listing Added' : '+ Add Listing',
     },
     {
       id: 'publish',
       title: 'Publish Listing',
       description: 'Make your listing discoverable to renters across your local coverage pincodes.',
-      isComplete: (user.listingCount ?? 0) > 0,
+      isComplete: listingCount > 0,
       href: '/owner/listings',
-      actionText: (user.listingCount ?? 0) > 0 ? 'Published' : 'Review Drafts',
+      actionText: listingCount > 0 ? 'Published' : 'Review Drafts',
     },
     {
       id: 'payouts',

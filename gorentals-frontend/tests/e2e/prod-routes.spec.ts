@@ -7,7 +7,8 @@ const urls = [
   'https://www.gorentls.com/rent/cars/hyderabad',
   'https://www.gorentls.com/rent/bikes/hyderabad',
   'https://www.gorentls.com/terms',
-  'https://www.gorentls.com/privacy'
+  'https://www.gorentls.com/privacy',
+  'https://www.gorentls.com/owner',
 ];
 
 test.describe('@smoke Verify Route Integrity & Sitemap URLs', () => {
@@ -23,9 +24,13 @@ test.describe('@smoke Verify Route Integrity & Sitemap URLs', () => {
     });
   }
 
-  test('Route /owner should redirect to /login for guest sessions', async ({ page }) => {
-    await page.goto('https://www.gorentls.com/owner');
-    await page.waitForURL(/\/login/);
-    expect(page.url()).toContain('/login');
+  test('Route /owner should return 200 and render public landing page for guest sessions', async ({ page }) => {
+    const pageErrors: Error[] = [];
+    page.on('pageerror', err => pageErrors.push(err));
+
+    const response = await page.goto('https://www.gorentls.com/owner', { waitUntil: 'domcontentloaded' });
+    expect(response).not.toBeNull();
+    expect(response!.status()).toBe(200);
+    expect(pageErrors.length).toBe(0);
   });
 });
