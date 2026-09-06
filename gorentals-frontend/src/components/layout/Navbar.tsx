@@ -25,7 +25,10 @@ import {
   Camera,
   PartyPopper,
   Sparkles,
-  BookOpen
+  BookOpen,
+  LogIn,
+  UserPlus,
+  Search
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Logo } from '@/components/ui/Logo';
@@ -149,137 +152,159 @@ export function Navbar() {
                 <NavLink href="/help" label="Help" active={pathname === '/help'} />
               </div>
 
-              {/* Mobile Right Utility Controls: Notifications + Chat + ST Profile Popover */}
               <div className="flex md:hidden items-center gap-1">
-                {!isLoading && user && (
-                  <div className="flex items-center gap-1">
-                    <Link
-                      href="/notifications"
-                      className="relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                      aria-label="Notifications"
-                    >
-                      <Bell className="w-4.5 h-4.5" />
-                      {notificationUnread > 0 && (
-                        <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-rose-600 text-white text-xs font-bold rounded-full flex items-center justify-center">
-                          {notificationUnread > 9 ? '9+' : notificationUnread}
-                        </span>
-                      )}
-                    </Link>
-
-                    <Link
-                      href="/dashboard/messages"
-                      className="relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                      aria-label="Messages"
-                    >
-                      <MessageSquare className="w-4.5 h-4.5" />
-                      {chatUnread > 0 && (
-                        <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-indigo-600 text-white text-xs font-bold rounded-full flex items-center justify-center">
-                          {chatUnread > 9 ? '9+' : chatUnread}
-                        </span>
-                      )}
-                    </Link>
-
-                    {/* 👤 ST Profile Button with Anchored Small Corner Dropdown (Mobile Ref) */}
-                    <div className="relative pointer-events-auto" ref={mobileAccountRef}>
-                      <button
-                        type="button"
-                        onClick={() => setAccountMenuOpen(!accountMenuOpen)}
-                        className="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 shrink-0 ml-1 cursor-pointer"
-                        aria-label={`User Account Menu: ${user.fullName || 'User'}`}
-                        aria-haspopup="menu"
-                        aria-expanded={accountMenuOpen}
-                        aria-controls="mobile-st-profile-dropdown"
+                {!isLoading && (
+                  user ? (
+                    <div className="flex items-center gap-1">
+                      <Link
+                        href="/search"
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        aria-label="Search Rentals"
                       >
-                        <span className="sr-only">Account: {user.fullName || 'User'}</span>
-                        <span aria-hidden="true">{initials}</span>
-                      </button>
+                        <Search className="w-4.5 h-4.5" />
+                      </Link>
+                      <Link
+                        href="/notifications"
+                        className="relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        aria-label="Notifications"
+                      >
+                        <Bell className="w-4.5 h-4.5" />
+                        {notificationUnread > 0 && (
+                          <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-rose-600 text-white text-xs font-bold rounded-full flex items-center justify-center">
+                            {notificationUnread > 9 ? '9+' : notificationUnread}
+                          </span>
+                        )}
+                      </Link>
 
-                      {/* Small Floating Corner Dropdown Panel */}
-                      {accountMenuOpen && (
-                        <div
-                          id="mobile-st-profile-dropdown"
-                          role="menu"
-                          aria-orientation="vertical"
-                          className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 py-2 z-[120] animate-in fade-in slide-in-from-top-2 duration-150 pointer-events-auto"
+                      <Link
+                        href="/dashboard/messages"
+                        className="relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        aria-label="Messages"
+                      >
+                        <MessageSquare className="w-4.5 h-4.5" />
+                        {chatUnread > 0 && (
+                          <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-indigo-600 text-white text-xs font-bold rounded-full flex items-center justify-center">
+                            {chatUnread > 9 ? '9+' : chatUnread}
+                          </span>
+                        )}
+                      </Link>
+
+                      <div className="relative pointer-events-auto" ref={mobileAccountRef}>
+                        <button
+                          type="button"
+                          onClick={() => setAccountMenuOpen(!accountMenuOpen)}
+                          className="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 shrink-0 ml-1 cursor-pointer"
+                          aria-label={`User Account Menu: ${user.fullName || 'User'}`}
+                          aria-haspopup="menu"
+                          aria-expanded={accountMenuOpen}
+                          aria-controls="mobile-st-profile-dropdown"
                         >
-                          <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 mb-1 flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                              {initials}
-                            </div>
-                            <div className="truncate">
-                              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                                {user.fullName}
-                              </p>
-                              <p className="text-xs text-slate-400 truncate">{user.email}</p>
-                              <span className="text-xs font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 px-1.5 py-0.5 rounded-full inline-block mt-0.5">
-                                {userRole}
-                              </span>
-                            </div>
-                          </div>
+                          <span className="sr-only">Account: {user.fullName || 'User'}</span>
+                          <span aria-hidden="true">{initials}</span>
+                        </button>
 
-                          <Link
-                            href="/dashboard"
-                            role="menuitem"
-                            className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                            onClick={() => setAccountMenuOpen(false)}
+                        {accountMenuOpen && (
+                          <div
+                            id="mobile-st-profile-dropdown"
+                            role="menu"
+                            aria-orientation="vertical"
+                            className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 py-2 z-[120] animate-in fade-in slide-in-from-top-2 duration-150 pointer-events-auto"
                           >
-                            <LayoutDashboard className="w-4 h-4 text-indigo-600" />
-                            <span>Dashboard</span>
-                          </Link>
+                            <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 mb-1 flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+                                {initials}
+                              </div>
+                              <div className="truncate">
+                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                  {user.fullName}
+                                </p>
+                                <p className="text-xs text-slate-400 truncate">{user.email}</p>
+                                <span className="text-xs font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 px-1.5 py-0.5 rounded-full inline-block mt-0.5">
+                                  {userRole}
+                                </span>
+                              </div>
+                            </div>
 
-                          {isOwner && (
                             <Link
-                              href="/owner"
+                              href="/dashboard"
                               role="menuitem"
-                              className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition cursor-pointer"
+                              className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                               onClick={() => setAccountMenuOpen(false)}
                             >
-                              <StoreIcon className="w-4 h-4" />
-                              <span>Owner Store</span>
+                              <LayoutDashboard className="w-4 h-4 text-indigo-600" />
+                              <span>Dashboard</span>
                             </Link>
-                          )}
 
-                          {isAdmin && (
+                            {isOwner && (
+                              <Link
+                                href="/owner"
+                                role="menuitem"
+                                className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition cursor-pointer"
+                                onClick={() => setAccountMenuOpen(false)}
+                              >
+                                <StoreIcon className="w-4 h-4" />
+                                <span>Owner Store</span>
+                              </Link>
+                            )}
+
+                            {isAdmin && (
+                              <Link
+                                href="/admin"
+                                role="menuitem"
+                                className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition cursor-pointer"
+                                onClick={() => setAccountMenuOpen(false)}
+                              >
+                                <ShieldAlert className="w-4 h-4" />
+                                <span>Control Center</span>
+                              </Link>
+                            )}
+
                             <Link
-                              href="/admin"
+                              href="/dashboard/profile"
                               role="menuitem"
-                              className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition cursor-pointer"
+                              className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                               onClick={() => setAccountMenuOpen(false)}
                             >
-                              <ShieldAlert className="w-4 h-4" />
-                              <span>Control Center</span>
+                              <Settings className="w-4 h-4 text-slate-400" />
+                              <span>Profile Settings</span>
                             </Link>
-                          )}
 
-                          <Link
-                            href="/dashboard/profile"
-                            role="menuitem"
-                            className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                            onClick={() => setAccountMenuOpen(false)}
-                          >
-                            <Settings className="w-4 h-4 text-slate-400" />
-                            <span>Profile Settings</span>
-                          </Link>
-
-                          <div className="border-t border-slate-100 dark:border-slate-800 mt-1 pt-1">
-                            <button
-                              type="button"
-                              onClick={e => {
-                                e.stopPropagation();
-                                logout();
-                                setAccountMenuOpen(false);
-                              }}
-                              role="menuitem"
-                              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
-                            >
-                              <LogOut className="w-4 h-4" />
-                              <span>Sign out</span>
-                            </button>
+                            <div className="border-t border-slate-100 dark:border-slate-800 mt-1 pt-1">
+                              <button
+                                type="button"
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  logout();
+                                  setAccountMenuOpen(false);
+                                }}
+                                role="menuitem"
+                                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
+                              >
+                                <LogOut className="w-4 h-4" />
+                                <span>Sign out</span>
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <Link
+                        href="/search"
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        aria-label="Search Rentals"
+                      >
+                        <Search className="w-4.5 h-4.5" />
+                      </Link>
+                      <Link
+                        href="/login"
+                        className="px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-full hover:bg-slate-50 dark:hover:bg-slate-800 transition shadow-2xs"
+                      >
+                        Sign in
+                      </Link>
+                    </div>
+                  )
                 )}
               </div>
             </div>
@@ -556,13 +581,29 @@ export function Navbar() {
                 {!isLoading && (
                   <>
                     {!user ? (
-                      <DrawerNavLink
-                        href="/signup?role=OWNER"
-                        icon={<Sparkles className="w-4.5 h-4.5 text-amber-500" />}
-                        label="Become a Store Partner"
-                        active={pathname === '/signup'}
-                        onClick={() => setNavDrawerOpen(false)}
-                      />
+                      <>
+                        <DrawerNavLink
+                          href="/login"
+                          icon={<LogIn className="w-4.5 h-4.5 text-indigo-600 dark:text-indigo-400" />}
+                          label="Sign in"
+                          active={pathname === '/login'}
+                          onClick={() => setNavDrawerOpen(false)}
+                        />
+                        <DrawerNavLink
+                          href="/signup"
+                          icon={<UserPlus className="w-4.5 h-4.5 text-indigo-600 dark:text-indigo-400" />}
+                          label="Create Account"
+                          active={pathname === '/signup'}
+                          onClick={() => setNavDrawerOpen(false)}
+                        />
+                        <DrawerNavLink
+                          href="/signup?role=OWNER"
+                          icon={<Sparkles className="w-4.5 h-4.5 text-amber-500" />}
+                          label="Become a Store Partner"
+                          active={pathname === '/signup?role=OWNER'}
+                          onClick={() => setNavDrawerOpen(false)}
+                        />
+                      </>
                     ) : isOwner ? (
                       <DrawerNavLink
                         href="/create-listing"
