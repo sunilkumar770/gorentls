@@ -321,18 +321,15 @@ export async function signInWithGoogle(role?: string): Promise<{ error?: string 
       origin = 'https://www.gorentls.com';
     }
 
-    if (role && typeof window !== 'undefined') {
-      const secure = origin.startsWith('https') ? '; Secure' : '';
-      const domain = origin.includes('gorentls.com') ? '; domain=.gorentls.com' : '';
-      document.cookie = `gorentals_oauth_role=${encodeURIComponent(role)}; path=/; max-age=300; SameSite=Lax${secure}${domain}`;
+    const callbackUrl = new URL(`${origin}/auth/callback`);
+    if (role) {
+      callbackUrl.searchParams.set('role', role.toUpperCase());
     }
-
-    const redirectUrl = `${origin}/auth/callback`;
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: redirectUrl,
+        redirectTo: callbackUrl.toString(),
         queryParams: {
           access_type: 'offline',
           prompt: 'consent',
@@ -340,12 +337,10 @@ export async function signInWithGoogle(role?: string): Promise<{ error?: string 
       },
     });
 
-    if (error) throw error;
+    if (error) return { error: error.message };
     return {};
-  } catch (error: unknown) {
-    const err = error as { message?: string };
-    console.error('[signInWithGoogle] Error:', err.message);
-    return { error: err.message || 'Google sign-in failed' };
+  } catch {
+    return { error: 'Failed to initiate Google sign-in' };
   }
 }
 

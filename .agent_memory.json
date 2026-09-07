@@ -511,6 +511,38 @@
       "output_excerpt": "git push origin main succeeded",
       "fingerprint": "ededc16ce8c7",
       "status": "success"
+    },
+    {
+      "ts": 1788751808,
+      "task": "Fix missing owner dashboard navigation buttons across desktop and mobile",
+      "action": "Updated OwnerLayout, Navbar, and BottomNav to guarantee full navigation rendering for all authenticated users",
+      "output_excerpt": "Pushed commit 7379e21 to main branch",
+      "fingerprint": "6ef5b4a9bf19",
+      "status": "success"
+    },
+    {
+      "ts": 1788766300,
+      "task": "Fix OAuth role loss via Access Token Hook",
+      "action": "Created custom_access_token_hook migration, removed cookie-based role relay from auth.ts and callback route, simplified switch-role route to update DB without manual JWT minting, synchronized client session and AuthContext in profile page, and flipped server precedence in DashboardNav",
+      "output_excerpt": "0 tsc errors, 0 eslint errors on touched files, 482/482 existing vitest tests + 8/8 new unit tests passed",
+      "fingerprint": "oauth_hook_single_source_of_truth",
+      "status": "success"
+    },
+    {
+      "ts": 1788766534,
+      "task": "Fix OAuth role loss via Access Token Hook",
+      "action": "Hardened custom_access_token_hook SQL exception safety, synchronized gorentals_token cookie in handleRoleSwitch, preserved owner subpath redirects, created feature branch, and added 13 unit tests",
+      "output_excerpt": "495/495 tests passed, 0 tsc errors, 0 lint errors",
+      "fingerprint": "8ab728f3bfa5",
+      "status": "success"
+    },
+    {
+      "ts": 1788766943,
+      "task": "Fix OAuth role loss and profile role switch via Access Token Hook and Single Source of Truth",
+      "action": "Implemented custom_access_token_hook migration, URL-based OAuth role parameter, simplified switch-role route, synchronized profile role switch with setToken and refreshSession, and corrected DashboardNav merge priority",
+      "output_excerpt": "72 test files passed, 495/495 tests passed, 0 lint errors, 0 tsc errors",
+      "fingerprint": "3e5decdf7d5d",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -535,7 +567,8 @@
     "Supabase realtime publication must include public.blocked_dates for availability subscriptions to broadcast changes",
     "/owner is decoupled into src/app/owner/ for public SEO indexing and dual-state landing vs command center rendering",
     "Turnstile dummy test key 1x00000000000000000000AA is stripped in production and returns null when unconfigured",
-    "/stores uses SSR streaming loading.tsx skeleton and StoresClient error retry with explicit empty state CTAs"
+    "/stores uses SSR streaming loading.tsx skeleton and StoresClient error retry with explicit empty state CTAs",
+    "Single source of truth for user role is public.users.user_type, dynamically injected into JWT claims.app_metadata.user_type via custom_access_token_hook"
   ],
   "forced_continuations": 0
 }

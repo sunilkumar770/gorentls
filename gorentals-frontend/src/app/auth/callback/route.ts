@@ -1,4 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
+import { createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 
@@ -8,6 +9,17 @@ export function getSafeRedirectPath(next: string | null): string {
   // Must not contain ':' before first '/' (catches http:// etc.)
   const isRelative = next.startsWith('/') && !next.startsWith('//') && !next.includes(':');
   return isRelative ? next : '/dashboard';
+}
+
+function getAdminAuthClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  return createClient(supabaseUrl, supabaseServiceKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  })
 }
 
 export async function GET(request: Request) {
@@ -46,55 +58,47 @@ export async function GET(request: Request) {
 
       const session = data.session
       if (session) {
-        const oauthRoleCookie = cookieStore.get('gorentals_oauth_role')?.value
-        const roleParam = searchParams.get('role') || oauthRoleCookie
+        // Read role strictly from URL query parameter — no cookie fallback
+        const roleParam = searchParams.get('role')
         const targetRole = roleParam === 'OWNER' ? 'OWNER' : undefined
 
-        if (oauthRoleCookie) {
-          cookieStore.set('gorentals_oauth_role', '', { maxAge: 0, path: '/' })
-        }
-
-        const googleUser = session.user
-        const fullName =
-          googleUser.user_metadata?.full_name ||
-          googleUser.user_metadata?.name ||
-          googleUser.email?.split('@')[0] ||
-          'GoRentls User'
-
-        let finalUserType: 'RENTER' | 'OWNER' = 'RENTER'
-        try {
-          const { syncGoogleUser } = await import('../../actions/auth')
-          const syncResult = await syncGoogleUser({
-            id: googleUser.id,
-            email: googleUser.email!,
-            full_name: fullName,
-            user_type: targetRole
-          })
-          if (syncResult && syncResult.user_type) {
-            finalUserType = syncResult.user_type as 'RENTER' | 'OWNER'
-          }
-        } catch (syncErr) {
-          console.error('[auth/callback] Error syncing Google user to public.users:', syncErr)
-          // Fallback check if sync action fails
-          const { data: userData } = await supabase
-            .from('users')
-            .select('user_type')
-            .eq('id', googleUser.id)
-            .maybeSingle()
-          if (userData) {
-            finalUserType = userData.user_type as 'RENTER' | 'OWNER'
-          }
-        }
-
-        // Refresh the session so the issued token includes the synced app_metadata
         let finalAccessToken = session.access_token
-        try {
-          const { data: refreshedData, error: refreshErr } = await supabase.auth.refreshSession()
-          if (!refreshErr && refreshedData?.session?.access_token) {
-            finalAccessToken = refreshedData.session.access_token
+        let finalUserType = 'RENTER'
+
+        const supabaseAdmin = getAdminAuthClient()
+
+        // Apply role correction immediately after session exchange
+        if (targetRole === 'OWNER') {
+          const { data: { user } } = await supabase.auth.getUser()
+          if (user) {
+            const { error: updateError } = await supabaseAdmin
+              .from('users')
+              .update({ user_type: 'OWNER' })
+              .eq('id', user.id)
+            if (updateError) {
+              console.error('[auth/callback] Failed to update user_type to OWNER in public.users:', updateError)
+            }
+
+            // Force a fresh JWT so the hook re-reads the corrected role immediately
+            const { data: refreshedData } = await supabase.auth.refreshSession()
+            if (refreshedData?.session?.access_token) {
+              finalAccessToken = refreshedData.session.access_token
+            }
+            finalUserType = 'OWNER'
           }
-        } catch (refreshErr) {
-          console.warn('[auth/callback] Token refresh warning:', refreshErr)
+        } else {
+          // Check DB user_type to ensure existing owners are routed to /owner
+          const { data: { user } } = await supabase.auth.getUser()
+          if (user) {
+            const { data: dbUser } = await supabaseAdmin
+              .from('users')
+              .select('user_type')
+              .eq('id', user.id)
+              .maybeSingle()
+            if (dbUser?.user_type) {
+              finalUserType = dbUser.user_type
+            }
+          }
         }
 
         // Set the gorentals_token cookie with the refreshed token containing updated claims
@@ -106,7 +110,9 @@ export async function GET(request: Request) {
         })
 
         const isPasswordReset = next.includes('forgot-password')
-        const redirectPath = (finalUserType === 'OWNER' && !isPasswordReset) ? '/owner' : next
+        const redirectPath = (finalUserType === 'OWNER' && !isPasswordReset)
+          ? (next.startsWith('/owner') ? next : '/owner')
+          : next
         
         return NextResponse.redirect(new URL(redirectPath, origin))
       }

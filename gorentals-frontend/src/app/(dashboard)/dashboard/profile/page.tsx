@@ -24,7 +24,10 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/hooks/useAuth'
-import { authService } from '@/services/auth'
+import { authService, setToken } from '@/services/auth'
+import { supabase } from '@/lib/supabase'
+import { parseToken } from '@/utils/jwt'
+import { safeStorage } from '@/lib/safeStorage'
 import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField'
 import { validateVerifiedAddress } from '@/lib/addressValidation'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -233,15 +236,31 @@ export default function ProfilePage() {
         return
       }
 
-      localStorage.setItem('dashboard_mode', targetRole)
-      toast.success(`Switched account mode to ${targetRole.toUpperCase()}!`)
-
-      if (targetRole === 'owner') {
-        window.location.href = '/owner'
-      } else {
-        window.location.href = '/dashboard'
+      // Force the hook to re-issue a JWT reflecting the new DB role
+      await supabase.auth.refreshSession()
+      const { data: { session } } = await supabase.auth.getSession()
+      if (session?.access_token) {
+        try {
+          await setToken(session.access_token)
+        } catch (tokenErr) {
+          console.warn('[handleRoleSwitch] setToken sync warning:', tokenErr)
+        }
       }
-    } catch (err) {
+      const claims = session?.access_token ? parseToken(session.access_token) : null
+      const resolvedRole = (claims?.userType || claims?.role || targetRole.toUpperCase())
+
+      updateUser({
+        ...user,
+        role: resolvedRole,
+        userType: resolvedRole,
+      })
+      safeStorage.setItem('gorentals_user', JSON.stringify({ ...user, role: resolvedRole, userType: resolvedRole }))
+      localStorage.setItem('dashboard_mode', targetRole)
+
+      toast.success(`Switched account mode to ${resolvedRole}!`)
+
+      window.location.href = targetRole === 'owner' ? '/owner' : '/dashboard'
+    } catch {
       toast.error('Network error while switching role')
     } finally {
       setIsSwitchingRole(false)

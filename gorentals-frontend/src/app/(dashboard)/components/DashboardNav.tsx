@@ -58,13 +58,13 @@ export function DashboardNav({
   const { totalUnread: chatUnread } = useChat()
   const totalUnread = unreadMessages ?? chatUnread
   
-  // Safe merge: Preserve authoritative server role data until client has loaded
+  // Server-verified data wins as authoritative default over stale clientUser
   const activeUser = useMemo(() => ({
-    ...user,
     ...clientUser,
-    userType: clientUser?.userType ?? user?.userType,
-    role: clientUser?.role ?? user?.role,
-    fullName: clientUser?.fullName ?? user?.fullName,
+    ...user,
+    userType: user?.userType ?? clientUser?.userType,
+    role: user?.role ?? clientUser?.role,
+    fullName: user?.fullName ?? clientUser?.fullName,
   }), [user, clientUser])
 
   // Hydration-safe localStorage reading via mounted state
