@@ -41,8 +41,8 @@ export default async function OwnerLayout({
   const accountType = user ? resolveAccountType(user.userType, user.role) : null;
   const isOwnerOrAdmin = accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN';
 
-  // If visitor is unauthenticated or has a renter account: render public navbar + footer shell
-  if (!user || !isOwnerOrAdmin) {
+  // If visitor is unauthenticated: render public navbar + footer shell
+  if (!user) {
     return (
       <div className="flex min-h-screen flex-col bg-background">
         <Navbar />

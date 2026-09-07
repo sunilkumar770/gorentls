@@ -105,7 +105,7 @@ export function Navbar() {
   const hideNavbar = ['/login', '/signup', '/forgot-password'].includes(pathname);
   if (hideNavbar) return null;
 
-  const isDashboard = pathname.startsWith('/dashboard') || pathname === '/owner' || pathname.startsWith('/owner/');
+  const isDashboard = pathname.startsWith('/dashboard');
   if (isDashboard) return null;
 
   const cleanName = user?.fullName?.trim();

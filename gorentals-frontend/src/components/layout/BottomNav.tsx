@@ -39,7 +39,7 @@ export function BottomNav({
   const accountType = resolveAccountType(userRole || user?.userType, user?.role);
   const isOwnerUser = accountType === "OWNER" || accountType === "ADMIN" || accountType === "SUPER_ADMIN";
   const isOwnerPath = pathname === '/owner' || pathname.startsWith('/owner/');
-  const isOwner = isOwnerUser && isOwnerPath;
+  const isOwner = isOwnerPath || isOwnerUser;
 
   // Role-aware nav items
   const navItems = isOwner
