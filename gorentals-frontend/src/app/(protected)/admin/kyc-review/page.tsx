@@ -1,7 +1,7 @@
 // src/app/(protected)/admin/kyc-review/page.tsx
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { 
@@ -124,6 +124,36 @@ export default function AdminKYCReviewPage() {
       fetchApplications();
     }
   }, [isAdmin, fetchApplications]);
+
+  const fetchRef = useRef(fetchApplications);
+  useEffect(() => { fetchRef.current = fetchApplications; }, [fetchApplications]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    const channel = supabase
+      .channel('realtime:admin_kyc_review')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_profiles' },
+        () => { fetchRef.current(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'users' },
+        () => { fetchRef.current(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'owner_payout_accounts' },
+        () => { fetchRef.current(); }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [isAdmin]);
 
   const handleApprove = async (userId: string) => {
     setProcessingId(userId);

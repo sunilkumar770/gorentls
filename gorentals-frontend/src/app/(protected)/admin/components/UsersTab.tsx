@@ -106,8 +106,8 @@ export default function UsersTab() {
                   <Td><StatusBadge status={u.isActive ? 'ACTIVE' : 'SUSPENDED'} /></Td>
                   <Td>
                     {u.isVerified
-                      ? <CheckCircle2 size={16} className="text-red-500" />
-                      : <XCircle size={16} className="text-yellow-500" />}
+                      ? <CheckCircle2 size={16} className="text-emerald-500" />
+                      : <XCircle size={16} className="text-amber-500" />}
                   </Td>
                   <Td>
                     <div className="flex gap-1.5 flex-wrap">

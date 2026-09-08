@@ -5,6 +5,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { adminService, type AdminLedgerTransaction } from '@/services/admin';
 import { formatCurrency } from '@/lib/utils';
 import { Pagination, Th, Td, Loader, TableWrap } from './shared';
+import { supabase } from '@/lib/supabase';
 
 interface LedgerTabProps {
   payoutTrigger: number;
@@ -33,6 +34,24 @@ export default function LedgerTab({ payoutTrigger }: LedgerTabProps) {
   useEffect(() => {
     load();
   }, [load]);
+
+  const loadRef = React.useRef(load);
+  useEffect(() => { loadRef.current = load; }, [load]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('realtime:ledger_tab')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'ledger_transactions' },
+        () => { loadRef.current(); }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   const fmt = (d: string) =>
     d ? new Date(d).toLocaleString('en-IN', {

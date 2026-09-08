@@ -5,6 +5,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { adminService, type AdminBooking } from '@/services/admin';
 import { formatCurrency } from '@/lib/utils';
 import { StatusBadge, Pagination, Th, Td, Loader, TableWrap } from './shared';
+import { supabase } from '@/lib/supabase';
 
 export default function BookingsTab() {
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
@@ -26,6 +27,24 @@ export default function BookingsTab() {
   }, [page]);
 
   useEffect(() => { load(); }, [load]);
+
+  const loadRef = React.useRef(load);
+  useEffect(() => { loadRef.current = load; }, [load]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('realtime:bookings_tab')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'bookings' },
+        () => { loadRef.current(); }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   const fmt = (d: string) =>
     d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';

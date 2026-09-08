@@ -1,7 +1,7 @@
 // src/app/(protected)/admin/components/ReviewsTab.tsx
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Star, ShieldAlert, Check, EyeOff, Archive, Loader2, MessageSquare } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { moderateReview } from '@/services/reviews';
@@ -54,6 +54,24 @@ export default function ReviewsTab() {
   useEffect(() => {
     fetchReviews();
   }, [fetchReviews]);
+
+  const loadRef = React.useRef(fetchReviews);
+  useEffect(() => { loadRef.current = fetchReviews; }, [fetchReviews]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('realtime:reviews_tab')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'reviews' },
+        () => { loadRef.current(); }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   const handleModerate = async (reviewId: string, status: 'APPROVED' | 'HIDDEN' | 'ARCHIVED' | 'REJECTED') => {
     try {

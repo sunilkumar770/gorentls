@@ -104,8 +104,8 @@ export default function OwnersTab() {
                   <Td><StatusBadge status={o.isActive ? 'ACTIVE' : 'SUSPENDED'} /></Td>
                   <Td>
                     {o.isVerified
-                      ? <CheckCircle2 size={16} className="text-red-500" />
-                      : <XCircle size={16} className="text-yellow-500" />}
+                      ? <CheckCircle2 size={16} className="text-emerald-500" />
+                      : <XCircle size={16} className="text-amber-500" />}
                   </Td>
                   <Td><span className="text-[#8c7164] text-xs">{o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-IN') : '—'}</span></Td>
                   <Td>

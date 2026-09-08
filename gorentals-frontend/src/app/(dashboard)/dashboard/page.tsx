@@ -386,6 +386,11 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
   const accountType = resolveAccountType(dbUser?.user_type || user.role, user.userType);
   const workspaceState = getOwnerWorkspaceState(accountType, user.isVerified, user.listingCount);
 
+  // Administrative Control Center: Redirect ADMIN accounts to /admin unless deliberately browsing as customer
+  if ((accountType === 'ADMIN' || accountType === 'SUPER_ADMIN') && !isExplicitRenterView) {
+    redirect('/admin');
+  }
+
   // Canonical Owner Workspace: If in OWNER_SETUP and not deliberately previewing as customer, redirect to /owner?state=setup
   if (workspaceState === 'OWNER_SETUP' && !isExplicitRenterView) {
     redirect('/owner?state=setup');

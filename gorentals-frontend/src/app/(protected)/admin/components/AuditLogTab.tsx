@@ -4,12 +4,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { adminService, type AuditLog } from '@/services/admin';
 import { Pagination, Th, Td, Loader, TableWrap } from './shared';
+import { supabase } from '@/lib/supabase';
 
 const actionColour = (action: string): string => {
   const a = action.toUpperCase();
-  if (a.includes('SUSPEND') || a.includes('REJECT')) return 'bg-red-100 text-red-600';
-  if (a.includes('VERIFY') || a.includes('APPROVE') || a.includes('UNSUSPEND')) return 'bg-red-100 text-red-700';
-  return 'bg-blue-100 text-blue-700';
+  if (a.includes('SUSPEND') || a.includes('REJECT') || a.includes('DELETE') || a.includes('BLOCK') || a.includes('FAIL')) return 'bg-red-100 text-red-700 border border-red-200';
+  if (a.includes('VERIFY') || a.includes('APPROVE') || a.includes('UNSUSPEND') || a.includes('REINSTATE') || a.includes('SUCCESS') || a.includes('RELEASE')) return 'bg-emerald-100 text-emerald-700 border border-emerald-200';
+  return 'bg-blue-100 text-blue-700 border border-blue-200';
 };
 
 export default function AuditLogTab() {
@@ -32,6 +33,24 @@ export default function AuditLogTab() {
   }, [page]);
 
   useEffect(() => { load(); }, [load]);
+
+  const loadRef = React.useRef(load);
+  useEffect(() => { loadRef.current = load; }, [load]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('realtime:audit_log_tab')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'admin_audit_logs' },
+        () => { loadRef.current(); }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   const fmt = (d: string) =>
     d ? new Date(d).toLocaleString('en-IN', {

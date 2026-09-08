@@ -543,6 +543,22 @@
       "output_excerpt": "72 test files passed, 495/495 tests passed, 0 lint errors, 0 tsc errors",
       "fingerprint": "3e5decdf7d5d",
       "status": "success"
+    },
+    {
+      "ts": 1788844859,
+      "task": "Fix admin login redirect, RBAC permissions, and realtime Admin Control Center subscriptions",
+      "action": "Fixed verified badge colors, added realtime listeners to KYC review and Reconciliation and Dashboard stats, hardened session refresh token propagation and login redirect",
+      "output_excerpt": "504 tests passing across 73 test suites",
+      "fingerprint": "21c6da714719",
+      "status": "success"
+    },
+    {
+      "ts": 1788845201,
+      "task": "Fix admin control access redirects and enable real-time updates across admin tabs",
+      "action": "Synchronized admin app_metadata in Supabase Auth, decoupled ADMIN from Owner workspace setup routing in roleResolver, fixed verified badge colors, and added real-time listeners across all admin tabs",
+      "output_excerpt": "504/504 tests passed, tsc zero errors",
+      "fingerprint": "c013c561fa41",
+      "status": "success"
     }
   ],
   "failed_patterns": [

@@ -283,5 +283,12 @@ describe('roleResolver Matrix Tests', () => {
       expect(getOwnerWorkspaceState('OWNER', true, 1)).toBe('OWNER_READY')
       expect(getOwnerWorkspaceState('OWNER', true, 12)).toBe('OWNER_READY')
     })
+
+    it('should return OWNER_READY for admin and super_admin accounts', () => {
+      expect(getOwnerWorkspaceState('ADMIN', false, 0)).toBe('OWNER_READY')
+      expect(getOwnerWorkspaceState('ADMIN', true, 5)).toBe('OWNER_READY')
+      expect(getOwnerWorkspaceState('SUPER_ADMIN', false, 0)).toBe('OWNER_READY')
+      expect(getOwnerWorkspaceState('SUPER_ADMIN', true, 10)).toBe('OWNER_READY')
+    })
   })
 })

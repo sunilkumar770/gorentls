@@ -263,8 +263,31 @@ export async function baseMiddleware(request: NextRequest) {
     }
 
     // RBAC check for admin route
-    const isSuperAdmin = role === 'SUPER_ADMIN';
-    const isAdmin = role === 'ADMIN' || isSuperAdmin;
+    let isSuperAdmin = role === 'SUPER_ADMIN';
+    let isAdmin = role === 'ADMIN' || isSuperAdmin;
+
+    if (isAdminPath && !isAdmin) {
+      // Fallback: Check if Supabase session/user has admin claims before redirecting
+      try {
+        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+        const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+        if (supabaseUrl && supabaseKey) {
+          const supabase = createServerClient(supabaseUrl, supabaseKey, {
+            cookies: {
+              getAll() { return request.cookies.getAll(); },
+              setAll() {},
+            },
+          });
+          const { data: { user: sbUser } } = await supabase.auth.getUser();
+          const sbRole = (sbUser?.app_metadata?.user_type || sbUser?.app_metadata?.role || sbUser?.user_metadata?.user_type || sbUser?.user_metadata?.role || '').replace(/^ROLE_/, '').toUpperCase();
+          if (sbRole === 'ADMIN' || sbRole === 'SUPER_ADMIN') {
+            role = sbRole;
+            isAdmin = true;
+            isSuperAdmin = sbRole === 'SUPER_ADMIN';
+          }
+        }
+      } catch {}
+    }
 
     if (isAdminPath && !isAdmin) {
       console.error(`[Proxy] Access denied for admin path ${pathname}: Role is ${role}`);
@@ -279,7 +302,7 @@ export async function baseMiddleware(request: NextRequest) {
 
     // Inject identity headers for downstream Server Components & Server Actions
     request.headers.set('x-user-id', userId);
-    request.headers.set('x-user-role', role);
+    request.headers.set('x-user-role', role || 'RENTER');
 
     const nextResponse = NextResponse.next({
       request: {
@@ -299,7 +322,7 @@ export async function baseMiddleware(request: NextRequest) {
     });
 
     nextResponse.headers.set('x-user-id', userId);
-    nextResponse.headers.set('x-user-role', role);
+    nextResponse.headers.set('x-user-role', role || 'RENTER');
 
     return nextResponse;
   }

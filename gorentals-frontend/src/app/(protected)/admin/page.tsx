@@ -1,9 +1,10 @@
 // src/app/(protected)/admin/page.tsx
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import dynamic from 'next/dynamic';
+import { supabase } from '@/lib/supabase';
 import {
   Shield, Users, Package, TrendingUp,
   Building2, BookOpen, RefreshCw, ClipboardList,
@@ -17,7 +18,6 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader } from './components/shared';
-import { Suspense } from 'react';
 
 type Tab = 'overview' | 'users' | 'owners' | 'listings' | 'bookings' | 'payouts' | 'ledger' | 'payout-accounts' | 'audit' | 'kyc' | 'kyc-stores' | 'reviews' | 'reconciliation';
 
@@ -113,6 +113,46 @@ function AdminDashboard() {
   useEffect(() => {
     if (isAdmin) loadStats();
   }, [isAdmin, loadStats]);
+
+  const loadStatsRef = useRef(loadStats);
+  useEffect(() => { loadStatsRef.current = loadStats; }, [loadStats]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    const channel = supabase
+      .channel('realtime:admin_dashboard_stats')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'listings' },
+        () => { loadStatsRef.current(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'bookings' },
+        () => { loadStatsRef.current(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'users' },
+        () => { loadStatsRef.current(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_profiles' },
+        () => { loadStatsRef.current(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'payouts' },
+        () => { loadStatsRef.current(); }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [isAdmin]);
 
   const handlePayoutAltered = useCallback(() => {
     setPayoutTrigger(prev => prev + 1);

@@ -5,6 +5,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { adminService, type AdminOwnerPayoutAccount } from '@/services/admin';
 import { formatCurrency } from '@/lib/utils';
 import { Pagination, ActionBtn, Th, Td, Loader, TableWrap } from './shared';
+import { supabase } from '@/lib/supabase';
 
 interface PayoutAccountsTabProps {
   onPayoutAltered: () => void;
@@ -34,6 +35,24 @@ export default function PayoutAccountsTab({ onPayoutAltered }: PayoutAccountsTab
   useEffect(() => {
     load();
   }, [load]);
+
+  const loadRef = React.useRef(load);
+  useEffect(() => { loadRef.current = load; }, [load]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('realtime:payout_accounts_tab')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'owner_payout_accounts' },
+        () => { loadRef.current(); }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   const act = async (id: string, fn: () => Promise<any>) => {
     setBusy(id);

@@ -36,7 +36,10 @@ export function getOwnerWorkspaceState(
   listingCount?: number | null,
 ): OwnerWorkspaceState {
   const account = resolveAccountType(accountType);
-  if (!['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(account)) {
+  if (account === 'ADMIN' || account === 'SUPER_ADMIN') {
+    return 'OWNER_READY';
+  }
+  if (account !== 'OWNER') {
     return 'RENTER_ONLY';
   }
   if (isVerified === undefined || isVerified === null || listingCount === undefined || listingCount === null) {

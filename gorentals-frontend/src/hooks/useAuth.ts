@@ -8,7 +8,8 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   
   const user = ctx.user;
-  const role = user?.userType ?? ''; // Note: src/contexts/AuthContext uses userType in Profile
+  const rawRole = user?.userType ?? user?.role ?? '';
+  const role = String(rawRole).replace(/^ROLE_/, '').toUpperCase();
 
   return {
     ...ctx,

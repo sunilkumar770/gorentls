@@ -9,6 +9,7 @@ import {
 } from '@/app/actions/reconciliation';
 import { Loader, TableWrap, Th, Td } from './shared';
 import { AlertCircle, CheckCircle, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 
 interface ReconciliationRun {
   id: string;
@@ -61,6 +62,29 @@ export default function ReconciliationTab() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const loadRef = React.useRef(loadData);
+  useEffect(() => { loadRef.current = loadData; }, [loadData]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('realtime:reconciliation_tab')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'reconciliation_runs' },
+        () => { loadRef.current(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'reconciliation_results' },
+        () => { loadRef.current(); }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   const handleTriggerRun = async () => {
     setTriggering(true);

@@ -57,7 +57,9 @@ function LoginForm() {
   useEffect(() => {
     if (!authLoading && user && params.get('clear') !== 'true') {
       setRedirecting(true)
-      const redirectPath = params.get('redirect') || params.get('from') || (user.role === 'OWNER' ? '/owner' : '/dashboard')
+      const rawRole = (user.role || user.userType || '').replace(/^ROLE_/, '').toUpperCase();
+      const defaultDest = (rawRole === 'ADMIN' || rawRole === 'SUPER_ADMIN') ? '/admin' : rawRole === 'OWNER' ? '/owner' : '/dashboard';
+      const redirectPath = params.get('redirect') || params.get('from') || defaultDest;
       router.replace(redirectPath)
     }
   }, [user, authLoading, router, params])
@@ -86,7 +88,9 @@ function LoginForm() {
         const profile = buildProfile(result.data);
         login(result.data.accessToken, profile);
 
-        const redirectPath = params.get('redirect') || params.get('from') || (profile.role === 'OWNER' ? '/owner' : '/dashboard');
+        const rawRole = (profile.role || profile.userType || '').replace(/^ROLE_/, '').toUpperCase();
+        const defaultDest = (rawRole === 'ADMIN' || rawRole === 'SUPER_ADMIN') ? '/admin' : rawRole === 'OWNER' ? '/owner' : '/dashboard';
+        const redirectPath = params.get('redirect') || params.get('from') || defaultDest;
         router.push(redirectPath);
         router.refresh();
       }

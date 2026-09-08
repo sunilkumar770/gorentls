@@ -173,7 +173,28 @@ export async function signInAction(email: string, password: string, turnstileTok
     return { error: userError.message || 'Failed to fetch user profiles' };
   }
 
-  const token = authData.session?.access_token || '';
+  let token = authData.session?.access_token || '';
+  let refreshToken = authData.session?.refresh_token || undefined;
+  const targetRole = userData.user_type || 'RENTER';
+
+  // Synchronize app_metadata if stale or missing to ensure JWT contains correct role claims
+  if (authData.user.app_metadata?.user_type !== targetRole) {
+    try {
+      const adminAuthClient = getAdminAuthClient();
+      await adminAuthClient.auth.admin.updateUserById(authData.user.id, {
+        app_metadata: { user_type: targetRole, role: targetRole },
+      });
+      const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession(
+        refreshToken ? { refresh_token: refreshToken } : undefined
+      );
+      if (!refreshError && refreshData?.session?.access_token) {
+        token = refreshData.session.access_token;
+        refreshToken = refreshData.session.refresh_token || refreshToken;
+      }
+    } catch (syncErr) {
+      console.warn('[signInAction] Metadata sync warning:', syncErr);
+    }
+  }
 
   // Synchronize token cookie for legacy middleware compatibility
   if (token) {
@@ -187,10 +208,125 @@ export async function signInAction(email: string, password: string, turnstileTok
     });
   }
 
+  clearAuthCache();
+
   const response = {
     accessToken: token,
-    refreshToken: authData.session?.refresh_token || undefined,
-    userType: userData.user_type || 'RENTER',
+    refreshToken,
+    userType: targetRole,
+    email: userData.email,
+    fullName: userData.full_name || '',
+    userId: userData.id,
+  };
+
+  return { success: true, data: response };
+}
+
+export async function adminSignInAction(email: string, password: string, turnstileToken?: string) {
+  const headersList = await headers();
+  const clientIp = headersList.get('x-forwarded-for')?.split(',')[0].trim() || undefined;
+
+  // 1. Turnstile captcha validation if provided
+  if (turnstileToken) {
+    const verifyData = await verifyTurnstileToken(turnstileToken, clientIp);
+    if (!verifyData.success) {
+      return { error: 'Bot verification failed. Please try again.' };
+    }
+  }
+
+  // 2. Initialize Supabase SSR client for setting cookies
+  const cookieStore = await cookies();
+  const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll();
+      },
+      setAll(cookiesToSet) {
+        try {
+          cookiesToSet.forEach(({ name, value, options }) =>
+            cookieStore.set(name, value, options)
+          );
+        } catch {}
+      },
+    },
+  });
+
+  // 3. Perform server-side login
+  const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  });
+
+  if (authError) {
+    return { error: authError.message };
+  }
+
+  if (!authData.user) {
+    return { error: 'No user found' };
+  }
+
+  // 4. Verify administrative role from public.users table
+  const adminAuthClient = getAdminAuthClient();
+  const { data: userData, error: userError } = await adminAuthClient
+    .from('users')
+    .select('*')
+    .eq('id', authData.user.id)
+    .single();
+
+  if (userError || !userData) {
+    await supabase.auth.signOut();
+    return { error: userError?.message || 'Failed to fetch administrative user profile.' };
+  }
+
+  const rawRole = (userData.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+  if (rawRole !== 'ADMIN' && rawRole !== 'SUPER_ADMIN') {
+    await supabase.auth.signOut();
+    return { error: 'Access denied. Administrative credentials required.' };
+  }
+
+  // 5. Synchronize app_metadata in auth.users so JWT claims contain the verified admin role
+  try {
+    await adminAuthClient.auth.admin.updateUserById(authData.user.id, {
+      app_metadata: { user_type: rawRole, role: rawRole }
+    });
+  } catch (syncErr) {
+    console.warn('[adminSignInAction] Failed to update auth.users app_metadata:', syncErr);
+  }
+
+  // 6. Refresh session on server to issue a new JWT containing the verified admin claims
+  let token = authData.session?.access_token || '';
+  let refreshToken = authData.session?.refresh_token || undefined;
+
+  try {
+    const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession(
+      refreshToken ? { refresh_token: refreshToken } : undefined
+    );
+    if (!refreshError && refreshData?.session?.access_token) {
+      token = refreshData.session.access_token;
+      refreshToken = refreshData.session.refresh_token || refreshToken;
+    }
+  } catch (refreshErr) {
+    console.warn('[adminSignInAction] Session refresh warning:', refreshErr);
+  }
+
+  // 7. Write token cookie
+  if (token) {
+    cookieStore.set('gorentals_token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24, // 1 day
+      path: '/',
+      domain: process.env.NODE_ENV === 'production' ? 'gorentls.com' : undefined,
+    });
+  }
+
+  clearAuthCache();
+
+  const response = {
+    accessToken: token,
+    refreshToken,
+    userType: rawRole,
     email: userData.email,
     fullName: userData.full_name || '',
     userId: userData.id,

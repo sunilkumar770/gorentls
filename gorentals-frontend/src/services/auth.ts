@@ -153,43 +153,39 @@ export async function adminSignIn(
   email: string,
   password: string
 ): Promise<{ data?: BackendAuthResponse; error?: string }> {
-  // ── Supabase admin login ──
   try {
-    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (authError) throw authError;
-    if (!authData.user) throw new Error('No user found');
+    const { adminSignInAction } = await import('@/app/actions/auth');
+    const result = await adminSignInAction(email, password);
 
-    const { data: userData, error: userError } = await supabase
-      .from('users')
-      .select('*')
-      .eq('id', authData.user.id)
-      .single();
-    if (userError) throw userError;
-
-    if (userData.user_type !== 'ADMIN' && userData.user_type !== 'SUPER_ADMIN') {
-      await supabase.auth.signOut();
-      throw new Error('Access denied. Admin role required.');
+    if (result.error || !result.data) {
+      return { error: result.error || 'Admin login failed.' };
     }
 
-    const token = authData.session?.access_token || '';
-    if (token) await setToken(token);
+    if (result.data.accessToken) {
+      try {
+        await supabase.auth.setSession({
+          access_token: result.data.accessToken,
+          refresh_token: result.data.refreshToken || '',
+        });
+      } catch (setErr) {
+        console.warn('[adminSignIn] Client setSession warning:', setErr);
+      }
+      await setToken(result.data.accessToken);
+    }
 
     const response: BackendAuthResponse = {
-      accessToken: token,
-      refreshToken: authData.session?.refresh_token || undefined,
-      userType: userData.user_type,
-      email: userData.email,
-      fullName: userData.full_name || '',
-      userId: userData.id,
+      accessToken: result.data.accessToken,
+      refreshToken: result.data.refreshToken,
+      userType: result.data.userType,
+      email: result.data.email,
+      fullName: result.data.fullName,
+      userId: result.data.userId,
     };
     return { data: response };
   } catch (error: unknown) {
     const err = error as { message?: string };
     const msg = err.message || 'Admin login failed.';
-    console.error('[adminSignIn] Supabase', msg);
+    console.error('[adminSignIn]', msg);
     return { error: msg };
   }
 }

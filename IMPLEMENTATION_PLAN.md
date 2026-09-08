@@ -355,7 +355,7 @@ Each batch represents an isolated branch, tested first, verified in browser, doc
 * **Implementation Approach**:
   - In `auth/callback/route.ts`:
     1. Exchange OAuth code for session.
-    2. Extract target role from `role` query param or `gorentals_oauth_role` cookie.
+    2. Extract target role from `role` query param (single source of truth; cookie-relay removed).
     3. Execute `syncGoogleUser({ id, email, full_name, user_type: targetRole })`.
     4. Update `app_metadata` using service-role admin client if `targetRole === 'OWNER'`.
     5. Call `supabase.auth.refreshSession()` to obtain a new `access_token` reflecting updated `app_metadata`.

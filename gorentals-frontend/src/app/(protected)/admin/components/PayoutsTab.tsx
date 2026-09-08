@@ -6,6 +6,7 @@ import { adminService, type AdminPayout } from '@/services/admin';
 import { useDebounce } from '@/hooks/useDebounce';
 import { formatCurrency } from '@/lib/utils';
 import { Pagination, ActionBtn, Th, Td, SearchBar, Loader, TableWrap } from './shared';
+import { supabase } from '@/lib/supabase';
 
 interface PayoutsTabProps {
   payoutTrigger: number;
@@ -38,6 +39,24 @@ export default function PayoutsTab({ payoutTrigger, onPayoutAltered }: PayoutsTa
   useEffect(() => {
     load();
   }, [load]);
+
+  const loadRef = React.useRef(load);
+  useEffect(() => { loadRef.current = load; }, [load]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('realtime:payouts_tab')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'payouts' },
+        () => { loadRef.current(); }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   useEffect(() => {
     setPage(0);
