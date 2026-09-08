@@ -8,9 +8,9 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { ChevronLeft, Loader2, Save, Eye, EyeOff, ImagePlus, Trash2, CheckCircle2 } from 'lucide-react';
+import { ChevronLeft, Loader2, Save, Eye, EyeOff, ImagePlus, Trash2, CheckCircle2, RotateCcw } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { getListing, updateListing } from '@/services/listings';
+import { getListing, updateListing, archiveListing, restoreListing, deleteListing } from '@/services/listings';
 import { supabase } from '@/lib/supabase';
 import type { Listing } from '@/types';
 import { CATEGORIES } from '@/constants';
@@ -31,6 +31,7 @@ export default function EditListingPage() {
   const [isLoading, setIsLoading]   = useState(true);
   const [isSaving, setIsSaving]     = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isLifecycleLoading, setIsLifecycleLoading] = useState(false);
 
   const [form, setForm] = useState<{
     title: string;
@@ -220,6 +221,47 @@ export default function EditListingPage() {
       toast.error(msg);
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleToggleOfflineOnline = async () => {
+    if (!listing) return;
+    setIsLifecycleLoading(true);
+    try {
+      if (listing.status === 'archived') {
+        await restoreListing(listing.id);
+        setListing(prev => prev ? { ...prev, status: 'active', is_bookable: true } : null);
+        toast.success(`"${listing.title}" is now active and live for bookings!`);
+      } else {
+        await archiveListing(listing.id);
+        setListing(prev => prev ? { ...prev, status: 'archived', is_bookable: false } : null);
+        toast.success(`"${listing.title}" taken offline. Renters cannot place new bookings.`);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update listing status');
+    } finally {
+      setIsLifecycleLoading(false);
+    }
+  };
+
+  const handleDeleteListing = async () => {
+    if (!listing) return;
+    if (!confirm(`Are you sure you want to delete "${listing.title}"? This cannot be undone.`)) {
+      return;
+    }
+    setIsLifecycleLoading(true);
+    try {
+      await deleteListing(listing.id);
+      toast.success('Listing deleted successfully');
+      router.push('/owner/listings');
+    } catch (err: any) {
+      if (err?.code === 'LISTING_HAS_FUTURE_BOOKINGS' || err?.message?.includes('upcoming bookings')) {
+        toast.error('Cannot delete: This item has upcoming or ongoing bookings. Turn off new bookings instead.', { duration: 6000 });
+      } else {
+        toast.error(err?.message || 'Failed to delete listing');
+      }
+    } finally {
+      setIsLifecycleLoading(false);
     }
   };
 
@@ -551,6 +593,85 @@ export default function EditListingPage() {
               <p className="text-xs">Click "Add Photos" above to upload images</p>
             </div>
           )}
+        </Card>
+
+        {/* Listing Availability & Lifecycle Management */}
+        <Card className="p-6 space-y-5 border border-border-subtle bg-surface-lowest dark:bg-surface-subtle rounded-2xl shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border-subtle pb-4">
+            <div>
+              <Typography variant="h4" className="font-bold text-text-primary">
+                Listing Availability & Lifecycle
+              </Typography>
+              <p className="text-xs text-text-secondary mt-0.5">
+                Control whether renters can discover and book this item, or safely retire it from inventory.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              <Badge
+                variant={listing?.status === 'archived' ? 'neutral' : (listing?.is_published ? 'success' : 'warning')}
+                size="md"
+              >
+                {listing?.status === 'archived' ? 'OFFLINE / PAUSED' : (listing?.is_published ? 'LIVE / PUBLISHED' : 'DRAFT')}
+              </Badge>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-1">
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-text-primary">
+                {listing?.status === 'archived' ? 'Listing is Offline' : 'Listing is Live'}
+              </p>
+              <p className="text-xs text-text-secondary max-w-md">
+                {listing?.status === 'archived'
+                  ? 'This item is hidden from renter searches and categories. Existing bookings remain intact.'
+                  : 'Renters can search and book this item. Turning it off pauses new bookings.'}
+              </p>
+            </div>
+
+            {listing?.status === 'archived' ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleToggleOfflineOnline}
+                disabled={isLifecycleLoading}
+                className="text-emerald-600 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 shrink-0 min-h-[42px]"
+              >
+                {isLifecycleLoading ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <RotateCcw className="w-4 h-4 mr-1.5" />}
+                <span>Turn On Bookings (Go Live)</span>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleToggleOfflineOnline}
+                disabled={isLifecycleLoading}
+                className="text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 min-h-[42px]"
+              >
+                {isLifecycleLoading ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <EyeOff className="w-4 h-4 mr-1.5" />}
+                <span>Turn Off Bookings (Go Offline)</span>
+              </Button>
+            )}
+          </div>
+
+          <div className="border-t border-border-subtle pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-status-danger-text">Delete Listing</p>
+              <p className="text-xs text-text-secondary max-w-md">
+                Permanently retire this listing from inventory. Deletion is automatically guarded and blocked if active or future bookings exist.
+              </p>
+            </div>
+
+            <Button
+              type="button"
+              variant="danger"
+              onClick={handleDeleteListing}
+              disabled={isLifecycleLoading}
+              className="shrink-0 min-h-[42px]"
+            >
+              {isLifecycleLoading ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Trash2 className="w-4 h-4 mr-1.5" />}
+              <span>Delete Listing</span>
+            </Button>
+          </div>
         </Card>
 
         {/* Save Actions */}

@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import Image from 'next/image'
 import { useAuth } from '@/hooks/useAuth'
-import { getOwnerListings, archiveListing, restoreListing, deleteListing } from '@/services/listings'
+import { getOwnerListings, archiveListing, restoreListing, deleteListing, publishListing } from '@/services/listings'
 import type { Listing } from '@/types'
 import Link from 'next/link'
 import { Typography } from '@/components/ui/Typography'
@@ -27,7 +27,9 @@ import {
   Trash2,
   AlertTriangle,
   X,
-  Loader2
+  Loader2,
+  Edit3,
+  Rocket
 } from 'lucide-react'
 
 type InventoryFilterTab = 'all' | 'live' | 'offline' | 'draft';
@@ -222,6 +224,24 @@ export default function OwnerListingsPage() {
     }
   }
 
+  const handlePublishDraft = async (listingId: string) => {
+    if (user?.kycStatus !== 'APPROVED') {
+      toast.error('Complete KYC to publish listings')
+      return
+    }
+    setActionLoading(true)
+    try {
+      await publishListing(listingId)
+      toast.success('Listing published successfully!')
+      fetchListings()
+    } catch (err: any) {
+      console.error('Publish failed:', err)
+      toast.error(err?.message || 'Failed to publish listing')
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
   if (loading || authLoading) {
     return (
       <div className="space-y-6 animate-pulse">
@@ -260,73 +280,69 @@ export default function OwnerListingsPage() {
         </Button>
       </div>
 
-      {listings.length > 0 && (
-        <>
-          {/* Top Summary Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 border border-border-subtle bg-surface-lowest dark:bg-surface-subtle rounded-3xl p-5 divide-y sm:divide-y-0 sm:divide-x divide-border-subtle text-text-primary gap-4 sm:gap-0 shadow-sm">
-            <div className="space-y-1 pr-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Total Listings</p>
-              <p className="text-2xl font-black">{counts.total}</p>
-            </div>
-            <div className="space-y-1 pl-0 sm:pl-4 pr-2 pt-3 sm:pt-0">
-              <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Live Listings</p>
-              <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{counts.live}</p>
-            </div>
-            <div className="space-y-1 pl-0 sm:pl-4 pr-2 pt-3 sm:pt-0">
-              <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Offline Listings</p>
-              <p className="text-2xl font-black text-slate-600 dark:text-slate-300">{counts.offline}</p>
-            </div>
-            <div className="space-y-1 pl-0 sm:pl-4 pt-3 sm:pt-0">
-              <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Draft Listings</p>
-              <p className="text-2xl font-black text-amber-600 dark:text-amber-400">{counts.draft}</p>
-            </div>
-          </div>
+      {/* Top Summary Cards - Always Visible */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 border border-border-subtle bg-surface-lowest dark:bg-surface-subtle rounded-3xl p-5 divide-y sm:divide-y-0 sm:divide-x divide-border-subtle text-text-primary gap-4 sm:gap-0 shadow-sm">
+        <div className="space-y-1 pr-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Total Listings</p>
+          <p className="text-2xl font-black">{counts.total}</p>
+        </div>
+        <div className="space-y-1 pl-0 sm:pl-4 pr-2 pt-3 sm:pt-0">
+          <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Live Listings</p>
+          <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{counts.live}</p>
+        </div>
+        <div className="space-y-1 pl-0 sm:pl-4 pr-2 pt-3 sm:pt-0">
+          <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Offline Listings</p>
+          <p className="text-2xl font-black text-slate-600 dark:text-slate-300">{counts.offline}</p>
+        </div>
+        <div className="space-y-1 pl-0 sm:pl-4 pt-3 sm:pt-0">
+          <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Draft Listings</p>
+          <p className="text-2xl font-black text-amber-600 dark:text-amber-400">{counts.draft}</p>
+        </div>
+      </div>
 
-          {/* Filter Tabs */}
-          <div className="flex items-center gap-2 border-b border-border-subtle pb-3 overflow-x-auto no-scrollbar">
-            <button
-              onClick={() => setActiveTab('all')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                activeTab === 'all'
-                  ? 'bg-brand-primary text-white shadow-sm'
-                  : 'bg-surface-base dark:bg-surface-subtle text-text-secondary hover:text-text-primary border border-border-subtle'
-              }`}
-            >
-              All ({counts.total})
-            </button>
-            <button
-              onClick={() => setActiveTab('live')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                activeTab === 'live'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-surface-base dark:bg-surface-subtle text-text-secondary hover:text-text-primary border border-border-subtle'
-              }`}
-            >
-              Live ({counts.live})
-            </button>
-            <button
-              onClick={() => setActiveTab('offline')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                activeTab === 'offline'
-                  ? 'bg-slate-700 text-white shadow-sm'
-                  : 'bg-surface-base dark:bg-surface-subtle text-text-secondary hover:text-text-primary border border-border-subtle'
-              }`}
-            >
-              Offline ({counts.offline})
-            </button>
-            <button
-              onClick={() => setActiveTab('draft')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                activeTab === 'draft'
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'bg-surface-base dark:bg-surface-subtle text-text-secondary hover:text-text-primary border border-border-subtle'
-              }`}
-            >
-              Draft ({counts.draft})
-            </button>
-          </div>
-        </>
-      )}
+      {/* Filter Tabs - Always Visible */}
+      <div className="flex items-center gap-2 border-b border-border-subtle pb-3 overflow-x-auto no-scrollbar">
+        <button
+          onClick={() => setActiveTab('all')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === 'all'
+              ? 'bg-brand-primary text-white shadow-sm'
+              : 'bg-surface-base dark:bg-surface-subtle text-text-secondary hover:text-text-primary border border-border-subtle'
+          }`}
+        >
+          All ({counts.total})
+        </button>
+        <button
+          onClick={() => setActiveTab('live')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === 'live'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'bg-surface-base dark:bg-surface-subtle text-text-secondary hover:text-text-primary border border-border-subtle'
+          }`}
+        >
+          Live ({counts.live})
+        </button>
+        <button
+          onClick={() => setActiveTab('offline')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === 'offline'
+              ? 'bg-slate-700 text-white shadow-sm'
+              : 'bg-surface-base dark:bg-surface-subtle text-text-secondary hover:text-text-primary border border-border-subtle'
+          }`}
+        >
+          Offline ({counts.offline})
+        </button>
+        <button
+          onClick={() => setActiveTab('draft')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === 'draft'
+              ? 'bg-amber-600 text-white shadow-sm'
+              : 'bg-surface-base dark:bg-surface-subtle text-text-secondary hover:text-text-primary border border-border-subtle'
+          }`}
+        >
+          Draft ({counts.draft})
+        </button>
+      </div>
 
       {listings.length === 0 ? (
         <div className="space-y-6">
@@ -459,102 +475,89 @@ export default function OwnerListingsPage() {
                     )}
                   </div>
 
-                  <div className="mt-auto pt-2 flex items-center justify-between border-t border-border-subtle/50">
-                    <Typography variant="body-md" className="font-extrabold text-brand-primary">
-                      ₹{item.price_per_day?.toLocaleString('en-IN')}/day
-                    </Typography>
+                  <div className="mt-auto pt-3 flex flex-col gap-2.5 border-t border-border-subtle/50">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Typography variant="body-md" className="font-extrabold text-brand-primary">
+                          ₹{item.price_per_day?.toLocaleString('en-IN')}/day
+                        </Typography>
+                        <span className="text-[11px] text-text-muted font-medium">
+                          {isArchived ? 'Offline / Paused' : isLive ? 'Live & Bookable' : 'Draft'}
+                        </span>
+                      </div>
 
-                    {/* Action Group: Primary Edit + Kebab Action Menu */}
-                    <div className="flex items-center gap-2" data-kebab-menu>
+                      {/* Primary Edit Button */}
                       <Link
                         href={`/owner/listings/${item.id}/edit`}
                         aria-label={`Edit ${item.title}`}
-                        className="min-h-[40px] px-3.5 py-1.5 flex items-center justify-center text-xs font-bold text-brand-primary hover:text-brand-hover transition-colors bg-brand-50 dark:bg-brand-950/30 rounded-xl hover:bg-brand-100 dark:hover:bg-brand-900/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        className="min-h-[36px] px-3.5 py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold text-brand-primary hover:text-brand-hover transition-colors bg-brand-50 dark:bg-brand-950/30 rounded-xl hover:bg-brand-100 dark:hover:bg-brand-900/40 border border-brand-200/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                       >
-                        EDIT
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Edit</span>
                       </Link>
+                    </div>
 
-                      {/* Kebab Menu Toggle */}
-                      <div className="relative">
+                    {/* Dedicated Feature Action Buttons Row */}
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      {/* Online / Offline (Archive / Restore) Action Button */}
+                      {isLive && (
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setOpenMenuId(openMenuId === item.id ? null : item.id)
-                          }}
-                          aria-label="More actions"
-                          className="w-10 h-10 flex items-center justify-center rounded-xl text-text-secondary hover:text-text-primary hover:bg-surface-raised transition border border-border-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                          onClick={() => setArchiveModalItem(item)}
+                          disabled={actionLoading}
+                          className="min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl border border-slate-300 dark:border-slate-700 transition flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                          title="Turn Off Bookings (Make Listing Offline)"
                         >
-                          <MoreVertical className="w-4 h-4" />
+                          <EyeOff className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                          <span>Turn Off</span>
                         </button>
+                      )}
 
-                        {/* Floating Action Menu */}
-                        {openMenuId === item.id && (
-                          <div className="absolute right-0 bottom-full mb-2 w-56 rounded-2xl bg-surface-lowest dark:bg-surface-subtle border border-border-subtle shadow-xl py-1.5 z-30 divide-y divide-border-subtle/40 text-left animate-in fade-in zoom-in-95 duration-100">
-                            {/* Archive / Turn Off Bookings */}
-                            {isLive && (
-                              <div className="py-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenMenuId(null)
-                                    setArchiveModalItem(item)
-                                  }}
-                                  className="w-full px-3.5 py-2 text-xs font-semibold text-text-primary hover:bg-surface-raised flex items-center gap-2 transition"
-                                >
-                                  <EyeOff className="w-4 h-4 text-slate-500 shrink-0" />
-                                  Turn Off Bookings
-                                </button>
-                              </div>
-                            )}
+                      {isArchived && (
+                        <button
+                          type="button"
+                          onClick={() => handleRestore(item)}
+                          disabled={actionLoading}
+                          className="min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 rounded-xl border border-emerald-200 dark:border-emerald-800 transition flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                          title="Turn On Bookings (Make Listing Live)"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>Turn On (Live)</span>
+                        </button>
+                      )}
 
-                            {/* Restore Listing */}
-                            {isArchived && (
-                              <div className="py-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenMenuId(null)
-                                    handleRestore(item)
-                                  }}
-                                  className="w-full px-3.5 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center gap-2 transition"
-                                >
-                                  <RotateCcw className="w-4 h-4 shrink-0" />
-                                  Restore Listing
-                                </button>
-                              </div>
-                            )}
+                      {isDraft && (
+                        <button
+                          type="button"
+                          onClick={() => handlePublishDraft(item.id)}
+                          disabled={actionLoading}
+                          className="min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 rounded-xl border border-emerald-200 dark:border-emerald-800 transition flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                          title="Publish Listing"
+                        >
+                          <Rocket className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>Publish</span>
+                        </button>
+                      )}
 
-                            {/* Delete Option */}
-                            <div className="py-1">
-                              {canDelete ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteClick(item)}
-                                  className="w-full px-3.5 py-2 text-xs font-semibold text-status-danger-text hover:bg-status-danger-bg flex items-center gap-2 transition"
-                                >
-                                  <Trash2 className="w-4 h-4 shrink-0" />
-                                  Delete Listing
-                                </button>
-                              ) : (
-                                <div className="px-3.5 py-2 space-y-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteClick(item)}
-                                    className="w-full text-xs font-semibold text-text-muted hover:text-text-primary flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <Trash2 className="w-4 h-4 text-text-muted shrink-0" />
-                                    <span>Delete Listing</span>
-                                  </button>
-                                  <p className="text-[10px] text-amber-600 dark:text-amber-400 font-medium leading-tight">
-                                    Can’t delete while upcoming bookings exist.
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                      {/* Delete Action Button */}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteClick(item)}
+                        disabled={actionLoading}
+                        className={`min-h-[36px] px-2.5 py-1.5 text-xs font-semibold rounded-xl border transition flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 ${
+                          canDelete
+                            ? 'text-status-danger-text bg-status-danger-bg hover:bg-red-100 dark:hover:bg-red-950/50 border-red-200 dark:border-red-900/50'
+                            : 'text-text-muted bg-surface-base border-border-subtle cursor-pointer opacity-85 hover:opacity-100'
+                        }`}
+                        title={
+                          canDelete
+                            ? 'Delete Listing'
+                            : 'Cannot delete while upcoming bookings exist. Click for details.'
+                        }
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>{canDelete ? 'Delete' : 'Delete (Locked)'}</span>
+                      </button>
                     </div>
                   </div>
                 </div>
