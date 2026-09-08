@@ -316,10 +316,16 @@ export default function CreateListingWizard() {
       } else {
         toast.success("Listing published successfully!");
       }
-      router.push(`/listings/${res.id}`);
-    } catch (err) {
-      toast.error("Failed to create listing. Please try again.");
-      console.error(err);
+      if (res?.id) {
+        router.push(`/listings/${res.id}`);
+      }
+    } catch (err: any) {
+      console.error('[create-listing] Insert failed:', err?.code, err?.message, err?.details);
+      toast.error(
+        err?.code === 'PGRST204'
+          ? 'This listing form is out of sync with the database. Support has been notified.'
+          : 'Failed to create listing. Please try again.'
+      );
     } finally {
       setLoading(false);
     }

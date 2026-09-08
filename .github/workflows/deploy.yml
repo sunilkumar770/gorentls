@@ -31,6 +31,13 @@ jobs:
         working-directory: ./gorentals-frontend
         run: npm run test -- --run
 
+      - name: Verify Schema Contract & Drift
+        run: node scripts/verify_schema_contract.js --table=listings,user_profiles
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://snxcehmbwdqrsyxjhene.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+
       - name: Build frontend
         working-directory: ./gorentals-frontend
         run: npm run build

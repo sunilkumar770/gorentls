@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest",
-    "test:coverage": "vitest --coverage"
+    "test:coverage": "vitest --coverage",
+    "verify:schema": "node ../scripts/verify_schema_contract.js --table=listings,user_profiles"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

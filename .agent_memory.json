@@ -591,6 +591,14 @@
       "output_excerpt": "npx tsc zero errors, pushed commit a8e5917 to main",
       "fingerprint": "5aa561d2247c",
       "status": "success"
+    },
+    {
+      "ts": 1788862545,
+      "task": "Fix KYC status desync via DB trigger and unblock listing creation",
+      "action": "Removed is_verified column references, created DB trigger on owner_kyc_applications to sync user_profiles.kyc_status, and simplified AuthContext and listing guard",
+      "output_excerpt": "506/506 vitest tests passing, 0 TypeScript errors",
+      "fingerprint": "70612a8018f0",
+      "status": "success"
     }
   ],
   "failed_patterns": [

@@ -16,6 +16,7 @@ ADD COLUMN IF NOT EXISTS address_verified_at TIMESTAMPTZ;
 
 -- 2. listings
 ALTER TABLE public.listings
+ADD COLUMN IF NOT EXISTS map_url TEXT,
 ADD COLUMN IF NOT EXISTS formatted_address TEXT,
 ADD COLUMN IF NOT EXISTS place_id TEXT,
 ADD COLUMN IF NOT EXISTS locality TEXT,
@@ -42,3 +43,6 @@ ADD COLUMN IF NOT EXISTS address_verified_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_user_profiles_coords ON public.user_profiles(latitude, longitude);
 CREATE INDEX IF NOT EXISTS idx_listings_coords ON public.listings(latitude, longitude);
 CREATE INDEX IF NOT EXISTS idx_owner_kyc_coords ON public.owner_kyc_applications(latitude, longitude);
+CREATE INDEX IF NOT EXISTS idx_listings_place_id ON public.listings(place_id);
+CREATE INDEX IF NOT EXISTS idx_user_profiles_place_id ON public.user_profiles(place_id);
+

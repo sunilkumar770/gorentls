@@ -213,7 +213,10 @@ export default function EditListingPage() {
       setTimeout(() => setSaveSuccess(false), 3000);
      
     } catch (err: any) {
-      const msg = err?.response?.data?.message || 'Failed to save changes';
+      console.error('[edit-listing] Update failed:', err?.code, err?.message, err?.details);
+      const msg = err?.code === 'PGRST204'
+        ? 'This listing form is out of sync with the database. Support has been notified.'
+        : err?.response?.data?.message || err?.message || 'Failed to save changes';
       toast.error(msg);
     } finally {
       setIsSaving(false);
