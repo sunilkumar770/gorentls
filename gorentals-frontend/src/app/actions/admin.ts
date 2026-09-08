@@ -61,28 +61,18 @@ export async function verifyUserKYCAction(userId: string) {
 
     if (kycErr) throw kycErr;
 
-    // 2. ALWAYS update user_profiles and business_owners (OWN-03 fix:
+    // 2. ALWAYS update user_profiles (OWN-03 fix:
     //    the old conditional skipped this when owner_kyc_applications had a row,
     //    leaving user_profiles.kyc_status stuck at 'PENDING' after admin approval)
     const { error: profileErr } = await supabaseAdmin
       .from('user_profiles')
       .update({
         kyc_status: 'APPROVED',
-        is_verified: true,
         updated_at: new Date().toISOString()
       })
       .eq('user_id', userId);
 
     if (profileErr) throw profileErr;
-
-    // Update business_owners table if it exists for this user (safely no-op if not)
-    await supabaseAdmin
-      .from('business_owners')
-      .update({
-        is_verified: true,
-        updated_at: new Date().toISOString()
-      })
-      .eq('user_id', userId);
 
     const { error: notifErr } = await supabaseAdmin
       .from('notifications')
@@ -134,15 +124,6 @@ export async function rejectUserKYCAction(userId: string, reason: string) {
       .eq('user_id', userId);
 
     if (profileErr) throw profileErr;
-
-    // Update business_owners table if it exists for this user (safely no-op if not)
-    await supabaseAdmin
-      .from('business_owners')
-      .update({
-        is_verified: false,
-        updated_at: new Date().toISOString()
-      })
-      .eq('user_id', userId);
 
     // 3. If no store application was updated (renter user), insert notification manually
     if (!kycData || kycData.length === 0) {

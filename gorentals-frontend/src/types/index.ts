@@ -274,7 +274,7 @@ export interface Profile {
   is_address_verified?: boolean;
   address_verified_at?: string;
   dateOfBirth?: string;
-  kycStatus?:  'NOT_SUBMITTED' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  kycStatus?:  'NOT_SUBMITTED' | 'PENDING' | 'PENDING_REVIEW' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | string;
   isActive?:   boolean;
   autoApproveBookings?: boolean;
   listingCount?:        number;

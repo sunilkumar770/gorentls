@@ -1,6 +1,9 @@
 -- Migration: Owner Store KYC System
 -- Created: 2026-05-24
 -- Scope: Store-centric KYC table, triggers, and document storage policies
+-- NOTE: As of 20260908120000_sync_owner_kyc_trigger.sql, status updates to this table
+--       automatically synchronize with public.user_profiles.kyc_status via trg_sync_owner_kyc.
+--       Do NOT manually write to both tables in application code.
 
 -- 1. Create owner_kyc_applications table
 CREATE TABLE IF NOT EXISTS public.owner_kyc_applications (

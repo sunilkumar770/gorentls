@@ -153,7 +153,7 @@ export default function CreateListingWizard() {
   const [addressError, setAddressError] = useState<string | null>(null);
 
   const isOwner = user?.userType === "OWNER" || user?.userType === "ADMIN" || user?.role === "OWNER" || user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
-  const isKycApproved = user?.kycStatus === "APPROVED";
+  const isKycApproved = user?.kycStatus === "APPROVED" || user?.role === "ADMIN" || user?.userType === "ADMIN";
 
   useEffect(() => {
     if (user && !isOwner) {

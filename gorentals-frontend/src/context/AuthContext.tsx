@@ -84,7 +84,7 @@ export function AuthProvider({
             try {
               const [userRes, profileRes] = await Promise.all([
                 supabase.from('users').select('user_type, full_name').eq('id', parsedClaims.sub).maybeSingle(),
-                supabase.from('user_profiles').select('kyc_status, is_verified').eq('user_id', parsedClaims.sub).maybeSingle()
+                supabase.from('user_profiles').select('kyc_status').eq('user_id', parsedClaims.sub).maybeSingle()
               ]);
               if (userRes?.data?.user_type) {
                 const dbRole = userRes.data.user_type.replace(/^ROLE_/, '').toUpperCase();
@@ -96,7 +96,7 @@ export function AuthProvider({
               }
               if (profileRes?.data) {
                 profile.kycStatus = profileRes.data.kyc_status || 'NOT_SUBMITTED';
-                profile.isVerified = profileRes.data.is_verified || false;
+                profile.isVerified = profile.kycStatus === 'APPROVED';
               }
             } catch {
               // Non-blocking: fallback to no KYC info
@@ -156,12 +156,12 @@ export function AuthProvider({
               try {
                 const { data: profileRow } = await supabase
                   .from('user_profiles')
-                  .select('kyc_status, is_verified')
+                  .select('kyc_status')
                   .eq('user_id', claims.sub)
                   .maybeSingle();
                 if (profileRow) {
                   profile.kycStatus = profileRow.kyc_status || 'NOT_SUBMITTED';
-                  profile.isVerified = profileRow.is_verified || false;
+                  profile.isVerified = profile.kycStatus === 'APPROVED';
                 }
               } catch {
                 // Non-blocking
@@ -246,12 +246,12 @@ export function AuthProvider({
             try {
               const { data: profileRow } = await supabase
                 .from('user_profiles')
-                .select('kyc_status, is_verified')
+                .select('kyc_status')
                 .eq('user_id', claims.sub)
                 .maybeSingle();
               if (profileRow) {
                 profile.kycStatus = profileRow.kyc_status || 'NOT_SUBMITTED';
-                profile.isVerified = profileRow.is_verified || false;
+                profile.isVerified = profile.kycStatus === 'APPROVED';
               }
             } catch {
               // Non-blocking
