@@ -599,6 +599,46 @@
       "output_excerpt": "506/506 vitest tests passing, 0 TypeScript errors",
       "fingerprint": "70612a8018f0",
       "status": "success"
+    },
+    {
+      "ts": 1788869113,
+      "task": "Apply structured verified address migration and schema drift detection",
+      "action": "Applied 20260827130000_structured_verified_address.sql, reloaded schema cache, improved PGRST204 error handling in listing forms, added scripts/verify_schema_contract.js and CI check",
+      "output_excerpt": "API insert with 10 fields verified, 506 tests passing, 0 type errors, CI schema check passed",
+      "fingerprint": "f21cffcda60b",
+      "status": "success"
+    },
+    {
+      "ts": 1788874227,
+      "task": "Calculate monthly maintenance bill and future billing across total stack",
+      "action": "Generated comprehensive billing analysis and breakdown artifact",
+      "output_excerpt": "Created monthly_maintenance_and_future_billing_report.md with detailed stage-by-stage calculations and unit economics",
+      "fingerprint": "3c7848940b00",
+      "status": "success"
+    },
+    {
+      "ts": 1788877989,
+      "task": "Owner Inventory Delete + Online/Offline Flow",
+      "action": "Implemented SQL migrations, REST routes, booking guardrails, and dashboard UI",
+      "output_excerpt": "15/15 lifecycle tests passed, 69/69 tier1 tests passed, 0 typecheck errors",
+      "fingerprint": "533fd136e401",
+      "status": "success"
+    },
+    {
+      "ts": 1788878712,
+      "task": "Owner Inventory Delete + online/Offline Flow",
+      "action": "Hardened booking terminal checks (EXPIRED and stale pending), atomic RPC integration for delete/archive/restore, public store & static params filtering, and card menu unclipping",
+      "output_excerpt": "Added EXPIRED terminal check, atomic RPC calls with FOR UPDATE, unclipped card dropdowns, and synchronized lifecycle counters",
+      "fingerprint": "8cc004a7b6c5",
+      "status": "success"
+    },
+    {
+      "ts": 1788879541,
+      "task": "Owner Inventory Delete and Online/Offline Flow",
+      "action": "Fixed mock state assignment in unit tests and validated all 75 suites with 527 passing tests and zero schema drift",
+      "output_excerpt": "75 test files passed, 527 tests passed, tsc passed, verify:schema passed",
+      "fingerprint": "c93d07e1266d",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -624,7 +664,12 @@
     "/owner is decoupled into src/app/owner/ for public SEO indexing and dual-state landing vs command center rendering",
     "Turnstile dummy test key 1x00000000000000000000AA is stripped in production and returns null when unconfigured",
     "/stores uses SSR streaming loading.tsx skeleton and StoresClient error retry with explicit empty state CTAs",
-    "Single source of truth for user role is public.users.user_type, dynamically injected into JWT claims.app_metadata.user_type via custom_access_token_hook"
+    "Single source of truth for user role is public.users.user_type, dynamically injected into JWT claims.app_metadata.user_type via custom_access_token_hook",
+    "Listing deletion is soft-delete guarded by active/future bookings and booking end_date >= today IST",
+    "Archived listings return robots noindex, disabled CTAs, and are excluded from public search and quote APIs",
+    "Listing delete guard treats EXPIRED bookings as terminal and ignores stale PENDING_PAYMENT older than 1 hour",
+    "Owner inventory card menu requires !overflow-visible on Card to prevent dropdown clipping on mobile",
+    "Owner inventory lifecycle test suite covers 21 unit tests validating all guardrails including 409 conflict on future bookings, soft deletion, archive/restore, and booking/quote guards"
   ],
   "forced_continuations": 0
 }

@@ -24,7 +24,11 @@ export async function generateStaticParams() {
       .from('listings')
       .select('city, category')
       .eq('is_published', true)
-      .eq('is_available', true);
+      .eq('is_available', true)
+      .neq('status', 'draft')
+      .neq('status', 'archived')
+      .neq('status', 'deleted')
+      .neq('is_bookable', false);
 
     if (error || !data || data.length === 0) {
       // Safe fallback for build time

@@ -173,8 +173,14 @@ export default function ListingDetailClient({
   const serviceFee = Math.round(subtotal * PRICING_CONFIG.PLATFORM_FEE_RATE);
   const total = subtotal + serviceFee;
   const isOwnerOfListing = Boolean(user?.id && listing.owner_id === user.id);
+  const isOffline = listing.status === 'archived' || listing.status === 'deleted' || listing.is_bookable === false || !listing.is_published;
 
   const handleBookNow = () => {
+    if (isOffline) {
+      toast.error('This item is no longer available for new bookings.');
+      return;
+    }
+
     if (isOwnerOfListing) {
       toast.error('You cannot book your own listing.');
       return;
@@ -333,6 +339,17 @@ export default function ListingDetailClient({
       </div>
 
       <div className="max-w-7xl mx-auto px-0 sm:px-6 lg:px-8 py-0 md:py-10">
+        {isOffline && (
+          <div className="mb-6 mx-4 sm:mx-0 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-sm font-semibold flex items-center gap-3 shadow-sm">
+            <ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <div>
+              <p className="font-bold">This listing is offline</p>
+              <p className="text-xs text-amber-700 dark:text-amber-300 font-normal">
+                This item is currently archived by the owner and is not accepting new bookings.
+              </p>
+            </div>
+          </div>
+        )}
         <main className="grid grid-cols-1 lg:grid-cols-12 gap-y-8 lg:gap-x-12">
           
           {/* ── Left Column: Media & Listing details ─────────────────────────── */}
@@ -754,14 +771,23 @@ export default function ListingDetailClient({
                   </div>
                 ) : (
                   <div className="flex gap-3 pt-4">
-                    <button
-                      onClick={handleBookNow}
-                      disabled={listing.is_available === false}
-                      className="flex-1 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-600/10 active:scale-95"
-                    >
-                      <Zap className="w-4 h-4 fill-white" />
-                      {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates & Book' : 'Book Now'}
-                    </button>
+                    {isOffline ? (
+                      <button
+                        disabled
+                        className="flex-1 h-14 bg-surface-subtle border border-border text-text-muted rounded-full font-bold text-sm cursor-not-allowed flex items-center justify-center gap-2"
+                      >
+                        This item is no longer available for new bookings
+                      </button>
+                    ) : (
+                      <button
+                        onClick={handleBookNow}
+                        disabled={listing.is_available === false}
+                        className="flex-1 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-600/10 active:scale-95"
+                      >
+                        <Zap className="w-4 h-4 fill-white" />
+                        {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates & Book' : 'Book Now'}
+                      </button>
+                    )}
 
                     <button
                       onClick={handleChat}
@@ -946,16 +972,25 @@ export default function ListingDetailClient({
                   </div>
                 ) : (
                   <div className="flex gap-3 mt-4">
-                    <button 
-                      onClick={handleBookNow}
-                      disabled={listing.is_available === false}
-                      className="flex-1 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-600/10 active:scale-98 group cursor-pointer"
-                    >
-                      <Zap className="w-4 h-4 fill-white group-hover:scale-110 transition-transform" />
-                      {(!selectedRange?.from || !selectedRange?.to) 
-                        ? 'Select Dates & Book' 
-                        : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
-                    </button>
+                    {isOffline ? (
+                      <button
+                        disabled
+                        className="flex-1 h-14 bg-surface-subtle border border-border text-text-muted rounded-full font-bold text-sm cursor-not-allowed flex items-center justify-center gap-2"
+                      >
+                        This item is no longer available for new bookings
+                      </button>
+                    ) : (
+                      <button 
+                        onClick={handleBookNow}
+                        disabled={listing.is_available === false}
+                        className="flex-1 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-600/10 active:scale-98 group cursor-pointer"
+                      >
+                        <Zap className="w-4 h-4 fill-white group-hover:scale-110 transition-transform" />
+                        {(!selectedRange?.from || !selectedRange?.to) 
+                          ? 'Select Dates & Book' 
+                          : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
+                      </button>
+                    )}
 
                     <button 
                       onClick={handleChat}
@@ -999,16 +1034,25 @@ export default function ListingDetailClient({
             </Link>
           ) : (
             <>
-              <button 
-                onClick={handleBookNow}
-                disabled={listing.is_available === false}
-                className="flex-1 h-12 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
-              >
-                <Zap className="h-4 w-4 fill-white" />
-                {(!selectedRange?.from || !selectedRange?.to) 
-                  ? '⚡ Select Dates & Book' 
-                  : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
-              </button>
+              {isOffline ? (
+                <button
+                  disabled
+                  className="flex-1 h-12 bg-surface-subtle border border-border text-text-muted rounded-full font-bold text-xs cursor-not-allowed flex items-center justify-center px-2 text-center"
+                >
+                  No longer available for new bookings
+                </button>
+              ) : (
+                <button 
+                  onClick={handleBookNow}
+                  disabled={listing.is_available === false}
+                  className="flex-1 h-12 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <Zap className="h-4 w-4 fill-white" />
+                  {(!selectedRange?.from || !selectedRange?.to) 
+                    ? '⚡ Select Dates & Book' 
+                    : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
+                </button>
+              )}
               <button 
                 onClick={handleChat}
                 className="h-12 w-12 border border-border bg-background hover:bg-surface-subtle text-text-primary rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"

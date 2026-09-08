@@ -30,6 +30,12 @@ function mapListingResponse(data: any): Listing {
       longitude:        data.longitude !== undefined && data.longitude !== null ? Number(data.longitude) : null,
       is_published:     data.isPublished === true,
       is_available:     data.isAvailable !== false,
+      status:           (data.status ? String(data.status).toLowerCase() : (data.isPublished ? 'active' : 'draft')),
+      is_bookable:      data.isBookable !== false,
+      archived_at:      data.archivedAt ?? data.archived_at ?? null,
+      deleted_at:       data.deletedAt ?? data.deleted_at ?? null,
+      has_future_bookings: Boolean(data.hasFutureBookings ?? data.has_future_bookings),
+      next_booking_date: data.nextBookingDate ?? data.next_booking_date ?? null,
       created_at:       data.createdAt ?? new Date().toISOString(),
       listing_images: (Array.isArray(data.images) ? data.images : []).map((url: string, idx: number) => {
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
@@ -91,6 +97,12 @@ function mapListingResponse(data: any): Listing {
     address_verified_at: data.address_verified_at ?? null,
     is_published:     data.is_published === true,
     is_available:     data.is_available !== false,
+    status:           (data.status ? String(data.status).toLowerCase() : (data.is_published ? 'active' : 'draft')),
+    is_bookable:      data.is_bookable !== false,
+    archived_at:      data.archived_at ?? null,
+    deleted_at:       data.deleted_at ?? null,
+    has_future_bookings: Boolean(data.has_future_bookings),
+    next_booking_date: data.next_booking_date ? String(data.next_booking_date) : null,
     created_at:       data.created_at ?? new Date().toISOString(),
     listing_images: (Array.isArray(data.images) ? data.images : []).map((url: string, idx: number) => {
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
@@ -158,7 +170,11 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
           reason
         )
       `)
-      .eq('is_published', true);
+      .eq('is_published', true)
+      .neq('status', 'draft')
+      .neq('status', 'archived')
+      .neq('status', 'deleted')
+      .neq('is_bookable', false);
 
     if (filters.category) {
       const cat = filters.category.toLowerCase();
@@ -306,6 +322,22 @@ export async function getOwnerListings(): Promise<Listing[]> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
+  // Try REST endpoint first
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/owner/listings', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && Array.isArray(json.listings)) {
+          return json.listings.map(mapListingResponse);
+        }
+      }
+    } catch {
+      // Fallback to direct client-side query
+    }
+  }
+
+  // Direct Supabase query fallback
   const { data, error } = await supabase
     .from('listings')
     .select(`
@@ -319,10 +351,54 @@ export async function getOwnerListings(): Promise<Listing[]> {
       )
     `)
     .eq('owner_id', user.id)
+    .neq('status', 'deleted')
     .order('created_at', { ascending: false });
 
   if (error) throw error;
-  return (data || []).map(mapListingResponse);
+
+  const listings = (data || []).map(mapListingResponse);
+  const listingIds = listings.map(l => l.id);
+
+  if (listingIds.length > 0) {
+    try {
+      const todayStr = new Date().toISOString().split('T')[0];
+      const { data: bookings } = await supabase
+        .from('bookings')
+        .select('listing_id, start_date, end_date, status, booking_status')
+        .in('listing_id', listingIds);
+
+      const futureMap: Record<string, boolean> = {};
+      const nextDateMap: Record<string, string> = {};
+      const TERMINAL = ['CANCELLED', 'REJECTED', 'COMPLETED'];
+      const IN_FLIGHT = ['IN_USE', 'IN_PROGRESS', 'DISPUTED', 'RETURNED'];
+
+      for (const b of bookings || []) {
+        const status = (b.status || '').toUpperCase();
+        const bStatus = (b.booking_status || '').toUpperCase();
+        if (TERMINAL.includes(status) || TERMINAL.includes(bStatus)) continue;
+
+        const isFuture = b.end_date && b.end_date >= todayStr;
+        const inFlight = IN_FLIGHT.includes(status) || IN_FLIGHT.includes(bStatus);
+        if (isFuture || inFlight) {
+          futureMap[b.listing_id] = true;
+        }
+        if (b.start_date && b.start_date >= todayStr) {
+          if (!nextDateMap[b.listing_id] || b.start_date < nextDateMap[b.listing_id]) {
+            nextDateMap[b.listing_id] = b.start_date;
+          }
+        }
+      }
+
+      for (const l of listings) {
+        l.has_future_bookings = Boolean(futureMap[l.id]);
+        l.next_booking_date = nextDateMap[l.id] || null;
+      }
+    } catch {
+      // Non-blocking enrichment
+    }
+  }
+
+  return listings;
 }
 
 export async function getListingsByOwner(ownerId: string): Promise<Listing[]> {
@@ -340,7 +416,11 @@ export async function getListingsByOwner(ownerId: string): Promise<Listing[]> {
         )
       `)
       .eq('owner_id', ownerId)
-      .eq('is_published', true);
+      .eq('is_published', true)
+      .neq('status', 'draft')
+      .neq('status', 'archived')
+      .neq('status', 'deleted')
+      .neq('is_bookable', false);
     if (error) throw error;
     return (data || []).map(mapListingResponse);
   } catch (err: unknown) {
@@ -365,6 +445,8 @@ export async function createListing(
     security_deposit: listing.security_deposit,
     is_available: listing.is_available ?? true,
     is_published: listing.is_published ?? false,
+    status: listing.is_published ? 'active' : 'draft',
+    is_bookable: true,
     location: listing.location,
     city: listing.city,
     state: listing.state,
@@ -428,7 +510,13 @@ export async function toggleListingAvailability(
 export async function publishListing(listingId: string): Promise<Listing> {
   const { data, error } = await supabase
     .from('listings')
-    .update({ is_published: true })
+    .update({
+      is_published: true,
+      status: 'active',
+      is_bookable: true,
+      archived_at: null,
+      updated_at: new Date().toISOString(),
+    })
     .eq('id', listingId)
     .select(`
       *,
@@ -501,16 +589,96 @@ export async function updateListing(
   return mapListingResponse(updated);
 }
 
+export async function archiveListing(listingId: string): Promise<{ success: boolean; status: string; is_bookable: boolean }> {
+  if (typeof window !== 'undefined') {
+    const res = await fetch(`/api/owner/listings/${listingId}/archive`, {
+      method: 'PATCH',
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      throw new Error(json.message || 'Failed to archive listing');
+    }
+    return json;
+  }
+
+  const { error } = await supabase
+    .from('listings')
+    .update({
+      status: 'archived',
+      is_bookable: false,
+      archived_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', listingId);
+
+  if (error) throw error;
+  return { success: true, status: 'archived', is_bookable: false };
+}
+
+export async function restoreListing(listingId: string): Promise<{ success: boolean; status: string; is_bookable: boolean }> {
+  if (typeof window !== 'undefined') {
+    const res = await fetch(`/api/owner/listings/${listingId}/restore`, {
+      method: 'PATCH',
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      throw new Error(json.message || 'Failed to restore listing');
+    }
+    return json;
+  }
+
+  const { error } = await supabase
+    .from('listings')
+    .update({
+      status: 'active',
+      is_bookable: true,
+      archived_at: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', listingId);
+
+  if (error) throw error;
+  return { success: true, status: 'active', is_bookable: true };
+}
+
 export async function deleteListing(listingId: string): Promise<void> {
+  if (typeof window !== 'undefined') {
+    const res = await fetch(`/api/owner/listings/${listingId}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      const err = new Error(json.message || 'Failed to delete listing');
+      (err as any).code = json.code || (res.status === 409 ? 'LISTING_HAS_FUTURE_BOOKINGS' : 'DELETE_FAILED');
+      throw err;
+    }
+    return;
+  }
+
+  // Fallback direct supabase query
+  try {
+    const { data: hasFuture } = await supabase.rpc('listing_has_future_bookings', { p_listing_id: listingId });
+    if (hasFuture) {
+      const err = new Error('This item has upcoming bookings. Turn off new bookings instead.');
+      (err as any).code = 'LISTING_HAS_FUTURE_BOOKINGS';
+      throw err;
+    }
+  } catch (rpcErr: any) {
+    if (rpcErr?.code === 'LISTING_HAS_FUTURE_BOOKINGS') throw rpcErr;
+  }
+
   const { error } = await supabase
     .from('listings')
     .update({
       is_published: false,
       is_available: false,
-      status: 'DELETED',
-      deleted_at: new Date().toISOString()
+      is_bookable: false,
+      status: 'deleted',
+      deleted_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     })
     .eq('id', listingId);
+
   if (error) throw error;
 }
 
@@ -534,6 +702,7 @@ export async function getMyListings(page = 0, size = 10) {
       )
     `, { count: 'exact' })
     .eq('owner_id', user.id)
+    .neq('status', 'deleted')
     .order('created_at', { ascending: false })
     .range(from, to);
 

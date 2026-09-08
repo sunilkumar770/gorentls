@@ -18,13 +18,15 @@ interface Props {
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const listing = await getListing(id);
-  if (!listing) {
+  if (!listing || listing.status === 'deleted') {
     return {
       title: 'Item Not Found',
       description: 'The requested rental item could not be found.',
+      robots: { index: false, follow: false },
     };
   }
 
+  const isOffline = listing.status === 'archived' || listing.is_bookable === false;
   const title = `Rent ${listing.title}`;
   const description = listing.description 
     ? listing.description.slice(0, 155) + (listing.description.length > 155 ? '...' : '')
@@ -46,6 +48,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       url: `/listings/${id}`,
       images: images.map(url => ({ url })),
     },
+    ...(isOffline ? { robots: { index: false, follow: false } } : {}),
   };
 }
 
@@ -56,7 +59,7 @@ export default async function ListingDetailPage({ params }: Props) {
     getAvailability(id),
   ]);
 
-  if (!listing) {
+  if (!listing || listing.status === 'deleted') {
     notFound();
   }
 

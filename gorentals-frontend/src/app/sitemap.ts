@@ -64,6 +64,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .from('listings')
       .select('id, updated_at')
       .eq('status', 'active')
+      .eq('is_bookable', true)
+      .eq('is_published', true)
       .limit(500);
 
     if (listings) {

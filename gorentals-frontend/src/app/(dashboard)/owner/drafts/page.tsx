@@ -30,6 +30,8 @@ export default function OwnerDraftsPage() {
         .select('*')
         .eq('owner_id', user.id)
         .eq('is_published', false)
+        .neq('status', 'deleted')
+        .neq('status', 'archived')
         .order('created_at', { ascending: false });
       if (error) throw error;
       setDrafts(data || [])

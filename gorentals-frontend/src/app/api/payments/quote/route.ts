@@ -1,5 +1,6 @@
 // src/app/api/payments/quote/route.ts
 import { NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 import { verifyAndParseToken } from '@/utils/jwt';
 import { getSupabaseServerClient } from '@/lib/supabase';
 import { calcQuotePhase1 } from '@/lib/pricing';
@@ -54,12 +55,37 @@ export async function GET(req: Request) {
     // 3. Initialize Supabase client
     const supabase = getSupabaseServerClient(token);
 
-    // Self-Booking Validation
-    const { data: listing, error: listingError } = await supabase
-      .from('listings')
-      .select('*')
-      .eq('id', listingId)
-      .maybeSingle();
+    // Self-Booking Validation & lifecycle check (using admin client to prevent RLS masking archived listings as 404)
+    let listing: any = null;
+    let listingError: any = null;
+
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      try {
+        const admin = createClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL!,
+          process.env.SUPABASE_SERVICE_ROLE_KEY
+        );
+        const adminRes = await admin
+          .from('listings')
+          .select('*')
+          .eq('id', listingId)
+          .maybeSingle();
+        listing = adminRes.data;
+        listingError = adminRes.error;
+      } catch {
+        // Fall back to user client
+      }
+    }
+
+    if (!listing && !listingError) {
+      const userRes = await supabase
+        .from('listings')
+        .select('*')
+        .eq('id', listingId)
+        .maybeSingle();
+      listing = userRes.data;
+      listingError = userRes.error;
+    }
 
     if (listingError || !listing) {
       return NextResponse.json({ error: 'Not Found', message: 'Listing not found' }, { status: 404 });
@@ -69,6 +95,18 @@ export async function GET(req: Request) {
       return NextResponse.json({ 
         error: 'Conflict', 
         message: 'You cannot book your own listing.' 
+      }, { status: 409 });
+    }
+
+    if (
+      listing.status === 'archived' ||
+      listing.status === 'deleted' ||
+      listing.is_bookable === false ||
+      !listing.is_published
+    ) {
+      return NextResponse.json({ 
+        error: 'Conflict', 
+        message: 'This item is no longer available for new bookings.' 
       }, { status: 409 });
     }
 

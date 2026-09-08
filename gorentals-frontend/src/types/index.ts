@@ -103,6 +103,8 @@ export interface VerifiedAddress extends VerifiedBaseLocation, UnitDetails {
   schemaVersion?: number; // Versioning for JSONB / future evolutions (default 1)
 }
 
+export type ListingStatus = 'draft' | 'active' | 'archived' | 'deleted';
+
 // ── Listing ───────────────────────────────────────────────────
 export interface Listing {
   id: string;
@@ -115,6 +117,12 @@ export interface Listing {
   security_deposit: number;
   is_available: boolean;
   is_published: boolean;
+  status?: ListingStatus | string;
+  is_bookable?: boolean;
+  archived_at?: string | null;
+  deleted_at?: string | null;
+  has_future_bookings?: boolean;
+  next_booking_date?: string | null;
   created_at: string;
   updated_at?: string;
   owner_id?: string;

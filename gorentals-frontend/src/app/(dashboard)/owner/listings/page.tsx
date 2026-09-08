@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import Image from 'next/image'
 import { useAuth } from '@/hooks/useAuth'
-import { getOwnerListings } from '@/services/listings'
+import { getOwnerListings, archiveListing, restoreListing, deleteListing } from '@/services/listings'
 import type { Listing } from '@/types'
 import Link from 'next/link'
 import { Typography } from '@/components/ui/Typography'
@@ -11,9 +11,26 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
-
+import { toast } from 'react-hot-toast'
 import { supabase } from '@/lib/supabase'
-import { CheckCircle2, Circle, Camera, Package, RefreshCw, AlertCircle } from 'lucide-react'
+import { 
+  CheckCircle2, 
+  Circle, 
+  Camera, 
+  Package, 
+  RefreshCw, 
+  AlertCircle,
+  MoreVertical,
+  Calendar,
+  EyeOff,
+  RotateCcw,
+  Trash2,
+  AlertTriangle,
+  X,
+  Loader2
+} from 'lucide-react'
+
+type InventoryFilterTab = 'all' | 'live' | 'offline' | 'draft';
 
 export default function OwnerListingsPage() {
   const { user, loading: authLoading } = useAuth()
@@ -21,6 +38,16 @@ export default function OwnerListingsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isBankLinked, setIsBankLinked] = useState(false)
+  const [activeTab, setActiveTab] = useState<InventoryFilterTab>('all')
+
+  // Menu popover state
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+
+  // Modal states
+  const [archiveModalItem, setArchiveModalItem] = useState<Listing | null>(null)
+  const [deleteModalItem, setDeleteModalItem] = useState<Listing | null>(null)
+  const [blockedDeleteModalItem, setBlockedDeleteModalItem] = useState<Listing | null>(null)
+  const [actionLoading, setActionLoading] = useState(false)
 
   const fetchListings = () => {
     if (!user) return
@@ -58,6 +85,18 @@ export default function OwnerListingsPage() {
     }
   }, [user, authLoading])
 
+  // Close open kebab menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement
+      if (!target.closest('[data-kebab-menu]')) {
+        setOpenMenuId(null)
+      }
+    }
+    document.addEventListener('click', handleClickOutside)
+    return () => document.removeEventListener('click', handleClickOutside)
+  }, [])
+
   const isKycApproved = user?.kycStatus === 'APPROVED'
   const actionPath = '/create-listing'
   const actionLabel = 'Create Listing'
@@ -77,11 +116,117 @@ export default function OwnerListingsPage() {
 
   const completedCount = steps.filter(s => s.isComplete).length
 
+  // Categorized counts for tabs & summary
+  const counts = useMemo(() => {
+    let live = 0
+    let offline = 0
+    let draft = 0
+
+    for (const item of listings) {
+      const rawStatus = (item.status || '').toLowerCase()
+      const isArchived = rawStatus === 'archived'
+      const isDraft = rawStatus === 'draft' || (!item.is_published && !isArchived)
+      const isLive = !isArchived && !isDraft && item.is_published
+
+      if (isArchived) {
+        offline += 1
+      } else if (isLive) {
+        live += 1
+      } else {
+        draft += 1
+      }
+    }
+
+    return {
+      total: listings.length,
+      live,
+      offline,
+      draft,
+    }
+  }, [listings])
+
+  // Filtered listings based on active tab
+  const filteredListings = useMemo(() => {
+    return listings.filter(item => {
+      const rawStatus = (item.status || '').toLowerCase()
+      const isArchived = rawStatus === 'archived'
+      const isDraft = rawStatus === 'draft' || (!item.is_published && !isArchived)
+      const isLive = !isArchived && !isDraft && item.is_published
+
+      if (activeTab === 'live') return isLive
+      if (activeTab === 'offline') return isArchived
+      if (activeTab === 'draft') return isDraft
+      return true
+    })
+  }, [listings, activeTab])
+
+  // Actions
+  const handleArchiveConfirm = async () => {
+    if (!archiveModalItem) return
+    setActionLoading(true)
+    try {
+      await archiveListing(archiveModalItem.id)
+      toast.success(`"${archiveModalItem.title}" has been taken offline.`)
+      setArchiveModalItem(null)
+      fetchListings()
+    } catch (err: any) {
+      console.error('Archive failed:', err)
+      toast.error(err?.message || 'Failed to turn off bookings')
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  const handleRestore = async (item: Listing) => {
+    setActionLoading(true)
+    try {
+      await restoreListing(item.id)
+      toast.success(`"${item.title}" is now active and bookable.`)
+      fetchListings()
+    } catch (err: any) {
+      console.error('Restore failed:', err)
+      toast.error(err?.message || 'Failed to restore listing')
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  const handleDeleteClick = (item: Listing) => {
+    setOpenMenuId(null)
+    if (item.has_future_bookings) {
+      setBlockedDeleteModalItem(item)
+    } else {
+      setDeleteModalItem(item)
+    }
+  }
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteModalItem) return
+    setActionLoading(true)
+    try {
+      await deleteListing(deleteModalItem.id)
+      toast.success(`"${deleteModalItem.title}" has been deleted.`)
+      setDeleteModalItem(null)
+      fetchListings()
+    } catch (err: any) {
+      console.error('Delete failed:', err)
+      if (err?.code === 'LISTING_HAS_FUTURE_BOOKINGS') {
+        const itemToBlock = deleteModalItem
+        setDeleteModalItem(null)
+        setBlockedDeleteModalItem(itemToBlock)
+      } else {
+        toast.error(err?.message || 'Failed to delete listing')
+      }
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
   if (loading || authLoading) {
     return (
       <div className="space-y-6 animate-pulse">
         <div className="h-10 w-48 bg-surface-lowest dark:bg-surface-subtle rounded-xl" />
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 h-24 bg-surface-lowest dark:bg-surface-subtle rounded-3xl" />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 h-24 bg-surface-lowest dark:bg-surface-subtle rounded-3xl" />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {[1, 2, 3].map(i => (
             <div key={i} className="h-64 bg-surface-lowest dark:bg-surface-subtle rounded-2xl" />
@@ -116,26 +261,71 @@ export default function OwnerListingsPage() {
       </div>
 
       {listings.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 border border-border-subtle bg-surface-lowest dark:bg-surface-subtle rounded-3xl p-5 divide-y sm:divide-y-0 sm:divide-x divide-border-subtle text-text-primary gap-4 sm:gap-0">
-          <div className="space-y-1 pr-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Total Listings</p>
-            <p className="text-2xl font-black">{listings.length}</p>
+        <>
+          {/* Top Summary Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 border border-border-subtle bg-surface-lowest dark:bg-surface-subtle rounded-3xl p-5 divide-y sm:divide-y-0 sm:divide-x divide-border-subtle text-text-primary gap-4 sm:gap-0 shadow-sm">
+            <div className="space-y-1 pr-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Total Listings</p>
+              <p className="text-2xl font-black">{counts.total}</p>
+            </div>
+            <div className="space-y-1 pl-0 sm:pl-4 pr-2 pt-3 sm:pt-0">
+              <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Live Listings</p>
+              <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{counts.live}</p>
+            </div>
+            <div className="space-y-1 pl-0 sm:pl-4 pr-2 pt-3 sm:pt-0">
+              <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Offline Listings</p>
+              <p className="text-2xl font-black text-slate-600 dark:text-slate-300">{counts.offline}</p>
+            </div>
+            <div className="space-y-1 pl-0 sm:pl-4 pt-3 sm:pt-0">
+              <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Draft Listings</p>
+              <p className="text-2xl font-black text-amber-600 dark:text-amber-400">{counts.draft}</p>
+            </div>
           </div>
-          <div className="space-y-1 pl-0 sm:pl-4 pr-2 pt-3 sm:pt-0">
-            <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Live Listings</p>
-            <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{listings.filter(l => l.is_published).length}</p>
+
+          {/* Filter Tabs */}
+          <div className="flex items-center gap-2 border-b border-border-subtle pb-3 overflow-x-auto no-scrollbar">
+            <button
+              onClick={() => setActiveTab('all')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                activeTab === 'all'
+                  ? 'bg-brand-primary text-white shadow-sm'
+                  : 'bg-surface-base dark:bg-surface-subtle text-text-secondary hover:text-text-primary border border-border-subtle'
+              }`}
+            >
+              All ({counts.total})
+            </button>
+            <button
+              onClick={() => setActiveTab('live')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                activeTab === 'live'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-surface-base dark:bg-surface-subtle text-text-secondary hover:text-text-primary border border-border-subtle'
+              }`}
+            >
+              Live ({counts.live})
+            </button>
+            <button
+              onClick={() => setActiveTab('offline')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                activeTab === 'offline'
+                  ? 'bg-slate-700 text-white shadow-sm'
+                  : 'bg-surface-base dark:bg-surface-subtle text-text-secondary hover:text-text-primary border border-border-subtle'
+              }`}
+            >
+              Offline ({counts.offline})
+            </button>
+            <button
+              onClick={() => setActiveTab('draft')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                activeTab === 'draft'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'bg-surface-base dark:bg-surface-subtle text-text-secondary hover:text-text-primary border border-border-subtle'
+              }`}
+            >
+              Draft ({counts.draft})
+            </button>
           </div>
-          <div className="space-y-1 pl-0 sm:pl-4 pr-2 pt-3 sm:pt-0">
-            <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Draft Listings</p>
-            <p className="text-2xl font-black text-amber-600 dark:text-amber-400">{listings.filter(l => !l.is_published).length}</p>
-          </div>
-          <div className="space-y-1 pl-0 sm:pl-4 pt-3 sm:pt-0">
-            <p className="text-xs font-bold uppercase tracking-wider text-text-muted">KYC Onboarding</p>
-            <p className="text-sm font-black uppercase text-text-primary">
-              {kycStatus.replace('_', ' ')}
-            </p>
-          </div>
-        </div>
+        </>
       )}
 
       {listings.length === 0 ? (
@@ -190,48 +380,359 @@ export default function OwnerListingsPage() {
             </div>
           </div>
         </div>
+      ) : filteredListings.length === 0 ? (
+        <div className="py-12 text-center space-y-3 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle p-8">
+          <Package className="w-10 h-10 text-text-muted opacity-40 mx-auto" />
+          <p className="font-bold text-text-primary">No listings found in this tab</p>
+          <p className="text-xs text-text-secondary">Try switching tabs or add a new item.</p>
+          <Button variant="outline" size="sm" onClick={() => setActiveTab('all')}>
+            View All Listings
+          </Button>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {listings.map(item => (
-            <Card key={item.id} padding="none" interactive className="overflow-hidden group">
-              <div className="aspect-[4/3] bg-surface-raised relative overflow-hidden">
-                {item.listing_images?.[0] ? (
-                  <Image 
-                    src={item.listing_images[0].image_url} 
-                    alt={item.title} 
-                    fill 
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                    className="object-cover group-hover:scale-105 transition-transform duration-500" 
-                  />
-                ) : (
-                  <div className="flex items-center justify-center h-full text-text-muted">
-                    <Camera className="w-10 h-10 opacity-30" />
+          {filteredListings.map(item => {
+            const rawStatus = (item.status || '').toLowerCase()
+            const isArchived = rawStatus === 'archived'
+            const isDraft = rawStatus === 'draft' || (!item.is_published && !isArchived)
+            const isLive = !isArchived && !isDraft && item.is_published
+            const canDelete = !item.has_future_bookings
+
+            return (
+              <Card key={item.id} padding="none" interactive className={`!overflow-visible group relative flex flex-col ${isArchived ? 'opacity-90 grayscale-[0.25]' : ''}`}>
+                <div className="aspect-[4/3] bg-surface-raised relative overflow-hidden rounded-t-xl">
+                  {item.listing_images?.[0] ? (
+                    <Image 
+                      src={item.listing_images[0].image_url} 
+                      alt={item.title} 
+                      fill 
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover group-hover:scale-105 transition-transform duration-500" 
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center h-full text-text-muted">
+                      <Camera className="w-10 h-10 opacity-30" />
+                    </div>
+                  )}
+
+                  {/* Status Badges */}
+                  <div className="absolute top-3 right-3 flex flex-wrap gap-1.5 justify-end">
+                    {isArchived ? (
+                      <Badge variant="neutral" size="sm" className="bg-slate-900/90 text-white dark:bg-slate-800 border-slate-700 backdrop-blur-sm">
+                        Offline
+                      </Badge>
+                    ) : isLive ? (
+                      <Badge variant="success" size="sm" className="backdrop-blur-sm">
+                        Published
+                      </Badge>
+                    ) : (
+                      <Badge variant="warning" size="sm" className="backdrop-blur-sm">
+                        Draft
+                      </Badge>
+                    )}
+
+                    {item.has_future_bookings && (
+                      <Badge variant="neutral" size="sm" className="bg-amber-100/90 dark:bg-amber-950/90 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 backdrop-blur-sm">
+                        Booked
+                      </Badge>
+                    )}
                   </div>
-                )}
-                <div className="absolute top-3 right-3 flex gap-2">
-                  <Badge variant={item.is_published ? 'success' : 'warning'} size="sm">
-                    {item.is_published ? 'Published' : 'Draft'}
-                  </Badge>
                 </div>
-              </div>
-              <div className="p-4 flex flex-col h-[140px]">
-                <Typography variant="body-sm" className="font-bold text-text-primary truncate">{item.title}</Typography>
-                <Typography variant="body-xs" className="text-text-secondary mt-1 line-clamp-2 min-h-[40px]">{item.description || 'No description provided.'}</Typography>
-                <div className="mt-auto flex items-center justify-between">
-                  <Typography variant="body-md" className="font-extrabold text-brand-primary">
-                    ₹{item.price_per_day?.toLocaleString('en-IN')}/day
-                  </Typography>
-                  <Link
-                    href={`/owner/listings/${item.id}/edit`}
-                    aria-label={`Edit ${item.title}`}
-                    className="min-h-[44px] px-4 py-2 flex items-center justify-center text-xs font-bold text-brand-primary hover:text-brand-hover transition-colors bg-brand-50 dark:bg-brand-950/30 rounded-xl hover:bg-brand-100 dark:hover:bg-brand-900/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                  >
-                    EDIT
-                  </Link>
+
+                <div className="p-4 flex flex-col flex-1 justify-between gap-3">
+                  <div>
+                    <Typography variant="body-sm" className="font-bold text-text-primary truncate">{item.title}</Typography>
+                    <Typography variant="body-xs" className="text-text-secondary mt-1 line-clamp-2 min-h-[32px]">
+                      {item.description || 'No description provided.'}
+                    </Typography>
+
+                    {/* Booking Awareness Status Row */}
+                    {item.has_future_bookings && (
+                      <div className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400 font-semibold bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 rounded-lg border border-amber-200 dark:border-amber-900/60 mt-2">
+                        <Calendar className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">
+                          {item.next_booking_date 
+                            ? `Booked starting ${new Date(item.next_booking_date).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}`
+                            : 'Upcoming booking exists'}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-auto pt-2 flex items-center justify-between border-t border-border-subtle/50">
+                    <Typography variant="body-md" className="font-extrabold text-brand-primary">
+                      ₹{item.price_per_day?.toLocaleString('en-IN')}/day
+                    </Typography>
+
+                    {/* Action Group: Primary Edit + Kebab Action Menu */}
+                    <div className="flex items-center gap-2" data-kebab-menu>
+                      <Link
+                        href={`/owner/listings/${item.id}/edit`}
+                        aria-label={`Edit ${item.title}`}
+                        className="min-h-[40px] px-3.5 py-1.5 flex items-center justify-center text-xs font-bold text-brand-primary hover:text-brand-hover transition-colors bg-brand-50 dark:bg-brand-950/30 rounded-xl hover:bg-brand-100 dark:hover:bg-brand-900/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                      >
+                        EDIT
+                      </Link>
+
+                      {/* Kebab Menu Toggle */}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setOpenMenuId(openMenuId === item.id ? null : item.id)
+                          }}
+                          aria-label="More actions"
+                          className="w-10 h-10 flex items-center justify-center rounded-xl text-text-secondary hover:text-text-primary hover:bg-surface-raised transition border border-border-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+
+                        {/* Floating Action Menu */}
+                        {openMenuId === item.id && (
+                          <div className="absolute right-0 bottom-full mb-2 w-56 rounded-2xl bg-surface-lowest dark:bg-surface-subtle border border-border-subtle shadow-xl py-1.5 z-30 divide-y divide-border-subtle/40 text-left animate-in fade-in zoom-in-95 duration-100">
+                            {/* Archive / Turn Off Bookings */}
+                            {isLive && (
+                              <div className="py-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuId(null)
+                                    setArchiveModalItem(item)
+                                  }}
+                                  className="w-full px-3.5 py-2 text-xs font-semibold text-text-primary hover:bg-surface-raised flex items-center gap-2 transition"
+                                >
+                                  <EyeOff className="w-4 h-4 text-slate-500 shrink-0" />
+                                  Turn Off Bookings
+                                </button>
+                              </div>
+                            )}
+
+                            {/* Restore Listing */}
+                            {isArchived && (
+                              <div className="py-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuId(null)
+                                    handleRestore(item)
+                                  }}
+                                  className="w-full px-3.5 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center gap-2 transition"
+                                >
+                                  <RotateCcw className="w-4 h-4 shrink-0" />
+                                  Restore Listing
+                                </button>
+                              </div>
+                            )}
+
+                            {/* Delete Option */}
+                            <div className="py-1">
+                              {canDelete ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteClick(item)}
+                                  className="w-full px-3.5 py-2 text-xs font-semibold text-status-danger-text hover:bg-status-danger-bg flex items-center gap-2 transition"
+                                >
+                                  <Trash2 className="w-4 h-4 shrink-0" />
+                                  Delete Listing
+                                </button>
+                              ) : (
+                                <div className="px-3.5 py-2 space-y-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteClick(item)}
+                                    className="w-full text-xs font-semibold text-text-muted hover:text-text-primary flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-4 h-4 text-text-muted shrink-0" />
+                                    <span>Delete Listing</span>
+                                  </button>
+                                  <p className="text-[10px] text-amber-600 dark:text-amber-400 font-medium leading-tight">
+                                    Can’t delete while upcoming bookings exist.
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
+              </Card>
+            )
+          })}
+        </div>
+      )}
+
+      {/* ── Modal: Archive / Turn Off Bookings ──────────────────────────────── */}
+      {archiveModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-950 flex items-center justify-center text-amber-600 shrink-0">
+                <EyeOff className="w-5 h-5" />
               </div>
-            </Card>
-          ))}
+              <button 
+                onClick={() => setArchiveModalItem(null)}
+                className="text-text-muted hover:text-text-primary transition p-1"
+                aria-label="Close modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-lg font-bold text-text-primary">
+                Turn off bookings for this item?
+              </h3>
+              <p className="text-sm text-text-secondary leading-relaxed">
+                It will go offline and renters will no longer see it, but you can restore it anytime.
+              </p>
+              <div className="p-3 bg-surface-base dark:bg-slate-800 rounded-xl border border-border-subtle text-xs text-text-muted">
+                Item: <strong className="text-text-primary">{archiveModalItem.title}</strong>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setArchiveModalItem(null)}
+                disabled={actionLoading}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleArchiveConfirm}
+                disabled={actionLoading}
+                className="bg-slate-800 text-white hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 gap-2"
+              >
+                {actionLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                Turn Off Bookings
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal: Confirm Delete Listing ───────────────────────────────────── */}
+      {deleteModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-rose-100 dark:bg-rose-950 flex items-center justify-center text-rose-600 shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <button 
+                onClick={() => setDeleteModalItem(null)}
+                className="text-text-muted hover:text-text-primary transition p-1"
+                aria-label="Close modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-lg font-bold text-text-primary">
+                Delete listing?
+              </h3>
+              <p className="text-sm text-text-secondary leading-relaxed">
+                This will remove the listing from your inventory. Booking history will be preserved. This action cannot be easily undone.
+              </p>
+              <div className="p-3 bg-surface-base dark:bg-slate-800 rounded-xl border border-border-subtle text-xs text-text-muted">
+                Item: <strong className="text-text-primary">{deleteModalItem.title}</strong>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setDeleteModalItem(null)}
+                disabled={actionLoading}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleDeleteConfirm}
+                disabled={actionLoading}
+                className="bg-rose-600 hover:bg-rose-700 text-white gap-2"
+              >
+                {actionLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                Delete Listing
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal: Blocked Delete (Future Bookings Exist) ────────────────────── */}
+      {blockedDeleteModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-950 flex items-center justify-center text-amber-600 shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <button 
+                onClick={() => setBlockedDeleteModalItem(null)}
+                className="text-text-muted hover:text-text-primary transition p-1"
+                aria-label="Close modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {(() => {
+              const isItemArchived = (blockedDeleteModalItem.status || '').toLowerCase() === 'archived';
+              return (
+                <>
+                  <div className="space-y-2">
+                    <h3 className="text-lg font-bold text-text-primary">
+                      Cannot Delete Listing
+                    </h3>
+                    <p className="text-sm text-text-secondary leading-relaxed">
+                      {isItemArchived 
+                        ? 'This listing has upcoming or active bookings. It is already offline, but cannot be removed until all rentals conclude.'
+                        : 'This listing has upcoming bookings. Turn off new bookings instead to hide it from renters.'}
+                    </p>
+                    <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900/50 text-xs text-amber-800 dark:text-amber-300">
+                      Item: <strong>{blockedDeleteModalItem.title}</strong> has active reservations and cannot be safely deleted until all rentals conclude.
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 pt-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setBlockedDeleteModalItem(null)}
+                    >
+                      {isItemArchived ? 'OK' : 'Close'}
+                    </Button>
+                    {!isItemArchived && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          const item = blockedDeleteModalItem;
+                          setBlockedDeleteModalItem(null);
+                          setArchiveModalItem(item);
+                        }}
+                        className="gap-2"
+                      >
+                        <EyeOff className="w-4 h-4" />
+                        Turn Off Bookings Instead
+                      </Button>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
         </div>
       )}
     </div>

@@ -41,12 +41,34 @@ export async function createBookingAction(request: {
       return { error: 'Selected start date is in the past. Please select a future date.' };
     }
 
-    // Fetch listing for self-booking check
-    const { data: listing, error: listingError } = await supabase
-      .from('listings')
-      .select('owner_id')
-      .eq('id', request.listingId)
-      .maybeSingle();
+    // Fetch listing for self-booking and lifecycle availability check
+    let listing: any = null;
+    let listingError: any = null;
+
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      try {
+        const adminClient = getSupabaseAdminClient();
+        const adminRes = await adminClient
+          .from('listings')
+          .select('owner_id, status, is_bookable, is_published, is_available')
+          .eq('id', request.listingId)
+          .maybeSingle();
+        listing = adminRes.data;
+        listingError = adminRes.error;
+      } catch {
+        // Fall back to user client
+      }
+    }
+
+    if (!listing && !listingError) {
+      const userRes = await supabase
+        .from('listings')
+        .select('owner_id, status, is_bookable, is_published, is_available')
+        .eq('id', request.listingId)
+        .maybeSingle();
+      listing = userRes.data;
+      listingError = userRes.error;
+    }
 
     if (listingError || !listing) {
       return { error: 'Listing not found' };
@@ -54,6 +76,15 @@ export async function createBookingAction(request: {
 
     if (listing.owner_id === claims.sub) {
       return { error: 'You cannot book your own listing.' };
+    }
+
+    if (
+      listing.status === 'archived' ||
+      listing.status === 'deleted' ||
+      listing.is_bookable === false ||
+      !listing.is_published
+    ) {
+      return { error: 'This item is no longer available for new bookings.' };
     }
 
     // Check for an existing recent PENDING_PAYMENT booking for this user + listing
