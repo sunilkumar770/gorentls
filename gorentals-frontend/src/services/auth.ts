@@ -165,17 +165,12 @@ export async function adminSignIn(
     const refreshToken = result.data.refreshToken;
 
     if (token && refreshToken) {
-      try {
-        await supabase.auth.setSession({
-          access_token: token,
-          refresh_token: refreshToken,
-        });
-      } catch (setErr) {
+      supabase.auth.setSession({
+        access_token: token,
+        refresh_token: refreshToken,
+      }).catch((setErr) => {
         console.warn('[adminSignIn] Client setSession warning:', setErr);
-      }
-    }
-    if (token) {
-      await setToken(token);
+      });
     }
 
     const response: BackendAuthResponse = {

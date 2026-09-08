@@ -28,7 +28,7 @@ export default function AdminLoginPage() {
       const profile = buildProfile(data);
       login(data.accessToken, profile, data.refreshToken);
       toast.success(`Access granted — welcome, ${profile.fullName}`);
-      window.location.href = '/admin';
+      window.location.assign('/admin');
     } catch (err: unknown) {
       const error = err as { message?: string };
       toast.error(error.message || 'Authentication failure. Check your credentials.');

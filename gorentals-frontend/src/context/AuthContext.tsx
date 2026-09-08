@@ -184,11 +184,13 @@ export function AuthProvider({
 
   const login = (newToken: string, newUser: any, refreshToken?: string) => {
     tokenRef.current = newToken;
-    setToken(newToken);
-    safeStorage.setItem('gorentals_user', JSON.stringify(newUser));
     setTokenState(newToken);
     setUser(newUser);
+    safeStorage.setItem('gorentals_user', JSON.stringify(newUser));
     setIsLoading(false);
+    setToken(newToken).catch((err) => {
+      console.warn('[AuthContext] login setToken warning:', err);
+    });
     if (newToken && refreshToken) {
       supabase.auth.setSession({
         access_token: newToken,
