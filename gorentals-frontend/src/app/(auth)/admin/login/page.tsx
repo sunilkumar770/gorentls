@@ -26,14 +26,12 @@ export default function AdminLoginPage() {
       const { data, error } = await adminSignIn(email, password);
       if (error || !data) throw new Error(error || 'Admin authentication failed');
       const profile = buildProfile(data);
-      login(data.accessToken, profile);
+      login(data.accessToken, profile, data.refreshToken);
       toast.success(`Access granted — welcome, ${profile.fullName}`);
-      router.replace('/admin');
-      router.refresh();
+      window.location.href = '/admin';
     } catch (err: unknown) {
       const error = err as { message?: string };
       toast.error(error.message || 'Authentication failure. Check your credentials.');
-    } finally {
       setLoading(false);
     }
   };

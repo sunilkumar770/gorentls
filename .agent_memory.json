@@ -559,6 +559,22 @@
       "output_excerpt": "504/504 tests passed, tsc zero errors",
       "fingerprint": "c013c561fa41",
       "status": "success"
+    },
+    {
+      "ts": 1788847200,
+      "task": "Synchronize admin app_metadata on Supabase production and push canonical admin routing fixes to main",
+      "action": "Updated live Supabase auth app_metadata for admin@gorentals.com, verified JWT claim decoding to ADMIN, and pushed commit 584d140 to main",
+      "output_excerpt": "Live app_metadata updated to ADMIN, origin/main updated",
+      "fingerprint": "066262c4e9c7",
+      "status": "success"
+    },
+    {
+      "ts": 1788848000,
+      "task": "Fix admin login stuck/loop issue",
+      "action": "Updated setTokenAction to sameSite: 'lax', added browser Supabase setSession call in adminSignIn and AuthContext.login (checking for non-empty refreshToken), updated AdminLoginPage to pass refreshToken and navigate via window.location.href",
+      "output_excerpt": "npx tsc --noEmit passed 0 errors, 506 vitest unit tests passed 100% green",
+      "fingerprint": "admin_login_loop_fix",
+      "status": "success"
     }
   ],
   "failed_patterns": [

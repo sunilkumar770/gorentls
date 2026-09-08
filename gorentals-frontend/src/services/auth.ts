@@ -161,16 +161,21 @@ export async function adminSignIn(
       return { error: result.error || 'Admin login failed.' };
     }
 
-    if (result.data.accessToken) {
+    const token = result.data.accessToken;
+    const refreshToken = result.data.refreshToken;
+
+    if (token && refreshToken) {
       try {
         await supabase.auth.setSession({
-          access_token: result.data.accessToken,
-          refresh_token: result.data.refreshToken || '',
+          access_token: token,
+          refresh_token: refreshToken,
         });
       } catch (setErr) {
         console.warn('[adminSignIn] Client setSession warning:', setErr);
       }
-      await setToken(result.data.accessToken);
+    }
+    if (token) {
+      await setToken(token);
     }
 
     const response: BackendAuthResponse = {

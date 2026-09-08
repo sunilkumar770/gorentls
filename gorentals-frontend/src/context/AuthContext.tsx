@@ -13,7 +13,7 @@ interface AuthContextType {
   user: any;
   token: string | null;
   isLoading: boolean;
-  login: (token: string, user: any) => void;
+  login: (token: string, user: any, refreshToken?: string) => void;
   logout: () => void;
   updateUser: (newUser: any) => void;
   refreshUser: () => Promise<void>;
@@ -182,11 +182,21 @@ export function AuthProvider({
     };
   }, []);
 
-  const login = (newToken: string, newUser: any) => {
+  const login = (newToken: string, newUser: any, refreshToken?: string) => {
+    tokenRef.current = newToken;
     setToken(newToken);
     safeStorage.setItem('gorentals_user', JSON.stringify(newUser));
     setTokenState(newToken);
     setUser(newUser);
+    setIsLoading(false);
+    if (newToken && refreshToken) {
+      supabase.auth.setSession({
+        access_token: newToken,
+        refresh_token: refreshToken,
+      }).catch((err) => {
+        console.warn('[AuthContext] login setSession warning:', err);
+      });
+    }
   };
 
   const logout = async () => {
