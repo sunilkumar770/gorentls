@@ -587,8 +587,11 @@ function CheckoutContent() {
 
               {rentalMode === 'WITH_DRIVER' && (listing.driver_notes || listing.driverNotes) && (
                 <div className="p-4 border-t border-border-subtle/40 bg-purple-50/50 dark:bg-purple-950/20 text-xs text-purple-900 dark:text-purple-200 flex items-start gap-2">
-                  <span className="font-bold shrink-0">👨‍✈️ Driver Notes:</span>
-                  <span>{listing.driver_notes || listing.driverNotes}</span>
+                  <UserCheck className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">Driver Guidelines:</span>{' '}
+                    <span>{listing.driver_notes || listing.driverNotes}</span>
+                  </div>
                 </div>
               )}
             </div>

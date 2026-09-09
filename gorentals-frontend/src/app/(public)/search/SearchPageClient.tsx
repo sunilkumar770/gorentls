@@ -222,10 +222,12 @@ function SearchListingCard({
   listing,
   locationState,
   isAvailable = true,
+  activeRentalMode,
 }: {
   listing: RankableListing;
   locationState: LocationState;
   isAvailable?: boolean;
+  activeRentalMode?: string;
 }) {
   const image = listing.listing_images?.[0]?.image_url || '/placeholder-listing.jpg';
   const ownerName = listing.stores?.store_name || listing.owner?.fullName || 'Verified Store';
@@ -324,15 +326,17 @@ function SearchListingCard({
 
           {/* Car Driving Option Badges */}
           {listing.category && ['cars', 'car'].includes(listing.category.toLowerCase()) && (
-            <div className="flex flex-wrap gap-1 mt-0.5">
+            <div className="flex flex-wrap gap-1.5 mt-0.5">
               {(listing.offers_self_drive ?? listing.offersSelfDrive) && (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200/50">
-                  🚗 Self Drive
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/40">
+                  <Car className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span>Self Drive</span>
                 </span>
               )}
               {(listing.offers_with_driver ?? listing.offersWithDriver) && (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200/50">
-                  👨‍✈️ With Driver
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/40">
+                  <UserCheck className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
+                  <span>With Driver</span>
                 </span>
               )}
             </div>
@@ -346,10 +350,15 @@ function SearchListingCard({
                 const offersWD = listing.offers_with_driver ?? listing.offersWithDriver;
                 const sdPrice = listing.self_drive_price_per_day ?? listing.selfDrivePricePerDay;
                 const wdPrice = listing.with_driver_price_per_day ?? listing.withDriverPricePerDay;
+                const mode = activeRentalMode?.toUpperCase();
                 let displayPrice = listing.price_per_day || 0;
                 let isRange = false;
                 if (isCar) {
-                  if (offersSD && offersWD && sdPrice && wdPrice) {
+                  if (mode === 'SELF_DRIVE' && sdPrice) {
+                    displayPrice = sdPrice;
+                  } else if (mode === 'WITH_DRIVER' && wdPrice) {
+                    displayPrice = wdPrice;
+                  } else if (offersSD && offersWD && sdPrice && wdPrice) {
                     displayPrice = Math.min(sdPrice, wdPrice);
                     if (sdPrice !== wdPrice) isRange = true;
                   } else if (offersWD && wdPrice) {
@@ -886,7 +895,9 @@ function SearchPageContent() {
     setCategory('');
     setRadiusKm(0);
     setRentalMode('');
-    updateUrl({ category: '', rentalMode: '' });
+    setQuery('');
+    setSubmitted('');
+    updateUrl({ q: '', category: '', rentalMode: '' });
   };
 
   return (
@@ -1122,9 +1133,14 @@ function SearchPageContent() {
 
             {/* Driving Option Filter: Segmented quick-pills */}
             {(!category || ['cars', 'car'].includes(category.toLowerCase())) && (
-              <div className="flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-0.5 text-xs shadow-xs">
+              <div 
+                role="group" 
+                aria-label="Filter car driving options"
+                className="flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-0.5 text-xs shadow-xs"
+              >
                 <button
                   type="button"
+                  aria-pressed={!rentalMode}
                   onClick={() => {
                     setRentalMode('');
                     updateUrl({ rentalMode: '' });
@@ -1138,6 +1154,7 @@ function SearchPageContent() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={rentalMode === 'SELF_DRIVE'}
                   onClick={() => {
                     const next = rentalMode === 'SELF_DRIVE' ? '' : 'SELF_DRIVE';
                     setRentalMode(next);
@@ -1153,6 +1170,7 @@ function SearchPageContent() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={rentalMode === 'WITH_DRIVER'}
                   onClick={() => {
                     const next = rentalMode === 'WITH_DRIVER' ? '' : 'WITH_DRIVER';
                     setRentalMode(next);
@@ -1439,6 +1457,7 @@ function SearchPageContent() {
                 listing={listing}
                 locationState={locationState}
                 isAvailable={listing.is_available !== false}
+                activeRentalMode={rentalMode}
               />
             ))}
           </div>

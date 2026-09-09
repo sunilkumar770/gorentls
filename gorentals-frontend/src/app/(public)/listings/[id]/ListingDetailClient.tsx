@@ -97,12 +97,15 @@ function CarRentalModeSelector({
             type="button"
             role="radio"
             aria-checked={selectedMode === 'SELF_DRIVE'}
-            tabIndex={0}
+            tabIndex={selectedMode === 'SELF_DRIVE' || !selectedMode ? 0 : -1}
             onClick={() => onSelectMode('SELF_DRIVE')}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 onSelectMode('SELF_DRIVE');
+              } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                onSelectMode('WITH_DRIVER');
               }
             }}
             className={`p-3.5 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between relative cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
@@ -142,12 +145,15 @@ function CarRentalModeSelector({
             type="button"
             role="radio"
             aria-checked={selectedMode === 'WITH_DRIVER'}
-            tabIndex={0}
+            tabIndex={selectedMode === 'WITH_DRIVER' ? 0 : -1}
             onClick={() => onSelectMode('WITH_DRIVER')}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 onSelectMode('WITH_DRIVER');
+              } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                onSelectMode('SELF_DRIVE');
               }
             }}
             className={`p-3.5 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between relative cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${

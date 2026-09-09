@@ -289,8 +289,12 @@ export default function BookingDetailPage() {
                   </div>
 
                   {(booking.rentalMode === 'WITH_DRIVER' || booking.rental_mode === 'WITH_DRIVER') && (booking.listing?.driver_notes || booking.listing?.driverNotes) && (
-                    <div className="p-4 bg-purple-50 dark:bg-purple-950/30 rounded-2xl border border-purple-200 dark:border-purple-800 text-xs text-purple-900 dark:text-purple-200">
-                      <span className="font-bold">👨‍✈️ Driver Notes:</span> {booking.listing?.driver_notes || booking.listing?.driverNotes}
+                    <div className="p-4 bg-purple-50 dark:bg-purple-950/30 rounded-2xl border border-purple-200 dark:border-purple-800 text-xs text-purple-900 dark:text-purple-200 flex items-start gap-2">
+                      <UserCheck className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold">Driver Guidelines:</span>{' '}
+                        <span>{booking.listing?.driver_notes || booking.listing?.driverNotes}</span>
+                      </div>
                     </div>
                   )}
                 </div>

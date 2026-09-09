@@ -83,6 +83,22 @@ export function DrivingOptionsSection({
     });
   }, [mode, selfDrivePrice, withDriverPrice, driverNotes, onChange]);
 
+  const MODES: CarOptionMode[] = ['SELF_DRIVE_ONLY', 'WITH_DRIVER_ONLY', 'BOTH'];
+  const handleModeKeyDown = (e: React.KeyboardEvent, currentMode: CarOptionMode) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      setMode(currentMode);
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const nextIdx = (MODES.indexOf(currentMode) + 1) % MODES.length;
+      setMode(MODES[nextIdx]);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prevIdx = (MODES.indexOf(currentMode) - 1 + MODES.length) % MODES.length;
+      setMode(MODES[prevIdx]);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -100,8 +116,10 @@ export function DrivingOptionsSection({
             type="button"
             role="radio"
             aria-checked={mode === 'SELF_DRIVE_ONLY'}
+            tabIndex={mode === 'SELF_DRIVE_ONLY' ? 0 : -1}
             onClick={() => setMode('SELF_DRIVE_ONLY')}
-            className={`p-4 rounded-2xl border text-left transition-all relative flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+            onKeyDown={(e) => handleModeKeyDown(e, 'SELF_DRIVE_ONLY')}
+            className={`p-4 rounded-2xl border text-left transition-all relative flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary cursor-pointer ${
               mode === 'SELF_DRIVE_ONLY'
                 ? 'border-brand-primary bg-brand-50/70 dark:bg-brand-950/40 shadow-sm ring-2 ring-brand-primary'
                 : 'border-border-subtle bg-surface-lowest hover:border-border-strong hover:bg-surface-subtle'
@@ -132,8 +150,10 @@ export function DrivingOptionsSection({
             type="button"
             role="radio"
             aria-checked={mode === 'WITH_DRIVER_ONLY'}
+            tabIndex={mode === 'WITH_DRIVER_ONLY' ? 0 : -1}
             onClick={() => setMode('WITH_DRIVER_ONLY')}
-            className={`p-4 rounded-2xl border text-left transition-all relative flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+            onKeyDown={(e) => handleModeKeyDown(e, 'WITH_DRIVER_ONLY')}
+            className={`p-4 rounded-2xl border text-left transition-all relative flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary cursor-pointer ${
               mode === 'WITH_DRIVER_ONLY'
                 ? 'border-brand-primary bg-brand-50/70 dark:bg-brand-950/40 shadow-sm ring-2 ring-brand-primary'
                 : 'border-border-subtle bg-surface-lowest hover:border-border-strong hover:bg-surface-subtle'
@@ -164,8 +184,10 @@ export function DrivingOptionsSection({
             type="button"
             role="radio"
             aria-checked={mode === 'BOTH'}
+            tabIndex={mode === 'BOTH' ? 0 : -1}
             onClick={() => setMode('BOTH')}
-            className={`p-4 rounded-2xl border text-left transition-all relative flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+            onKeyDown={(e) => handleModeKeyDown(e, 'BOTH')}
+            className={`p-4 rounded-2xl border text-left transition-all relative flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary cursor-pointer ${
               mode === 'BOTH'
                 ? 'border-brand-primary bg-brand-50/70 dark:bg-brand-950/40 shadow-sm ring-2 ring-brand-primary'
                 : 'border-border-subtle bg-surface-lowest hover:border-border-strong hover:bg-surface-subtle'
@@ -198,12 +220,13 @@ export function DrivingOptionsSection({
         {/* Self Drive Price */}
         {(mode === 'SELF_DRIVE_ONLY' || mode === 'BOTH') && (
           <div>
-            <label className="block text-sm font-semibold text-text-primary mb-1.5">
+            <label htmlFor="self-drive-daily-rate" className="block text-sm font-semibold text-text-primary mb-1.5">
               Self Drive Daily Rate (₹) *
             </label>
             <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted font-bold pointer-events-none select-none">₹</span>
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted font-bold pointer-events-none select-none">₹</span>
               <input
+                id="self-drive-daily-rate"
                 type="number"
                 inputMode="numeric"
                 min="1"
@@ -211,7 +234,7 @@ export function DrivingOptionsSection({
                 value={selfDrivePrice}
                 onChange={(e) => setSelfDrivePrice(e.target.value)}
                 placeholder="2000"
-                className="w-full pl-8 pr-4 py-3 bg-surface-lowest border border-border-subtle rounded-xl text-text-primary text-base font-bold outline-none focus:ring-2 focus:ring-brand-primary focus:border-brand-primary transition placeholder:text-text-muted"
+                className="w-full pl-9 pr-4 py-3 bg-surface-lowest border border-border-subtle rounded-xl text-text-primary text-base font-bold outline-none focus:ring-2 focus:ring-brand-primary focus:border-brand-primary transition placeholder:text-text-muted"
               />
             </div>
             <p className="text-[11px] text-text-muted mt-1">Per calendar day rate for self-drive</p>
@@ -221,12 +244,13 @@ export function DrivingOptionsSection({
         {/* With Driver Price */}
         {(mode === 'WITH_DRIVER_ONLY' || mode === 'BOTH') && (
           <div>
-            <label className="block text-sm font-semibold text-text-primary mb-1.5">
+            <label htmlFor="with-driver-daily-rate" className="block text-sm font-semibold text-text-primary mb-1.5">
               With Driver Daily Rate (₹) *
             </label>
             <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted font-bold pointer-events-none select-none">₹</span>
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted font-bold pointer-events-none select-none">₹</span>
               <input
+                id="with-driver-daily-rate"
                 type="number"
                 inputMode="numeric"
                 min="1"
@@ -234,7 +258,7 @@ export function DrivingOptionsSection({
                 value={withDriverPrice}
                 onChange={(e) => setWithDriverPrice(e.target.value)}
                 placeholder="2800"
-                className="w-full pl-8 pr-4 py-3 bg-surface-lowest border border-border-subtle rounded-xl text-text-primary text-base font-bold outline-none focus:ring-2 focus:ring-brand-primary focus:border-brand-primary transition placeholder:text-text-muted"
+                className="w-full pl-9 pr-4 py-3 bg-surface-lowest border border-border-subtle rounded-xl text-text-primary text-base font-bold outline-none focus:ring-2 focus:ring-brand-primary focus:border-brand-primary transition placeholder:text-text-muted"
               />
             </div>
             <p className="text-[11px] text-text-muted mt-1">Per calendar day rate including driver service</p>
@@ -246,7 +270,7 @@ export function DrivingOptionsSection({
       {(mode === 'WITH_DRIVER_ONLY' || mode === 'BOTH') && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label className="block text-sm font-semibold text-text-primary">
+            <label htmlFor="driver-service-notes" className="block text-sm font-semibold text-text-primary">
               Driver Service Notes (Optional)
             </label>
             <span className="text-[11px] text-text-muted font-medium">
@@ -254,6 +278,7 @@ export function DrivingOptionsSection({
             </span>
           </div>
           <textarea
+            id="driver-service-notes"
             rows={3}
             maxLength={300}
             value={driverNotes}
