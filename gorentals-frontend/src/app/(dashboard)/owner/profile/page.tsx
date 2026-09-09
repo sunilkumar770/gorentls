@@ -239,7 +239,7 @@ export default function OwnerProfilePage() {
         <div>
           <div className="flex items-center gap-3">
             <Link 
-              href="/owner" 
+              href="/dashboard" 
               aria-label="Back to Owner Dashboard"
               className="p-2.5 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border-subtle transition min-h-[44px] min-w-[44px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
             >
@@ -261,7 +261,7 @@ export default function OwnerProfilePage() {
             </span>
           ) : (
             <Link
-              href="/owner/kyc"
+              href="/dashboard/kyc"
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-primary text-white text-xs font-bold hover:bg-brand-hover transition shadow-sm min-h-[44px] flex items-center"
             >
               Complete Store KYC →

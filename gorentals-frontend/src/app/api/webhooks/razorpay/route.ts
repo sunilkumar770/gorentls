@@ -172,6 +172,49 @@ export async function POST(req: Request) {
 
         console.info(`[webhook] Captured payment applied successfully for booking ${bookingId}`);
 
+        // Insert authoritative notifications for owner and renter
+        try {
+          const listingObj = Array.isArray(booking.listing) ? booking.listing[0] : booking.listing;
+          const listingTitle = listingObj?.title || 'Rental Gear';
+          const ownerId = listingObj?.owner_id;
+          const formattedAmount = Number(amount).toLocaleString('en-IN');
+
+          const notifs: any[] = [];
+          if (ownerId) {
+            const ownerMsg = bookingStatus === 'PENDING'
+              ? `Advance payment of ₹${formattedAmount} received for "${listingTitle}". Action required: Please accept or decline within 24 hours.`
+              : `Booking confirmed for "${listingTitle}". Prepare item for handover.`;
+            notifs.push({
+              user_id: ownerId,
+              title: bookingStatus === 'PENDING' ? 'GoRentls: Booking Request Received — Action Required' : 'GoRentls: Booking Confirmed',
+              message: ownerMsg,
+              type: 'BOOKING',
+              is_read: false,
+              created_at: new Date().toISOString()
+            });
+          }
+
+          if (booking.renter_id) {
+            const renterMsg = bookingStatus === 'PENDING'
+              ? `Your advance payment of ₹${formattedAmount} for "${listingTitle}" has been received. Awaiting owner review.`
+              : `Your booking for "${listingTitle}" is confirmed!`;
+            notifs.push({
+              user_id: booking.renter_id,
+              title: bookingStatus === 'PENDING' ? 'GoRentls: Booking Request Sent' : 'GoRentls: Booking Confirmed',
+              message: renterMsg,
+              type: 'BOOKING',
+              is_read: false,
+              created_at: new Date().toISOString()
+            });
+          }
+
+          if (notifs.length > 0) {
+            await supabase.from('notifications').insert(notifs);
+          }
+        } catch (notifErr: any) {
+          console.warn('[webhook] Failed to insert booking notifications:', notifErr?.message || notifErr);
+        }
+
         // Trigger automated PDF invoice generation & uploading asynchronously
         try {
           const { generateAndUploadInvoice } = await import('@/services/invoicing');

@@ -55,29 +55,35 @@ export function InventorySwitcher({
     }
   };
 
+  const liveListings = listings.filter((l) => l.is_published);
+  const draftListings = listings.filter((l) => !l.is_published);
+  const orderedListings = liveListings.length > 0 || draftListings.length > 0
+    ? [...liveListings, ...draftListings]
+    : listings;
+
   const handleKeyDown = (e: React.KeyboardEvent, index: number) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
       e.preventDefault();
-      const nextIndex = (index + 1) % listings.length;
-      onSelectListing(listings[nextIndex].id);
+      const nextIndex = (index + 1) % orderedListings.length;
+      onSelectListing(orderedListings[nextIndex].id);
       const buttons = document.querySelectorAll<HTMLButtonElement>('[data-inventory-item]');
       buttons[nextIndex]?.focus();
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       e.preventDefault();
-      const prevIndex = (index - 1 + listings.length) % listings.length;
-      onSelectListing(listings[prevIndex].id);
+      const prevIndex = (index - 1 + orderedListings.length) % orderedListings.length;
+      onSelectListing(orderedListings[prevIndex].id);
       const buttons = document.querySelectorAll<HTMLButtonElement>('[data-inventory-item]');
       buttons[prevIndex]?.focus();
     } else if (e.key === 'Home') {
       e.preventDefault();
-      onSelectListing(listings[0].id);
+      onSelectListing(orderedListings[0].id);
       const buttons = document.querySelectorAll<HTMLButtonElement>('[data-inventory-item]');
       buttons[0]?.focus();
     } else if (e.key === 'End') {
       e.preventDefault();
-      onSelectListing(listings[listings.length - 1].id);
+      onSelectListing(orderedListings[orderedListings.length - 1].id);
       const buttons = document.querySelectorAll<HTMLButtonElement>('[data-inventory-item]');
-      buttons[listings.length - 1]?.focus();
+      buttons[orderedListings.length - 1]?.focus();
     }
   };
 
@@ -97,11 +103,13 @@ export function InventorySwitcher({
         aria-label="Gear inventory selector"
         className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin snap-x focus-visible:outline-none"
       >
-        {listings.map((listing: ListingSummary, idx: number) => {
+        {orderedListings.map((listing: ListingSummary, idx: number) => {
           const isSelected = selectedListingId === listing.id;
           const thumbnail = listing.images && listing.images.length > 0 ? listing.images[0] : null;
           const hasImage = thumbnail && !imageErrors[listing.id];
           const nextBookingFormatted = formatNextBooking(listing.nextBookingDate);
+          const isDraft = !listing.is_published;
+          const isFirstDraft = isDraft && idx === liveListings.length && liveListings.length > 0;
 
           // Status determination:
           // is_published === true && is_available !== false -> Live
@@ -120,21 +128,34 @@ export function InventorySwitcher({
           }
 
           return (
-            <button
-              key={listing.id}
-              data-inventory-item="true"
-              type="button"
-              tabIndex={0}
-              onClick={() => onSelectListing(listing.id)}
-              onKeyDown={(e) => handleKeyDown(e, idx)}
-              aria-pressed={isSelected}
-              aria-label={`Select ${listing.title}, status ${statusLabel}`}
-              className={`snap-start shrink-0 w-64 sm:w-72 p-3 rounded-2xl text-left transition-all relative flex flex-col justify-between min-h-[80px] border touch-manipulation cursor-pointer select-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                isSelected
-                  ? 'border-2 border-brand-primary bg-brand-50/40 dark:bg-brand-950/20 shadow-sm ring-1 ring-brand-primary/20'
-                  : 'border-border-subtle bg-surface-lowest dark:bg-surface-subtle hover:border-brand-200 dark:hover:border-slate-700'
-              }`}
-            >
+            <React.Fragment key={listing.id}>
+              {isFirstDraft && (
+                <div
+                  key="drafts-divider"
+                  aria-hidden="true"
+                  className="snap-start shrink-0 flex items-center justify-center px-1 border-l-2 border-dashed border-amber-300/60 dark:border-amber-700/50 my-1 select-none"
+                >
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 px-2 py-1 rounded-md [writing-mode:vertical-lr] rotate-180">
+                    Drafts ({draftListings.length})
+                  </span>
+                </div>
+              )}
+              <button
+                data-inventory-item="true"
+                type="button"
+                tabIndex={0}
+                onClick={() => onSelectListing(listing.id)}
+                onKeyDown={(e) => handleKeyDown(e, idx)}
+                aria-pressed={isSelected}
+                aria-label={`Select ${listing.title}, status ${statusLabel}`}
+                className={`snap-start shrink-0 w-64 sm:w-72 p-3 rounded-2xl text-left transition-all relative flex flex-col justify-between min-h-[80px] border touch-manipulation cursor-pointer select-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                  isSelected
+                    ? 'border-2 border-brand-primary bg-brand-50/40 dark:bg-brand-950/20 shadow-sm ring-1 ring-brand-primary/20'
+                    : isDraft
+                    ? 'border-dashed border-amber-200 dark:border-amber-900/50 bg-amber-50/20 dark:bg-amber-950/10 hover:border-amber-300 dark:hover:border-amber-700'
+                    : 'border-border-subtle bg-surface-lowest dark:bg-surface-subtle hover:border-brand-200 dark:hover:border-slate-700'
+                }`}
+              >
               <div className="flex items-start gap-3">
                 {/* Thumbnail / Icon */}
                 <div className="w-12 h-12 rounded-xl bg-surface-base dark:bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center border border-border-subtle/50 relative">
@@ -189,8 +210,9 @@ export function InventorySwitcher({
                 </div>
               )}
             </button>
-          );
-        })}
+          </React.Fragment>
+        );
+      })}
       </div>
     </div>
   );

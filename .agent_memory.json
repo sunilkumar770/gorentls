@@ -655,6 +655,22 @@
       "output_excerpt": "Backend 12/12 CarRentalMode tests passed, Frontend 527/527 vitest passed, 0 tsc errors, Schema contract passed",
       "fingerprint": "1b558e79143e",
       "status": "success"
+    },
+    {
+      "ts": 1788953579,
+      "task": "Push polished car driving options to production",
+      "action": "Audited UI/UX, refined accessibility, search price filters, design system SVG icons, committed 808835e, and pushed to origin main",
+      "output_excerpt": "Pushed b66f0fe..808835e to main",
+      "fingerprint": "8fadb05bd7e6",
+      "status": "success"
+    },
+    {
+      "ts": 1788959606,
+      "task": "Owner booking operations flow audit and fix",
+      "action": "Fixed 6 TS compiler errors, token cookie fallback in booking actions, client viewMode flip bug, and booking deep-linking",
+      "output_excerpt": "npx tsc --noEmit passed, 75 test suites with 527 tests passed, verify:schema passed",
+      "fingerprint": "a53766470735",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -686,7 +702,8 @@
     "Listing delete guard treats EXPIRED bookings as terminal and ignores stale PENDING_PAYMENT older than 1 hour",
     "Owner inventory card menu requires !overflow-visible on Card to prevent dropdown clipping on mobile",
     "Owner inventory lifecycle test suite covers 21 unit tests validating all guardrails including 409 conflict on future bookings, soft deletion, archive/restore, and booking/quote guards",
-    "Car listings support SELF_DRIVE, WITH_DRIVER, or BOTH rental modes with independent pricing; create_booking_transaction RPC is strictly restricted to service_role (VULN-05 compliance) and booking quotes strictly reject QUOTE_MODE_MISMATCH across modes."
+    "Car listings support SELF_DRIVE, WITH_DRIVER, or BOTH rental modes with independent pricing; create_booking_transaction RPC is strictly restricted to service_role (VULN-05 compliance) and booking quotes strictly reject QUOTE_MODE_MISMATCH across modes.",
+    "Owner booking operations page requires guarding viewMode against authLoading desync and supporting token cookie fallback for getAuthToken."
   ],
   "forced_continuations": 0
 }

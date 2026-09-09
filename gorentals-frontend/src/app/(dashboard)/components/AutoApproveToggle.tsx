@@ -87,7 +87,7 @@ export function AutoApproveToggle({ initialState, isVerified = true }: AutoAppro
           {!isVerified && (
             <div className="pt-2">
               <Button asChild variant="primary" size="sm" className="rounded-full bg-indigo-600 hover:bg-indigo-500 text-white min-h-[44px]">
-                <Link href="/owner/kyc">
+                <Link href="/dashboard/kyc">
                   <Shield className="w-4 h-4 mr-2" /> Complete verification
                 </Link>
               </Button>

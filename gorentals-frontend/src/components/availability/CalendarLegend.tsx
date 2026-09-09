@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Lock, Minus, AlertTriangle, Check } from 'lucide-react';
+import { Lock, Minus, AlertTriangle, Check, Clock } from 'lucide-react';
 import { CalendarLegendProps } from './types';
 
 export function CalendarLegend({ className = '' }: CalendarLegendProps) {
@@ -52,6 +52,17 @@ export function CalendarLegend({ className = '' }: CalendarLegendProps) {
             <Lock className="w-2.5 h-2.5" />
           </span>
           <span>Booking Reserved (Locked)</span>
+        </div>
+
+        {/* Pending Review */}
+        <div className="flex items-center gap-1.5">
+          <span
+            className="w-4 h-4 rounded-md bg-amber-50 dark:bg-amber-950/40 border-2 border-dashed border-amber-400 dark:border-amber-600 flex items-center justify-center text-amber-600 dark:text-amber-400"
+            aria-hidden="true"
+          >
+            <Clock className="w-2.5 h-2.5" />
+          </span>
+          <span>Pending Review</span>
         </div>
 
         {/* Manually Blocked */}

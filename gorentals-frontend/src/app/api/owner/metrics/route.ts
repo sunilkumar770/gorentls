@@ -41,7 +41,12 @@ export async function GET() {
       .eq('owner_id', ownerId)
       .order('created_at', { ascending: false });
 
-    const totalListings = listingsData?.length ?? analytics.listingIds.length;
+    // Separate published live listings from drafts
+    const publishedListings = (listingsData || []).filter((l) => l.is_published !== false);
+    const draftListings = (listingsData || []).filter((l) => l.is_published === false);
+
+    const totalListings = publishedListings.length;
+    const totalDrafts = draftListings.length;
     const grossEarnings = analytics.allTime.totalRevenue;
     const platformFeesCollected = Math.round(grossEarnings * PRICING_CONFIG.PLATFORM_FEE_RATE);
 
@@ -50,8 +55,65 @@ export async function GET() {
     const todayStr = getTodayIST();
     const nextBookingsMap: Record<string, string> = {};
     let liveOrdersCount = 0;
+    let pendingReviewCount = 0;
+    let upcomingCount = 0;
+    let completedCount = 0;
+    let pendingRequests: any[] = [];
 
-    // 1. Primary: Try authoritative RPC get_owner_live_order_count
+    // 1. Authoritative pending bookings query for owner action center
+    if (listingIds.length > 0) {
+      const { data: pendingData } = await adminSupabase
+        .from('bookings')
+        .select(`
+          id, listing_id, renter_id, start_date, end_date, total_days,
+          rental_amount, total_amount, advance_amount, status, booking_status, created_at,
+          renter:users!bookings_renter_id_fkey (id, full_name, email, phone)
+        `)
+        .in('listing_id', listingIds)
+        .in('status', ['PENDING', 'PENDING_OWNER_REVIEW'])
+        .order('created_at', { ascending: false });
+
+      if (pendingData) {
+        pendingReviewCount = pendingData.length;
+        const listingMap = new Map((listingsData || []).map((l) => [l.id, l]));
+        pendingRequests = pendingData.map((p: any) => {
+          const l = listingMap.get(p.listing_id);
+          const rawImg = Array.isArray(l?.images) ? l.images[0] : null;
+          return {
+            id: p.id,
+            listingId: p.listing_id,
+            listingTitle: l?.title || 'Rental Gear',
+            listingImage: rawImg,
+            renterName: p.renter?.full_name || 'Verified Renter',
+            startDate: p.start_date,
+            endDate: p.end_date,
+            totalDays: p.total_days || 1,
+            totalAmount: p.total_amount || 0,
+            advanceAmount: p.advance_amount || 0,
+            createdAt: p.created_at,
+          };
+        });
+      }
+
+      // 2. Upcoming rentals count (CONFIRMED and future)
+      const { count: upCount } = await adminSupabase
+        .from('bookings')
+        .select('id', { count: 'exact', head: true })
+        .in('listing_id', listingIds)
+        .eq('status', 'CONFIRMED')
+        .gte('start_date', todayStr);
+      upcomingCount = upCount || 0;
+
+      // 3. Completed bookings count
+      const { count: compCount } = await adminSupabase
+        .from('bookings')
+        .select('id', { count: 'exact', head: true })
+        .in('listing_id', listingIds)
+        .eq('status', 'COMPLETED');
+      completedCount = compCount || 0;
+    }
+
+    // 4. Primary: Try authoritative RPC get_owner_live_order_count
     try {
       const { data: rpcCount, error: rpcErr } = await adminSupabase
         .rpc('get_owner_live_order_count', { p_owner_id: ownerId });
@@ -73,7 +135,7 @@ export async function GET() {
       }
     }
 
-    // 2. Earliest upcoming booking date per listing
+    // 5. Earliest upcoming booking date per listing
     if (listingIds.length > 0) {
       const { data: upcomingBookings } = await adminSupabase
         .from('bookings')
@@ -92,21 +154,33 @@ export async function GET() {
       }
     }
 
-    const enrichedListings = (listingsData || []).map((l) => ({
+    // Enrich only published listings for live calendar availability
+    const enrichedPublishedListings = publishedListings.map((l) => ({
       ...l,
       nextBookingDate: nextBookingsMap[l.id] || null,
+    }));
+
+    const enrichedDraftListings = draftListings.map((l) => ({
+      ...l,
+      nextBookingDate: null,
     }));
 
     return Response.json({
       success: true,
       metrics: {
         totalListings,
+        totalDrafts,
+        pendingReviewCount,
+        upcomingCount,
         activeRentalsCount: liveOrdersCount,
+        completedCount,
         grossEarnings,
         platformFeesCollected
       },
+      pendingRequests,
       analytics,
-      listings: enrichedListings
+      listings: enrichedPublishedListings,
+      drafts: enrichedDraftListings
     }, { 
       status: 200,
       headers: {

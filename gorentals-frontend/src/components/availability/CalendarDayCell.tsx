@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { format } from 'date-fns';
-import { Lock, Minus, AlertTriangle } from 'lucide-react';
+import { Lock, Minus, AlertTriangle, Clock } from 'lucide-react';
 import { CalendarDayCellProps } from './types';
 
 export function CalendarDayCell({
@@ -18,6 +18,7 @@ export function CalendarDayCell({
   isBookingLocked,
   isManuallyBlocked,
   isConflicted,
+  isPendingReview,
   blockedReason,
   onClick,
   onKeyDown,
@@ -34,6 +35,8 @@ export function CalendarDayCell({
     ariaLabel += ', Conflicted selection overlaps renter booking';
   } else if (isBookingLocked) {
     ariaLabel += ', Reserved by renter. Locked';
+  } else if (isPendingReview) {
+    ariaLabel += ', Pending owner review, Awaiting decision';
   } else if (isManuallyBlocked) {
     ariaLabel += `, Manually blocked${blockedReason ? ` (${blockedReason})` : ''}`;
   } else if (isSingleSelected) {
@@ -50,7 +53,7 @@ export function CalendarDayCell({
     ariaLabel += ', Available';
   }
 
-  // Visual classes based on the 11 states
+  // Visual classes based on the states
   let stateClasses = '';
 
   if (isPast) {
@@ -74,6 +77,9 @@ export function CalendarDayCell({
   } else if (isBookingLocked) {
     stateClasses =
       'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 font-semibold cursor-not-allowed rounded-xl';
+  } else if (visualState === 'pending_review' || isPendingReview) {
+    stateClasses =
+      'bg-amber-50 dark:bg-amber-950/40 border-2 border-dashed border-amber-400 dark:border-amber-600 text-amber-900 dark:text-amber-200 font-semibold cursor-pointer hover:bg-amber-100/80 dark:hover:bg-amber-900/60 rounded-xl';
   } else if (isManuallyBlocked) {
     stateClasses =
       'bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 font-semibold hover:bg-amber-100/80 dark:hover:bg-amber-900/60 cursor-pointer rounded-xl';
@@ -120,8 +126,16 @@ export function CalendarDayCell({
         />
       )}
 
+      {/* Pending Review Clock Icon */}
+      {isPendingReview && !isBookingLocked && !isConflicted && !isSelected && !isInRange && (
+        <Clock
+          className="w-3 h-3 text-amber-600 dark:text-amber-400 absolute top-1.5 right-1.5"
+          aria-hidden="true"
+        />
+      )}
+
       {/* Manually Blocked Minus Icon */}
-      {isManuallyBlocked && !isConflicted && !isSelected && !isInRange && (
+      {isManuallyBlocked && !isPendingReview && !isConflicted && !isSelected && !isInRange && (
         <Minus
           className="w-3 h-3 text-amber-600 dark:text-amber-400 absolute top-1.5 right-1.5"
           aria-hidden="true"

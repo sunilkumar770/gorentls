@@ -5,7 +5,7 @@ export interface BlockedRange {
   id?: string;
   startDate: string; // YYYY-MM-DD
   endDate: string; // YYYY-MM-DD
-  reason: 'BOOKING' | 'MANUAL';
+  reason: 'BOOKING' | 'MANUAL' | 'PENDING_REQUEST';
   reasonLabel?: string;
 }
 
@@ -37,6 +37,7 @@ export type DateVisualState =
   | 'selected_single'
   | 'booking_reserved'
   | 'manually_blocked'
+  | 'pending_review'
   | 'conflicted';
 
 export type BlockReason = 'MAINTENANCE' | 'PERSONAL' | 'UNAVAILABLE' | 'CUSTOM';
@@ -92,6 +93,7 @@ export interface CalendarDayCellProps {
   isBookingLocked: boolean;
   isManuallyBlocked: boolean;
   isConflicted: boolean;
+  isPendingReview?: boolean;
   blockedReason?: string;
   onClick: () => void;
   onKeyDown?: (e: React.KeyboardEvent<HTMLButtonElement>) => void;

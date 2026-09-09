@@ -86,6 +86,36 @@ const nextConfig: NextConfig = {
         destination: '/signup',
         permanent: true,
       },
+      {
+        source: '/owner/bookings',
+        destination: '/dashboard/bookings',
+        permanent: false,
+      },
+      {
+        source: '/owner/listings',
+        destination: '/dashboard/listings',
+        permanent: false,
+      },
+      {
+        source: '/owner/payouts',
+        destination: '/dashboard/payouts',
+        permanent: false,
+      },
+      {
+        source: '/owner/kyc',
+        destination: '/dashboard/kyc',
+        permanent: false,
+      },
+      {
+        source: '/owner/overview',
+        destination: '/dashboard',
+        permanent: false,
+      },
+      {
+        source: '/owner/profile',
+        destination: '/dashboard/profile',
+        permanent: false,
+      },
     ];
   },
   async headers() {

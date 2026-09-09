@@ -34,14 +34,14 @@ const RENTER_NAV = [
 ]
 
 const OWNER_NAV = [
-  { href: '/owner',               label: 'Overview',  icon: <Home className="w-4 h-4" /> },
-  { href: '/owner/listings',      label: 'Listings',  icon: <Tags className="w-4 h-4" /> },
-  { href: '/owner/bookings',      label: 'Bookings',  icon: <ClipboardList className="w-4 h-4" /> },
-  { href: '/owner/kyc',           label: 'Verify Store', icon: <ShieldCheck className="w-4 h-4" /> },
-  { href: '/owner/payouts',       label: 'Payouts',   icon: <Banknote className="w-4 h-4" /> },
+  { href: '/dashboard',           label: 'Overview',  icon: <Home className="w-4 h-4" /> },
+  { href: '/dashboard/listings',  label: 'Listings',  icon: <Tags className="w-4 h-4" /> },
+  { href: '/dashboard/bookings',  label: 'Bookings',  icon: <ClipboardList className="w-4 h-4" /> },
+  { href: '/dashboard/kyc',       label: 'Verify Store', icon: <ShieldCheck className="w-4 h-4" /> },
+  { href: '/dashboard/payouts',   label: 'Payouts',   icon: <Banknote className="w-4 h-4" /> },
   { href: '/dashboard/messages',  label: 'Messages',  icon: <MessageSquare className="w-4 h-4" /> },
   { href: '/search',              label: 'Browse Gear', icon: <ShoppingBag className="w-4 h-4" /> },
-  { href: '/owner/profile',       label: 'Store Profile', icon: <Store className="w-4 h-4" /> },
+  { href: '/dashboard/profile',   label: 'Store Profile', icon: <Store className="w-4 h-4" /> },
 ]
 
 export function DashboardNav({ 
@@ -143,6 +143,25 @@ export function DashboardNav({
 
           {/* User section */}
           <div className="flex items-center gap-3">
+            {viewer.isOwner && (
+              <button
+                type="button"
+                onClick={() => {
+                  const nextMode = viewer.activeMode === 'OWNER' ? 'RENTER' : 'OWNER';
+                  try {
+                    window.localStorage.setItem('dashboard_mode', nextMode);
+                  } catch {}
+                  if (nextMode === 'RENTER') {
+                    window.location.href = '/dashboard?mode=renter';
+                  } else {
+                    window.location.href = '/dashboard';
+                  }
+                }}
+                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-border-subtle bg-surface-base hover:bg-surface-subtle text-text-secondary hover:text-text-primary transition-all min-h-[36px]"
+              >
+                {viewer.activeMode === 'OWNER' ? 'Switch to Renter View' : 'Switch to Owner View'}
+              </button>
+            )}
             <div className="hidden sm:block">
               <ThemeToggle />
             </div>

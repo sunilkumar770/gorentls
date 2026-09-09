@@ -6,6 +6,8 @@ import { getSupabaseServerClient } from '@/lib/supabase';
 import { verifyAndParseToken } from '@/utils/jwt';
 import { createClient } from '@supabase/supabase-js';
 import { isDateInPastIST } from '@/lib/date-utils';
+import { resolveImageUrl } from '@/lib/utils';
+import { isPendingReviewStatus, isCanonicalActiveStatus } from '@/constants/bookingStatus';
 
 function getSupabaseAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -18,7 +20,7 @@ function getSupabaseAdminClient() {
 
 async function getAuthToken() {
   const cookieStore = await cookies();
-  return cookieStore.get('gorentals_token')?.value;
+  return cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
 }
 
 export async function createBookingAction(request: {
@@ -168,10 +170,10 @@ export async function acceptBookingAction(bookingId: string) {
     const claims = await verifyAndParseToken(token);
     if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
-    const supabase = getSupabaseServerClient(token);
+    const adminClient = getSupabaseAdminClient();
 
     // 1. Fetch booking details with listing ownership
-    const { data: booking, error: fetchErr } = await supabase
+    const { data: booking, error: fetchErr } = await adminClient
       .from('bookings')
       .select('*, listing:listings(owner_id, title)')
       .eq('id', bookingId)
@@ -182,11 +184,45 @@ export async function acceptBookingAction(bookingId: string) {
     }
 
     // 2. Ownership authorization check: only listing owner or admin can accept
-    if (booking.listing?.owner_id !== claims.sub && claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+    const listingObj = Array.isArray(booking.listing) ? booking.listing[0] : booking.listing;
+    if (!listingObj || (listingObj.owner_id !== claims.sub && claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN')) {
       return { error: 'FORBIDDEN', message: 'You are not authorized to accept this booking.' };
     }
 
-    const { data, error } = await supabase.rpc('transition_booking_status', {
+    // Conflict Guard (a): Confirmed or active bookings
+    const { data: conflicts } = await adminClient
+      .from('bookings')
+      .select('id, start_date, end_date')
+      .eq('listing_id', booking.listing_id)
+      .neq('id', bookingId)
+      .in('status', ['CONFIRMED', 'IN_USE', 'IN_PROGRESS'])
+      .lte('start_date', booking.end_date)
+      .gte('end_date', booking.start_date);
+
+    if (conflicts && conflicts.length > 0) {
+      return {
+        error: 'CONFLICT',
+        message: 'This booking conflicts with an already confirmed reservation for overlapping dates.',
+      };
+    }
+
+    // Conflict Guard (b): Manual blocked dates
+    const { data: manualBlocks } = await adminClient
+      .from('blocked_dates')
+      .select('id, start_date, end_date')
+      .eq('listing_id', booking.listing_id)
+      .neq('booking_id', bookingId)
+      .lte('start_date', booking.end_date)
+      .gte('end_date', booking.start_date);
+
+    if (manualBlocks && manualBlocks.length > 0) {
+      return {
+        error: 'CONFLICT',
+        message: 'This booking conflicts with a blocked date period on your calendar.',
+      };
+    }
+
+    const { data, error } = await adminClient.rpc('transition_booking_status', {
       p_booking_id: bookingId,
       p_new_status: 'CONFIRMED'
     });
@@ -196,25 +232,36 @@ export async function acceptBookingAction(bookingId: string) {
       return { error: error.message || 'Failed to accept booking' };
     }
 
-    // Insert notification using admin client
-    if (booking) {
-      try {
-        const supabaseAdmin = getSupabaseAdminClient();
-        await supabaseAdmin
-          .from('notifications')
-          .insert({
-            user_id: booking.renter_id,
-            title: 'Booking Request Approved',
-            message: `Your booking request for "${booking.listing?.title}" has been approved.`,
-            type: 'SYSTEM',
-            is_read: false,
-            created_at: new Date().toISOString()
-          });
-      } catch (notifErr) {
-        console.error('[acceptBookingAction] Failed to insert notification:', notifErr);
-      }
+    // Insert notification for renter with canonical brand
+    try {
+      const listingTitle = listingObj?.title || 'rental gear';
+      await adminClient
+        .from('notifications')
+        .insert({
+          user_id: booking.renter_id,
+          title: 'GoRentls: Booking Request Approved',
+          message: `Your booking request for "${listingTitle}" has been approved. Dates are reserved!`,
+          type: 'BOOKING',
+          is_read: false,
+          created_at: new Date().toISOString()
+        });
+    } catch (notifErr) {
+      console.error('[acceptBookingAction] Failed to insert notification:', notifErr);
     }
 
+    console.info('[acceptBookingAction] Booking accepted successfully', {
+      bookingId,
+      listingId: booking.listing_id,
+      ownerId: claims.sub,
+      renterId: booking.renter_id,
+      newStatus: 'CONFIRMED',
+      timestamp: new Date().toISOString()
+    });
+
+    revalidatePath('/dashboard/bookings');
+    revalidatePath('/dashboard');
+    revalidatePath('/owner/bookings');
+    revalidatePath('/owner');
     revalidatePath('/my-rentals');
     revalidatePath(`/checkout/${bookingId}`);
     return { success: true, data };
@@ -232,10 +279,10 @@ export async function rejectBookingAction(bookingId: string) {
     const claims = await verifyAndParseToken(token);
     if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
-    const supabase = getSupabaseServerClient(token);
+    const adminClient = getSupabaseAdminClient();
 
     // 1. Fetch booking details with listing ownership
-    const { data: booking, error: fetchErr } = await supabase
+    const { data: booking, error: fetchErr } = await adminClient
       .from('bookings')
       .select('*, listing:listings(owner_id, title)')
       .eq('id', bookingId)
@@ -246,11 +293,21 @@ export async function rejectBookingAction(bookingId: string) {
     }
 
     // 2. Ownership authorization check: only listing owner or admin can reject
-    if (booking.listing?.owner_id !== claims.sub && claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+    const listingObj = Array.isArray(booking.listing) ? booking.listing[0] : booking.listing;
+    if (!listingObj || (listingObj.owner_id !== claims.sub && claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN')) {
       return { error: 'FORBIDDEN', message: 'You are not authorized to decline this booking.' };
     }
 
-    const { data, error } = await supabase.rpc('transition_booking_status', {
+    // Set cancellation_reason before transition to ensure proper audit reason
+    await adminClient
+      .from('bookings')
+      .update({
+        cancellation_reason: 'OWNER_REJECTED',
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', bookingId);
+
+    const { data, error } = await adminClient.rpc('transition_booking_status', {
       p_booking_id: bookingId,
       p_new_status: 'CANCELLED'
     });
@@ -260,25 +317,37 @@ export async function rejectBookingAction(bookingId: string) {
       return { error: error.message || 'Failed to reject booking' };
     }
 
-    // Insert notification using admin client
-    if (booking) {
-      try {
-        const supabaseAdmin = getSupabaseAdminClient();
-        await supabaseAdmin
-          .from('notifications')
-          .insert({
-            user_id: booking.renter_id,
-            title: 'Booking Request Declined',
-            message: `Your booking request for "${booking.listing?.title}" was declined.`,
-            type: 'SYSTEM',
-            is_read: false,
-            created_at: new Date().toISOString()
-          });
-      } catch (notifErr) {
-        console.error('[rejectBookingAction] Failed to insert notification:', notifErr);
-      }
+    // Insert notification for renter with canonical brand
+    try {
+      const listingTitle = listingObj?.title || 'rental gear';
+      await adminClient
+        .from('notifications')
+        .insert({
+          user_id: booking.renter_id,
+          title: 'GoRentls: Booking Request Declined',
+          message: `Your booking request for "${listingTitle}" was declined by the owner. Full refund has been initiated.`,
+          type: 'BOOKING',
+          is_read: false,
+          created_at: new Date().toISOString()
+        });
+    } catch (notifErr) {
+      console.error('[rejectBookingAction] Failed to insert notification:', notifErr);
     }
 
+    console.info('[rejectBookingAction] Booking declined successfully', {
+      bookingId,
+      listingId: booking.listing_id,
+      ownerId: claims.sub,
+      renterId: booking.renter_id,
+      newStatus: 'CANCELLED',
+      reason: 'OWNER_REJECTED',
+      timestamp: new Date().toISOString()
+    });
+
+    revalidatePath('/dashboard/bookings');
+    revalidatePath('/dashboard');
+    revalidatePath('/owner/bookings');
+    revalidatePath('/owner');
     revalidatePath('/my-rentals');
     revalidatePath(`/checkout/${bookingId}`);
     return { success: true, data };
@@ -520,3 +589,246 @@ export async function renterReturnBookingAction(request: {
     return { error: err instanceof Error ? err.message : 'Failed to process return' };
   }
 }
+
+export interface OwnerBookingItem {
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  listingImage: string | null;
+  listingType: string;
+  city: string;
+  state: string;
+  pricePerDay: number;
+  renterId: string;
+  renterName: string;
+  renterEmail: string;
+  renterPhone: string;
+  renterVerified: boolean;
+  startDate: string;
+  endDate: string;
+  totalDays: number;
+  rentalAmount: number;
+  securityDeposit: number;
+  totalAmount: number;
+  advanceAmount: number;
+  remainingAmount: number;
+  platformFee: number;
+  status: string;
+  bookingStatus: string;
+  paymentStatus: string;
+  escrowStatus: string;
+  message?: string;
+  razorpayOrderId?: string | null;
+  razorpayPaymentId?: string | null;
+  cancellationReason?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  hasConflict: boolean;
+  conflictDetails?: string | null;
+}
+
+/**
+ * Authoritative Server Action: Load all bookings for the authenticated owner's listings.
+ * Enforces server-side identity -> owned store/listings -> bookings.
+ * Renter details, KYC verification status, and calendar conflict flags are resolved server-side.
+ */
+export async function getOwnerBookingsAction(): Promise<{
+  success?: boolean;
+  data?: OwnerBookingItem[];
+  error?: string;
+}> {
+  try {
+    const token = await getAuthToken();
+    if (!token) {
+      return { error: 'UNAUTHORIZED' };
+    }
+
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub) {
+      return { error: 'UNAUTHORIZED' };
+    }
+
+    const ownerId = claims.sub;
+    const adminClient = getSupabaseAdminClient();
+
+    // 1. Authoritative resolution: Find listings owned by this user
+    const { data: ownerListings, error: listingsErr } = await adminClient
+      .from('listings')
+      .select('id, title, city, state, price_per_day, security_deposit, images, type, owner_id')
+      .eq('owner_id', ownerId);
+
+    if (listingsErr) {
+      console.error('[getOwnerBookingsAction] Error loading owner listings:', listingsErr);
+      return { error: 'Failed to load owner listings' };
+    }
+
+    if (!ownerListings || ownerListings.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    const listingIds = ownerListings.map((l) => l.id);
+    const listingMap = new Map(ownerListings.map((l) => [l.id, l]));
+
+    // 2. Query all bookings for these listings
+    const { data: bookings, error: bookingsErr } = await adminClient
+      .from('bookings')
+      .select(`
+        *,
+        renter:users!bookings_renter_id_fkey (id, full_name, email, phone)
+      `)
+      .in('listing_id', listingIds)
+      .order('created_at', { ascending: false });
+
+    if (bookingsErr) {
+      console.error('[getOwnerBookingsAction] Error loading bookings:', bookingsErr);
+      return { error: 'Failed to load bookings' };
+    }
+
+    if (!bookings || bookings.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    // 3. Query blocked dates to detect conflict overlap
+    const { data: blockedDates } = await adminClient
+      .from('blocked_dates')
+      .select('id, listing_id, start_date, end_date, reason, booking_id')
+      .in('listing_id', listingIds);
+
+    // 4. Query renter verification (KYC status)
+    const renterIds = [...new Set(bookings.map((b) => b.renter_id).filter(Boolean))];
+    const verifiedRenters = new Set<string>();
+
+    if (renterIds.length > 0) {
+      try {
+        const { data: profiles } = await adminClient
+          .from('user_profiles')
+          .select('user_id, kyc_status')
+          .in('user_id', renterIds);
+
+        if (profiles) {
+          profiles.forEach((p) => {
+            if (p.kyc_status === 'APPROVED') {
+              verifiedRenters.add(p.user_id);
+            }
+          });
+        }
+      } catch (err) {
+        // Non-fatal: default to unverified
+        console.warn('[getOwnerBookingsAction] Profile KYC check skipped:', err);
+      }
+    }
+
+    // Helper: test if two closed date intervals [s1, e1] and [s2, e2] overlap
+    const datesOverlap = (s1: string, e1: string, s2: string, e2: string) => {
+      return s1 <= e2 && e1 >= s2;
+    };
+
+    // 5. Transform and attach conflict analysis
+    const items: OwnerBookingItem[] = bookings.map((b: any) => {
+      const listing = listingMap.get(b.listing_id);
+      const rawImages = Array.isArray(listing?.images) ? listing.images : [];
+      const primaryImage = rawImages.length > 0 ? resolveImageUrl(rawImages[0]) : null;
+
+      const renterObj = Array.isArray(b.renter) ? b.renter[0] : b.renter;
+      const renterName = renterObj?.full_name || 'Verified Renter';
+      const renterEmail = renterObj?.email || '';
+      const renterPhone = renterObj?.phone || '';
+      const isRenterVerified = verifiedRenters.has(b.renter_id);
+
+      // Check conflict overlap for pending requests
+      let hasConflict = false;
+      let conflictDetails: string | null = null;
+
+      const isPending = isPendingReviewStatus(b.status) || isPendingReviewStatus(b.booking_status);
+
+      if (isPending) {
+        // (a) Check overlap with confirmed active bookings on same listing
+        const confirmedOverlap = bookings.find((other: any) => {
+          if (other.id === b.id || other.listing_id !== b.listing_id) return false;
+          const otherActive = isCanonicalActiveStatus(other.status) || isCanonicalActiveStatus(other.booking_status);
+          if (!otherActive) return false;
+          return datesOverlap(b.start_date, b.end_date, other.start_date, other.end_date);
+        });
+
+        if (confirmedOverlap) {
+          hasConflict = true;
+          conflictDetails = `Dates conflict with confirmed reservation (${confirmedOverlap.start_date} to ${confirmedOverlap.end_date}).`;
+        }
+
+        // (b) Check overlap with manual blocked dates
+        if (!hasConflict && blockedDates && blockedDates.length > 0) {
+          const blockOverlap = blockedDates.find((blk: any) => {
+            if (blk.listing_id !== b.listing_id || blk.booking_id === b.id) return false;
+            return datesOverlap(b.start_date, b.end_date, blk.start_date, blk.end_date);
+          });
+
+          if (blockOverlap) {
+            hasConflict = true;
+            conflictDetails = `Dates conflict with a blocked period (${blockOverlap.start_date} to ${blockOverlap.end_date}).`;
+          }
+        }
+
+        // (c) Check overlap with other competing pending requests
+        if (!hasConflict) {
+          const pendingCompetitor = bookings.find((other: any) => {
+            if (other.id === b.id || other.listing_id !== b.listing_id) return false;
+            const otherPending = isPendingReviewStatus(other.status) || isPendingReviewStatus(other.booking_status);
+            if (!otherPending) return false;
+            return datesOverlap(b.start_date, b.end_date, other.start_date, other.end_date);
+          });
+
+          if (pendingCompetitor) {
+            hasConflict = true;
+            conflictDetails = `Overlaps with another pending request (${pendingCompetitor.start_date} to ${pendingCompetitor.end_date}).`;
+          }
+        }
+      }
+
+      return {
+        id: String(b.id),
+        listingId: String(b.listing_id),
+        listingTitle: listing?.title || 'Rental Item',
+        listingImage: primaryImage,
+        listingType: listing?.type || 'General',
+        city: listing?.city || '',
+        state: listing?.state || '',
+        pricePerDay: Number(listing?.price_per_day) || 0,
+        renterId: String(b.renter_id || ''),
+        renterName,
+        renterEmail,
+        renterPhone,
+        renterVerified: isRenterVerified,
+        startDate: b.start_date,
+        endDate: b.end_date,
+        totalDays: Number(b.total_days) || 1,
+        rentalAmount: Number(b.rental_amount) || 0,
+        securityDeposit: Number(b.security_deposit) || 0,
+        totalAmount: Number(b.total_amount) || 0,
+        advanceAmount: Number(b.advance_amount) || 0,
+        remainingAmount: Number(b.remaining_amount) || 0,
+        platformFee: Number(b.platform_fee) || 0,
+        status: b.status,
+        bookingStatus: b.booking_status || b.status,
+        paymentStatus: b.payment_status || 'PENDING',
+        escrowStatus: b.escrow_status || 'PENDING',
+        message: b.message || '',
+        razorpayOrderId: b.razorpay_order_id,
+        razorpayPaymentId: b.razorpay_payment_id,
+        cancellationReason: b.cancellation_reason,
+        createdAt: b.created_at,
+        updatedAt: b.updated_at,
+        hasConflict,
+        conflictDetails,
+      };
+    });
+
+    return {
+      success: true,
+      data: items,
+    };
+  } catch (err: any) {
+    console.error('[getOwnerBookingsAction] Unexpected error:', err);
+    return { error: err.message || 'Failed to retrieve owner bookings' };
+  }
+}
+

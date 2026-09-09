@@ -109,7 +109,7 @@ export function getShellRoleBadge(
     return 'Admin';
   }
 
-  if (account === 'OWNER') {
+  if (account === 'OWNER' || activeMode === 'OWNER') {
     if (workspaceState === 'OWNER_SETUP') {
       return 'Owner setup';
     }
@@ -136,17 +136,20 @@ export function buildViewer(
   savedMode?: string | null
 ): Viewer {
   const isLoaded = Boolean(user && (user.id || user.role || user.userType));
-  const accountType = resolveAccountType(user?.userType, user?.role);
+  let accountType = resolveAccountType(user?.userType, user?.role);
+  if (accountType === 'RENTER' && (user?.listingCount ?? 0) > 0) {
+    accountType = 'OWNER';
+  }
   const activeMode = resolveActiveMode(accountType, pathname, savedMode, user?.activeMode);
   const workspaceState = isLoaded 
     ? getOwnerWorkspaceState(accountType, user?.isVerified, user?.listingCount)
     : 'OWNER_LOADING';
   // Admin accounts always resolve immediately to 'Admin'
-  // When an owner is operating within the /owner route hierarchy, the shell badge resolves to 'Owner'
+  // When an owner is operating within the /owner or /dashboard route hierarchy, the shell badge resolves to 'Owner'
   // (or 'Owner setup' if the owner is explicitly in setup state)
   const shellBadge = (accountType === 'ADMIN' || accountType === 'SUPER_ADMIN')
     ? 'Admin'
-    : (pathname?.startsWith('/owner') && accountType === 'OWNER')
+    : ((pathname?.startsWith('/owner') || pathname?.startsWith('/dashboard')) && (accountType === 'OWNER' || activeMode === 'OWNER'))
     ? (workspaceState === 'OWNER_SETUP' ? 'Owner setup' : 'Owner')
     : getShellRoleBadge(accountType, workspaceState, activeMode, isLoaded);
 

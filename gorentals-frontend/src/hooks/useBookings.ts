@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import type { Booking } from '@/types';
 
 import { resolveImageUrl } from '@/lib/utils';
+import { getOwnerBookingsAction, type OwnerBookingItem } from '@/app/actions/bookings';
 
 function mapBooking(data: any): Booking {
   const listingData = Array.isArray(data.listings) ? data.listings[0] : data.listings;
@@ -115,29 +116,97 @@ export function useRenterBookings(userId?: string) {
   return { bookings, loading, error, refetch };
 }
 
+
+export interface EnrichedOwnerBooking extends Booking {
+  advanceAmount?: number;
+  remainingAmount?: number;
+  escrowStatus?: string;
+  hasConflict?: boolean;
+  conflictDetails?: string | null;
+  renterVerified?: boolean;
+}
+
+function mapOwnerItemToBooking(item: OwnerBookingItem): EnrichedOwnerBooking {
+  const listingImages = item.listingImage ? [item.listingImage] : [];
+  return {
+    id: item.id,
+    listing: {
+      id: item.listingId,
+      title: item.listingTitle,
+      city: item.city,
+      state: item.state,
+      pricePerDay: item.pricePerDay,
+      securityDeposit: item.securityDeposit,
+      images: listingImages,
+      listing_images: listingImages.map((url, idx) => ({
+        id: `${item.listingId}-img-${idx}`,
+        image_url: url,
+        is_primary: idx === 0,
+      })),
+      type: item.listingType || 'General',
+    },
+    renter: {
+      id: item.renterId,
+      fullName: item.renterName,
+      email: item.renterEmail,
+      phone: item.renterPhone,
+    },
+    owner: {
+      id: '',
+      fullName: '',
+      email: '',
+      phone: '',
+    },
+    startDate: item.startDate,
+    endDate: item.endDate,
+    checkInDate: item.startDate,
+    checkOutDate: item.endDate,
+    totalDays: item.totalDays,
+    rentalAmount: item.rentalAmount,
+    securityDeposit: item.securityDeposit,
+    totalAmount: item.totalAmount,
+    advanceAmount: item.advanceAmount,
+    remainingAmount: item.remainingAmount,
+    platformFee: item.platformFee,
+    status: item.status as any,
+    bookingStatus: item.bookingStatus || item.status,
+    paymentStatus: item.paymentStatus as any,
+    escrowStatus: item.escrowStatus,
+    message: item.message || '',
+    razorpayOrderId: item.razorpayOrderId ?? undefined,
+    razorpayPaymentId: item.razorpayPaymentId ?? undefined,
+    hasConflict: item.hasConflict,
+    conflictDetails: item.conflictDetails,
+    renterVerified: item.renterVerified,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+  };
+}
+
 // ── Owner: their listings' bookings ────────────────────────────────
 export function useOwnerBookings() {
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookings, setBookings] = useState<EnrichedOwnerBooking[]>([]);
+  const [rawItems, setRawItems] = useState<OwnerBookingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refetch = useCallback(async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        setBookings([]);
-        setLoading(false);
-        return;
-      }
       setLoading(true);
       setError(null);
-      const { data, error: err } = await supabase
-        .from('bookings')
-        .select(OWNER_BOOKING_QUERY)
-        .eq('listings.owner_id', user.id)
-        .order('created_at', { ascending: false });
-      if (err) throw err;
-      setBookings((data || []).map(mapBooking));
+      const res = await getOwnerBookingsAction();
+      if (res.error) {
+        if (res.error === 'UNAUTHORIZED') {
+          setBookings([]);
+          setRawItems([]);
+          setError('UNAUTHORIZED');
+          return;
+        }
+        throw new Error(res.error);
+      }
+      const data = res.data || [];
+      setRawItems(data);
+      setBookings(data.map(mapOwnerItemToBooking));
     } catch (err: unknown) {
       const _err = err as { message?: string };
       setError(_err?.message ?? 'Failed to load bookings.');
@@ -146,7 +215,23 @@ export function useOwnerBookings() {
     }
   }, []);
 
-  useEffect(() => { refetch(); }, [refetch]);
+  useEffect(() => {
+    refetch();
 
-  return { bookings, loading, error, refetch };
+    // Setup realtime subscription on bookings table for live updates
+    const channelName = `owner-bookings-${Date.now()}`;
+    const channel = supabase
+      .channel(channelName)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => {
+        refetch();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [refetch]);
+
+  return { bookings, rawItems, loading, error, refetch };
 }
+

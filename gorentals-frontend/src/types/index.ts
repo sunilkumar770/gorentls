@@ -6,12 +6,16 @@
 // ── Enums (must match Spring Boot BookingStatus exactly) ─────
 export type BookingStatus =
   | 'PENDING'
+  | 'PENDING_OWNER_REVIEW'
   | 'PENDING_PAYMENT'
   | 'CONFIRMED'
   | 'IN_USE'
+  | 'IN_PROGRESS'
   | 'RETURNED'
   | 'COMPLETED'
   | 'CANCELLED'
+  | 'REJECTED'
+  | 'PAYMENT_FAILED'
   | 'NO_SHOW'
   | 'DISPUTED'
   | 'EXPIRED';
@@ -242,6 +246,8 @@ export interface Booking {
   rental_mode?:    RentalMode | string | null;
   rentalMode?:     RentalMode | string | null;
   status:          BookingStatus;
+  bookingStatus?:  string;
+  booking_status?: string;
   paymentStatus:   PaymentStatus;
   message?:        string;
   razorpayOrderId?:   string;
@@ -372,12 +378,14 @@ export interface Conversation {
 
 // ── Availability ──────────────────────────────────────────────
 export interface BlockedRange {
-  startDate: string;   // YYYY-MM-DD
-  endDate:   string;   // YYYY-MM-DD
-  reason:    'BOOKING' | 'MANUAL';
-  id?:       string;
+  startDate:   string;   // YYYY-MM-DD
+  endDate:     string;   // YYYY-MM-DD
+  reason:      'BOOKING' | 'MANUAL' | 'PENDING_REQUEST';
+  id?:         string;
+  reasonLabel?: string;
 }
 
 export interface AvailabilityResponse {
   blockedRanges: BlockedRange[];
+  nextBookingDate?: string | null;
 }

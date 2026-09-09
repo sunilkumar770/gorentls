@@ -11,7 +11,7 @@ export interface BlockedRange {
   id: string;
   startDate: string;
   endDate: string;
-  reason: 'BOOKING' | 'MANUAL';
+  reason: 'BOOKING' | 'MANUAL' | 'PENDING_REQUEST';
   reasonLabel?: string;
 }
 
@@ -131,6 +131,34 @@ export async function getAvailabilityAction(
       };
     }
 
+    const todayStr = getTodayIST();
+
+    // Query pending review bookings to show in amber on availability calendar
+    let pendingRanges: BlockedRange[] = [];
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      try {
+        const adminClient = getSupabaseAdminClient();
+        const { data: pendingBookings } = await adminClient
+          .from('bookings')
+          .select('id, start_date, end_date, booking_status, status')
+          .eq('listing_id', listingId)
+          .or('status.in.(PENDING,PENDING_OWNER_REVIEW),booking_status.in.(PENDING,PENDING_OWNER_REVIEW)');
+
+        if (pendingBookings && pendingBookings.length > 0) {
+          const activePending = pendingBookings.filter((b: any) => !b.end_date || b.end_date >= todayStr);
+          pendingRanges = activePending.map((b: any) => ({
+            id: `pending-${b.id}`,
+            startDate: String(b.start_date),
+            endDate: String(b.end_date),
+            reason: 'PENDING_REQUEST' as const,
+            reasonLabel: 'Pending Review',
+          }));
+        }
+      } catch (pendingErr) {
+        console.warn('[getAvailabilityAction] Failed to load pending bookings:', pendingErr);
+      }
+    }
+
     // 2. Authoritative query: Try canonical RPC get_active_blocked_intervals first
     if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
       try {
@@ -148,7 +176,6 @@ export async function getAvailabilityAction(
             reasonLabel: i.reason_label || undefined,
           }));
 
-          const todayStr = getTodayIST();
           const futureBookingDates: string[] = [];
           for (const i of rpcIntervals) {
             if (i.is_booking) {
@@ -165,7 +192,7 @@ export async function getAvailabilityAction(
           return {
             success: true,
             data: {
-              blockedRanges,
+              blockedRanges: [...blockedRanges, ...pendingRanges],
               nextBookingDate,
             }
           };
@@ -219,8 +246,6 @@ export async function getAvailabilityAction(
       }
     }
 
-    const todayStr = getTodayIST();
-
     // Canonical active filter: only include intervals intersecting today or the future (end_date >= todayStr)
     const activeBlocks = (blocks || []).filter(b => !b.end_date || b.end_date >= todayStr);
     const activeBookings = (bookings || []).filter(b => !b.end_date || b.end_date >= todayStr);
@@ -259,7 +284,8 @@ export async function getAvailabilityAction(
 
     const blockedRanges: BlockedRange[] = [
       ...blockedList,
-      ...dedupedBookingsList
+      ...dedupedBookingsList,
+      ...pendingRanges
     ];
 
     // Compute nextBookingDate (earliest upcoming confirmed booking date)

@@ -15,7 +15,7 @@ export function RecentBookingsTable({ bookings }: { bookings: RecentBooking[] })
     <div className="bg-slate-900/50 backdrop-blur-sm border border-slate-800 rounded-2xl overflow-hidden h-full">
       <div className="p-6 border-b border-slate-800 flex justify-between items-center">
         <h3 className="text-lg font-semibold text-white">Recent Activities</h3>
-        <Link href="/owner/bookings" className="text-red-400 hover:text-red-300 text-sm font-medium">
+        <Link href="/dashboard/bookings" className="text-red-400 hover:text-red-300 text-sm font-medium">
           View All
         </Link>
       </div>

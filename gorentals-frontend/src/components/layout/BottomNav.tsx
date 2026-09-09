@@ -44,10 +44,10 @@ export function BottomNav({
   // Role-aware nav items
   const navItems = isOwner
     ? [
-        { href: "/owner", label: "Overview", icon: LayoutDashboard },
-        { href: "/owner/listings", label: "Listings", icon: Package },
-        { href: "/owner/bookings", label: "Bookings", icon: CalendarCheck },
-        { href: "/owner/payouts", label: "Payouts", icon: Wallet },
+        { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+        { href: "/dashboard/listings", label: "Listings", icon: Package },
+        { href: "/dashboard/bookings", label: "Bookings", icon: CalendarCheck },
+        { href: "/dashboard/payouts", label: "Payouts", icon: Wallet },
         { href: "/dashboard/messages", label: "Inbox", icon: MessageCircle, badge: (totalUnreadMessages || 0) + (totalUnreadNotifications || 0) },
         { href: "/dashboard/profile", label: "Profile", icon: User },
       ]
@@ -65,7 +65,7 @@ export function BottomNav({
         {navItems.map((item) => {
           const isActive =
             item.href === "/" || item.href === "/dashboard" || item.href === "/owner"
-              ? pathname === item.href || (item.href === "/dashboard" && pathname.startsWith("/dashboard/bookings"))
+              ? pathname === item.href
               : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
           return (

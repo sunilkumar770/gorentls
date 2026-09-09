@@ -3,17 +3,22 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { ShieldAlert, Layers, Sparkles, TrendingUp, DollarSign, Calendar, PlusCircle } from 'lucide-react';
+import { ShieldAlert, Layers, Sparkles, TrendingUp, DollarSign, Calendar, PlusCircle, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { RealtimeAnalytics } from '@/components/analytics/RealtimeAnalytics';
 import { useAuth } from '@/hooks/useAuth';
 import { OwnerAnalyticsData } from '@/types/analytics';
 import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
 import { AvailabilityManager, ListingSummary } from '@/components/availability';
+import { OwnerActionRequiredPanel, PendingBookingSummary } from '@/components/owner/OwnerActionRequiredPanel';
 
 interface MetricPayload {
   totalListings: number;
+  totalDrafts?: number;
+  pendingReviewCount?: number;
+  upcomingCount?: number;
   activeRentalsCount: number;
+  completedCount?: number;
   grossEarnings: number;
   platformFeesCollected: number;
 }
@@ -47,6 +52,7 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
   const effectiveUserId = userId || user?.id;
   const [metrics, setMetrics] = useState<MetricPayload | null>(null);
   const [analytics, setAnalytics] = useState<OwnerAnalyticsData | null>(null);
+  const [pendingRequests, setPendingRequests] = useState<PendingBookingSummary[]>([]);
   const [listings, setListings] = useState<ListingSummary[]>([]);
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -62,6 +68,7 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
       if (json.success) {
         setMetrics(json.metrics);
         setAnalytics(json.analytics);
+        setPendingRequests(json.pendingRequests || []);
 
         const loadedListings: ListingSummary[] = json.listings || [];
         setListings(loadedListings);
@@ -100,38 +107,43 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
           </Button>
         </div>
       )}
-      {/* 4 KPI metric cards */}
+
+      {/* Action Required Panel for Incoming Booking Requests */}
+      <OwnerActionRequiredPanel pendingRequests={pendingRequests} />
+
+      {/* 4 Operational KPI metric cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <MetricDisplayCard 
-          title="Active Listings" 
-          value={metrics?.totalListings || 0} 
-          icon={<Layers className="w-5 h-5" />} 
-          description="Published listings" 
-          trend={metrics?.totalListings && metrics.totalListings > 0 ? { value: '+2 new', isPositive: true, label: 'this month' } : null}
-          href="/owner/listings"
+          title="Pending Review" 
+          value={metrics?.pendingReviewCount || 0} 
+          icon={<AlertCircle className={`w-5 h-5 ${(metrics?.pendingReviewCount || 0) > 0 ? 'text-amber-600 dark:text-amber-400 animate-pulse' : 'text-slate-400'}`} />} 
+          description={(metrics?.pendingReviewCount || 0) > 0 ? 'Action required — requests waiting' : 'No pending reviews'} 
+          trend={(metrics?.pendingReviewCount || 0) > 0 ? { value: `${metrics?.pendingReviewCount} new`, isPositive: true, label: 'needs action' } : null}
+          href="/dashboard/bookings?tab=pending"
         />
         <MetricDisplayCard 
-          title="Live Orders" 
+          title="Upcoming Rentals" 
+          value={metrics?.upcomingCount || 0} 
+          icon={<Calendar className="w-5 h-5 text-brand-primary" />} 
+          description="Confirmed reservations" 
+          trend={metrics?.upcomingCount && metrics.upcomingCount > 0 ? { value: `${metrics.upcomingCount} scheduled`, isPositive: true, label: 'future' } : null}
+          href="/dashboard/bookings?tab=upcoming"
+        />
+        <MetricDisplayCard 
+          title="Active Rentals" 
           value={metrics?.activeRentalsCount || 0} 
-          icon={<Sparkles className="w-5 h-5" />} 
-          description="Active bookings" 
-          trend={metrics?.activeRentalsCount && metrics.activeRentalsCount > 0 ? { value: '+8%', isPositive: true, label: 'vs last week' } : null}
-          href="/owner/bookings"
+          icon={<Sparkles className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />} 
+          description="Currently with renters" 
+          trend={metrics?.activeRentalsCount && metrics.activeRentalsCount > 0 ? { value: `${metrics.activeRentalsCount} active`, isPositive: true, label: 'on rental' } : null}
+          href="/dashboard/bookings?tab=active"
         />
         <MetricDisplayCard 
-          title="Gross Vol" 
-          value={`₹${(metrics?.grossEarnings || 0).toLocaleString('en-IN')}`} 
-          icon={<TrendingUp className="w-5 h-5" />} 
-          description="Total revenue processed" 
+          title="Completed Rentals" 
+          value={metrics?.completedCount || 0} 
+          icon={<CheckCircle2 className="w-5 h-5 text-blue-600 dark:text-blue-400" />} 
+          description={`Net Yield: ₹${((metrics?.grossEarnings || 0) - (metrics?.platformFeesCollected || 0)).toLocaleString('en-IN')}`} 
           trend={metrics?.grossEarnings && metrics.grossEarnings > 0 ? { value: '+14.5%', isPositive: true, label: 'vs last month' } : null}
-        />
-        <MetricDisplayCard 
-          title="Net Yield" 
-          value={`₹${((metrics?.grossEarnings || 0) - (metrics?.platformFeesCollected || 0)).toLocaleString('en-IN')}`} 
-          icon={<DollarSign className="w-5 h-5" />} 
-          description="Net earnings after fees" 
-          trend={metrics?.grossEarnings && metrics.grossEarnings > 0 ? { value: '+14.5%', isPositive: true, label: 'vs last month' } : null}
-          href="/owner/payouts"
+          href="/dashboard/payouts"
         />
       </div>
 
@@ -174,7 +186,7 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
       <div className="space-y-4 pt-2">
         <div className="flex justify-end">
           <Button asChild variant="outline" size="sm" className="rounded-full text-xs font-bold gap-1.5 shrink-0 min-h-[44px]">
-            <Link href="/owner/listings">Manage All Inventory</Link>
+            <Link href="/dashboard/listings">Manage All Inventory</Link>
           </Button>
         </div>
 

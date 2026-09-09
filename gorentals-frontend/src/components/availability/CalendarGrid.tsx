@@ -263,9 +263,13 @@ export function CalendarGrid({
           const manualBlock = blockedRanges.find(
             (b) => b.reason === 'MANUAL' && isDateInRange(day, b.startDate, b.endDate)
           );
+          const pendingBlock = blockedRanges.find(
+            (b) => b.reason === 'PENDING_REQUEST' && isDateInRange(day, b.startDate, b.endDate)
+          );
 
           const isBookingLocked = Boolean(bookingBlock);
           const isManuallyBlocked = Boolean(manualBlock);
+          const isPendingReview = Boolean(pendingBlock);
 
           // Determine selection state
           let isSingleSelected = false;
@@ -308,6 +312,8 @@ export function CalendarGrid({
             visualState = 'selected_middle';
           } else if (isBookingLocked) {
             visualState = 'booking_reserved';
+          } else if (isPendingReview) {
+            visualState = 'pending_review';
           } else if (isManuallyBlocked) {
             visualState = isTodayDate ? 'today_blocked' : 'manually_blocked';
           } else if (isTodayDate) {
@@ -331,8 +337,9 @@ export function CalendarGrid({
                 isPast={isPast}
                 isBookingLocked={isBookingLocked}
                 isManuallyBlocked={isManuallyBlocked}
+                isPendingReview={isPendingReview}
                 isConflicted={isConflicted}
-                blockedReason={manualBlock?.reasonLabel || manualBlock?.reason}
+                blockedReason={manualBlock?.reasonLabel || manualBlock?.reason || (isPendingReview ? 'Pending Review' : undefined)}
                 onClick={() => handleDayClick(day)}
                 onKeyDown={(e) => handleKeyDown(e, day)}
                 className={outsideMonthClass}

@@ -121,6 +121,18 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
         if (adminUser?.full_name) dbFullName = adminUser.full_name;
         if (adminUser?.user_type) userType = adminUser.user_type.replace(/^ROLE_/, '').toUpperCase() as UserRole;
       }
+
+      // If userType resolved to RENTER, check if user has published listings
+      if (userType === 'RENTER' && payload.sub) {
+        const { count } = await supabase
+          .from('listings')
+          .select('id', { count: 'exact', head: true })
+          .eq('owner_id', payload.sub)
+          .eq('is_published', true);
+        if ((count ?? 0) > 0) {
+          userType = 'OWNER' as UserRole;
+        }
+      }
     } catch (e) {
       // ignore
     }
@@ -270,7 +282,21 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
     }
 
     const rawType: string = userData.user_type || 'RENTER';
-    const userType = rawType.replace(/^ROLE_/, '').toUpperCase() as UserRole;
+    let userType = rawType.replace(/^ROLE_/, '').toUpperCase() as UserRole;
+    if (userType === 'RENTER' && payload.sub) {
+      try {
+        const { count } = await supabase
+          .from('listings')
+          .select('id', { count: 'exact', head: true })
+          .eq('owner_id', payload.sub)
+          .eq('is_published', true);
+        if ((count ?? 0) > 0) {
+          userType = 'OWNER' as UserRole;
+        }
+      } catch {
+        // ignore
+      }
+    }
     const profileDetails = (userData.user_profiles && Array.isArray(userData.user_profiles) ? userData.user_profiles[0] : userData.user_profiles) || {};
 
     const profile: Profile = {
@@ -469,18 +495,21 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
     }
 
     let listingCount = 0;
-    if (userType === 'OWNER' || userType === 'ADMIN' || userType === 'SUPER_ADMIN') {
-      try {
-        const supabase = getSupabaseServerClientCached(token);
-        const { count } = await supabase
-          .from('listings')
-          .select('id', { count: 'exact', head: true })
-          .eq('owner_id', payload.sub)
-          .eq('is_published', true);
-        listingCount = count ?? 0;
-      } catch {
-        // non-blocking fallback
-      }
+    try {
+      const supabase = getSupabaseServerClientCached(token);
+      const { count } = await supabase
+        .from('listings')
+        .select('id', { count: 'exact', head: true })
+        .eq('owner_id', payload.sub)
+        .eq('is_published', true);
+      listingCount = count ?? 0;
+    } catch {
+      // non-blocking fallback
+    }
+
+    let resolvedUserType = userType;
+    if (resolvedUserType === 'RENTER' && listingCount > 0) {
+      resolvedUserType = 'OWNER' as UserRole;
     }
 
     const profile: Profile = {
@@ -488,8 +517,8 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
       fullName:        userData.full_name || 'GoRentls User',
       email:           userData.email || '',
       phone:           userData.phone || '',
-      role:            userType,
-      userType:        userType,
+      role:            resolvedUserType,
+      userType:        resolvedUserType,
       kycStatus:       profileDetails.kyc_status || 'PENDING',
       isActive:        userData.is_active !== false,
       isVerified:      profileDetails.kyc_status === 'APPROVED',
