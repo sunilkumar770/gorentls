@@ -15,6 +15,7 @@ import java.util.UUID;
 
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
+import com.rentit.model.enums.RentalMode;
 
 @Getter
 @Setter
@@ -50,6 +51,23 @@ public class Listing {
     
     @Column(name = "price_per_day", nullable = false)
     private BigDecimal pricePerDay;
+
+    @Builder.Default
+    @Column(name = "offers_self_drive", nullable = false)
+    private Boolean offersSelfDrive = false;
+
+    @Builder.Default
+    @Column(name = "offers_with_driver", nullable = false)
+    private Boolean offersWithDriver = false;
+
+    @Column(name = "self_drive_price_per_day")
+    private BigDecimal selfDrivePricePerDay;
+
+    @Column(name = "with_driver_price_per_day")
+    private BigDecimal withDriverPricePerDay;
+
+    @Column(name = "driver_notes", columnDefinition = "TEXT")
+    private String driverNotes;
     
     @Column(name = "security_deposit")
     private BigDecimal securityDeposit;
@@ -146,4 +164,46 @@ public class Listing {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    public boolean isCarCategory() {
+        if (category == null) return false;
+        String cat = category.trim().toLowerCase();
+        return "car".equals(cat) || "cars".equals(cat);
+    }
+
+    public boolean supportsRentalMode(RentalMode mode) {
+        if (mode == null) return false;
+        if (!isCarCategory()) return false;
+        return switch (mode) {
+            case SELF_DRIVE -> Boolean.TRUE.equals(offersSelfDrive);
+            case WITH_DRIVER -> Boolean.TRUE.equals(offersWithDriver);
+        };
+    }
+
+    public BigDecimal getPriceForRentalMode(RentalMode mode) {
+        if (!isCarCategory() || mode == null) {
+            return pricePerDay;
+        }
+        if (mode == RentalMode.SELF_DRIVE) {
+            return selfDrivePricePerDay != null ? selfDrivePricePerDay : pricePerDay;
+        }
+        if (mode == RentalMode.WITH_DRIVER) {
+            return withDriverPricePerDay != null ? withDriverPricePerDay : pricePerDay;
+        }
+        return pricePerDay;
+    }
+
+    public BigDecimal getMinDisplayPrice() {
+        if (!isCarCategory()) {
+            return pricePerDay;
+        }
+        boolean hasSelf = Boolean.TRUE.equals(offersSelfDrive) && selfDrivePricePerDay != null;
+        boolean hasDriver = Boolean.TRUE.equals(offersWithDriver) && withDriverPricePerDay != null;
+        if (hasSelf && hasDriver) {
+            return selfDrivePricePerDay.min(withDriverPricePerDay);
+        }
+        if (hasSelf) return selfDrivePricePerDay;
+        if (hasDriver) return withDriverPricePerDay;
+        return pricePerDay;
+    }
 }

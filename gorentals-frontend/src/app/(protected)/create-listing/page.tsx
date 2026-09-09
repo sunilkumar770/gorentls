@@ -21,6 +21,7 @@ import { KYCStatusBadge } from "@/components/owner/KYCStatusBadge";
 import { Button } from "@/components/ui/Button";
 import Link from "next/link";
 import { trackEvent } from "@/lib/analytics";
+import { DrivingOptionsSection } from "@/components/listing/DrivingOptionsSection";
 
 // ─── STEP INDICATOR ────────────────────────────────────────────
 function StepIcon({ stepId, current }: { stepId: number; current: number }) {
@@ -66,6 +67,11 @@ type FormData = {
   pincode: string; map_url: string; latitude: number | null; longitude: number | null;
   formatted_address: string; place_id: string; locality: string; postal_code: string;
   landmark: string; address_source: string; is_address_verified: boolean;
+  offersSelfDrive?: boolean;
+  offersWithDriver?: boolean;
+  selfDrivePricePerDay?: number | null;
+  withDriverPricePerDay?: number | null;
+  driverNotes?: string | null;
 };
 
 const INITIAL_FORM: FormData = {
@@ -74,6 +80,11 @@ const INITIAL_FORM: FormData = {
   pincode: "", map_url: "", latitude: null, longitude: null,
   formatted_address: "", place_id: "", locality: "", postal_code: "",
   landmark: "", address_source: "manual", is_address_verified: false,
+  offersSelfDrive: true,
+  offersWithDriver: false,
+  selfDrivePricePerDay: null,
+  withDriverPricePerDay: null,
+  driverNotes: null,
 };
 
 const STEPS = [
@@ -261,6 +272,28 @@ export default function CreateListingWizard() {
       toast.error("Camera listings require a security deposit greater than ₹0 when damage protection is active.");
       return;
     }
+
+    const isCar = form.category?.toLowerCase() === 'cars' || form.category?.toLowerCase() === 'car';
+    if (isCar) {
+      if (!form.offersSelfDrive && !form.offersWithDriver) {
+        toast.error("Please enable at least one driving option (Self Drive or With Driver).");
+        return;
+      }
+      if (form.offersSelfDrive && (!form.selfDrivePricePerDay || form.selfDrivePricePerDay <= 0)) {
+        toast.error("Self drive daily rate must be greater than ₹0");
+        return;
+      }
+      if (form.offersWithDriver && (!form.withDriverPricePerDay || form.withDriverPricePerDay <= 0)) {
+        toast.error("With driver daily rate must be greater than ₹0");
+        return;
+      }
+    } else {
+      if (!form.pricePerDay || Number(form.pricePerDay) <= 0) {
+        toast.error("Daily rate must be greater than ₹0");
+        return;
+      }
+    }
+
     setLoading(true);
     try {
       let imageUrls = await uploadImages();
@@ -281,8 +314,13 @@ export default function CreateListingWizard() {
         description: form.description,
         category: form.category,
         subcategory: form.type || form.category,
-        price_per_day: Number(form.pricePerDay),
+        price_per_day: Number(form.pricePerDay) || (isCar ? (form.selfDrivePricePerDay || form.withDriverPricePerDay || 0) : 0),
         security_deposit: form.securityDeposit ? Number(form.securityDeposit) : 0,
+        offers_self_drive: isCar ? form.offersSelfDrive : undefined,
+        offers_with_driver: isCar ? form.offersWithDriver : undefined,
+        self_drive_price_per_day: isCar ? form.selfDrivePricePerDay : undefined,
+        with_driver_price_per_day: isCar ? form.withDriverPricePerDay : undefined,
+        driver_notes: isCar ? form.driverNotes : undefined,
         location: form.location,
         city: form.city,
         state: form.state,
@@ -506,16 +544,39 @@ export default function CreateListingWizard() {
               <h2 className="text-2xl font-display font-bold text-[var(--text)] mb-2">Pricing</h2>
               <p className="text-[var(--text-muted)] text-sm mb-8">Set competitive rates to maximize bookings.</p>
               <div className="space-y-6 max-w-lg">
-                <div>
-                  <label className="block text-sm font-semibold text-[var(--text)] mb-1.5">Daily Rate (₹) *</label>
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-faint)] font-bold">₹</span>
-                    <input type="number" required min="1" value={form.pricePerDay}
-                      onChange={(e) => updateForm({ pricePerDay: e.target.value })}
-                      className="w-full pl-8 pr-4 py-3.5 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--r-md)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-all text-[var(--text)] text-lg font-bold shadow-sm"
-                      placeholder="500" />
+                {form.category?.toLowerCase() === 'cars' || form.category?.toLowerCase() === 'car' ? (
+                  <DrivingOptionsSection
+                    initialData={{
+                      offersSelfDrive: form.offersSelfDrive,
+                      offersWithDriver: form.offersWithDriver,
+                      selfDrivePricePerDay: form.selfDrivePricePerDay,
+                      withDriverPricePerDay: form.withDriverPricePerDay,
+                      driverNotes: form.driverNotes,
+                      pricePerDay: Number(form.pricePerDay) || null,
+                    }}
+                    onChange={(data) => {
+                      updateForm({
+                        offersSelfDrive: data.offersSelfDrive,
+                        offersWithDriver: data.offersWithDriver,
+                        selfDrivePricePerDay: data.selfDrivePricePerDay,
+                        withDriverPricePerDay: data.withDriverPricePerDay,
+                        driverNotes: data.driverNotes,
+                        pricePerDay: String(data.computedPricePerDay),
+                      });
+                    }}
+                  />
+                ) : (
+                  <div>
+                    <label className="block text-sm font-semibold text-[var(--text)] mb-1.5">Daily Rate (₹) *</label>
+                    <div className="relative">
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-faint)] font-bold">₹</span>
+                      <input type="number" required min="1" value={form.pricePerDay}
+                        onChange={(e) => updateForm({ pricePerDay: e.target.value })}
+                        className="w-full pl-8 pr-4 py-3.5 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--r-md)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-all text-[var(--text)] text-lg font-bold shadow-sm"
+                        placeholder="500" />
+                    </div>
                   </div>
-                </div>
+                )}
                 <div>
                   <label className="block text-sm font-semibold text-[var(--text)] mb-1.5">Security Deposit (₹)</label>
                   <div className="relative">

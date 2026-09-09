@@ -639,6 +639,22 @@
       "output_excerpt": "75 test files passed, 527 tests passed, tsc passed, verify:schema passed",
       "fingerprint": "c93d07e1266d",
       "status": "success"
+    },
+    {
+      "ts": 1788881777,
+      "task": "Deploy visible action buttons and lifecycle controls",
+      "action": "Fixed Button variant and handlePublishDraft, validated with tsc and vitest, committed and pushed 1437fc0 to main",
+      "output_excerpt": "21/21 vitest passed, 0 tsc errors, pushed to origin main",
+      "fingerprint": "d3510b2246fa",
+      "status": "success"
+    },
+    {
+      "ts": 1788947519,
+      "task": "Implement car driving option (self drive / with driver)",
+      "action": "Full-stack implementation of car rental modes: Flyway V37 & Supabase migrations, Spring Boot entities/DTOs/services, search JPQL filter, Next.js forms, cards, detail selector, quote & booking integrity",
+      "output_excerpt": "Backend 12/12 CarRentalMode tests passed, Frontend 527/527 vitest passed, 0 tsc errors, Schema contract passed",
+      "fingerprint": "1b558e79143e",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -669,7 +685,8 @@
     "Archived listings return robots noindex, disabled CTAs, and are excluded from public search and quote APIs",
     "Listing delete guard treats EXPIRED bookings as terminal and ignores stale PENDING_PAYMENT older than 1 hour",
     "Owner inventory card menu requires !overflow-visible on Card to prevent dropdown clipping on mobile",
-    "Owner inventory lifecycle test suite covers 21 unit tests validating all guardrails including 409 conflict on future bookings, soft deletion, archive/restore, and booking/quote guards"
+    "Owner inventory lifecycle test suite covers 21 unit tests validating all guardrails including 409 conflict on future bookings, soft deletion, archive/restore, and booking/quote guards",
+    "Car listings support SELF_DRIVE, WITH_DRIVER, or BOTH rental modes with independent pricing; create_booking_transaction RPC is strictly restricted to service_role (VULN-05 compliance) and booking quotes strictly reject QUOTE_MODE_MISMATCH across modes."
   ],
   "forced_continuations": 0
 }

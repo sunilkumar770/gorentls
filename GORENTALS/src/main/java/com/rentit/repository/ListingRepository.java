@@ -72,14 +72,28 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
            "(:city IS NULL OR LOWER(l.city) LIKE LOWER(CAST(:city AS string))) " +
            "AND (:category IS NULL OR LOWER(l.category) = LOWER(CAST(:category AS string))) " +
            "AND (:type IS NULL OR LOWER(l.type) = LOWER(CAST(:type AS string))) " +
-           "AND (:minPrice IS NULL OR l.pricePerDay >= :minPrice) " +
-           "AND (:maxPrice IS NULL OR l.pricePerDay <= :maxPrice) " +
+           "AND (:minPrice IS NULL OR (" +
+           "     CASE " +
+           "       WHEN CAST(:rentalMode AS string) = 'SELF_DRIVE' THEN COALESCE(l.selfDrivePricePerDay, l.pricePerDay) " +
+           "       WHEN CAST(:rentalMode AS string) = 'WITH_DRIVER' THEN COALESCE(l.withDriverPricePerDay, l.pricePerDay) " +
+           "       ELSE l.pricePerDay " +
+           "     END >= :minPrice)) " +
+           "AND (:maxPrice IS NULL OR (" +
+           "     CASE " +
+           "       WHEN CAST(:rentalMode AS string) = 'SELF_DRIVE' THEN COALESCE(l.selfDrivePricePerDay, l.pricePerDay) " +
+           "       WHEN CAST(:rentalMode AS string) = 'WITH_DRIVER' THEN COALESCE(l.withDriverPricePerDay, l.pricePerDay) " +
+           "       ELSE l.pricePerDay " +
+           "     END <= :maxPrice)) " +
+           "AND (:rentalMode IS NULL OR " +
+           "     (CAST(:rentalMode AS string) = 'SELF_DRIVE' AND l.offersSelfDrive = true) OR " +
+           "     (CAST(:rentalMode AS string) = 'WITH_DRIVER' AND l.offersWithDriver = true)) " +
            "AND l.isPublished = true AND l.isAvailable = true ")
     Page<Listing> searchListings(@Param("city") String city,
                                  @Param("category") String category,
                                  @Param("type") String type,
                                  @Param("minPrice") BigDecimal minPrice,
                                  @Param("maxPrice") BigDecimal maxPrice,
+                                 @Param("rentalMode") String rentalMode,
                                  Pageable pageable);
     
     /**

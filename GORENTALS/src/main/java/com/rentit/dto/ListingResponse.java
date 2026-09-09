@@ -22,6 +22,11 @@ public class ListingResponse {
     private String category;
     private String type;
     private BigDecimal pricePerDay;
+    private Boolean offersSelfDrive;
+    private Boolean offersWithDriver;
+    private BigDecimal selfDrivePricePerDay;
+    private BigDecimal withDriverPricePerDay;
+    private String driverNotes;
     private BigDecimal securityDeposit;
     private String location;
     private String city;

@@ -64,6 +64,16 @@ function mapListingResponse(data: any): Listing {
       blocked_dates: data.blocked_dates || [],
       total_ratings: Number(data.totalRatings || data.total_ratings) || 0,
       rating_count: Number(data.ratingCount || data.rating_count) || 0,
+      offers_self_drive: data.offersSelfDrive !== undefined ? Boolean(data.offersSelfDrive) : (data.offers_self_drive !== undefined ? Boolean(data.offers_self_drive) : undefined),
+      offers_with_driver: data.offersWithDriver !== undefined ? Boolean(data.offersWithDriver) : (data.offers_with_driver !== undefined ? Boolean(data.offers_with_driver) : undefined),
+      self_drive_price_per_day: data.selfDrivePricePerDay !== undefined && data.selfDrivePricePerDay !== null ? Number(data.selfDrivePricePerDay) : (data.self_drive_price_per_day !== undefined && data.self_drive_price_per_day !== null ? Number(data.self_drive_price_per_day) : null),
+      with_driver_price_per_day: data.withDriverPricePerDay !== undefined && data.withDriverPricePerDay !== null ? Number(data.withDriverPricePerDay) : (data.with_driver_price_per_day !== undefined && data.with_driver_price_per_day !== null ? Number(data.with_driver_price_per_day) : null),
+      driver_notes: data.driverNotes ?? data.driver_notes ?? null,
+      offersSelfDrive: data.offersSelfDrive !== undefined ? Boolean(data.offersSelfDrive) : (data.offers_self_drive !== undefined ? Boolean(data.offers_self_drive) : undefined),
+      offersWithDriver: data.offersWithDriver !== undefined ? Boolean(data.offersWithDriver) : (data.offers_with_driver !== undefined ? Boolean(data.offers_with_driver) : undefined),
+      selfDrivePricePerDay: data.selfDrivePricePerDay !== undefined && data.selfDrivePricePerDay !== null ? Number(data.selfDrivePricePerDay) : (data.self_drive_price_per_day !== undefined && data.self_drive_price_per_day !== null ? Number(data.self_drive_price_per_day) : null),
+      withDriverPricePerDay: data.withDriverPricePerDay !== undefined && data.withDriverPricePerDay !== null ? Number(data.withDriverPricePerDay) : (data.with_driver_price_per_day !== undefined && data.with_driver_price_per_day !== null ? Number(data.with_driver_price_per_day) : null),
+      driverNotes: data.driverNotes ?? data.driver_notes ?? null,
     };
   }
 
@@ -81,6 +91,16 @@ function mapListingResponse(data: any): Listing {
     subcategory:      data.type ?? null,
     price_per_day:    Number(data.price_per_day) || 0,
     security_deposit: Number(data.security_deposit) || 0,
+    offers_self_drive: data.offers_self_drive !== undefined ? Boolean(data.offers_self_drive) : (data.offersSelfDrive !== undefined ? Boolean(data.offersSelfDrive) : undefined),
+    offers_with_driver: data.offers_with_driver !== undefined ? Boolean(data.offers_with_driver) : (data.offersWithDriver !== undefined ? Boolean(data.offersWithDriver) : undefined),
+    self_drive_price_per_day: data.self_drive_price_per_day !== undefined && data.self_drive_price_per_day !== null ? Number(data.self_drive_price_per_day) : (data.selfDrivePricePerDay !== undefined && data.selfDrivePricePerDay !== null ? Number(data.selfDrivePricePerDay) : null),
+    with_driver_price_per_day: data.with_driver_price_per_day !== undefined && data.with_driver_price_per_day !== null ? Number(data.with_driver_price_per_day) : (data.withDriverPricePerDay !== undefined && data.withDriverPricePerDay !== null ? Number(data.withDriverPricePerDay) : null),
+    driver_notes:     data.driver_notes ?? data.driverNotes ?? null,
+    offersSelfDrive:  data.offers_self_drive !== undefined ? Boolean(data.offers_self_drive) : (data.offersSelfDrive !== undefined ? Boolean(data.offersSelfDrive) : undefined),
+    offersWithDriver: data.offers_with_driver !== undefined ? Boolean(data.offers_with_driver) : (data.offersWithDriver !== undefined ? Boolean(data.offersWithDriver) : undefined),
+    selfDrivePricePerDay: data.self_drive_price_per_day !== undefined && data.self_drive_price_per_day !== null ? Number(data.self_drive_price_per_day) : (data.selfDrivePricePerDay !== undefined && data.selfDrivePricePerDay !== null ? Number(data.selfDrivePricePerDay) : null),
+    withDriverPricePerDay: data.with_driver_price_per_day !== undefined && data.with_driver_price_per_day !== null ? Number(data.with_driver_price_per_day) : (data.withDriverPricePerDay !== undefined && data.withDriverPricePerDay !== null ? Number(data.withDriverPricePerDay) : null),
+    driverNotes:      data.driver_notes ?? data.driverNotes ?? null,
     city:             data.city ?? null,
     state:            data.state ?? null,
     location:         data.location ?? null,
@@ -200,6 +220,15 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
     }
     if (filters.max_price !== undefined) {
       query = query.lte('price_per_day', filters.max_price);
+    }
+
+    const rentalMode = (filters.rental_mode || filters.rentalMode)?.toString().toUpperCase();
+    if (rentalMode) {
+      if (rentalMode === 'SELF_DRIVE') {
+        query = query.eq('offers_self_drive', true);
+      } else if (rentalMode === 'WITH_DRIVER') {
+        query = query.eq('offers_with_driver', true);
+      }
     }
 
     // Sort
@@ -443,6 +472,11 @@ export async function createListing(
     type: listing.subcategory ?? 'General',
     price_per_day: listing.price_per_day,
     security_deposit: listing.security_deposit,
+    offers_self_drive: listing.offers_self_drive !== undefined ? listing.offers_self_drive : listing.offersSelfDrive,
+    offers_with_driver: listing.offers_with_driver !== undefined ? listing.offers_with_driver : listing.offersWithDriver,
+    self_drive_price_per_day: listing.self_drive_price_per_day !== undefined ? listing.self_drive_price_per_day : (listing.selfDrivePricePerDay ?? null),
+    with_driver_price_per_day: listing.with_driver_price_per_day !== undefined ? listing.with_driver_price_per_day : (listing.withDriverPricePerDay ?? null),
+    driver_notes: listing.driver_notes ?? listing.driverNotes ?? null,
     is_available: listing.is_available ?? true,
     is_published: listing.is_published ?? false,
     status: listing.is_published ? 'active' : 'draft',
@@ -545,6 +579,16 @@ export async function updateListing(
   if (data.subcategory !== undefined) payload.type = data.subcategory;
   if (data.price_per_day !== undefined) payload.price_per_day = data.price_per_day;
   if (data.security_deposit !== undefined) payload.security_deposit = data.security_deposit;
+  if (data.offers_self_drive !== undefined) payload.offers_self_drive = data.offers_self_drive;
+  else if (data.offersSelfDrive !== undefined) payload.offers_self_drive = data.offersSelfDrive;
+  if (data.offers_with_driver !== undefined) payload.offers_with_driver = data.offers_with_driver;
+  else if (data.offersWithDriver !== undefined) payload.offers_with_driver = data.offersWithDriver;
+  if (data.self_drive_price_per_day !== undefined) payload.self_drive_price_per_day = data.self_drive_price_per_day;
+  else if (data.selfDrivePricePerDay !== undefined) payload.self_drive_price_per_day = data.selfDrivePricePerDay;
+  if (data.with_driver_price_per_day !== undefined) payload.with_driver_price_per_day = data.with_driver_price_per_day;
+  else if (data.withDriverPricePerDay !== undefined) payload.with_driver_price_per_day = data.withDriverPricePerDay;
+  if (data.driver_notes !== undefined) payload.driver_notes = data.driver_notes;
+  else if (data.driverNotes !== undefined) payload.driver_notes = data.driverNotes;
   if (data.is_available !== undefined) payload.is_available = data.is_available;
   if (data.is_published !== undefined) payload.is_published = data.is_published;
   if (data.location !== undefined) payload.location = data.location;

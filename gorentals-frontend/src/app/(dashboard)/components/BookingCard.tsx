@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Package, Flame } from 'lucide-react'
+import { Package, Flame, Car, UserCheck } from 'lucide-react'
 
 const STATUS_STYLES: Record<string, string> = {
   ACTIVE:    'bg-status-success-bg text-status-success-text',
@@ -77,9 +77,23 @@ export function BookingCard({ booking }: { booking: any }) {
         <p className="font-semibold text-black dark:text-text-primary text-sm truncate group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
           {booking.listing?.title ?? 'Rental'}
         </p>
-        <p className="text-xs text-black dark:text-text-secondary mt-0.5">
-          {startDate} – {endDate}
-        </p>
+        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+          <p className="text-xs text-black dark:text-text-secondary">
+            {startDate} – {endDate}
+          </p>
+          {(booking.rentalMode === 'WITH_DRIVER' || booking.rental_mode === 'WITH_DRIVER') && (
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+              <UserCheck className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
+              <span>With Driver</span>
+            </span>
+          )}
+          {(booking.rentalMode === 'SELF_DRIVE' || booking.rental_mode === 'SELF_DRIVE') && (
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+              <Car className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span>Self Drive</span>
+            </span>
+          )}
+        </div>
         {computedStatus === 'EXPIRED' && (
           <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-1">
             Owner didn&apos;t confirm in time — no charge was made.

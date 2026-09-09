@@ -26,6 +26,7 @@ export async function createBookingAction(request: {
   startDate: string;
   endDate: string;
   quoteId: string;
+  rentalMode?: string;
 }) {
   try {
     const token = await getAuthToken();
@@ -87,18 +88,23 @@ export async function createBookingAction(request: {
       return { error: 'This item is no longer available for new bookings.' };
     }
 
-    // Check for an existing recent PENDING_PAYMENT booking for this user + listing
+    // Check for an existing recent PENDING_PAYMENT booking for this user + listing + rentalMode
     const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-    const { data: existingPending } = await supabase
+    let pendingQuery = supabase
       .from('bookings')
-      .select('id, status, razorpay_order_id, created_at')
+      .select('id, status, razorpay_order_id, rental_mode, created_at')
       .eq('listing_id', request.listingId)
       .eq('renter_id', claims.sub)
       .eq('status', 'PENDING_PAYMENT')
       .gte('created_at', thirtyMinutesAgo)
       .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(1);
+
+    if (request.rentalMode) {
+      pendingQuery = pendingQuery.eq('rental_mode', request.rentalMode);
+    }
+
+    const { data: existingPending } = await pendingQuery.maybeSingle();
 
     if (existingPending) {
       console.log('[createBookingAction] Resuming existing pending booking', existingPending.id);

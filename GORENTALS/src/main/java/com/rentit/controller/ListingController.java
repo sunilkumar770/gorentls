@@ -33,9 +33,10 @@ public class ListingController {
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "12") int size,
         @RequestParam(required = false) String city,
-        @RequestParam(required = false) String category) {
+        @RequestParam(required = false) String category,
+        @RequestParam(required = false) String rentalMode) {
       return ResponseEntity.ok(
-        listingService.getAllListings(page, size, city, category));
+        listingService.getAllListings(page, size, city, category, rentalMode));
     }
 
     @GetMapping("/owner/mine")
@@ -61,8 +62,9 @@ public class ListingController {
             @RequestParam(required = false) String type,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) String rentalMode,
             Pageable pageable) {
-        return ResponseEntity.ok(listingService.searchListings(city, category, type, minPrice, maxPrice, pageable));
+        return ResponseEntity.ok(listingService.searchListings(city, category, type, minPrice, maxPrice, rentalMode, pageable));
     }
 
     @GetMapping("/{id}")

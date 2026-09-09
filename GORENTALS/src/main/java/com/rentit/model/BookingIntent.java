@@ -41,6 +41,9 @@ public class BookingIntent {
     @Column(name = "advance_pct", nullable = false)
     private BigDecimal advancePct;
 
+    @Column(name = "rental_mode")
+    private String rentalMode;
+
     @Column(name = "status", nullable = false)
     private String status = "draft";
 
@@ -79,6 +82,9 @@ public class BookingIntent {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getRentalMode() { return rentalMode; }
+    public void setRentalMode(String rentalMode) { this.rentalMode = rentalMode; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

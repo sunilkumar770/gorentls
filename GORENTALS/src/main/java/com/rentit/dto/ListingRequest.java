@@ -20,9 +20,17 @@ public class ListingRequest {
     @NotBlank(message = "Type is required")
     private String type;
     
-    @NotNull(message = "Price per day is required")
-    @Positive(message = "Price must be positive")
     private BigDecimal pricePerDay;
+
+    private Boolean offersSelfDrive;
+
+    private Boolean offersWithDriver;
+
+    private BigDecimal selfDrivePricePerDay;
+
+    private BigDecimal withDriverPricePerDay;
+
+    private String driverNotes;
     
     private BigDecimal securityDeposit;
     
@@ -142,5 +150,45 @@ public class ListingRequest {
 
 	public void setIsPublished(Boolean isPublished) {
 		this.isPublished = isPublished;
+	}
+
+	public Boolean getOffersSelfDrive() {
+		return offersSelfDrive;
+	}
+
+	public void setOffersSelfDrive(Boolean offersSelfDrive) {
+		this.offersSelfDrive = offersSelfDrive;
+	}
+
+	public Boolean getOffersWithDriver() {
+		return offersWithDriver;
+	}
+
+	public void setOffersWithDriver(Boolean offersWithDriver) {
+		this.offersWithDriver = offersWithDriver;
+	}
+
+	public BigDecimal getSelfDrivePricePerDay() {
+		return selfDrivePricePerDay;
+	}
+
+	public void setSelfDrivePricePerDay(BigDecimal selfDrivePricePerDay) {
+		this.selfDrivePricePerDay = selfDrivePricePerDay;
+	}
+
+	public BigDecimal getWithDriverPricePerDay() {
+		return withDriverPricePerDay;
+	}
+
+	public void setWithDriverPricePerDay(BigDecimal withDriverPricePerDay) {
+		this.withDriverPricePerDay = withDriverPricePerDay;
+	}
+
+	public String getDriverNotes() {
+		return driverNotes;
+	}
+
+	public void setDriverNotes(String driverNotes) {
+		this.driverNotes = driverNotes;
 	}
 }

@@ -32,6 +32,10 @@ export type UserRole =
   | 'ADMIN'
   | 'SUPER_ADMIN';
 
+export type RentalMode =
+  | 'SELF_DRIVE'
+  | 'WITH_DRIVER';
+
 // ── Image ─────────────────────────────────────────────────────
 export interface ListingImage {
   id:             string;
@@ -114,6 +118,17 @@ export interface Listing {
   subcategory: string | null;
   condition?: string | null;
   price_per_day: number;
+  offers_self_drive?: boolean;
+  offers_with_driver?: boolean;
+  self_drive_price_per_day?: number | null;
+  with_driver_price_per_day?: number | null;
+  driver_notes?: string | null;
+  // CamelCase aliases
+  offersSelfDrive?: boolean;
+  offersWithDriver?: boolean;
+  selfDrivePricePerDay?: number | null;
+  withDriverPricePerDay?: number | null;
+  driverNotes?: string | null;
   security_deposit: number;
   is_available: boolean;
   is_published: boolean;
@@ -167,13 +182,15 @@ export interface Listing {
 
 // ── Search filters ────────────────────────────────────────────
 export interface SearchFilters {
-  category?:  string;
-  city?:      string;
-  min_price?: number;
-  max_price?: number;
-  sort?:      'price_asc' | 'price_desc' | 'newest' | 'rating';
-  page?:      number;
-  size?:      number;
+  category?:    string;
+  city?:        string;
+  min_price?:   number;
+  max_price?:   number;
+  sort?:        'price_asc' | 'price_desc' | 'newest' | 'rating';
+  page?:        number;
+  size?:        number;
+  rental_mode?: RentalMode | string;
+  rentalMode?:  RentalMode | string;
 }
 
 // ── BookingListing — lean shape returned inside booking responses ────────────
@@ -191,6 +208,14 @@ export interface BookingListing {
   images?:         string[] | null;
   listing_images?: ListingImage[];
   type?:           string;
+  offers_self_drive?: boolean;
+  offers_with_driver?: boolean;
+  self_drive_price_per_day?: number | null;
+  with_driver_price_per_day?: number | null;
+  offersSelfDrive?: boolean;
+  offersWithDriver?: boolean;
+  selfDrivePricePerDay?: number | null;
+  withDriverPricePerDay?: number | null;
 }
 
 /** @deprecated use Listing instead — keep for backward-compat with existing components */
@@ -214,6 +239,8 @@ export interface Booking {
   totalAmount:     number;
   gstAmount?:      number;      // ← Phase 1: 18% GST on rentalAmount
   platformFee?:    number;      // ← Phase 1: 5% platform fee
+  rental_mode?:    RentalMode | string | null;
+  rentalMode?:     RentalMode | string | null;
   status:          BookingStatus;
   paymentStatus:   PaymentStatus;
   message?:        string;

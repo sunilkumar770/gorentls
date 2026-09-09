@@ -154,6 +154,7 @@ public class BookingPaymentController {
         @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate startDate,
         @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate endDate,
         @RequestParam(required = false) BigDecimal advancePct,
+        @RequestParam(required = false) String rentalMode,
         @AuthenticationPrincipal UserDetails principal
     ) {
         UUID userId = resolveUserId(principal);
@@ -165,6 +166,18 @@ public class BookingPaymentController {
         com.rentit.model.Listing listing = listingRepo.findById(listingId)
             .orElseThrow(() -> BusinessException.notFound("Listing", listingId));
 
+        com.rentit.model.enums.RentalMode parsedMode = com.rentit.model.enums.RentalMode.fromString(rentalMode);
+        if (listing.isCarCategory()) {
+            if (parsedMode == null) {
+                throw new BusinessException("Rental mode is required for car listings (SELF_DRIVE or WITH_DRIVER)", "RENTAL_MODE_REQUIRED", HttpStatus.BAD_REQUEST);
+            }
+            if (!listing.supportsRentalMode(parsedMode)) {
+                throw new BusinessException("Listing does not support requested rental mode: " + parsedMode, "UNSUPPORTED_RENTAL_MODE", HttpStatus.BAD_REQUEST);
+            }
+        }
+
+        BigDecimal dailyPrice = listing.isCarCategory() ? listing.getPriceForRentalMode(parsedMode) : listing.getPricePerDay();
+
         BigDecimal securityDeposit = (enableDepositCollection && listing.getSecurityDeposit() != null)
             ? listing.getSecurityDeposit()
             : BigDecimal.ZERO;
@@ -172,7 +185,7 @@ public class BookingPaymentController {
         BigDecimal advPct = (advancePct != null) ? advancePct : com.rentit.pricing.PricingCalculator.DEFAULT_ADVANCE_PCT;
 
         com.rentit.pricing.PricingCalculator.Phase1Quote quote =
-            com.rentit.pricing.PricingCalculator.quote(listing.getPricePerDay(), days, securityDeposit, advPct);
+            com.rentit.pricing.PricingCalculator.quote(dailyPrice, days, securityDeposit, advPct);
 
         // Persist booking intent
         com.rentit.model.BookingIntent intent = new com.rentit.model.BookingIntent();
@@ -185,6 +198,9 @@ public class BookingPaymentController {
         intent.setSecurityDeposit(quote.deposit());
         intent.setTotalAmount(quote.totalAmount());
         intent.setAdvancePct(advPct);
+        if (parsedMode != null) {
+            intent.setRentalMode(parsedMode.name());
+        }
         intent.setStatus("draft");
         intent.setCreatedAt(java.time.Instant.now());
 
@@ -193,6 +209,9 @@ public class BookingPaymentController {
         // Build Response Map
         Map<String, Object> response = new java.util.HashMap<>();
         response.put("quote_id", intent.getId().toString());
+        if (parsedMode != null) {
+            response.put("rental_mode", parsedMode.name());
+        }
         response.put("pricing_version", "v1");
         response.put("expires_at", java.time.Instant.now().plus(java.time.Duration.ofMinutes(15)).toString());
         response.put("base_rental", quote.base());

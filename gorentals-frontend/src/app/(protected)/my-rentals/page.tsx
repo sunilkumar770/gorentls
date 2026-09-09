@@ -9,7 +9,7 @@ import type { Booking, BookingStatus } from '@/types';
 import { 
   Calendar, MapPin, Clock, XCircle, CheckCircle2, 
   Package, Check, AlertCircle, Heart, History, LayoutDashboard,
-  Download, ArrowRight, Trash2
+  Download, ArrowRight, Trash2, Car, UserCheck
 } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -332,9 +332,23 @@ function BookingCard({ booking, status, onCancel, cancelling, onDownload, downlo
         <div className="flex-1 flex flex-col justify-between">
           <div>
             <div className="flex justify-between items-start mb-2">
-              <Link href={`/listings/${booking.listing?.id}`} className="text-xl font-bold text-[#0f172a] hover:text-[#4f46e5] transition-colors line-clamp-1">
-                {booking.listing?.title}
-              </Link>
+              <div>
+                <Link href={`/listings/${booking.listing?.id}`} className="text-xl font-bold text-[#0f172a] hover:text-[#4f46e5] transition-colors line-clamp-1">
+                  {booking.listing?.title}
+                </Link>
+                {(booking.rentalMode === 'WITH_DRIVER' || booking.rental_mode === 'WITH_DRIVER') && (
+                  <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                    <UserCheck className="w-3 h-3 text-purple-600 shrink-0" />
+                    <span>With Driver</span>
+                  </span>
+                )}
+                {(booking.rentalMode === 'SELF_DRIVE' || booking.rental_mode === 'SELF_DRIVE') && (
+                  <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                    <Car className="w-3 h-3 text-blue-600 shrink-0" />
+                    <span>Self Drive</span>
+                  </span>
+                )}
+              </div>
               <div className="text-right">
                 <p className="text-xs text-faint font-medium">TOTAL PAID</p>
                 <p className="text-lg font-black text-[#0f172a]">₹{booking.totalAmount.toLocaleString()}</p>
@@ -416,7 +430,19 @@ function HistoryRow({ booking, status, onDownload, downloading }: any) {
           <status.icon className="w-5 h-5" />
         </div>
         <div>
-          <h4 className="font-bold text-[#0f172a] truncate">{booking.listing?.title}</h4>
+          <div className="flex items-center gap-2">
+            <h4 className="font-bold text-[#0f172a] truncate">{booking.listing?.title}</h4>
+            {(booking.rentalMode === 'WITH_DRIVER' || booking.rental_mode === 'WITH_DRIVER') && (
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 shrink-0">
+                👨‍✈️ With Driver
+              </span>
+            )}
+            {(booking.rentalMode === 'SELF_DRIVE' || booking.rental_mode === 'SELF_DRIVE') && (
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                🚗 Self Drive
+              </span>
+            )}
+          </div>
           <p className="text-xs text-faint">
             {format(new Date(booking.startDate), 'MMM d, yyyy')} · ₹{booking.totalAmount}
           </p>

@@ -181,8 +181,49 @@ export async function GET(req: Request) {
     }
     const finalPct = Math.max(minPct, Math.min(1.0, inputPct));
 
+    // Resolve rental mode and daily pricing for cars
+    const rentalModeParam = searchParams.get('rentalMode') || searchParams.get('rental_mode');
+    const isCar = listing.category && ['cars', 'car'].includes(listing.category.toLowerCase());
+    let resolvedRentalMode: string | null = null;
+    let pricePerDay = Number(listing.price_per_day || 0);
+
+    if (isCar) {
+      if (!rentalModeParam) {
+        return NextResponse.json({
+          error: 'Bad Request',
+          message: 'Rental mode is required for car bookings (SELF_DRIVE or WITH_DRIVER)'
+        }, { status: 400 });
+      }
+
+      const mode = rentalModeParam.toUpperCase();
+      if (mode !== 'SELF_DRIVE' && mode !== 'WITH_DRIVER') {
+        return NextResponse.json({
+          error: 'Bad Request',
+          message: 'Invalid rental mode. Must be SELF_DRIVE or WITH_DRIVER'
+        }, { status: 400 });
+      }
+
+      if (mode === 'SELF_DRIVE') {
+        if (!listing.offers_self_drive) {
+          return NextResponse.json({
+            error: 'Conflict',
+            message: 'This car does not offer self drive'
+          }, { status: 409 });
+        }
+        pricePerDay = Number(listing.self_drive_price_per_day || listing.price_per_day || 0);
+      } else if (mode === 'WITH_DRIVER') {
+        if (!listing.offers_with_driver) {
+          return NextResponse.json({
+            error: 'Conflict',
+            message: 'This car does not offer with driver'
+          }, { status: 409 });
+        }
+        pricePerDay = Number(listing.with_driver_price_per_day || listing.price_per_day || 0);
+      }
+      resolvedRentalMode = mode;
+    }
+
     // 6. Generate Quote
-    const pricePerDay = Number(listing.price_per_day || 0);
     const baseRental = pricePerDay * days;
     const quote = calcQuotePhase1(baseRental, securityDeposit, finalPct);
 
@@ -199,6 +240,7 @@ export async function GET(req: Request) {
         security_deposit: quote.deposit,
         total_amount: quote.total,
         advance_pct: finalPct,
+        rental_mode: resolvedRentalMode,
         status: 'draft'
       })
       .select()
@@ -223,6 +265,7 @@ export async function GET(req: Request) {
       advance_due: quote.advanceDue,
       remaining_due: quote.remainingDue,
       total_amount: quote.total,
+      rental_mode: resolvedRentalMode,
       policy_version: '3-tier'
     });
 

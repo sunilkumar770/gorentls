@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-hot-toast';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { 
   Star, 
@@ -21,6 +21,9 @@ import {
   Clock,
   RotateCcw,
   UserCheck,
+  Car,
+  CheckCircle2,
+  Info,
   ShieldAlert
 } from 'lucide-react';
 import { getOrCreateConversation } from '@/services/messages';
@@ -44,6 +47,188 @@ const CONDITION_COLORS: Record<string, string> = {
   'Good': 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300', 
   'Fair': 'bg-surface-subtle text-text-secondary' 
 };
+
+function CarRentalModeSelector({
+  offersSelfDrive,
+  offersWithDriver,
+  selfDrivePrice,
+  withDriverPrice,
+  driverNotes,
+  selectedMode,
+  onSelectMode,
+  isHighlighted = false,
+}: {
+  offersSelfDrive: boolean;
+  offersWithDriver: boolean;
+  selfDrivePrice: number;
+  withDriverPrice: number;
+  driverNotes?: string | null;
+  selectedMode: 'SELF_DRIVE' | 'WITH_DRIVER' | null;
+  onSelectMode: (mode: 'SELF_DRIVE' | 'WITH_DRIVER') => void;
+  isHighlighted?: boolean;
+}) {
+  const hasBoth = offersSelfDrive && offersWithDriver;
+
+  if (hasBoth) {
+    return (
+      <div 
+        className={`space-y-2.5 p-2 rounded-2xl transition-all duration-300 ${
+          isHighlighted 
+            ? 'ring-2 ring-amber-500 bg-amber-50/60 dark:bg-amber-950/30 animate-pulse' 
+            : ''
+        }`}
+        role="radiogroup" 
+        aria-label="Car Driving Option"
+      >
+        <div className="flex items-center justify-between">
+          <label className="block text-xs font-bold uppercase tracking-wider text-text-muted">
+            Driving Option <span className="text-amber-600 dark:text-amber-400">*</span>
+          </label>
+          {!selectedMode && (
+            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-100/70 dark:bg-amber-950/60 px-2 py-0.5 rounded-full">
+              Selection required
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {/* Self Drive Card */}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={selectedMode === 'SELF_DRIVE'}
+            tabIndex={0}
+            onClick={() => onSelectMode('SELF_DRIVE')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onSelectMode('SELF_DRIVE');
+              }
+            }}
+            className={`p-3.5 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between relative cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+              selectedMode === 'SELF_DRIVE'
+                ? 'border-brand-primary bg-brand-50/80 dark:bg-brand-950/40 ring-2 ring-brand-primary shadow-sm scale-[1.01]'
+                : 'border-border-subtle bg-surface-lowest hover:border-border-strong hover:bg-surface-subtle/50'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                <Car className="w-4 h-4" />
+              </div>
+              <div className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${
+                selectedMode === 'SELF_DRIVE'
+                  ? 'border-brand-primary bg-brand-primary text-white'
+                  : 'border-border-subtle bg-surface-lowest'
+              }`}>
+                {selectedMode === 'SELF_DRIVE' && <CheckCircle2 className="w-3.5 h-3.5" />}
+              </div>
+            </div>
+
+            <div>
+              <span className="text-xs font-bold text-text-primary block">
+                Self Drive
+              </span>
+              <span className="text-sm font-black text-brand-primary mt-0.5 block">
+                ₹{selfDrivePrice.toLocaleString('en-IN')}<span className="text-[10px] font-medium text-text-muted">/day</span>
+              </span>
+              <span className="text-[10px] text-text-muted block mt-0.5">
+                Renter drives
+              </span>
+            </div>
+          </button>
+
+          {/* With Driver Card */}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={selectedMode === 'WITH_DRIVER'}
+            tabIndex={0}
+            onClick={() => onSelectMode('WITH_DRIVER')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onSelectMode('WITH_DRIVER');
+              }
+            }}
+            className={`p-3.5 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between relative cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+              selectedMode === 'WITH_DRIVER'
+                ? 'border-purple-600 dark:border-purple-400 bg-purple-50/80 dark:bg-purple-950/40 ring-2 ring-purple-600 dark:ring-purple-400 shadow-sm scale-[1.01]'
+                : 'border-border-subtle bg-surface-lowest hover:border-border-strong hover:bg-surface-subtle/50'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                <UserCheck className="w-4 h-4" />
+              </div>
+              <div className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${
+                selectedMode === 'WITH_DRIVER'
+                  ? 'border-purple-600 bg-purple-600 text-white'
+                  : 'border-border-subtle bg-surface-lowest'
+              }`}>
+                {selectedMode === 'WITH_DRIVER' && <CheckCircle2 className="w-3.5 h-3.5" />}
+              </div>
+            </div>
+
+            <div>
+              <span className="text-xs font-bold text-text-primary block">
+                With Driver
+              </span>
+              <span className="text-sm font-black text-purple-700 dark:text-purple-400 mt-0.5 block">
+                ₹{withDriverPrice.toLocaleString('en-IN')}<span className="text-[10px] font-medium text-text-muted">/day</span>
+              </span>
+              <span className="text-[10px] text-text-muted block mt-0.5">
+                Chauffeur included
+              </span>
+            </div>
+          </button>
+        </div>
+
+        {selectedMode === 'WITH_DRIVER' && driverNotes && (
+          <div className="flex items-start gap-2.5 text-xs text-purple-900 dark:text-purple-200 bg-purple-50 dark:bg-purple-950/40 p-3 rounded-2xl border border-purple-200 dark:border-purple-800/60 leading-relaxed">
+            <Info className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
+            <div>
+              <strong className="font-bold">Driver Guidelines:</strong> {driverNotes}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (offersWithDriver) {
+    return (
+      <div className="space-y-2 p-3.5 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/40">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold text-purple-900 dark:text-purple-300 flex items-center gap-1.5">
+            <UserCheck className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+            <span>Chauffeur Driven Only</span>
+          </span>
+          <span className="text-xs font-black text-purple-700 dark:text-purple-400">
+            ₹{withDriverPrice.toLocaleString('en-IN')}/day
+          </span>
+        </div>
+        {driverNotes && (
+          <div className="flex items-start gap-2 text-[11px] text-purple-800 dark:text-purple-300 mt-1.5 pt-1.5 border-t border-purple-200/50 dark:border-purple-800/50">
+            <Info className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
+            <span><strong>Driver Notes:</strong> {driverNotes}</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 flex items-center justify-between">
+      <span className="text-xs font-bold text-blue-900 dark:text-blue-300 flex items-center gap-1.5">
+        <Car className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+        <span>Self Drive Only</span>
+      </span>
+      <span className="text-xs font-black text-blue-700 dark:text-blue-400">
+        ₹{selfDrivePrice.toLocaleString('en-IN')}/day
+      </span>
+    </div>
+  );
+}
 
 export default function ListingDetailClient({
   initialListing,
@@ -157,14 +342,49 @@ export default function ListingDetailClient({
   const [selectedRange, setSelectedRange] = useState<DateRange | undefined>();
   const [showProtection, setShowProtection] = useState(false);
   const [isLiked, setIsLiked] = useState(false);
+  const [highlightMode, setHighlightMode] = useState(false);
 
   const images = listing.listing_images && listing.listing_images.length > 0 
     ? listing.listing_images.map(img => img.image_url) 
     : ['https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=900&q=85']; // Fallback
 
   const condition = listing.condition || 'Good';
-  const price = listing.price_per_day || 0;
   const deposit = listing.security_deposit || 0;
+
+  const searchParams = useSearchParams();
+  const initialModeParam = searchParams.get('rentalMode') || searchParams.get('rental_mode');
+
+  // Car Rental Mode Options
+  const isCar = listing.category && ['cars', 'car'].includes(listing.category.toLowerCase());
+  const offersSelfDrive = listing.offers_self_drive ?? listing.offersSelfDrive ?? (isCar ? !listing.offers_with_driver : false);
+  const offersWithDriver = listing.offers_with_driver ?? listing.offersWithDriver ?? false;
+  const selfDrivePrice = listing.self_drive_price_per_day ?? listing.selfDrivePricePerDay ?? listing.price_per_day;
+  const withDriverPrice = listing.with_driver_price_per_day ?? listing.withDriverPricePerDay ?? listing.price_per_day;
+  const driverNotes = listing.driver_notes ?? listing.driverNotes;
+
+  const [selectedRentalMode, setSelectedRentalMode] = useState<'SELF_DRIVE' | 'WITH_DRIVER' | null>(() => {
+    if (!isCar) return null;
+    const urlMode = initialModeParam?.toUpperCase();
+    if (urlMode === 'SELF_DRIVE' && offersSelfDrive) return 'SELF_DRIVE';
+    if (urlMode === 'WITH_DRIVER' && offersWithDriver) return 'WITH_DRIVER';
+    if (offersSelfDrive && !offersWithDriver) return 'SELF_DRIVE';
+    if (!offersSelfDrive && offersWithDriver) return 'WITH_DRIVER';
+    // When both modes are offered, require renter to explicitly select
+    return null;
+  });
+
+  const hasBothModes = isCar && offersSelfDrive && offersWithDriver;
+  const minCarPrice = Math.min(selfDrivePrice || Infinity, withDriverPrice || Infinity);
+  const resolvedMinPrice = minCarPrice !== Infinity ? minCarPrice : (listing.price_per_day || 0);
+  const activePrice = isCar
+    ? (selectedRentalMode === 'WITH_DRIVER'
+        ? withDriverPrice
+        : selectedRentalMode === 'SELF_DRIVE'
+        ? selfDrivePrice
+        : resolvedMinPrice)
+    : (listing.price_per_day || 0);
+
+  const price = activePrice;
   
   const days = selectedRange?.from && selectedRange?.to 
     ? Math.max(1, Math.ceil((selectedRange.to.getTime() - selectedRange.from.getTime()) / 86400000)) 
@@ -183,6 +403,18 @@ export default function ListingDetailClient({
 
     if (isOwnerOfListing) {
       toast.error('You cannot book your own listing.');
+      return;
+    }
+
+    if (isCar && !selectedRentalMode) {
+      toast.error('Please select a driving option (Self Drive or With Driver).');
+      setHighlightMode(true);
+      setTimeout(() => setHighlightMode(false), 2500);
+      const targetId = window.innerWidth >= 1024 ? 'car-rental-mode-selector-desktop' : 'car-rental-mode-selector-mobile';
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
       return;
     }
 
@@ -209,12 +441,16 @@ export default function ListingDetailClient({
       days: days,
       subtotal: subtotal,
       total: total,
+      rental_mode: selectedRentalMode,
     });
     
     const params = new URLSearchParams();
     params.append('item', listing.id);
     params.append('start', format(selectedRange.from, 'yyyy-MM-dd'));
     params.append('end', format(selectedRange.to, 'yyyy-MM-dd'));
+    if (isCar && selectedRentalMode) {
+      params.append('rentalMode', selectedRentalMode);
+    }
     router.push(`/checkout?${params.toString()}`);
   };
 
@@ -719,6 +955,9 @@ export default function ListingDetailClient({
                   <div>
                     <p className="text-text-tertiary font-bold text-xs uppercase tracking-widest mb-1">Rental Price</p>
                     <div className="flex items-end gap-1.5">
+                      {isCar && hasBothModes && !selectedRentalMode && (
+                        <span className="text-xs font-semibold text-text-muted pb-1">From</span>
+                      )}
                       <span className="text-3xl font-extrabold text-text-primary tracking-tight">{formatCurrency(price)}</span>
                       <span className="text-text-secondary font-bold text-sm pb-0.5">/ day</span>
                     </div>
@@ -729,6 +968,21 @@ export default function ListingDetailClient({
                     </span>
                   )}
                 </div>
+
+                {isCar && (offersSelfDrive || offersWithDriver) && (
+                  <div id="car-rental-mode-selector-mobile">
+                    <CarRentalModeSelector
+                      offersSelfDrive={offersSelfDrive}
+                      offersWithDriver={offersWithDriver}
+                      selfDrivePrice={selfDrivePrice}
+                      withDriverPrice={withDriverPrice}
+                      driverNotes={driverNotes}
+                      selectedMode={selectedRentalMode}
+                      onSelectMode={setSelectedRentalMode}
+                      isHighlighted={highlightMode}
+                    />
+                  </div>
+                )}
 
                 <BookingCalendar
                   blockedRanges={blockedRanges}
@@ -782,10 +1036,22 @@ export default function ListingDetailClient({
                       <button
                         onClick={handleBookNow}
                         disabled={listing.is_available === false}
-                        className="flex-1 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-600/10 active:scale-95"
+                        className={`flex-1 h-14 rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md active:scale-95 ${
+                          isCar && !selectedRentalMode
+                            ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/10'
+                            : 'bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white shadow-brand-600/10'
+                        }`}
                       >
                         <Zap className="w-4 h-4 fill-white" />
-                        {(!selectedRange?.from || !selectedRange?.to) ? 'Select Dates & Book' : 'Book Now'}
+                        {isCar && !selectedRentalMode
+                          ? 'Select Driving Option'
+                          : (!selectedRange?.from || !selectedRange?.to)
+                          ? 'Select Dates & Book'
+                          : selectedRentalMode === 'WITH_DRIVER'
+                          ? 'Book Car With Driver →'
+                          : selectedRentalMode === 'SELF_DRIVE'
+                          ? 'Book Self-Drive Car →'
+                          : 'Book Now'}
                       </button>
                     )}
 
@@ -923,10 +1189,28 @@ export default function ListingDetailClient({
               <div>
                 <p className="text-text-muted font-bold text-xs uppercase tracking-widest mb-1.5">Rental Price</p>
                 <div className="flex items-end gap-1.5">
+                  {isCar && hasBothModes && !selectedRentalMode && (
+                    <span className="text-sm font-semibold text-text-muted pb-1.5">From</span>
+                  )}
                   <span className="text-4xl font-extrabold text-text-primary tracking-tight">{formatCurrency(price)}</span>
                   <span className="text-text-secondary font-bold text-base pb-1">/ day</span>
                 </div>
               </div>
+
+              {isCar && (offersSelfDrive || offersWithDriver) && (
+                <div id="car-rental-mode-selector-desktop">
+                  <CarRentalModeSelector
+                    offersSelfDrive={offersSelfDrive}
+                    offersWithDriver={offersWithDriver}
+                    selfDrivePrice={selfDrivePrice}
+                    withDriverPrice={withDriverPrice}
+                    driverNotes={driverNotes}
+                    selectedMode={selectedRentalMode}
+                    onSelectMode={setSelectedRentalMode}
+                    isHighlighted={highlightMode}
+                  />
+                </div>
+              )}
 
               <div className="space-y-4 pt-2">
                 <BookingCalendar 
@@ -983,11 +1267,21 @@ export default function ListingDetailClient({
                       <button 
                         onClick={handleBookNow}
                         disabled={listing.is_available === false}
-                        className="flex-1 h-14 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-600/10 active:scale-98 group cursor-pointer"
+                        className={`flex-1 h-14 rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md active:scale-98 group cursor-pointer ${
+                          isCar && !selectedRentalMode
+                            ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/10'
+                            : 'bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white shadow-brand-600/10'
+                        }`}
                       >
                         <Zap className="w-4 h-4 fill-white group-hover:scale-110 transition-transform" />
-                        {(!selectedRange?.from || !selectedRange?.to) 
+                        {isCar && !selectedRentalMode
+                          ? 'Select Driving Option'
+                          : (!selectedRange?.from || !selectedRange?.to) 
                           ? 'Select Dates & Book' 
+                          : selectedRentalMode === 'WITH_DRIVER'
+                          ? 'Book Car With Driver →'
+                          : selectedRentalMode === 'SELF_DRIVE'
+                          ? 'Book Self-Drive Car →'
                           : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
                       </button>
                     )}
@@ -1045,11 +1339,21 @@ export default function ListingDetailClient({
                 <button 
                   onClick={handleBookNow}
                   disabled={listing.is_available === false}
-                  className="flex-1 h-12 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2"
+                  className={`flex-1 h-12 rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2 ${
+                    isCar && !selectedRentalMode
+                      ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                      : 'bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white'
+                  }`}
                 >
                   <Zap className="h-4 w-4 fill-white" />
-                  {(!selectedRange?.from || !selectedRange?.to) 
+                  {isCar && !selectedRentalMode
+                    ? 'Select Driving Option'
+                    : (!selectedRange?.from || !selectedRange?.to) 
                     ? '⚡ Select Dates & Book' 
+                    : selectedRentalMode === 'WITH_DRIVER'
+                    ? 'Book Car With Driver →'
+                    : selectedRentalMode === 'SELF_DRIVE'
+                    ? 'Book Self-Drive Car →'
                     : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
                 </button>
               )}

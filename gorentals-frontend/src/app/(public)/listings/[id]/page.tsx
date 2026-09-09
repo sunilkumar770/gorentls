@@ -1,4 +1,4 @@
-import { cache } from 'react';
+import { cache, Suspense } from 'react';
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getListing as fetchListing, getAvailability as fetchAvailability } from '@/services/listings';
@@ -90,10 +90,12 @@ export default async function ListingDetailPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema).replace(/</g, '\\u003c') }}
       />
-      <ListingDetailClient 
-        initialListing={listing} 
-        initialBlockedRanges={availability.blockedRanges} 
-      />
+      <Suspense fallback={null}>
+        <ListingDetailClient 
+          initialListing={listing} 
+          initialBlockedRanges={availability.blockedRanges} 
+        />
+      </Suspense>
     </>
   );
 }

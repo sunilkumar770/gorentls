@@ -61,18 +61,24 @@ public class ListingService {
 
     public PagedResponse<ListingResponse> getAllListings(int page, int size, 
         String city, String category) {
+      return getAllListings(page, size, city, category, null);
+    }
+
+    public PagedResponse<ListingResponse> getAllListings(int page, int size, 
+        String city, String category, String rentalMode) {
       Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
       
       // Normalize empty strings to null for the check and fallback search
       String normCity = (city == null || city.isEmpty()) ? null : city;
       String normCategory = (category == null || category.isEmpty()) ? null : category;
+      String normMode = (rentalMode == null || rentalMode.isEmpty()) ? null : rentalMode.trim().toUpperCase();
 
-      if (normCity == null && normCategory == null) {
+      if (normCity == null && normCategory == null && normMode == null) {
         Page<Listing> listings = listingRepository
           .findByIsPublishedTrueAndIsAvailableTrue(pageable);
         return PagedResponse.fromPage(listings.map(DtoMapper::mapToListingResponse));
       }
-      return searchListings(normCity, normCategory, null, null, null, pageable);
+      return searchListings(normCity, normCategory, null, null, null, normMode, pageable);
     }
 
     /**
@@ -81,24 +87,33 @@ public class ListingService {
     public PagedResponse<ListingResponse> searchListings(String city, String category, String type, 
                                                 BigDecimal minPrice, BigDecimal maxPrice, 
                                                 Pageable pageable) {
+        return searchListings(city, category, type, minPrice, maxPrice, null, pageable);
+    }
+
+    public PagedResponse<ListingResponse> searchListings(String city, String category, String type, 
+                                                BigDecimal minPrice, BigDecimal maxPrice, 
+                                                String rentalMode,
+                                                Pageable pageable) {
         // Normalize empty strings to null to ensure they match (cast(:param as string) IS NULL) in JPA query
         String normCity = (city == null || city.isEmpty()) ? null : city;
         String normCategory = (category == null || category.isEmpty()) ? null : category;
         String normType = (type == null || type.isEmpty()) ? null : type;
+        String normMode = (rentalMode == null || rentalMode.isEmpty()) ? null : rentalMode.trim().toUpperCase();
 
         // Optimization: If no filters are provided, use a simpler query to avoid potential null-param evaluation issues
         if (normCity == null && 
             normCategory == null && 
             normType == null && 
             minPrice == null && 
-            maxPrice == null) {
+            maxPrice == null &&
+            normMode == null) {
             Page<Listing> listings = listingRepository.findByIsPublishedTrueAndIsAvailableTrue(pageable);
             return PagedResponse.fromPage(listings.map(DtoMapper::mapToListingResponse));
         }
 
         String cityPattern = SearchUtils.likeContents(normCity);
         Page<Listing> listings = listingRepository.searchListings(
-            cityPattern, normCategory, normType, minPrice, maxPrice, pageable);
+            cityPattern, normCategory, normType, minPrice, maxPrice, normMode, pageable);
         return PagedResponse.fromPage(listings.map(DtoMapper::mapToListingResponse));
     }
 
@@ -130,9 +145,9 @@ public class ListingService {
         listing.setDescription(request.getDescription());
         listing.setCategory(request.getCategory());
         listing.setType(request.getType());
-        listing.setPricePerDay(request.getPricePerDay());
-        if (request.getSecurityDeposit() != null && request.getPricePerDay() != null) {
-            if (request.getSecurityDeposit().compareTo(request.getPricePerDay()) >= 0) {
+        applyPricingAndRentalModes(listing, request);
+        if (request.getSecurityDeposit() != null && listing.getPricePerDay() != null) {
+            if (request.getSecurityDeposit().compareTo(listing.getPricePerDay()) >= 0) {
                 throw BusinessException.badRequest(
                     "Security deposit must be less than the daily rental price",
                     "INVALID_SECURITY_DEPOSIT"
@@ -200,9 +215,9 @@ public class ListingService {
         listing.setDescription(request.getDescription());
         listing.setCategory(request.getCategory());
         listing.setType(request.getType());
-        listing.setPricePerDay(request.getPricePerDay());
-        if (request.getSecurityDeposit() != null && request.getPricePerDay() != null) {
-            if (request.getSecurityDeposit().compareTo(request.getPricePerDay()) >= 0) {
+        applyPricingAndRentalModes(listing, request);
+        if (request.getSecurityDeposit() != null && listing.getPricePerDay() != null) {
+            if (request.getSecurityDeposit().compareTo(listing.getPricePerDay()) >= 0) {
                 throw BusinessException.badRequest(
                     "Security deposit must be less than the daily rental price",
                     "INVALID_SECURITY_DEPOSIT"
@@ -478,4 +493,82 @@ public class ListingService {
             .build();
     }
 
+    private void applyPricingAndRentalModes(Listing listing, ListingRequest request) {
+        String category = request.getCategory();
+        boolean isCar = category != null && ("car".equalsIgnoreCase(category.trim()) || "cars".equalsIgnoreCase(category.trim()));
+
+        if (isCar) {
+            boolean offersSelf = Boolean.TRUE.equals(request.getOffersSelfDrive());
+            boolean offersDriver = Boolean.TRUE.equals(request.getOffersWithDriver());
+
+            if (!offersSelf && !offersDriver) {
+                // If neither flag is explicitly set, check if legacy pricePerDay was provided
+                if (request.getPricePerDay() != null && request.getPricePerDay().compareTo(BigDecimal.ZERO) > 0) {
+                    offersSelf = true;
+                    request.setOffersSelfDrive(true);
+                    request.setSelfDrivePricePerDay(request.getPricePerDay());
+                } else {
+                    throw BusinessException.badRequest(
+                        "Car listings must support at least one rental mode (Self Drive or With Driver).",
+                        "INVALID_RENTAL_MODE"
+                    );
+                }
+            }
+
+            if (offersSelf) {
+                if (request.getSelfDrivePricePerDay() == null || request.getSelfDrivePricePerDay().compareTo(BigDecimal.ZERO) <= 0) {
+                    throw BusinessException.badRequest(
+                        "Self-drive daily price is required and must be greater than zero.",
+                        "INVALID_PRICE"
+                    );
+                }
+            } else {
+                request.setSelfDrivePricePerDay(null);
+            }
+
+            if (offersDriver) {
+                if (request.getWithDriverPricePerDay() == null || request.getWithDriverPricePerDay().compareTo(BigDecimal.ZERO) <= 0) {
+                    throw BusinessException.badRequest(
+                        "With-driver daily price is required and must be greater than zero.",
+                        "INVALID_PRICE"
+                    );
+                }
+            } else {
+                request.setWithDriverPricePerDay(null);
+                request.setDriverNotes(null);
+            }
+
+            listing.setOffersSelfDrive(offersSelf);
+            listing.setOffersWithDriver(offersDriver);
+            listing.setSelfDrivePricePerDay(request.getSelfDrivePricePerDay());
+            listing.setWithDriverPricePerDay(request.getWithDriverPricePerDay());
+            listing.setDriverNotes(offersDriver ? request.getDriverNotes() : null);
+
+            // Maintain generic pricePerDay backward compatibility (use min enabled mode price)
+            BigDecimal effectivePrice;
+            if (offersSelf && offersDriver) {
+                effectivePrice = request.getSelfDrivePricePerDay().min(request.getWithDriverPricePerDay());
+            } else if (offersSelf) {
+                effectivePrice = request.getSelfDrivePricePerDay();
+            } else {
+                effectivePrice = request.getWithDriverPricePerDay();
+            }
+            listing.setPricePerDay(effectivePrice);
+        } else {
+            // Non-car listings ignore/clear car-specific fields cleanly
+            listing.setOffersSelfDrive(false);
+            listing.setOffersWithDriver(false);
+            listing.setSelfDrivePricePerDay(null);
+            listing.setWithDriverPricePerDay(null);
+            listing.setDriverNotes(null);
+
+            if (request.getPricePerDay() == null || request.getPricePerDay().compareTo(BigDecimal.ZERO) <= 0) {
+                throw BusinessException.badRequest(
+                    "Price per day is required and must be greater than zero.",
+                    "INVALID_PRICE"
+                );
+            }
+            listing.setPricePerDay(request.getPricePerDay());
+        }
+    }
 }

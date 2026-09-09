@@ -19,6 +19,7 @@ import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField';
 import { validateVerifiedAddress } from '@/lib/addressValidation';
 import type { VerifiedAddress } from '@/types';
 import { AvailabilityManager } from '@/components/availability';
+import { DrivingOptionsSection } from '@/components/listing/DrivingOptionsSection';
 
 const CONDITIONS = ['New', 'Like New', 'Good', 'Fair'];
 
@@ -55,6 +56,11 @@ export default function EditListingPage() {
     is_address_verified: boolean;
     condition: string;
     isAvailable: boolean;
+    offersSelfDrive: boolean;
+    offersWithDriver: boolean;
+    selfDrivePricePerDay: number | null;
+    withDriverPricePerDay: number | null;
+    driverNotes: string | null;
   }>({
     title:           '',
     description:     '',
@@ -77,6 +83,11 @@ export default function EditListingPage() {
     is_address_verified: false,
     condition:       'Good',
     isAvailable:     true,
+    offersSelfDrive: true,
+    offersWithDriver: false,
+    selfDrivePricePerDay: null,
+    withDriverPricePerDay: null,
+    driverNotes:     null,
   });
 
   // ── Load listing ──────────────────────────────────────────────
@@ -91,6 +102,7 @@ export default function EditListingPage() {
           return;
         }
         setListing(data);
+        const isCar = (data.category || '').toLowerCase() === 'cars' || (data.category || '').toLowerCase() === 'car';
         setForm({
           title:           data.title           ?? '',
           description:     data.description     ?? '',
@@ -113,6 +125,11 @@ export default function EditListingPage() {
           is_address_verified: data.is_address_verified === true,
           condition:       (data as Listing & { condition?: string }).condition ?? 'Good',
           isAvailable:     data.is_available     ?? true,
+          offersSelfDrive: data.offers_self_drive !== undefined ? Boolean(data.offers_self_drive) : (data.offersSelfDrive !== undefined ? Boolean(data.offersSelfDrive) : isCar),
+          offersWithDriver: data.offers_with_driver !== undefined ? Boolean(data.offers_with_driver) : (data.offersWithDriver !== undefined ? Boolean(data.offersWithDriver) : false),
+          selfDrivePricePerDay: data.self_drive_price_per_day ?? data.selfDrivePricePerDay ?? (isCar ? data.price_per_day : null),
+          withDriverPricePerDay: data.with_driver_price_per_day ?? data.withDriverPricePerDay ?? null,
+          driverNotes:     data.driver_notes ?? data.driverNotes ?? null,
         });
       } catch {
         toast.error('Could not load listing. Please try again.');
@@ -161,7 +178,25 @@ export default function EditListingPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim()) { toast.error('Title is required'); return; }
-    if (form.pricePerDay <= 0) { toast.error('Price must be greater than ₹0'); return; }
+
+    const isCar = form.category?.toLowerCase() === 'cars' || form.category?.toLowerCase() === 'car';
+    if (isCar) {
+      if (!form.offersSelfDrive && !form.offersWithDriver) {
+        toast.error('Please enable at least one driving option (Self Drive or With Driver).');
+        return;
+      }
+      if (form.offersSelfDrive && (!form.selfDrivePricePerDay || form.selfDrivePricePerDay <= 0)) {
+        toast.error('Self drive daily rate must be greater than ₹0');
+        return;
+      }
+      if (form.offersWithDriver && (!form.withDriverPricePerDay || form.withDriverPricePerDay <= 0)) {
+        toast.error('With driver daily rate must be greater than ₹0');
+        return;
+      }
+    } else {
+      if (form.pricePerDay <= 0) { toast.error('Price must be greater than ₹0'); return; }
+    }
+
     const depositAmount = Number(form.securityDeposit) || 0;
     if (form.category?.toLowerCase() === 'cameras' && depositAmount <= 0) {
       toast.error('Camera listings require a security deposit greater than ₹0 when damage protection is active.');
@@ -193,6 +228,11 @@ export default function EditListingPage() {
         subcategory: form.subcategory || null,
         price_per_day: form.pricePerDay,
         security_deposit: form.securityDeposit,
+        offers_self_drive: isCar ? form.offersSelfDrive : undefined,
+        offers_with_driver: isCar ? form.offersWithDriver : undefined,
+        self_drive_price_per_day: isCar ? form.selfDrivePricePerDay : undefined,
+        with_driver_price_per_day: isCar ? form.withDriverPricePerDay : undefined,
+        driver_notes: isCar ? form.driverNotes : undefined,
         is_available: form.isAvailable,
         location: form.location,
         city: form.city,
@@ -379,38 +419,79 @@ export default function EditListingPage() {
             Pricing & Deposit
           </Typography>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label htmlFor="pricePerDay" className="text-sm font-semibold text-foreground/80">
-                Price per day (₹) <span className="text-destructive">*</span>
-              </label>
-              <Input
-                id="pricePerDay"
-                type="number"
-                name="pricePerDay"
-                value={form.pricePerDay}
-                onChange={handleChange}
-                min={1}
-                placeholder="500"
-                required
+          {form.category?.toLowerCase() === 'cars' || form.category?.toLowerCase() === 'car' ? (
+            <div className="space-y-6">
+              <DrivingOptionsSection
+                initialData={{
+                  offersSelfDrive: form.offersSelfDrive,
+                  offersWithDriver: form.offersWithDriver,
+                  selfDrivePricePerDay: form.selfDrivePricePerDay,
+                  withDriverPricePerDay: form.withDriverPricePerDay,
+                  driverNotes: form.driverNotes,
+                  pricePerDay: form.pricePerDay,
+                }}
+                onChange={(data) => {
+                  setForm((prev) => ({
+                    ...prev,
+                    offersSelfDrive: data.offersSelfDrive,
+                    offersWithDriver: data.offersWithDriver,
+                    selfDrivePricePerDay: data.selfDrivePricePerDay,
+                    withDriverPricePerDay: data.withDriverPricePerDay,
+                    driverNotes: data.driverNotes || null,
+                    pricePerDay: data.computedPricePerDay,
+                  }));
+                }}
               />
-            </div>
 
-            <div className="space-y-2">
-              <label htmlFor="securityDeposit" className="text-sm font-semibold text-foreground/80">
-                Security deposit (₹)
-              </label>
-              <Input
-                id="securityDeposit"
-                type="number"
-                name="securityDeposit"
-                value={form.securityDeposit}
-                onChange={handleChange}
-                min={0}
-                placeholder="0"
-              />
+              <div className="space-y-2">
+                <label htmlFor="securityDeposit" className="text-sm font-semibold text-foreground/80">
+                  Security deposit (₹)
+                </label>
+                <Input
+                  id="securityDeposit"
+                  type="number"
+                  name="securityDeposit"
+                  value={form.securityDeposit}
+                  onChange={handleChange}
+                  min={0}
+                  placeholder="0"
+                />
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label htmlFor="pricePerDay" className="text-sm font-semibold text-foreground/80">
+                  Price per day (₹) <span className="text-destructive">*</span>
+                </label>
+                <Input
+                  id="pricePerDay"
+                  type="number"
+                  name="pricePerDay"
+                  value={form.pricePerDay}
+                  onChange={handleChange}
+                  min={1}
+                  placeholder="500"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="securityDeposit" className="text-sm font-semibold text-foreground/80">
+                  Security deposit (₹)
+                </label>
+                <Input
+                  id="securityDeposit"
+                  type="number"
+                  name="securityDeposit"
+                  value={form.securityDeposit}
+                  onChange={handleChange}
+                  min={0}
+                  placeholder="0"
+                />
+              </div>
+            </div>
+          )}
 
           {form.pricePerDay > 0 && (
             <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 text-sm text-muted-foreground">

@@ -3,6 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { Car, UserCheck } from 'lucide-react';
 import { getListing, getAvailability } from '@/services/listings';
 import { WishlistButton } from '@/components/listing/WishlistButton';
 
@@ -30,8 +31,27 @@ export function ListingCard({ listing, item }: ListingCardProps) {
     getAvailability(activeListing.id);
   };
 
-  // Safe extraction of the daily rate
-  const dailyRate = activeListing.price_per_day ?? activeListing.pricePerDay ?? 0;
+  // Safe extraction of the daily rate & car rental modes
+  const isCar = activeListing.category && ['cars', 'car'].includes(String(activeListing.category).toLowerCase());
+  const offersSelfDrive = activeListing.offers_self_drive ?? activeListing.offersSelfDrive;
+  const offersWithDriver = activeListing.offers_with_driver ?? activeListing.offersWithDriver;
+  const selfDrivePrice = activeListing.self_drive_price_per_day ?? activeListing.selfDrivePricePerDay;
+  const withDriverPrice = activeListing.with_driver_price_per_day ?? activeListing.withDriverPricePerDay;
+
+  let dailyRate = activeListing.price_per_day ?? activeListing.pricePerDay ?? 0;
+  let isPriceRange = false;
+  if (isCar) {
+    if (offersSelfDrive && offersWithDriver && selfDrivePrice && withDriverPrice) {
+      dailyRate = Math.min(selfDrivePrice, withDriverPrice);
+      if (selfDrivePrice !== withDriverPrice) {
+        isPriceRange = true;
+      }
+    } else if (offersWithDriver && withDriverPrice) {
+      dailyRate = withDriverPrice;
+    } else if (offersSelfDrive && selfDrivePrice) {
+      dailyRate = selfDrivePrice;
+    }
+  }
 
   // Resolve dynamic rating values from database fields
   const ratingCount = Number(activeListing.rating_count || 0);
@@ -56,7 +76,8 @@ export function ListingCard({ listing, item }: ListingCardProps) {
         <div className="absolute top-3 left-3 z-10">
           <WishlistButton listingId={activeListing.id} size="sm" />
         </div>
-        <div className="absolute top-4 right-4 z-10 rounded-full bg-[var(--surface-base)]/80 px-3 py-1.5 text-xs font-black tracking-tight text-[var(--text-primary)] backdrop-blur-md whitespace-nowrap">
+        <div className="absolute top-4 right-4 z-10 rounded-full bg-[var(--surface-base)]/85 backdrop-blur-md px-3 py-1.5 text-xs font-black tracking-tight text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-sm whitespace-nowrap">
+          {isPriceRange && <span className="text-[10px] font-normal text-[var(--text-secondary)] mr-1">From </span>}
           ₹{'\u00A0'}{dailyRate.toLocaleString('en-IN')}{'\u00A0'}<span className="text-[var(--text-tertiary)] font-medium">/ day</span>
         </div>
       </div>
@@ -80,6 +101,24 @@ export function ListingCard({ listing, item }: ListingCardProps) {
               </span>
             ) : null}
           </div>
+
+          {/* Car Driving Option Badges */}
+          {isCar && (
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {offersSelfDrive && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/40">
+                  <Car className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span>Self Drive</span>
+                </span>
+              )}
+              {offersWithDriver && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/40">
+                  <UserCheck className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
+                  <span>With Driver</span>
+                </span>
+              )}
+            </div>
+          )}
           <h3 className="text-lg font-bold leading-snug tracking-tight text-[var(--text-primary)] line-clamp-1">
             {activeListing.title || 'Untitled Rental'}
           </h3>

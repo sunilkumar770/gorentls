@@ -478,9 +478,34 @@ export default function OwnerListingsPage() {
                   <div className="mt-auto pt-3 flex flex-col gap-2.5 border-t border-border-subtle/50">
                     <div className="flex items-center justify-between">
                       <div>
-                        <Typography variant="body-md" className="font-extrabold text-brand-primary">
-                          ₹{item.price_per_day?.toLocaleString('en-IN')}/day
-                        </Typography>
+                        {item.category && ['cars', 'car'].includes(item.category.toLowerCase()) ? (
+                          <div>
+                            {(item.offers_self_drive ?? item.offersSelfDrive) && (item.offers_with_driver ?? item.offersWithDriver) ? (
+                              <div className="flex flex-col">
+                                <Typography variant="body-sm" className="font-extrabold text-brand-primary leading-tight">
+                                  Self: ₹{(item.self_drive_price_per_day ?? item.selfDrivePricePerDay ?? item.price_per_day)?.toLocaleString('en-IN')}
+                                </Typography>
+                                <Typography variant="body-sm" className="font-extrabold text-purple-600 dark:text-purple-400 leading-tight">
+                                  Driver: ₹{(item.with_driver_price_per_day ?? item.withDriverPricePerDay)?.toLocaleString('en-IN')}
+                                </Typography>
+                              </div>
+                            ) : (item.offers_with_driver ?? item.offersWithDriver) ? (
+                              <Typography variant="body-md" className="font-extrabold text-purple-600 dark:text-purple-400">
+                                ₹{(item.with_driver_price_per_day ?? item.withDriverPricePerDay ?? item.price_per_day)?.toLocaleString('en-IN')}/day
+                                <span className="text-[10px] font-semibold text-text-secondary block">With Driver only</span>
+                              </Typography>
+                            ) : (
+                              <Typography variant="body-md" className="font-extrabold text-brand-primary">
+                                ₹{(item.self_drive_price_per_day ?? item.selfDrivePricePerDay ?? item.price_per_day)?.toLocaleString('en-IN')}/day
+                                <span className="text-[10px] font-semibold text-text-secondary block">Self Drive only</span>
+                              </Typography>
+                            )}
+                          </div>
+                        ) : (
+                          <Typography variant="body-md" className="font-extrabold text-brand-primary">
+                            ₹{item.price_per_day?.toLocaleString('en-IN')}/day
+                          </Typography>
+                        )}
                         <span className="text-[11px] text-text-muted font-medium">
                           {isArchived ? 'Offline / Paused' : isLive ? 'Live & Bookable' : 'Draft'}
                         </span>

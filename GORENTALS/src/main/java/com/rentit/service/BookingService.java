@@ -6,6 +6,7 @@ import com.rentit.exception.BusinessException;
 import com.rentit.model.*;
 import com.rentit.model.enums.BookingStatus;
 import com.rentit.model.enums.EscrowStatus;
+import com.rentit.model.enums.RentalMode;
 import com.rentit.pricing.PricingCalculator;
 import com.rentit.repository.*;
 import com.rentit.util.DtoMapper;
@@ -124,18 +125,45 @@ public class BookingService {
             throw BusinessException.badRequest("A valid quoteId is required to create a booking.");
         }
  
+        // ── Rental Mode Validation for Car Listings ──────────────────────────
+        RentalMode rentalMode = request.getRentalMode();
+        if (rentalMode == null && intent.getRentalMode() != null) {
+            rentalMode = RentalMode.fromString(intent.getRentalMode());
+        }
+
+        if (listing.isCarCategory()) {
+            if (rentalMode == null) {
+                throw BusinessException.badRequest("Rental mode is required for car listings (SELF_DRIVE or WITH_DRIVER)", "RENTAL_MODE_REQUIRED");
+            }
+            if (intent.getRentalMode() != null && !intent.getRentalMode().equalsIgnoreCase(rentalMode.name())) {
+                throw BusinessException.badRequest(
+                    "Quote rental mode (" + intent.getRentalMode() + ") does not match requested booking mode (" + rentalMode + "). Please generate a new quote.",
+                    "QUOTE_MODE_MISMATCH"
+                );
+            }
+            if (!listing.supportsRentalMode(rentalMode)) {
+                throw BusinessException.badRequest("Listing does not support requested rental mode: " + rentalMode, "UNSUPPORTED_RENTAL_MODE");
+            }
+        } else {
+            rentalMode = null;
+        }
+
         // ── Pricing ──────────────────────────────────────────────────────────
         long totalDays = intent.getTotalDays();
         BigDecimal securityDeposit = intent.getSecurityDeposit();
         BigDecimal advancePct = intent.getAdvancePct();
- 
+
+        BigDecimal dailyPrice = listing.isCarCategory()
+            ? listing.getPriceForRentalMode(rentalMode)
+            : listing.getPricePerDay();
+
         PricingCalculator.Phase1Quote quote =
-            PricingCalculator.quote(listing.getPricePerDay(), totalDays, securityDeposit, advancePct);
- 
+            PricingCalculator.quote(dailyPrice, totalDays, securityDeposit, advancePct);
+
         if (quote.totalAmount().compareTo(intent.getTotalAmount()) != 0) {
             throw BusinessException.badRequest("Pricing verification failed: quote total mismatch.");
         }
- 
+
         // ── Persist ──────────────────────────────────────────────────────────
         Booking booking = new Booking();
         booking.setListing(listing);
@@ -143,6 +171,7 @@ public class BookingService {
         booking.setStartDate(startDate);
         booking.setEndDate(endDate);
         booking.setTotalDays((int) totalDays);
+        booking.setRentalMode(rentalMode);
         booking.setRentalAmount(quote.base());
         booking.setSecurityDeposit(quote.deposit());
         booking.setGstAmount(quote.gstAmount());

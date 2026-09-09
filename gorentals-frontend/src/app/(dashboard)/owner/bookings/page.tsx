@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { useAuth } from '@/hooks/useAuth'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Button } from '@/components/ui/Button'
-import { Loader2, Check, X, Clock, Calendar, AlertCircle, Inbox, ClipboardList, Package } from 'lucide-react'
+import { Loader2, Check, X, Clock, Calendar, AlertCircle, Inbox, ClipboardList, Package, Car, UserCheck } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 
 import { useOwnerBookings } from '@/hooks/useBookings'
@@ -214,7 +214,7 @@ export default function OwnerBookingsPage() {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
                       <span className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-tighter border ${
                         expired ? 'bg-status-danger-bg text-status-danger-text border-status-error-border/50' :
                         booking.status === 'PENDING' ? 'bg-status-warning-bg text-status-warning-text border-status-warning-border/50' :
@@ -224,6 +224,18 @@ export default function OwnerBookingsPage() {
                       }`}>
                         {expired ? 'EXPIRED' : booking.status}
                       </span>
+                      {(booking.rentalMode === 'WITH_DRIVER' || booking.rental_mode === 'WITH_DRIVER') && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 flex items-center gap-1">
+                          <UserCheck className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
+                          <span>With Driver</span>
+                        </span>
+                      )}
+                      {(booking.rentalMode === 'SELF_DRIVE' || booking.rental_mode === 'SELF_DRIVE') && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 flex items-center gap-1">
+                          <Car className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
+                          <span>Self Drive</span>
+                        </span>
+                      )}
                       <span className="text-xs font-bold text-text-muted uppercase tracking-widest">
                         ID: {booking.id.slice(0, 8)}
                       </span>

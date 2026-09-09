@@ -21,6 +21,7 @@ import {
   ArrowRight,
   ShieldCheck,
   Car,
+  UserCheck,
   Bike,
   Camera,
   PartyPopper
@@ -99,6 +100,25 @@ function haversineDistanceKm(lat1: number, lon1: number, lat2: number, lon2: num
       Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return Math.round(R * c * 10) / 10;
+}
+
+function getEffectiveListingPrice(l: Listing, activeRentalMode?: string): number {
+  const isCar = l.category && ['cars', 'car'].includes(l.category.toLowerCase());
+  if (!isCar) return l.price_per_day || 0;
+
+  const mode = activeRentalMode?.toUpperCase();
+  const sd = l.self_drive_price_per_day ?? l.selfDrivePricePerDay;
+  const wd = l.with_driver_price_per_day ?? l.withDriverPricePerDay;
+  const offersSD = l.offers_self_drive ?? l.offersSelfDrive;
+  const offersWD = l.offers_with_driver ?? l.offersWithDriver;
+
+  if (mode === 'SELF_DRIVE' && sd) return sd;
+  if (mode === 'WITH_DRIVER' && wd) return wd;
+
+  if (offersSD && offersWD && sd && wd) return Math.min(sd, wd);
+  if (offersWD && wd) return wd;
+  if (offersSD && sd) return sd;
+  return l.price_per_day || 0;
 }
 
 // ── Staged Multi-Factor Ranking Engine ──────────────────────────────────────
@@ -302,11 +322,51 @@ function SearchListingCard({
             {ownerName && <span className="text-slate-400">· {ownerName}</span>}
           </p>
 
+          {/* Car Driving Option Badges */}
+          {listing.category && ['cars', 'car'].includes(listing.category.toLowerCase()) && (
+            <div className="flex flex-wrap gap-1 mt-0.5">
+              {(listing.offers_self_drive ?? listing.offersSelfDrive) && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200/50">
+                  🚗 Self Drive
+                </span>
+              )}
+              {(listing.offers_with_driver ?? listing.offersWithDriver) && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200/50">
+                  👨‍✈️ With Driver
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="mt-1 flex items-baseline justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
             <div className="flex items-baseline gap-1 whitespace-nowrap">
-              <span className="text-base font-bold text-slate-900 dark:text-white whitespace-nowrap">
-                ₹{'\u00A0'}{listing.price_per_day.toLocaleString('en-IN')}
-              </span>
+              {(() => {
+                const isCar = listing.category && ['cars', 'car'].includes(listing.category.toLowerCase());
+                const offersSD = listing.offers_self_drive ?? listing.offersSelfDrive;
+                const offersWD = listing.offers_with_driver ?? listing.offersWithDriver;
+                const sdPrice = listing.self_drive_price_per_day ?? listing.selfDrivePricePerDay;
+                const wdPrice = listing.with_driver_price_per_day ?? listing.withDriverPricePerDay;
+                let displayPrice = listing.price_per_day || 0;
+                let isRange = false;
+                if (isCar) {
+                  if (offersSD && offersWD && sdPrice && wdPrice) {
+                    displayPrice = Math.min(sdPrice, wdPrice);
+                    if (sdPrice !== wdPrice) isRange = true;
+                  } else if (offersWD && wdPrice) {
+                    displayPrice = wdPrice;
+                  } else if (offersSD && sdPrice) {
+                    displayPrice = sdPrice;
+                  }
+                }
+                return (
+                  <>
+                    {isRange && <span className="text-xs font-medium text-slate-500 mr-0.5">From</span>}
+                    <span className="text-base font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                      ₹{'\u00A0'}{(displayPrice || 0).toLocaleString('en-IN')}
+                    </span>
+                  </>
+                );
+              })()}
               <span className="text-xs text-slate-500">/day</span>
             </div>
             {listing.category && (
@@ -496,7 +556,7 @@ function SearchPageContent() {
   const router = useRouter();
   const pathname = usePathname();
 
-  const updateUrl = useCallback((newParams: { q?: string; category?: string; city?: string; sort?: string }) => {
+  const updateUrl = useCallback((newParams: { q?: string; category?: string; city?: string; sort?: string; rentalMode?: string }) => {
     const params = new URLSearchParams(searchParams.toString());
     if (newParams.q !== undefined) {
       if (newParams.q.trim()) params.set('q', newParams.q.trim());
@@ -514,6 +574,10 @@ function SearchPageContent() {
       if (newParams.sort && newParams.sort !== 'best_match') params.set('sort', newParams.sort);
       else params.delete('sort');
     }
+    if (newParams.rentalMode !== undefined) {
+      if (newParams.rentalMode) params.set('rental_mode', newParams.rentalMode);
+      else params.delete('rental_mode');
+    }
     const newQuery = params.toString();
     const newUrl = newQuery ? `${pathname}?${newQuery}` : pathname;
     router.push(newUrl);
@@ -529,6 +593,7 @@ function SearchPageContent() {
   const [submitted, setSubmitted] = useState(searchParams.get('q') ?? '');
   const [category, setCategory] = useState(searchParams.get('category') ?? '');
   const [sort, setSort] = useState<string>(searchParams.get('sort') || 'best_match');
+  const [rentalMode, setRentalMode] = useState<string>(searchParams.get('rental_mode') || searchParams.get('rentalMode') || '');
   const [radiusKm, setRadiusKm] = useState<number>(0); // Default 0 (Entire City) for pre-launch safety
 
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
@@ -550,6 +615,7 @@ function SearchPageContent() {
     setQuery(searchParams.get('q') ?? '');
     setSubmitted(searchParams.get('q') ?? '');
     setCategory(searchParams.get('category') ?? '');
+    setRentalMode(searchParams.get('rental_mode') || searchParams.get('rentalMode') || '');
     const c = searchParams.get('city');
     if (c) {
       setLocationState(prev => ({
@@ -667,6 +733,7 @@ function SearchPageContent() {
         const data = await getListings({
           category,
           city: locationState.source === 'geolocation' ? undefined : locationState.cityName,
+          rental_mode: rentalMode || undefined,
         });
 
         let filtered = data;
@@ -687,7 +754,7 @@ function SearchPageContent() {
     };
 
     fetchListings();
-  }, [category, submitted, locationState.cityName, locationState.source]);
+  }, [category, submitted, locationState.cityName, locationState.source, rentalMode]);
 
   // Dynamic Truthful Sort Engine Options
   const sortOptions = useMemo(() => {
@@ -752,8 +819,12 @@ function SearchPageContent() {
         if (b.calculatedDistanceKm != null) return 1;
         return 0;
       }
-      if (sort === 'price_asc') return a.price_per_day - b.price_per_day;
-      if (sort === 'price_desc') return b.price_per_day - a.price_per_day;
+      if (sort === 'price_asc') {
+        return getEffectiveListingPrice(a, rentalMode) - getEffectiveListingPrice(b, rentalMode);
+      }
+      if (sort === 'price_desc') {
+        return getEffectiveListingPrice(b, rentalMode) - getEffectiveListingPrice(a, rentalMode);
+      }
       if (sort === 'rating') {
         const rateA =
           a.rating_count && a.rating_count > 0 && a.total_ratings
@@ -770,7 +841,7 @@ function SearchPageContent() {
       }
       return 0;
     });
-  }, [listings, submitted, locationState, radiusKm, sort]);
+  }, [listings, submitted, locationState, radiusKm, sort, rentalMode]);
 
   // Classified Empty State Resolver
   const emptyStateReason: EmptyStateReason = useMemo(() => {
@@ -814,7 +885,8 @@ function SearchPageContent() {
   const clearFilters = () => {
     setCategory('');
     setRadiusKm(0);
-    updateUrl({ category: '' });
+    setRentalMode('');
+    updateUrl({ category: '', rentalMode: '' });
   };
 
   return (
@@ -1048,16 +1120,161 @@ function SearchPageContent() {
               </select>
             </div>
 
-            {(category || radiusKm > 0) && (
+            {/* Driving Option Filter: Segmented quick-pills */}
+            {(!category || ['cars', 'car'].includes(category.toLowerCase())) && (
+              <div className="flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-0.5 text-xs shadow-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRentalMode('');
+                    updateUrl({ rentalMode: '' });
+                  }}
+                  className={cn(
+                    "px-2.5 py-1 rounded-lg font-bold text-xs transition-colors",
+                    !rentalMode ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                  )}
+                >
+                  All Drive
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = rentalMode === 'SELF_DRIVE' ? '' : 'SELF_DRIVE';
+                    setRentalMode(next);
+                    updateUrl({ rentalMode: next });
+                  }}
+                  className={cn(
+                    "px-2.5 py-1 rounded-lg font-bold text-xs transition-colors flex items-center gap-1",
+                    rentalMode === 'SELF_DRIVE' ? "bg-blue-600 text-white shadow-xs" : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                  )}
+                >
+                  <Car className="w-3.5 h-3.5 shrink-0" />
+                  <span>Self Drive</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = rentalMode === 'WITH_DRIVER' ? '' : 'WITH_DRIVER';
+                    setRentalMode(next);
+                    updateUrl({ rentalMode: next });
+                  }}
+                  className={cn(
+                    "px-2.5 py-1 rounded-lg font-bold text-xs transition-colors flex items-center gap-1",
+                    rentalMode === 'WITH_DRIVER' ? "bg-purple-600 text-white shadow-xs" : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                  )}
+                >
+                  <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>With Driver</span>
+                </button>
+              </div>
+            )}
+
+            {(category || radiusKm > 0 || rentalMode) && (
               <button
                 onClick={clearFilters}
-                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 px-2 py-1"
+                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 px-2 py-1"
               >
                 Reset Filters
               </button>
             )}
           </div>
         </div>
+
+        {/* Active Filter Pills Display */}
+        {(rentalMode || category || radiusKm > 0 || submitted) && (
+          <div className="flex flex-wrap items-center gap-2 mb-6 pt-1">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">
+              Active filters:
+            </span>
+
+            {category && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                <span>Category: {CATEGORIES.find(c => c.value === category)?.label || category}</span>
+                <button
+                  type="button"
+                  onClick={() => handleCategorySelect('')}
+                  className="hover:opacity-75 focus:outline-none p-0.5 rounded-full"
+                  aria-label="Remove category filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {rentalMode === 'SELF_DRIVE' && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                <Car className="w-3.5 h-3.5" />
+                <span>Driving: Self Drive</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRentalMode('');
+                    updateUrl({ rentalMode: '' });
+                  }}
+                  className="hover:opacity-75 focus:outline-none p-0.5 rounded-full"
+                  aria-label="Remove Self Drive filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {rentalMode === 'WITH_DRIVER' && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>Driving: With Driver</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRentalMode('');
+                    updateUrl({ rentalMode: '' });
+                  }}
+                  className="hover:opacity-75 focus:outline-none p-0.5 rounded-full"
+                  aria-label="Remove With Driver filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {radiusKm > 0 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                <Compass className="w-3.5 h-3.5" />
+                <span>Within {radiusKm} km</span>
+                <button
+                  type="button"
+                  onClick={() => setRadiusKm(0)}
+                  className="hover:opacity-75 focus:outline-none p-0.5 rounded-full"
+                  aria-label="Remove radius filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {submitted && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                <span>"{submitted}"</span>
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  className="hover:opacity-75 focus:outline-none p-0.5 rounded-full"
+                  aria-label="Remove search query"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline transition px-1"
+            >
+              Clear all
+            </button>
+          </div>
+        )}
 
         {/* ── LISTINGS GRID / CLASSIFIED EMPTY STATES ─────────────────── */}
         {loading ? (
@@ -1177,20 +1394,35 @@ function SearchPageContent() {
                   <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                     No rentals match your filters
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                    Try adjusting your search keywords or resetting your category filters.
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto leading-relaxed">
+                    {rentalMode
+                      ? `No car listings found offering ${rentalMode === 'WITH_DRIVER' ? 'Chauffeur / With Driver service' : 'Self-Drive'} in ${locationState.cityName}. Try switching driving options or clearing filters.`
+                      : 'Try adjusting your search keywords or resetting your active filters to see all available inventory.'}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2.5 justify-center pt-2">
-                  <button
-                    onClick={clearSearch}
-                    className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition"
-                  >
-                    Clear Search Query
-                  </button>
+                  {rentalMode && (
+                    <button
+                      onClick={() => {
+                        setRentalMode('');
+                        updateUrl({ rentalMode: '' });
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition"
+                    >
+                      Show All Driving Options
+                    </button>
+                  )}
+                  {submitted && !rentalMode && (
+                    <button
+                      onClick={clearSearch}
+                      className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition"
+                    >
+                      Clear Search Query
+                    </button>
+                  )}
                   <button
                     onClick={clearFilters}
-                    className="px-4 py-2.5 text-xs font-bold text-indigo-600 hover:text-indigo-700"
+                    className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
                   >
                     Reset All Filters
                   </button>

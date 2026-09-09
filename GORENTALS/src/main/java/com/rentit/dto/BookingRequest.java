@@ -4,6 +4,7 @@ import lombok.Data;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 import java.util.UUID;
+import com.rentit.model.enums.RentalMode;
 
 @Data
 public class BookingRequest {
@@ -18,6 +19,7 @@ public class BookingRequest {
 
     private String idempotencyKey;
     private UUID quoteId;
+    private RentalMode rentalMode;
 
 	public UUID getListingId() {
 		return listingId;
@@ -57,5 +59,13 @@ public class BookingRequest {
 
     public void setQuoteId(UUID quoteId) {
         this.quoteId = quoteId;
+    }
+
+    public RentalMode getRentalMode() {
+        return rentalMode;
+    }
+
+    public void setRentalMode(RentalMode rentalMode) {
+        this.rentalMode = rentalMode;
     }
 }

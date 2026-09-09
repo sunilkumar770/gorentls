@@ -15,7 +15,9 @@ import {
   AlertCircle,
   MessageSquare,
   FileText,
-  Download
+  Download,
+  Car,
+  UserCheck
 } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/Button'
@@ -245,9 +247,23 @@ export default function BookingDetailPage() {
                 <Typography variant="h2" className="text-3xl font-bold tracking-tight">
                   {booking.listing?.title ?? 'Equipment Rental'}
                 </Typography>
-                <div className="flex items-center gap-2 mt-2 text-slate-500 dark:text-slate-400 font-medium">
-                  <MapPin className="w-4 h-4" />
-                  <span>{booking.listing?.city || booking.listing?.state || 'Location unavailable'}</span>
+                <div className="flex items-center gap-2 mt-2 text-slate-500 dark:text-slate-400 font-medium flex-wrap">
+                  <div className="flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4" />
+                    <span>{booking.listing?.city || booking.listing?.state || 'Location unavailable'}</span>
+                  </div>
+                  {(booking.rentalMode === 'WITH_DRIVER' || booking.rental_mode === 'WITH_DRIVER') && (
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 flex items-center gap-1">
+                      <UserCheck className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                      <span>With Driver</span>
+                    </span>
+                  )}
+                  {(booking.rentalMode === 'SELF_DRIVE' || booking.rental_mode === 'SELF_DRIVE') && (
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 flex items-center gap-1">
+                      <Car className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                      <span>Self Drive</span>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -271,6 +287,12 @@ export default function BookingDetailPage() {
                       <p className="text-xl font-black text-indigo-600 dark:text-indigo-400">₹{booking.totalAmount?.toLocaleString('en-IN')}</p>
                     </div>
                   </div>
+
+                  {(booking.rentalMode === 'WITH_DRIVER' || booking.rental_mode === 'WITH_DRIVER') && (booking.listing?.driver_notes || booking.listing?.driverNotes) && (
+                    <div className="p-4 bg-purple-50 dark:bg-purple-950/30 rounded-2xl border border-purple-200 dark:border-purple-800 text-xs text-purple-900 dark:text-purple-200">
+                      <span className="font-bold">👨‍✈️ Driver Notes:</span> {booking.listing?.driver_notes || booking.listing?.driverNotes}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

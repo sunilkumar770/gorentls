@@ -22,7 +22,9 @@ import {
   Zap,
   MessageCircle,
   AlertTriangle,
-  Check
+  Check,
+  Car,
+  UserCheck
 } from 'lucide-react';
 import { getListing } from '@/services/listings';
 import { createBooking } from '@/services/bookings';
@@ -59,6 +61,7 @@ function CheckoutContent() {
   const itemId   = params.get('item');
   const startStr = params.get('start');
   const endStr   = params.get('end');
+  const rentalMode = (params.get('rentalMode') || params.get('rental_mode')) as 'SELF_DRIVE' | 'WITH_DRIVER' | null;
 
   const [listing, setListing] = useState<Listing | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -91,10 +94,12 @@ function CheckoutContent() {
 
   useEffect(() => {
     if (!user && !isLoading) {
-      const returnUrl = encodeURIComponent(`/checkout?item=${itemId}&start=${startStr}&end=${endStr}`);
+      let checkoutPath = `/checkout?item=${itemId}&start=${startStr}&end=${endStr}`;
+      if (rentalMode) checkoutPath += `&rentalMode=${rentalMode}`;
+      const returnUrl = encodeURIComponent(checkoutPath);
       router.push(`/login?redirect=${returnUrl}`);
     }
-  }, [user, isLoading, itemId, startStr, endStr, router]);
+  }, [user, isLoading, itemId, startStr, endStr, rentalMode, router]);
 
   useEffect(() => {
     if (!itemId || !startStr || !endStr || !user) {
@@ -112,7 +117,10 @@ function CheckoutContent() {
           throw new Error('Authentication token is missing. Please log in again.');
         }
 
-        const url = `/api/payments/quote?listingId=${itemId}&startDate=${startStr}&endDate=${endStr}&advancePct=${advancePct}`;
+        let url = `/api/payments/quote?listingId=${itemId}&startDate=${startStr}&endDate=${endStr}&advancePct=${advancePct}`;
+        if (rentalMode) {
+          url += `&rentalMode=${rentalMode}`;
+        }
         
         const response = await fetch(url, {
           method: 'GET',
@@ -148,7 +156,7 @@ function CheckoutContent() {
     return () => {
       active = false;
     };
-  }, [itemId, startStr, endStr, advancePct, user]);
+  }, [itemId, startStr, endStr, advancePct, rentalMode, user, contextToken]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -334,6 +342,7 @@ function CheckoutContent() {
         startDate: startStr,
         endDate: endStr,
         quoteId: quote.quote_id,
+        rentalMode: rentalMode || undefined,
       });
 
       // Write acceptance of liability terms
@@ -526,9 +535,23 @@ function CheckoutContent() {
                 <div className="flex-1 space-y-4 min-w-0">
                   <div>
                     <h2 className="text-xl font-bold text-text-primary leading-snug tracking-tight truncate">{listing.title}</h2>
-                    <div className="flex items-center gap-1.5 text-text-secondary text-sm mt-2 font-medium">
-                      <MapPin className="w-4 h-4 text-brand-primary" />
-                      <span className="truncate">{listing.stores?.store_city || 'Hyderabad'}</span>
+                    <div className="flex items-center gap-2 mt-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 text-text-secondary text-sm font-medium">
+                        <MapPin className="w-4 h-4 text-brand-primary" />
+                        <span className="truncate">{listing.stores?.store_city || 'Hyderabad'}</span>
+                      </div>
+                      {rentalMode === 'WITH_DRIVER' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-xs font-bold border border-purple-200 dark:border-purple-800">
+                          <UserCheck className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                          <span>With Driver</span>
+                        </span>
+                      )}
+                      {rentalMode === 'SELF_DRIVE' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-bold border border-blue-200 dark:border-blue-800">
+                          <Car className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                          <span>Self Drive</span>
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-3 pt-4 border-t border-border-subtle/40">
@@ -561,6 +584,13 @@ function CheckoutContent() {
                   </p>
                 </div>
               </div>
+
+              {rentalMode === 'WITH_DRIVER' && (listing.driver_notes || listing.driverNotes) && (
+                <div className="p-4 border-t border-border-subtle/40 bg-purple-50/50 dark:bg-purple-950/20 text-xs text-purple-900 dark:text-purple-200 flex items-start gap-2">
+                  <span className="font-bold shrink-0">👨‍✈️ Driver Notes:</span>
+                  <span>{listing.driver_notes || listing.driverNotes}</span>
+                </div>
+              )}
             </div>
 
             {/* Escrow/Trust Card */}
@@ -701,7 +731,11 @@ function CheckoutContent() {
 
                 <div className="space-y-4">
                   <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
-                    <span>Rental ({days} days)</span>
+                    <span>
+                      Rental ({days} days)
+                      {rentalMode === 'WITH_DRIVER' && ' • With Driver'}
+                      {rentalMode === 'SELF_DRIVE' && ' • Self Drive'}
+                    </span>
                     <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(rentalCost)}</span>
                   </div>
                   <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
@@ -832,7 +866,11 @@ function CheckoutContent() {
               
               <div className="space-y-3.5">
                 <div className="flex justify-between text-text-secondary text-xs uppercase tracking-wider font-bold">
-                  <span>Rental ({days} days)</span>
+                  <span>
+                    Rental ({days} days)
+                    {rentalMode === 'WITH_DRIVER' && ' • With Driver'}
+                    {rentalMode === 'SELF_DRIVE' && ' • Self Drive'}
+                  </span>
                   <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(rentalCost)}</span>
                 </div>
                 <div className="flex justify-between text-text-secondary text-xs uppercase tracking-wider font-bold">

@@ -13,6 +13,7 @@ export interface CreateBookingRequest {
   startDate:       string;   // YYYY-MM-DD
   endDate:         string;   // YYYY-MM-DD
   quoteId:         string;
+  rentalMode?:     string;
 }
 
 import { resolveImageUrl } from '@/lib/utils';
@@ -35,6 +36,10 @@ function mapBookingResponse(data: any): Booking {
       location: listingData?.location || listingData?.city || '',
       pricePerDay: Number(listingData?.price_per_day) || 0,
       securityDeposit: Number(listingData?.security_deposit) || 0,
+      offers_self_drive: listingData?.offers_self_drive ?? listingData?.offersSelfDrive,
+      offers_with_driver: listingData?.offers_with_driver ?? listingData?.offersWithDriver,
+      self_drive_price_per_day: listingData?.self_drive_price_per_day !== undefined && listingData?.self_drive_price_per_day !== null ? Number(listingData.self_drive_price_per_day) : null,
+      with_driver_price_per_day: listingData?.with_driver_price_per_day !== undefined && listingData?.with_driver_price_per_day !== null ? Number(listingData.with_driver_price_per_day) : null,
       images: resolvedImages,
       listing_images: resolvedImages.map((url: string, idx: number) => ({
         id: `${listingData?.id}-img-${idx}`,
@@ -63,6 +68,8 @@ function mapBookingResponse(data: any): Booking {
     totalAmount: Number(data.total_amount),
     gstAmount: Number(data.gst_amount),
     platformFee: Number(data.platform_fee),
+    rental_mode: data.rental_mode ?? data.rentalMode ?? null,
+    rentalMode: data.rental_mode ?? data.rentalMode ?? null,
     status: data.status as BookingStatus,
     paymentStatus: data.payment_status as PaymentStatus,
     message: data.message ?? '',
@@ -79,6 +86,7 @@ export async function createBooking(data: CreateBookingRequest): Promise<Booking
     startDate: data.startDate,
     endDate: data.endDate,
     quoteId: data.quoteId,
+    rentalMode: data.rentalMode,
   });
 
   if (result.error) {

@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.UUID;
 import com.rentit.model.enums.BookingStatus;
 import com.rentit.model.enums.EscrowStatus;
+import com.rentit.model.enums.RentalMode;
 
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
@@ -76,6 +77,10 @@ public class Booking {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private BookingStatus bookingStatus = BookingStatus.PENDING_PAYMENT;
+    
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rental_mode", length = 30)
+    private RentalMode rentalMode;
     
     @Builder.Default
     @Enumerated(EnumType.STRING)
@@ -390,5 +395,13 @@ public class Booking {
 
 	public void setPayments(List<Payment> payments) {
 		this.payments = payments;
+	}
+
+	public RentalMode getRentalMode() {
+		return rentalMode;
+	}
+
+	public void setRentalMode(RentalMode rentalMode) {
+		this.rentalMode = rentalMode;
 	}
 }
