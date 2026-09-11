@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { useOwnerBookings, useRenterBookings } from '@/hooks/useBookings';
-import { acceptBookingAction, rejectBookingAction, handoverBookingAction } from '@/app/actions/bookings';
+import { acceptBookingAction, rejectBookingAction, handoverBookingAction, completeBookingAction, ownerReturnBookingAction } from '@/app/actions/bookings';
 import { resolveAccountType } from '@/lib/roleResolver';
 import { isPendingReviewStatus, isCanonicalActiveStatus } from '@/constants/bookingStatus';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -36,7 +36,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 
-type OwnerTab = 'pending' | 'upcoming' | 'active' | 'history';
+type OwnerTab = 'pending' | 'upcoming' | 'active' | 'returns' | 'history';
 
 function BookingsLoadingSkeleton() {
   return (
@@ -72,12 +72,17 @@ function UnifiedBookingsContent() {
   // Role resolution
   const accountType = resolveAccountType(user?.userType, user?.role);
   const isOwnerUser = accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN';
+  const isVerifiedOwner = isOwnerUser && Boolean(user?.isVerified || (user as any)?.kycStatus === 'APPROVED' || (user as any)?.kyc_status === 'APPROVED');
 
-  // Mode state: owners can toggle between 'owner' operations and 'renter' bookings
+  // Mode state: verified owners are locked to 'owner' operations console
   const [viewMode, setViewMode] = useState<'owner' | 'renter'>('owner');
 
   useEffect(() => {
     if (authLoading) return;
+    if (isVerifiedOwner) {
+      setViewMode('owner');
+      return;
+    }
     if (!isOwnerUser) {
       setViewMode('renter');
     } else if (modeParam === 'renter') {
@@ -96,27 +101,9 @@ function UnifiedBookingsContent() {
         setViewMode('owner');
       }
     }
-  }, [authLoading, isOwnerUser, modeParam, tabParam, bookingIdParam]);
+  }, [authLoading, isOwnerUser, isVerifiedOwner, modeParam, tabParam, bookingIdParam]);
 
-  // Tab state for owner operations
-  const [ownerTab, setOwnerTab] = useState<OwnerTab>('pending');
-
-  useEffect(() => {
-    if (tabParam === 'pending' || tabParam === 'action_required') {
-      setOwnerTab('pending');
-    } else if (tabParam === 'upcoming') {
-      setOwnerTab('upcoming');
-    } else if (tabParam === 'active') {
-      setOwnerTab('active');
-    } else if (tabParam === 'history' || tabParam === 'past') {
-      setOwnerTab('history');
-    }
-  }, [tabParam]);
-
-  // Tab state for renter bookings
-  const [renterFilter, setRenterFilter] = useState('ALL');
-
-  // Data queries
+  // Data queries (must be declared before any useEffect that depends on them)
   const {
     bookings: ownerBookings,
     loading: ownerLoading,
@@ -130,10 +117,56 @@ function UnifiedBookingsContent() {
     refetch: refetchRenterBookings
   } = useRenterBookings(user?.id);
 
+  // Tab state for owner operations
+  const [ownerTab, setOwnerTab] = useState<OwnerTab>('pending');
+
+  useEffect(() => {
+    if (tabParam === 'pending' || tabParam === 'action_required') {
+      setOwnerTab('pending');
+    } else if (tabParam === 'upcoming') {
+      setOwnerTab('upcoming');
+    } else if (tabParam === 'active') {
+      setOwnerTab('active');
+    } else if (tabParam === 'returns' || tabParam === 'returned') {
+      setOwnerTab('returns');
+    } else if (tabParam === 'history' || tabParam === 'past') {
+      setOwnerTab('history');
+    } else if (!tabParam && !bookingIdParam && !ownerLoading) {
+      // Smart default tab: pending > upcoming > history
+      const hasPending = (ownerBookings || []).some(b => {
+        const isPend = isPendingReviewStatus(b.status) || isPendingReviewStatus(b.bookingStatus);
+        const exp = isPend && (!b.startDate || isDateInPastIST(b.startDate));
+        return isPend && !exp;
+      });
+      const hasUpcoming = (ownerBookings || []).some(b => {
+        const isConfirmed = b.status === 'CONFIRMED' || b.bookingStatus === 'CONFIRMED';
+        const ended = b.endDate ? isDateInPastIST(b.endDate) : false;
+        return isConfirmed && !ended;
+      });
+      if (hasPending) {
+        setOwnerTab('pending');
+      } else if (hasUpcoming) {
+        setOwnerTab('upcoming');
+      } else {
+        setOwnerTab('history');
+      }
+    }
+  }, [tabParam, bookingIdParam, ownerLoading, ownerBookings]);
+
+  // Tab state for renter bookings
+  const [renterFilter, setRenterFilter] = useState('ALL');
+
+
+
+
   // Detail Modal & Action states
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [selectedDetailsBooking, setSelectedDetailsBooking] = useState<any | null>(null);
   const [declineConfirmBooking, setDeclineConfirmBooking] = useState<any | null>(null);
+  const [handoverConfirmBooking, setHandoverConfirmBooking] = useState<any | null>(null);
+  const [returnConfirmBooking, setReturnConfirmBooking] = useState<any | null>(null);
+  const [completeConfirmBooking, setCompleteConfirmBooking] = useState<any | null>(null);
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
   // Authentication redirect guard
   useEffect(() => {
@@ -145,44 +178,74 @@ function UnifiedBookingsContent() {
   // Owner action handlers
   const handleApprove = useCallback(async (bookingId: string) => {
     setProcessingId(bookingId);
+    setRowErrors(prev => {
+      const next = { ...prev };
+      delete next[bookingId];
+      return next;
+    });
     try {
       const res = await acceptBookingAction(bookingId);
-      if (res && res.error) {
-        toast.error(res.message || res.error);
+      if (res && (!res.success || res.error)) {
+        const msg = res.message || res.error || 'Failed to approve booking';
+        setRowErrors(prev => ({ ...prev, [bookingId]: msg }));
+        toast.error(msg);
         return;
       }
+      setRowErrors(prev => {
+        const next = { ...prev };
+        delete next[bookingId];
+        return next;
+      });
       toast.success('Booking request approved! Renter notified and dates reserved.');
       refetchOwnerBookings();
+      router.refresh();
       if (selectedDetailsBooking?.id === bookingId) {
         setSelectedDetailsBooking(null);
       }
     } catch (err) {
-      toast.error('Connection error while approving booking.');
+      const errMsg = 'Connection error while approving booking.';
+      setRowErrors(prev => ({ ...prev, [bookingId]: errMsg }));
+      toast.error(errMsg);
     } finally {
       setProcessingId(null);
     }
-  }, [refetchOwnerBookings, selectedDetailsBooking]);
+  }, [refetchOwnerBookings, selectedDetailsBooking, router]);
 
   const handleDecline = useCallback(async (bookingId: string) => {
     setProcessingId(bookingId);
+    setRowErrors(prev => {
+      const next = { ...prev };
+      delete next[bookingId];
+      return next;
+    });
     try {
       const res = await rejectBookingAction(bookingId);
-      if (res && res.error) {
-        toast.error(res.message || res.error);
+      if (res && (!res.success || res.error)) {
+        const msg = res.message || res.error || 'Failed to decline booking';
+        setRowErrors(prev => ({ ...prev, [bookingId]: msg }));
+        toast.error(msg);
         return;
       }
+      setRowErrors(prev => {
+        const next = { ...prev };
+        delete next[bookingId];
+        return next;
+      });
       toast.success('Booking request declined. Escrow advance queued for refund.');
       refetchOwnerBookings();
+      router.refresh();
       setDeclineConfirmBooking(null);
       if (selectedDetailsBooking?.id === bookingId) {
         setSelectedDetailsBooking(null);
       }
     } catch (err) {
-      toast.error('Connection error while declining booking.');
+      const errMsg = 'Connection error while declining booking.';
+      setRowErrors(prev => ({ ...prev, [bookingId]: errMsg }));
+      toast.error(errMsg);
     } finally {
       setProcessingId(null);
     }
-  }, [refetchOwnerBookings, selectedDetailsBooking]);
+  }, [refetchOwnerBookings, selectedDetailsBooking, router]);
 
   const handleHandover = useCallback(async (bookingId: string) => {
     setProcessingId(bookingId);
@@ -196,6 +259,42 @@ function UnifiedBookingsContent() {
       refetchOwnerBookings();
     } catch (err) {
       toast.error('Connection error while updating handover status.');
+    } finally {
+      setProcessingId(null);
+    }
+  }, [refetchOwnerBookings]);
+
+  const handleReturn = useCallback(async (bookingId: string) => {
+    setProcessingId(bookingId);
+    try {
+      const res = await ownerReturnBookingAction(bookingId);
+      if (res && res.error) {
+        toast.error(res.message || res.error);
+        return;
+      }
+      toast.success('Equipment marked as returned! Ready for condition verification.');
+      refetchOwnerBookings();
+      setReturnConfirmBooking(null);
+    } catch (err) {
+      toast.error('Connection error while updating return status.');
+    } finally {
+      setProcessingId(null);
+    }
+  }, [refetchOwnerBookings]);
+
+  const handleComplete = useCallback(async (bookingId: string) => {
+    setProcessingId(bookingId);
+    try {
+      const res = await completeBookingAction(bookingId);
+      if (res && res.error) {
+        toast.error(res.message || res.error);
+        return;
+      }
+      toast.success('Return verified and booking completed! Escrow funds released.');
+      refetchOwnerBookings();
+      setCompleteConfirmBooking(null);
+    } catch (err) {
+      toast.error('Connection error while completing booking.');
     } finally {
       setProcessingId(null);
     }
@@ -235,10 +334,17 @@ function UnifiedBookingsContent() {
     });
   }, [ownerBookings, isEnded]);
 
+  const returnsList = useMemo(() => {
+    return (ownerBookings || []).filter((b: any) => {
+      const status = b.bookingStatus || b.status;
+      return status === 'RETURNED';
+    });
+  }, [ownerBookings]);
+
   const historyList = useMemo(() => {
     return (ownerBookings || []).filter((b: any) => {
       const status = b.bookingStatus || b.status;
-      const isTerminal = ['COMPLETED', 'CANCELLED', 'REJECTED', 'RETURNED', 'NO_SHOW', 'DISPUTED'].includes(status);
+      const isTerminal = ['COMPLETED', 'CANCELLED', 'REJECTED', 'NO_SHOW', 'DISPUTED'].includes(status);
       return isTerminal || isExpired(b) || (['CONFIRMED', 'IN_USE', 'IN_PROGRESS'].includes(status) && isEnded(b));
     });
   }, [ownerBookings, isExpired, isEnded]);
@@ -256,6 +362,7 @@ function UnifiedBookingsContent() {
     const isPend = (isPendingReviewStatus(target.status) || isPendingReviewStatus(target.bookingStatus)) && !expired;
     const isUp = (target.status === 'CONFIRMED' || target.bookingStatus === 'CONFIRMED') && !isEnded(target);
     const isAct = ((target.status as string) === 'IN_USE' || (target.status as string) === 'IN_PROGRESS' || (target.bookingStatus as string) === 'IN_USE' || (target.bookingStatus as string) === 'IN_PROGRESS') && !isEnded(target);
+    const isRet = target.status === 'RETURNED' || target.bookingStatus === 'RETURNED';
 
     if (isPend && ownerTab !== 'pending') {
       setOwnerTab('pending');
@@ -263,7 +370,9 @@ function UnifiedBookingsContent() {
       setOwnerTab('upcoming');
     } else if (isAct && ownerTab !== 'active') {
       setOwnerTab('active');
-    } else if (!isPend && !isUp && !isAct && ownerTab !== 'history') {
+    } else if (isRet && ownerTab !== 'returns') {
+      setOwnerTab('returns');
+    } else if (!isPend && !isUp && !isAct && !isRet && ownerTab !== 'history') {
       setOwnerTab('history');
     }
 
@@ -310,6 +419,7 @@ function UnifiedBookingsContent() {
       ownerTab === 'pending' ? pendingList :
       ownerTab === 'upcoming' ? upcomingList :
       ownerTab === 'active' ? activeList :
+      ownerTab === 'returns' ? returnsList :
       historyList;
 
     return (
@@ -325,33 +435,35 @@ function UnifiedBookingsContent() {
             </p>
           </div>
 
-          {/* Switcher for owners who also rent gear */}
-          <div className="flex items-center gap-1.5 p-1 bg-surface-base border border-border-subtle rounded-2xl self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={() => setViewMode('owner')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all min-h-[36px] flex items-center gap-1.5 ${
-                (viewMode as string) === 'owner'
-                  ? 'bg-brand-primary text-white shadow-sm'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <Building className="w-3.5 h-3.5" />
-              Owner Operations
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('renter')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all min-h-[36px] flex items-center gap-1.5 ${
-                (viewMode as string) === 'renter'
-                  ? 'bg-brand-primary text-white shadow-sm'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <ClipboardList className="w-3.5 h-3.5" />
-              My Rentals as Renter
-            </button>
-          </div>
+          {/* Switcher for unverified owners who also rent gear */}
+          {!isVerifiedOwner && (
+            <div className="flex items-center gap-1.5 p-1 bg-surface-base border border-border-subtle rounded-2xl self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setViewMode('owner')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all min-h-[36px] flex items-center gap-1.5 ${
+                  (viewMode as string) === 'owner'
+                    ? 'bg-brand-primary text-white shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                <Building className="w-3.5 h-3.5" />
+                Owner Operations
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('renter')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all min-h-[36px] flex items-center gap-1.5 ${
+                  (viewMode as string) === 'renter'
+                    ? 'bg-brand-primary text-white shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                <ClipboardList className="w-3.5 h-3.5" />
+                My Rentals as Renter
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Operational Error Banner */}
@@ -405,7 +517,7 @@ function UnifiedBookingsContent() {
             aria-selected={ownerTab === 'upcoming'}
             role="tab"
           >
-            Upcoming
+            Awaiting Handover
             {upcomingList.length > 0 && (
               <span className="bg-brand-50 dark:bg-brand-950/40 text-brand-primary text-xs px-2.5 py-0.5 rounded-full font-bold">
                 {upcomingList.length}
@@ -424,10 +536,29 @@ function UnifiedBookingsContent() {
             aria-selected={ownerTab === 'active'}
             role="tab"
           >
-            Active (In Use)
+            In Use (Active)
             {activeList.length > 0 && (
               <span className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs px-2.5 py-0.5 rounded-full font-bold">
                 {activeList.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setOwnerTab('returns')}
+            className={`pb-4 px-1 text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap min-h-[44px] ${
+              ownerTab === 'returns'
+                ? 'border-brand-primary text-brand-primary'
+                : 'border-transparent text-text-secondary hover:text-text-primary'
+            }`}
+            aria-selected={ownerTab === 'returns'}
+            role="tab"
+          >
+            Returns Verification
+            {returnsList.length > 0 && (
+              <span className="bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 text-xs px-2.5 py-0.5 rounded-full font-bold">
+                {returnsList.length}
               </span>
             )}
           </button>
@@ -443,7 +574,7 @@ function UnifiedBookingsContent() {
             aria-selected={ownerTab === 'history'}
             role="tab"
           >
-            History & Expired
+            History & Closed
           </button>
         </div>
 
@@ -461,19 +592,22 @@ function UnifiedBookingsContent() {
                 ownerTab === 'pending' ? <Inbox className="w-12 h-12 text-text-muted opacity-40 mx-auto" /> :
                 ownerTab === 'upcoming' ? <Calendar className="w-12 h-12 text-text-muted opacity-40 mx-auto" /> :
                 ownerTab === 'active' ? <Package className="w-12 h-12 text-text-muted opacity-40 mx-auto" /> :
+                ownerTab === 'returns' ? <RefreshCw className="w-12 h-12 text-text-muted opacity-40 mx-auto" /> :
                 <ClipboardList className="w-12 h-12 text-text-muted opacity-40 mx-auto" />
               }
               title={
                 ownerTab === 'pending' ? 'No pending review requests' :
-                ownerTab === 'upcoming' ? 'No upcoming confirmed reservations' :
+                ownerTab === 'upcoming' ? 'No reservations awaiting handover' :
                 ownerTab === 'active' ? 'No gear currently out with renters' :
+                ownerTab === 'returns' ? 'No returned items awaiting verification' :
                 'No past rental history'
               }
               description={
                 ownerTab === 'pending' ? 'When renters book listings that require manual approval, requests will appear here with financial details and conflict guards.' :
-                ownerTab === 'upcoming' ? 'Approved reservations awaiting their scheduled start date will appear here.' :
-                ownerTab === 'active' ? 'Items marked as handed over will appear here until returned.' :
-                'Completed, expired, and cancelled bookings will be preserved here for your financial records.'
+                ownerTab === 'upcoming' ? 'Approved reservations awaiting scheduled physical handover will appear here. Collect the handover amount directly (Cash/UPI) and mark "Handed Over" to start the rental.' :
+                ownerTab === 'active' ? 'Items you have physically handed over to renters will appear here until returned.' :
+                ownerTab === 'returns' ? 'Equipment returned to your store counter will appear here for inspection. Verify the condition to finalize the rental and release your escrow payout.' :
+                'Completed, returned, expired, and cancelled bookings will be preserved here for your financial records.'
               }
             />
           </div>
@@ -527,8 +661,10 @@ function UnifiedBookingsContent() {
                                 ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700/60'
                                 : booking.status === 'CONFIRMED'
                                 ? 'bg-status-info-bg text-status-info-text border-status-info-border/50'
-                                : booking.status === 'IN_USE'
+                                : booking.status === 'IN_USE' || booking.status === 'IN_PROGRESS'
                                 ? 'bg-status-success-bg text-status-success-text border-status-success-border/50'
+                                : booking.status === 'RETURNED'
+                                ? 'bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border-purple-300 dark:border-purple-700/60'
                                 : 'bg-status-neutral-bg text-status-neutral-text border-status-neutral-border/50'
                             }`}
                           >
@@ -575,21 +711,21 @@ function UnifiedBookingsContent() {
                         <p className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">
                           ₹{(booking.advanceAmount || 0).toLocaleString('en-IN')}
                         </p>
-                        <span className="text-[9px] text-text-muted font-medium">In Escrow</span>
+                        <span className="text-[9px] text-text-muted font-medium">Platform Escrow</span>
                       </div>
                       <div>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">On Handover</p>
-                        <p className="text-sm font-extrabold text-text-primary mt-0.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Collect on Handover</p>
+                        <p className="text-sm font-extrabold text-brand-primary mt-0.5">
                           ₹{(booking.remainingAmount || 0).toLocaleString('en-IN')}
                         </p>
-                        <span className="text-[9px] text-text-muted font-medium">Direct Collect</span>
+                        <span className="text-[9px] text-text-muted font-medium">Direct Collect (Cash/UPI)</span>
                       </div>
                       <div>
                         <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Total Gross</p>
                         <p className="text-sm font-extrabold text-text-primary mt-0.5">
                           ₹{(booking.totalAmount || 0).toLocaleString('en-IN')}
                         </p>
-                        <span className="text-[9px] text-text-muted font-medium">Rental Total</span>
+                        <span className="text-[9px] text-text-muted font-medium">Full Value</span>
                       </div>
                     </div>
                   </div>
@@ -634,6 +770,25 @@ function UnifiedBookingsContent() {
                       </div>
                     </div>
 
+                    {/* Inline Action Error Alert */}
+                    {rowErrors[booking.id] && (
+                      <div className="mb-3 p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 rounded-xl flex items-start gap-2.5 text-xs text-rose-700 dark:text-rose-300">
+                        <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                        <div className="flex-1">
+                          <span className="font-semibold">Action Failed: </span>
+                          {rowErrors[booking.id]}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setRowErrors(prev => { const next = { ...prev }; delete next[booking.id]; return next; })}
+                          className="text-rose-500 hover:text-rose-700 dark:hover:text-rose-300 transition-colors p-0.5"
+                          title="Dismiss"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+
                     {/* Operational Action Buttons */}
                     <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
                       <Button
@@ -653,6 +808,7 @@ function UnifiedBookingsContent() {
                             type="button"
                             onClick={() => handleApprove(booking.id)}
                             loading={processingId === booking.id}
+                            disabled={!!processingId}
                             variant="success"
                             size="sm"
                             leftIcon={<Check className="w-3.5 h-3.5" />}
@@ -664,7 +820,7 @@ function UnifiedBookingsContent() {
                           <Button
                             type="button"
                             onClick={() => setDeclineConfirmBooking(booking)}
-                            disabled={processingId === booking.id}
+                            disabled={!!processingId}
                             variant="outline"
                             size="sm"
                             leftIcon={<X className="w-3.5 h-3.5" />}
@@ -678,28 +834,128 @@ function UnifiedBookingsContent() {
                       {booking.status === 'CONFIRMED' && !isEnded(booking) && (
                         <Button
                           type="button"
-                          onClick={() => handleHandover(booking.id)}
+                          onClick={() => setHandoverConfirmBooking(booking)}
                           loading={processingId === booking.id}
                           variant="primary"
                           size="sm"
                           leftIcon={<Package className="w-3.5 h-3.5" />}
-                          className="font-bold min-h-[40px] rounded-xl shadow-sm"
+                          className="font-bold min-h-[40px] rounded-xl shadow-sm bg-brand-primary hover:bg-brand-hover text-white"
                         >
                           Mark Handed Over
                         </Button>
                       )}
 
-                      {booking.status === 'IN_USE' && (
-                        <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 flex items-center gap-1.5">
-                          <Package className="w-3.5 h-3.5" />
-                          Rental Active
-                        </span>
+                      {(booking.status === 'IN_USE' || booking.status === 'IN_PROGRESS' || booking.bookingStatus === 'IN_USE' || booking.bookingStatus === 'IN_PROGRESS') && (
+                        <>
+                          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 flex items-center gap-1.5">
+                            <Package className="w-3.5 h-3.5" />
+                            Rental Active
+                          </span>
+                          <Button
+                            type="button"
+                            onClick={() => setReturnConfirmBooking(booking)}
+                            disabled={!!processingId}
+                            variant="outline"
+                            size="sm"
+                            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+                            className="font-bold min-h-[40px] rounded-xl border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50"
+                          >
+                            Mark Returned
+                          </Button>
+                        </>
+                      )}
+
+                      {(booking.status === 'RETURNED' || booking.bookingStatus === 'RETURNED') && (
+                        <>
+                          <span className="text-xs font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/30 px-3.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 flex items-center gap-1.5">
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            Returned
+                          </span>
+                          <Button
+                            type="button"
+                            onClick={() => setCompleteConfirmBooking(booking)}
+                            disabled={!!processingId}
+                            variant="primary"
+                            size="sm"
+                            leftIcon={<Check className="w-3.5 h-3.5" />}
+                            className="font-bold min-h-[40px] rounded-xl shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white"
+                          >
+                            Verify & Complete
+                          </Button>
+                        </>
                       )}
                     </div>
                   </div>
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* ── Handover Confirmation Modal ────────────────────────────── */}
+        {handoverConfirmBooking && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-surface-lowest dark:bg-slate-900 border border-border-subtle rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-5 animate-in zoom-in-95">
+              <div className="flex items-center gap-3 text-brand-primary">
+                <div className="w-10 h-10 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center">
+                  <Package className="w-5 h-5 text-brand-primary" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-text-primary">Confirm Physical Handover</h3>
+                  <p className="text-xs text-text-muted font-mono">#{handoverConfirmBooking.id.slice(0, 8)}</p>
+                </div>
+              </div>
+
+              <div className="bg-surface-base p-4 rounded-2xl border border-border-subtle space-y-2 text-xs">
+                <div className="flex justify-between items-center text-text-secondary">
+                  <span>Rental Item:</span>
+                  <strong className="text-text-primary truncate max-w-[200px]">{handoverConfirmBooking.listing?.title}</strong>
+                </div>
+                <div className="flex justify-between items-center text-text-secondary">
+                  <span>Renter:</span>
+                  <strong className="text-text-primary">{handoverConfirmBooking.renter?.fullName}</strong>
+                </div>
+                <div className="flex justify-between items-center text-text-secondary">
+                  <span>Advance Held in Escrow:</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">₹{handoverConfirmBooking.advanceAmount}</span>
+                </div>
+                <div className="flex justify-between items-center pt-2 border-t border-border-subtle">
+                  <span className="font-bold text-text-primary">Direct Collect on Handover:</span>
+                  <span className="text-base font-black text-brand-primary">₹{handoverConfirmBooking.remainingAmount}</span>
+                </div>
+              </div>
+
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 rounded-xl text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                <strong>Handover Collection Policy:</strong> The platform does not collect the handover payment. Please collect ₹{handoverConfirmBooking.remainingAmount} directly from the renter via Cash or your personal UPI before releasing the item.
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <Button
+                  type="button"
+                  onClick={() => setHandoverConfirmBooking(null)}
+                  disabled={!!processingId}
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl font-bold min-h-[40px]"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={async () => {
+                    await handleHandover(handoverConfirmBooking.id);
+                    setHandoverConfirmBooking(null);
+                  }}
+                  loading={processingId === handoverConfirmBooking.id}
+                  disabled={!!processingId}
+                  variant="primary"
+                  size="sm"
+                  className="bg-brand-primary hover:bg-brand-hover text-white rounded-xl font-bold min-h-[40px]"
+                >
+                  Confirm Handover & Start Rental
+                </Button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -723,10 +979,21 @@ function UnifiedBookingsContent() {
                 <strong className="text-emerald-600 dark:text-emerald-400">₹{declineConfirmBooking.advanceAmount}</strong> held in escrow will be queued for automated refund back to the renter.
               </p>
 
+              {rowErrors[declineConfirmBooking.id] && (
+                <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 rounded-xl flex items-start gap-2.5 text-xs text-rose-700 dark:text-rose-300">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                  <div className="flex-1">
+                    <span className="font-semibold">Decline Failed: </span>
+                    {rowErrors[declineConfirmBooking.id]}
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-end gap-3 pt-2">
                 <Button
                   type="button"
                   onClick={() => setDeclineConfirmBooking(null)}
+                  disabled={!!processingId}
                   variant="outline"
                   size="sm"
                   className="rounded-xl font-bold min-h-[40px]"
@@ -737,11 +1004,128 @@ function UnifiedBookingsContent() {
                   type="button"
                   onClick={() => handleDecline(declineConfirmBooking.id)}
                   loading={processingId === declineConfirmBooking.id}
+                  disabled={!!processingId}
                   variant="primary"
                   size="sm"
                   className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold min-h-[40px]"
                 >
                   Confirm Decline
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── Return Confirmation Modal ────────────────────────────── */}
+        {returnConfirmBooking && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-surface-lowest dark:bg-slate-900 border border-border-subtle rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-5 animate-in zoom-in-95">
+              <div className="flex items-center gap-3 text-brand-primary">
+                <div className="w-10 h-10 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center">
+                  <RefreshCw className="w-5 h-5 text-brand-primary" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-text-primary">Confirm In-Person Return</h3>
+                  <p className="text-xs text-text-muted font-mono">#{returnConfirmBooking.id.slice(0, 8)}</p>
+                </div>
+              </div>
+
+              <div className="bg-surface-base p-4 rounded-2xl border border-border-subtle space-y-2 text-xs">
+                <div className="flex justify-between items-center text-text-secondary">
+                  <span>Rental Item:</span>
+                  <strong className="text-text-primary truncate max-w-[200px]">{returnConfirmBooking.listing?.title}</strong>
+                </div>
+                <div className="flex justify-between items-center text-text-secondary">
+                  <span>Renter:</span>
+                  <strong className="text-text-primary">{returnConfirmBooking.renter?.fullName}</strong>
+                </div>
+              </div>
+
+              <div className="p-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 rounded-xl text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
+                <strong>Return Verification Policy:</strong> Confirm that the renter has returned this gear to your store. The booking will transition to <strong>RETURNED</strong>, allowing you to inspect equipment condition and accessories before completing the booking.
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <Button
+                  type="button"
+                  onClick={() => setReturnConfirmBooking(null)}
+                  disabled={!!processingId}
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl font-bold min-h-[40px]"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => handleReturn(returnConfirmBooking.id)}
+                  loading={processingId === returnConfirmBooking.id}
+                  disabled={!!processingId}
+                  variant="primary"
+                  size="sm"
+                  className="bg-brand-primary hover:bg-brand-hover text-white rounded-xl font-bold min-h-[40px]"
+                >
+                  Confirm Item Returned
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── Complete & Payout Verification Modal ────────────────────── */}
+        {completeConfirmBooking && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-surface-lowest dark:bg-slate-900 border border-border-subtle rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-5 animate-in zoom-in-95">
+              <div className="flex items-center gap-3 text-emerald-600">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center">
+                  <Check className="w-5 h-5 text-emerald-600" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-text-primary">Verify Return & Complete</h3>
+                  <p className="text-xs text-text-muted font-mono">#{completeConfirmBooking.id.slice(0, 8)}</p>
+                </div>
+              </div>
+
+              <div className="bg-surface-base p-4 rounded-2xl border border-border-subtle space-y-2 text-xs">
+                <div className="flex justify-between items-center text-text-secondary">
+                  <span>Rental Item:</span>
+                  <strong className="text-text-primary truncate max-w-[200px]">{completeConfirmBooking.listing?.title}</strong>
+                </div>
+                <div className="flex justify-between items-center text-text-secondary">
+                  <span>Renter:</span>
+                  <strong className="text-text-primary">{completeConfirmBooking.renter?.fullName}</strong>
+                </div>
+                <div className="flex justify-between items-center text-text-secondary">
+                  <span>Advance Held in Escrow:</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">₹{completeConfirmBooking.advanceAmount}</span>
+                </div>
+              </div>
+
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 rounded-xl text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed">
+                <strong>Inspection & Payout Confirmation:</strong> I have inspected the equipment and confirmed that all items and accessories are returned undamaged. This completes the rental and authorizes platform escrow disbursement to your payout balance.
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <Button
+                  type="button"
+                  onClick={() => setCompleteConfirmBooking(null)}
+                  disabled={!!processingId}
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl font-bold min-h-[40px]"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => handleComplete(completeConfirmBooking.id)}
+                  loading={processingId === completeConfirmBooking.id}
+                  disabled={!!processingId}
+                  variant="primary"
+                  size="sm"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold min-h-[40px]"
+                >
+                  Verify Return & Complete
                 </Button>
               </div>
             </div>
@@ -794,23 +1178,26 @@ function UnifiedBookingsContent() {
               {/* Financial Ledger Breakdown */}
               <div className="bg-surface-base p-4 rounded-2xl border border-border-subtle space-y-3">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Financial Breakdown</span>
-                <div className="space-y-1.5 text-xs">
-                  <div className="flex justify-between text-text-secondary">
-                    <span>Advance Paid (Escrow Held):</span>
+                <div className="space-y-2 text-xs">
+                  <div className="flex justify-between items-center text-text-secondary">
+                    <span>Advance Paid (Held in Escrow):</span>
                     <span className="font-bold text-emerald-600 dark:text-emerald-400">₹{selectedDetailsBooking.advanceAmount}</span>
                   </div>
-                  <div className="flex justify-between text-text-secondary">
-                    <span>Remaining Due on Handover:</span>
+                  <div className="flex justify-between items-center text-text-secondary">
+                    <span>Direct Collect on Handover (Cash/UPI to you):</span>
                     <span className="font-bold text-text-primary">₹{selectedDetailsBooking.remainingAmount}</span>
                   </div>
-                  <div className="flex justify-between text-text-secondary">
-                    <span>Security Deposit (Refundable):</span>
+                  <div className="flex justify-between items-center text-text-secondary">
+                    <span>Security Deposit (Direct / Refundable):</span>
                     <span className="font-bold text-text-primary">₹{selectedDetailsBooking.securityDeposit}</span>
                   </div>
-                  <div className="border-t border-border-subtle pt-1.5 flex justify-between text-sm font-black text-text-primary">
+                  <div className="border-t border-border-subtle pt-2 flex justify-between text-sm font-black text-text-primary">
                     <span>Total Rental Volume:</span>
                     <span>₹{selectedDetailsBooking.totalAmount}</span>
                   </div>
+                </div>
+                <div className="mt-2 p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-[11px] text-amber-900 dark:text-amber-200 leading-snug">
+                  <strong>Direct Collect Policy:</strong> GoRentls does not process or collect the handover balance. The owner collects this amount directly from the renter (via Cash or personal UPI QR) at physical handover.
                 </div>
               </div>
 
@@ -821,11 +1208,22 @@ function UnifiedBookingsContent() {
                 {selectedDetailsBooking.razorpayPaymentId && <p>Razorpay Payment: {selectedDetailsBooking.razorpayPaymentId}</p>}
               </div>
 
+              {rowErrors[selectedDetailsBooking.id] && (
+                <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 rounded-xl flex items-start gap-2.5 text-xs text-rose-700 dark:text-rose-300">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                  <div className="flex-1">
+                    <span className="font-semibold">Action Failed: </span>
+                    {rowErrors[selectedDetailsBooking.id]}
+                  </div>
+                </div>
+              )}
+
               {/* Actions */}
               <div className="flex justify-end gap-3 pt-2">
                 <Button
                   type="button"
                   onClick={() => setSelectedDetailsBooking(null)}
+                  disabled={!!processingId}
                   variant="outline"
                   size="sm"
                   className="rounded-xl font-bold min-h-[40px]"
@@ -840,7 +1238,7 @@ function UnifiedBookingsContent() {
                         setDeclineConfirmBooking(selectedDetailsBooking);
                         setSelectedDetailsBooking(null);
                       }}
-                      disabled={processingId === selectedDetailsBooking.id}
+                      disabled={!!processingId}
                       variant="outline"
                       size="sm"
                       className="rounded-xl font-bold min-h-[40px] text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/30"
@@ -851,6 +1249,7 @@ function UnifiedBookingsContent() {
                       type="button"
                       onClick={() => handleApprove(selectedDetailsBooking.id)}
                       loading={processingId === selectedDetailsBooking.id}
+                      disabled={!!processingId}
                       variant="success"
                       size="sm"
                       className="rounded-xl font-bold min-h-[40px]"
@@ -883,7 +1282,7 @@ function UnifiedBookingsContent() {
           </p>
         </div>
 
-        {isOwnerUser && (
+        {isOwnerUser && !isVerifiedOwner && (
           <div className="flex items-center gap-1.5 p-1 bg-surface-base border border-border-subtle rounded-2xl self-start sm:self-auto">
             <button
               type="button"

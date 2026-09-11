@@ -16,8 +16,9 @@ import { cn } from "@/lib/utils";
 import { useChat } from "@/context/ChatContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotifications } from "@/hooks/useNotifications";
-
-import { resolveAccountType } from "@/lib/roleResolver";
+import { buildViewer } from "@/lib/roleResolver";
+import { useOwnerBookings } from "@/hooks/useBookings";
+import { useState, useEffect, useMemo } from "react";
 
 export function BottomNav({
   unreadMessages,
@@ -36,19 +37,32 @@ export function BottomNav({
   const totalUnreadMessages = unreadMessages !== undefined ? unreadMessages : chatUnread;
   const totalUnreadNotifications = unreadNotifications !== undefined ? unreadNotifications : notificationsUnread;
 
-  const accountType = resolveAccountType(userRole || user?.userType, user?.role);
-  const isOwnerUser = accountType === "OWNER" || accountType === "ADMIN" || accountType === "SUPER_ADMIN";
-  const isOwnerPath = pathname === '/owner' || pathname.startsWith('/owner/');
-  const isOwner = isOwnerPath || isOwnerUser;
+  const [savedMode, setSavedMode] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      setSavedMode(window.localStorage.getItem('dashboard_mode'));
+    } catch {
+      // ignore
+    }
+  }, [pathname]);
+
+  const viewer = useMemo(() => {
+    const overrideUser = userRole ? { ...user, role: userRole } : user;
+    return buildViewer(overrideUser, pathname, savedMode);
+  }, [user, userRole, pathname, savedMode]);
+
+  const showOwnerNav = viewer.isOwner && (viewer.activeMode === 'OWNER' || viewer.isVerified || pathname?.startsWith('/owner'));
+
+  const { bookings: ownerBookings } = useOwnerBookings();
+  const pendingBookingsCount = showOwnerNav ? ownerBookings.filter(b => b.status === 'PENDING' || b.status === 'PENDING_OWNER_REVIEW' || b.bookingStatus === 'PENDING' || b.bookingStatus === 'PENDING_OWNER_REVIEW').length : 0;
 
   // Role-aware nav items
-  const navItems = isOwner
+  const navItems = showOwnerNav
     ? [
         { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-        { href: "/dashboard/listings", label: "Listings", icon: Package },
-        { href: "/dashboard/bookings", label: "Bookings", icon: CalendarCheck },
-        { href: "/dashboard/payouts", label: "Payouts", icon: Wallet },
-        { href: "/dashboard/messages", label: "Inbox", icon: MessageCircle, badge: (totalUnreadMessages || 0) + (totalUnreadNotifications || 0) },
+        { href: "/dashboard/bookings", label: "Bookings", icon: CalendarCheck, badge: pendingBookingsCount },
+        { href: "/dashboard/messages", label: "Inbox", icon: MessageCircle, badge: totalUnreadMessages },
+        { href: "/notifications", label: "Alerts", icon: Bell, badge: totalUnreadNotifications },
         { href: "/dashboard/profile", label: "Profile", icon: User },
       ]
     : [

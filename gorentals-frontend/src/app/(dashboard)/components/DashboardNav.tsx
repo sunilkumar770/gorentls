@@ -18,13 +18,9 @@ import {
   ClipboardList,
   MessageSquare,
   User,
-  Tags,
-  ShieldCheck,
-  Banknote,
-  Store,
   Shield,
-  ShoppingBag
 } from 'lucide-react'
+
 
 const RENTER_NAV = [
   { href: '/dashboard',           label: 'Overview',  icon: <Home className="w-4 h-4" /> },
@@ -34,14 +30,10 @@ const RENTER_NAV = [
 ]
 
 const OWNER_NAV = [
-  { href: '/dashboard',           label: 'Overview',  icon: <Home className="w-4 h-4" /> },
-  { href: '/dashboard/listings',  label: 'Listings',  icon: <Tags className="w-4 h-4" /> },
+  { href: '/dashboard',           label: 'Overview', icon: <Home className="w-4 h-4" /> },
   { href: '/dashboard/bookings',  label: 'Bookings',  icon: <ClipboardList className="w-4 h-4" /> },
-  { href: '/dashboard/kyc',       label: 'Verify Store', icon: <ShieldCheck className="w-4 h-4" /> },
-  { href: '/dashboard/payouts',   label: 'Payouts',   icon: <Banknote className="w-4 h-4" /> },
   { href: '/dashboard/messages',  label: 'Messages',  icon: <MessageSquare className="w-4 h-4" /> },
-  { href: '/search',              label: 'Browse Gear', icon: <ShoppingBag className="w-4 h-4" /> },
-  { href: '/dashboard/profile',   label: 'Store Profile', icon: <Store className="w-4 h-4" /> },
+  { href: '/dashboard/profile',   label: 'Profile',   icon: <User className="w-4 h-4" /> },
 ]
 
 export function DashboardNav({ 
@@ -65,6 +57,8 @@ export function DashboardNav({
     userType: user?.userType ?? clientUser?.userType,
     role: user?.role ?? clientUser?.role,
     fullName: user?.fullName ?? clientUser?.fullName,
+    isVerified: user?.isVerified ?? (clientUser as any)?.isVerified,
+    kycStatus: (user as any)?.kycStatus ?? (clientUser as any)?.kycStatus,
   }), [user, clientUser])
 
   // Hydration-safe localStorage reading via mounted state
@@ -84,7 +78,7 @@ export function DashboardNav({
 
   const viewer = useMemo(() => {
     return buildViewer(activeUser, pathname, savedMode)
-  }, [activeUser?.id, activeUser?.userType, activeUser?.role, activeUser?.fullName, pathname, savedMode])
+  }, [activeUser?.id, activeUser?.userType, activeUser?.role, activeUser?.fullName, activeUser?.isVerified, activeUser?.kycStatus, pathname, savedMode])
 
   // Immediate authoritative badge from canonical viewer across SSR and client renders
   const roleBadge = useMemo(() => {
@@ -96,7 +90,7 @@ export function DashboardNav({
   const nav = useMemo(() => {
     let items = RENTER_NAV
     if (viewer.isOwner) {
-      items = (viewer.activeMode === 'OWNER' || pathname?.startsWith('/owner')) ? OWNER_NAV : RENTER_NAV
+      items = (viewer.activeMode === 'OWNER' || viewer.isVerified || pathname?.startsWith('/owner')) ? OWNER_NAV : RENTER_NAV
     }
     if (['ADMIN', 'SUPER_ADMIN'].includes(viewer.accountType)) {
       items = [
@@ -105,7 +99,7 @@ export function DashboardNav({
       ]
     }
     return items
-  }, [viewer.isOwner, viewer.activeMode, viewer.accountType, pathname])
+  }, [viewer.isOwner, viewer.activeMode, viewer.isVerified, viewer.accountType, pathname])
 
   return (
     <nav className="border-b border-border-subtle bg-surface-base sticky top-0 z-50">
@@ -143,7 +137,7 @@ export function DashboardNav({
 
           {/* User section */}
           <div className="flex items-center gap-3">
-            {viewer.isOwner && (
+            {viewer.isOwner && !viewer.isVerified && (
               <button
                 type="button"
                 onClick={() => {
