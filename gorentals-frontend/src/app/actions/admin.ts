@@ -5,19 +5,9 @@
 'use server';
 
 import { getCurrentUser } from '@/lib/auth';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseAdminClient } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
-
-// Helper to get administrative Supabase client
-function getSupabaseAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseKey) {
-    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot execute admin operations.');
-  }
-  return createClient(supabaseUrl, supabaseKey);
-}
 
 // Helper to assert current user is an authorized admin
 async function assertAdmin() {

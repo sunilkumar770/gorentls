@@ -383,7 +383,8 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
   }
 
   const resolvedParams = await searchParams;
-  const isExplicitRenterView = resolvedParams?.mode === 'renter';
+  // Verified KYC-complete owners operate dedicated store operations consoles and never fall back to renter mode
+  const isExplicitRenterView = resolvedParams?.mode === 'renter' && !user.isVerified;
 
   const accountType = resolveAccountType(dbUser?.user_type || user.role, user.userType);
   const workspaceState = getOwnerWorkspaceState(accountType, user.isVerified, user.listingCount);
@@ -543,9 +544,11 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <Button asChild variant="outline" size="sm" className="rounded-full font-bold min-h-[44px]">
-              <Link href="/dashboard?mode=renter">Switch to Customer View</Link>
-            </Button>
+            {!user.isVerified && (
+              <Button asChild variant="outline" size="sm" className="rounded-full font-bold min-h-[44px]">
+                <Link href="/dashboard?mode=renter">Switch to Customer View</Link>
+              </Button>
+            )}
             <Button asChild variant="primary" size="sm" className="bg-brand-primary hover:bg-brand-hover text-white rounded-full shadow-md active:scale-95 duration-100 shrink-0 min-h-[44px]">
               <Link href="/create-listing">+ Create Listing</Link>
             </Button>

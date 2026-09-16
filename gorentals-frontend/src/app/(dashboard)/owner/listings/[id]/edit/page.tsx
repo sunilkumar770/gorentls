@@ -254,9 +254,14 @@ export default function EditListingPage() {
       setTimeout(() => setSaveSuccess(false), 3000);
      
     } catch (err: any) {
-      console.error('[edit-listing] Update failed:', err?.code, err?.message, err?.details);
+      console.error('[edit-listing] Update failed:', {
+        code: err?.code,
+        message: err?.message,
+        details: err?.details,
+        hint: err?.hint,
+      });
       const msg = err?.code === 'PGRST204'
-        ? 'This listing form is out of sync with the database. Support has been notified.'
+        ? 'Listing service is updating. Please refresh the page or contact support.'
         : err?.response?.data?.message || err?.message || 'Failed to save changes';
       toast.error(msg);
     } finally {

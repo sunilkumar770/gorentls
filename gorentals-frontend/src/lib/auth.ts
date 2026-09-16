@@ -11,7 +11,6 @@ interface CachedProfile {
 }
 
 const userCache = new Map<string, CachedProfile>();
-const userFullCache = new Map<string, CachedProfile>();
 const CACHE_TTL = 0; // Disable in-memory cache in serverless — each request hits Supabase
 const MAX_CACHE_SIZE = 500; // Maximum cached entries per map
 
@@ -46,15 +45,18 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
 
     if (headerUserId && headerUserRole) {
       let resolvedFullName = 'GoRentls User';
+      let kycStatus: 'NOT_SUBMITTED' | 'PENDING' | 'APPROVED' | 'REJECTED' = 'PENDING';
       try {
         const supabase = getSupabaseServerClientCached('');
-        const { data: dbUser } = await supabase
-          .from('users')
-          .select('full_name')
-          .eq('id', headerUserId)
-          .single();
-        if (dbUser?.full_name) {
-          resolvedFullName = dbUser.full_name;
+        const [userRes, profileRes] = await Promise.all([
+          supabase.from('users').select('full_name').eq('id', headerUserId).single(),
+          supabase.from('user_profiles').select('kyc_status').eq('user_id', headerUserId).single()
+        ]);
+        if (userRes?.data?.full_name) {
+          resolvedFullName = userRes.data.full_name;
+        }
+        if (profileRes?.data?.kyc_status) {
+          kycStatus = profileRes.data.kyc_status as any;
         }
       } catch (e) {
         // ignore
@@ -67,9 +69,9 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
         phone:           '',
         role:            headerUserRole,
         userType:        headerUserRole,
-        kycStatus:       'APPROVED',
+        kycStatus,
         isActive:        true,
-        isVerified:      true,
+        isVerified:      kycStatus === 'APPROVED',
         profilePicture:  '',
         avatarUrl:       '',
         address:         '',
@@ -93,14 +95,15 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
 
     let userType = (payload.role || 'RENTER') as UserRole;
     let dbFullName = '';
+    let kycStatus: 'NOT_SUBMITTED' | 'PENDING' | 'APPROVED' | 'REJECTED' = 'PENDING';
 
     try {
       const supabase = getSupabaseServerClientCached(token);
-      const { data: dbUser } = await supabase
-        .from('users')
-        .select('full_name, user_type')
-        .eq('id', payload.sub)
-        .maybeSingle();
+      const [userRes, profileRes] = await Promise.all([
+        supabase.from('users').select('full_name, user_type').eq('id', payload.sub).maybeSingle(),
+        supabase.from('user_profiles').select('kyc_status').eq('user_id', payload.sub).maybeSingle()
+      ]);
+      const dbUser = userRes?.data;
       if (dbUser?.full_name) {
         dbFullName = dbUser.full_name;
       }
@@ -122,6 +125,10 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
         if (adminUser?.user_type) userType = adminUser.user_type.replace(/^ROLE_/, '').toUpperCase() as UserRole;
       }
 
+      if (profileRes?.data?.kyc_status) {
+        kycStatus = profileRes.data.kyc_status as any;
+      }
+
       // If userType resolved to RENTER, check if user has published listings
       if (userType === 'RENTER' && payload.sub) {
         const { count } = await supabase
@@ -137,6 +144,8 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
       // ignore
     }
 
+    const isVerified = kycStatus === 'APPROVED';
+
     const profile: Profile = {
       id:              payload.sub,
       fullName:        dbFullName || payload.fullName || 'GoRentls User',
@@ -144,9 +153,9 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
       phone:           '',
       role:            userType,
       userType:        userType,
-      kycStatus:       'APPROVED',
+      kycStatus,
       isActive:        true,
-      isVerified:      true,
+      isVerified,
       profilePicture:  '',
       avatarUrl:       '',
       address:         '',
@@ -346,17 +355,9 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
     const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
     if (!token) return null;
 
-    const now = Date.now();
-    pruneCache(userFullCache);
-    const cached = userFullCache.get(token);
-    if (cached && (now - cached.timestamp < CACHE_TTL)) {
-      return cached.profile;
-    }
-
     // Verify token cryptographically before hitting the database
     const payload = await verifyAndParseToken(token);
     if (!payload || isTokenExpired(payload)) {
-      userFullCache.set(token, { profile: null, timestamp: now });
       return null;
     }
 
@@ -451,7 +452,6 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
         subscriptionStatus: 'NONE',
         autoApproveBookings: false,
       };
-      userFullCache.set(token, { profile: fallbackProfile, timestamp: now });
       return fallbackProfile;
     }
 
@@ -537,7 +537,6 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
       listingCount,
     };
 
-    userFullCache.set(token, { profile, timestamp: now });
     return profile;
   } catch (error) {
     if (error instanceof Error && (
@@ -554,5 +553,4 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
 
 export function clearAuthCache() {
   userCache.clear();
-  userFullCache.clear();
 }

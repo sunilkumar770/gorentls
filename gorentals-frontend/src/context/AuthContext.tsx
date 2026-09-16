@@ -66,6 +66,9 @@ export function AuthProvider({
 
         setTokenState(supabaseToken);
         setToken(supabaseToken);
+        
+        // Authenticate Realtime WebSocket for owner alert sync
+        supabase.realtime.setAuth(supabaseToken);
 
         // Safe client decoding without requiring private server-side JWT secrets
         const parsedClaims = parseToken(supabaseToken);
@@ -139,6 +142,9 @@ export function AuthProvider({
 
         setTokenState(newToken);
         setToken(newToken);
+        
+        // Authenticate Realtime WebSocket for owner alert sync
+        supabase.realtime.setAuth(newToken);
         try {
           const claims = parseToken(newToken);
           if (claims) {

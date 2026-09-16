@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Booking } from '@/types';
+import { toast } from 'react-hot-toast';
 
 import { resolveImageUrl } from '@/lib/utils';
 import { getOwnerBookingsAction, type OwnerBookingItem } from '@/app/actions/bookings';
@@ -218,12 +219,24 @@ export function useOwnerBookings() {
   useEffect(() => {
     refetch();
 
+    let userId = 'anon';
+    try {
+      const userStr = window.localStorage.getItem('gorentals_user');
+      if (userStr) {
+        const u = JSON.parse(userStr);
+        if (u && u.id) userId = u.id;
+      }
+    } catch (e) {}
+
     // Setup realtime subscription on bookings table for live updates
-    const channelName = `owner-bookings-${Date.now()}`;
+    const channelName = `owner-bookings-${userId}`;
     const channel = supabase
       .channel(channelName)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, (payload) => {
         refetch();
+        if (payload.eventType === 'INSERT') {
+          toast.success('New booking request received!');
+        }
       })
       .subscribe();
 

@@ -671,6 +671,38 @@
       "output_excerpt": "npx tsc --noEmit passed, 75 test suites with 527 tests passed, verify:schema passed",
       "fingerprint": "a53766470735",
       "status": "success"
+    },
+    {
+      "ts": 1788960417,
+      "task": "Owner booking operations flow overhaul (Camping Tent manual review fix)",
+      "action": "Forensic audit traced booking 4278ec80-d807-4428-9c53-05bef0f34c9c; fixed status models, role resolver, /dashboard/bookings queue, OwnerActionRequiredPanel, calendar holds, and legacy route consolidation",
+      "output_excerpt": "75/75 vitest test files passed, 527 tests passed, 0 tsc errors, 661 schema refs passed, pushed ec5dc77 to origin main",
+      "fingerprint": "f884f9c40f2e",
+      "status": "success"
+    },
+    {
+      "ts": 1789014138,
+      "task": "Fix owner booking approval transition_booking_status schema cache failure",
+      "action": "Applied SQL migration 20260910100000 dropping 4-arg legacy overload, creating canonical 2-arg function, reloading PostgREST schema cache, and hardening server action and UI",
+      "output_excerpt": "P0001 booking not found returned instead of PGRST202; tsc and vitest passed 100%",
+      "fingerprint": "0ab3b9655529",
+      "status": "success"
+    },
+    {
+      "ts": 1789019345,
+      "task": "Redesign owner booking lifecycle and role model",
+      "action": "Removed renter mode for verified owners, added Returns queue, owner return action, completion verification, and truthful direct collect wording",
+      "output_excerpt": "npx tsc and vitest passed 100% with 0 errors",
+      "fingerprint": "07fe8b1ceb63",
+      "status": "success"
+    },
+    {
+      "ts": 1789045617,
+      "task": "Fix create-listing Step 4 publish failure and schema drift",
+      "action": "Applied migration 20260910183000 to production DB, isolated car fields in listings.ts, guarded camera warning in JSX, and hardened error telemetry",
+      "output_excerpt": "530/530 unit tests passed across 76 test suites; tsc --noEmit 0 errors; SQL verification confirmed all 5 car columns on listings and rental_mode on bookings",
+      "fingerprint": "c82668fd83a4",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -703,7 +735,9 @@
     "Owner inventory card menu requires !overflow-visible on Card to prevent dropdown clipping on mobile",
     "Owner inventory lifecycle test suite covers 21 unit tests validating all guardrails including 409 conflict on future bookings, soft deletion, archive/restore, and booking/quote guards",
     "Car listings support SELF_DRIVE, WITH_DRIVER, or BOTH rental modes with independent pricing; create_booking_transaction RPC is strictly restricted to service_role (VULN-05 compliance) and booking quotes strictly reject QUOTE_MODE_MISMATCH across modes.",
-    "Owner booking operations page requires guarding viewMode against authLoading desync and supporting token cookie fallback for getAuthToken."
+    "Owner booking operations page requires guarding viewMode against authLoading desync and supporting token cookie fallback for getAuthToken.",
+    "transition_booking_status RPC in Supabase requires 2 arguments (p_booking_id, p_new_status) with NOTIFY pgrst, 'reload schema' to prevent PGRST202 cache desync",
+    "Forward-only migration 20260910183000 applied to live Supabase DB; public.listings has offers_self_drive, offers_with_driver, self_drive_price_per_day, with_driver_price_per_day, driver_notes; public.bookings has rental_mode; get_owner_inventory returns car columns; PostgREST schema cache reloaded"
   ],
   "forced_continuations": 0
 }

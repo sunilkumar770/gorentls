@@ -143,7 +143,7 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
           icon={<CheckCircle2 className="w-5 h-5 text-blue-600 dark:text-blue-400" />} 
           description={`Net Yield: ₹${((metrics?.grossEarnings || 0) - (metrics?.platformFeesCollected || 0)).toLocaleString('en-IN')}`} 
           trend={metrics?.grossEarnings && metrics.grossEarnings > 0 ? { value: '+14.5%', isPositive: true, label: 'vs last month' } : null}
-          href="/dashboard/payouts"
+          href="/dashboard/bookings?tab=history"
         />
       </div>
 

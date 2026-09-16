@@ -1,18 +1,9 @@
 // src/app/api/razorpay/callback/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseAdminClient } from '@/lib/supabase';
 import { getRazorpayKeys } from '@/lib/razorpay';
 import Razorpay from 'razorpay';
-
-function getSupabaseAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseKey) {
-    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot execute callback confirmation.');
-  }
-  return createClient(supabaseUrl, supabaseKey);
-}
 
 export async function POST(req: NextRequest) {
   try {

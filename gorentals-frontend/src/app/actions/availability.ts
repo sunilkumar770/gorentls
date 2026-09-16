@@ -2,9 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { getSupabaseServerClient } from '@/lib/supabase';
+import { getSupabaseServerClient, getSupabaseAdminClient } from '@/lib/supabase';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
-import { createClient } from '@supabase/supabase-js';
 import { CANONICAL_ACTIVE_BOOKING_STATUSES } from '@/constants/bookingStatus';
 import { getTodayIST } from '@/utils/dateIST';
 export interface BlockedRange {
@@ -13,15 +12,6 @@ export interface BlockedRange {
   endDate: string;
   reason: 'BOOKING' | 'MANUAL' | 'PENDING_REQUEST';
   reasonLabel?: string;
-}
-
-function getSupabaseAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseKey) {
-    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing.');
-  }
-  return createClient(supabaseUrl, supabaseKey);
 }
 
 async function getAuthToken() {

@@ -11,7 +11,6 @@ import {
   ShieldCheck, AlertTriangle, FileText
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import UpgradeOwnerCard from "@/components/UpgradeOwnerCard";
 import { VerifiedAddressField } from "@/components/maps/VerifiedAddressField";
 import { validateVerifiedAddress } from "@/lib/addressValidation";
 import type { VerifiedAddress } from "@/types";
@@ -349,20 +348,32 @@ export default function CreateListingWizard() {
 
       if (isDraft) {
         toast.success("Listing saved as draft.");
+        if (res?.id) {
+          router.push(`/listings/${res.id}`);
+        }
       } else if (!isKycApproved) {
         toast.success("Listing saved as draft. Complete KYC to publish.");
+        if (res?.id) {
+          router.push(`/listings/${res.id}`);
+        }
       } else {
-        toast.success("Listing published successfully!");
-      }
-      if (res?.id) {
-        router.push(`/listings/${res.id}`);
+        if (res?.id) {
+          router.push(`/listings/published-success?id=${res.id}`);
+        } else {
+          toast.success("Listing published successfully!");
+        }
       }
     } catch (err: any) {
-      console.error('[create-listing] Insert failed:', err?.code, err?.message, err?.details);
+      console.error('[create-listing] Insert failed:', {
+        code: err?.code,
+        message: err?.message,
+        details: err?.details,
+        hint: err?.hint,
+      });
       toast.error(
         err?.code === 'PGRST204'
-          ? 'This listing form is out of sync with the database. Support has been notified.'
-          : 'Failed to create listing. Please try again.'
+          ? 'Listing service is updating. Please refresh the page or contact support.'
+          : (err?.message || 'Failed to create listing. Please try again.')
       );
     } finally {
       setLoading(false);
@@ -586,9 +597,11 @@ export default function CreateListingWizard() {
                       className="w-full pl-8 pr-4 py-3.5 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--r-md)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-all text-[var(--text)] text-lg font-bold shadow-sm"
                       placeholder="0" />
                   </div>
-                  <p className="text-xs text-amber-600 dark:text-amber-400 mt-2 font-medium">
-                    ⚠️ Camera listings require a security deposit greater than ₹0 when damage protection is active.
-                  </p>
+                  {form.category?.toLowerCase() === 'cameras' && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400 mt-2 font-medium">
+                      ⚠️ Camera listings require a security deposit greater than ₹0 when damage protection is active.
+                    </p>
+                  )}
                 </div>
               </div>
 

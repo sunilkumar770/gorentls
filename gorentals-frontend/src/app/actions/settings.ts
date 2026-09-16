@@ -2,19 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { getSupabaseServerClient } from '@/lib/supabase';
+import { getSupabaseServerClient, getSupabaseAdminClient } from '@/lib/supabase';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
-
-import { createClient } from '@supabase/supabase-js';
-
-function getSupabaseAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) {
-    throw new Error('Supabase admin configuration missing');
-  }
-  return createClient(url, serviceKey);
-}
 
 async function getAuthToken() {
   const cookieStore = await cookies();

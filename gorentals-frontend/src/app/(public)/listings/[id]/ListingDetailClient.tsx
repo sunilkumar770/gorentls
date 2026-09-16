@@ -477,7 +477,7 @@ export default function ListingDetailClient({
   };
 
   return (
-    <div className="min-h-screen bg-surface-base pb-32">
+    <div className="min-h-dvh bg-surface-base pb-32">
       {/* Breadcrumb - Premium Minimal */}
       <script 
         type="application/ld+json"
@@ -600,16 +600,16 @@ export default function ListingDetailClient({
             {/* Gallery Section */}
             <section className="relative w-full aspect-[4/3] md:aspect-[16/9] md:rounded-[2rem] overflow-hidden shadow-md bg-surface-subtle group">
               {/* Mobile Top Overlay Nav */}
-              <div className="absolute top-0 left-0 right-0 p-4 flex justify-between items-center z-10 md:hidden bg-gradient-to-b from-black/40 via-black/10 to-transparent">
+              <div className="fixed top-0 left-0 right-0 p-4 pt-[calc(1rem+env(safe-area-inset-top))] flex justify-between items-center z-50 md:hidden bg-gradient-to-b from-black/40 via-black/10 to-transparent pointer-events-none">
                 <button 
                   onClick={() => router.back()}
-                  className="p-3 bg-surface-lowest/90 backdrop-blur-md rounded-full shadow-md active:scale-95 transition-all text-text-primary"
+                  className="p-3 bg-surface-lowest/90 backdrop-blur-md rounded-full shadow-md active:scale-95 transition-all text-text-primary pointer-events-auto"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
                 <button 
                   onClick={() => setIsLiked(!isLiked)}
-                  className="p-3 bg-surface-lowest/90 backdrop-blur-md rounded-full shadow-md active:scale-95 transition-all text-text-primary"
+                  className="p-3 bg-surface-lowest/90 backdrop-blur-md rounded-full shadow-md active:scale-95 transition-all text-text-primary pointer-events-auto"
                 >
                   <Heart className={`w-5 h-5 transition-colors ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-text-primary'}`} />
                 </button>
@@ -1324,7 +1324,7 @@ export default function ListingDetailClient({
 
       {/* Mobile Sticky Booking Action Bar */}
       {!isMobileCalendarVisible && (
-        <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border lg:hidden z-40 flex items-center gap-3 safe-bottom shadow-[0_-8px_30px_rgba(11,28,48,0.05)]">
+        <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border lg:hidden z-50 flex items-center gap-3 safe-bottom shadow-[0_-8px_30px_rgba(11,28,48,0.05)] pointer-events-auto">
           {isOwnerOfListing ? (
             <Link
               href={`/owner/listings/${listing.id}/edit`}

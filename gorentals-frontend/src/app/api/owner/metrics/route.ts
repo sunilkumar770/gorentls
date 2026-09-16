@@ -1,6 +1,6 @@
 // src/app/api/owner/metrics/route.ts - High Performance Asynchronous Metrics Processing Engine
 import { cookies } from 'next/headers';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseAdminClient } from '@/lib/supabase';
 import { getOwnerAnalytics } from '@/app/actions/analytics';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 import { PRICING_CONFIG } from '@/lib/pricing';
@@ -9,10 +9,6 @@ import { getTodayIST } from '@/utils/dateIST';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
-
-function getSupabaseAdminClient() {
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
-}
 
 export async function GET() {
   try {

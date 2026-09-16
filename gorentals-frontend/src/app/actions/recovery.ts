@@ -1,17 +1,8 @@
 'use server';
 
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseAdminClient } from '@/lib/supabase';
 import { headers } from 'next/headers';
 import { getSafeOrigin } from '@/utils/origin';
-
-function getSupabaseAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseKey) {
-    throw new Error('Service role key is missing. Admin client cannot initialize.');
-  }
-  return createClient(supabaseUrl, supabaseKey);
-}
 
 /**
  * Server Action to generate a password recovery link or login magic link.

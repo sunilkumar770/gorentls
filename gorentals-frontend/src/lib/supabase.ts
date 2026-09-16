@@ -60,6 +60,25 @@ export const getSupabaseServerClient = (token: string) => {
   });
 };
 
+/**
+ * Administrative Supabase client using SUPABASE_SERVICE_ROLE_KEY.
+ * Bypasses Row Level Security (RLS) for server-side administrative operations,
+ * background cron jobs, and webhook processors.
+ */
+export function getSupabaseAdminClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || supabaseUrl || 'https://placeholder.supabase.co';
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) {
+    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot execute admin operations.');
+  }
+  return createClient(url, serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+}
+
 
 interface ChannelRegistryEntry {
   channel: ReturnType<typeof supabase.channel>

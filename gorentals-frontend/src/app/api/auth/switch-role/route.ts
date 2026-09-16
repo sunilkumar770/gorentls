@@ -36,6 +36,22 @@ export async function POST(req: Request) {
 
     // Update public.users (single source of truth)
     const dbClient = process.env.SUPABASE_SERVICE_ROLE_KEY ? getAdminAuthClient() : supabase;
+
+    // Guard: Prevent verified KYC-approved owners from demoting their business console to renter mode
+    if (normalizedRole === 'RENTER') {
+      const { data: profile } = await dbClient
+        .from('user_profiles')
+        .select('kyc_status')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (profile?.kyc_status === 'APPROVED') {
+        return NextResponse.json({
+          error: 'Verified store owners operate dedicated business operations consoles and cannot switch to renter mode.'
+        }, { status: 403 });
+      }
+    }
+
     const { error: dbError } = await dbClient
       .from('users')
       .update({

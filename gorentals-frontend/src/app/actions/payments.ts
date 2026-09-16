@@ -3,20 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth';
 import { cookies } from 'next/headers';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseAdminClient } from '@/lib/supabase';
 import crypto from 'crypto';
 import { ComplianceGateService } from '@/services/compliance';
 import Razorpay from 'razorpay';
 import { cancelBookingAction } from './bookings';
-
-function getSupabaseAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseKey) {
-    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot execute payment operations.');
-  }
-  return createClient(supabaseUrl, supabaseKey);
-}
 
 import { getRazorpayKeys } from '@/lib/razorpay';
 

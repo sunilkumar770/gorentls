@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseAdminClient } from '@/lib/supabase';
 
 export type EnvMode = 'sandbox' | 'restricted_beta' | 'production_locked' | 'production_enabled';
 
@@ -25,15 +25,6 @@ export interface FeatureFlagsConfig {
   enable_ledger: boolean;
   enable_insurance: boolean;
   enable_delivery: boolean;
-}
-
-function getSupabaseAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseKey) {
-    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot verify compliance gates.');
-  }
-  return createClient(supabaseUrl, supabaseKey);
 }
 
 let cachedActiveMode: { mode: EnvMode; timestamp: number } | null = null;

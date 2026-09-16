@@ -1,17 +1,8 @@
 'use server';
 
 import { getLightweightUser } from '@/lib/auth';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseAdminClient } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
-
-function getSupabaseAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseKey) {
-    throw new Error('CRITICAL CONFIGURATION ERROR: SUPABASE_SERVICE_ROLE_KEY environment secret is missing.');
-  }
-  return createClient(supabaseUrl, supabaseKey);
-}
 
 export interface InviteTeamMemberInput {
   email: string;

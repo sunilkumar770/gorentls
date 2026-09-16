@@ -11,6 +11,7 @@ export interface Viewer {
   workspaceState?: OwnerWorkspaceState;
   shellBadge: string;
   isOwner: boolean;
+  isVerified: boolean;
 }
 
 /**
@@ -59,9 +60,15 @@ export function resolveActiveMode(
   accountType?: string | null,
   pathname?: string | null,
   savedMode?: string | null,
-  databaseMode?: string | null
+  databaseMode?: string | null,
+  isVerified?: boolean | null
 ): ActiveMode {
   const account = resolveAccountType(accountType);
+
+  // Verified store owners are strictly locked into OWNER operations mode inside the dashboard
+  if ((account === 'OWNER' || account === 'ADMIN' || account === 'SUPER_ADMIN') && isVerified) {
+    return 'OWNER';
+  }
 
   if (pathname?.startsWith('/owner')) {
     return 'OWNER';
@@ -130,6 +137,7 @@ export function buildViewer(
     fullName?: string; 
     activeMode?: string | null;
     isVerified?: boolean | null;
+    kycStatus?: string | null;
     listingCount?: number | null;
   } | null,
   pathname?: string | null,
@@ -140,9 +148,10 @@ export function buildViewer(
   if (accountType === 'RENTER' && (user?.listingCount ?? 0) > 0) {
     accountType = 'OWNER';
   }
-  const activeMode = resolveActiveMode(accountType, pathname, savedMode, user?.activeMode);
+  const isVerified = Boolean(user?.isVerified || (user as any)?.kycStatus === 'APPROVED' || (user as any)?.kyc_status === 'APPROVED');
+  const activeMode = resolveActiveMode(accountType, pathname, savedMode, user?.activeMode, isVerified);
   const workspaceState = isLoaded 
-    ? getOwnerWorkspaceState(accountType, user?.isVerified, user?.listingCount)
+    ? getOwnerWorkspaceState(accountType, isVerified, user?.listingCount)
     : 'OWNER_LOADING';
   // Admin accounts always resolve immediately to 'Admin'
   // When an owner is operating within the /owner or /dashboard route hierarchy, the shell badge resolves to 'Owner'
@@ -159,6 +168,7 @@ export function buildViewer(
     activeMode,
     workspaceState,
     shellBadge,
-    isOwner: accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN'
+    isOwner: accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN',
+    isVerified
   };
 }

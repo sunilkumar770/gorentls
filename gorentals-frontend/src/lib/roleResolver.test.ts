@@ -119,7 +119,7 @@ describe('roleResolver Matrix Tests', () => {
       )
       expect(viewer.accountType).toBe('OWNER')
       expect(viewer.workspaceState).toBe('OWNER_READY')
-      expect(viewer.activeMode).toBe('RENTER')
+      expect(viewer.activeMode).toBe('OWNER')
       expect(viewer.shellBadge).toBe('Owner')
       expect(viewer.isOwner).toBe(true)
     })

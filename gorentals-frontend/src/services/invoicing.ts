@@ -1,13 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
-
-function getSupabaseAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseKey) {
-    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot execute invoice operations.');
-  }
-  return createClient(supabaseUrl, supabaseKey);
-}
+import { getSupabaseAdminClient } from '@/lib/supabase';
 
 export async function generateAndUploadInvoice(bookingId: string): Promise<string> {
   const supabase = getSupabaseAdminClient();

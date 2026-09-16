@@ -38,6 +38,14 @@ async function main() {
     // Execute SQL statement
     await client.query(sql);
     console.log('Migration applied successfully!');
+
+    // Invalidate and reload PostgREST schema cache to ensure RPC/table changes are immediately recognized
+    try {
+      await client.query("NOTIFY pgrst, 'reload schema';");
+      console.log("PostgREST schema cache invalidated successfully (NOTIFY pgrst, 'reload schema').");
+    } catch (notifyErr) {
+      console.warn("Could not notify PostgREST of schema reload:", notifyErr.message);
+    }
     
     // Save to schema_migrations history table (or mock it since we are tracking version)
     try {

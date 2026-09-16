@@ -1,17 +1,8 @@
 // src/app/api/webhooks/razorpay/route.ts
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseAdminClient } from '@/lib/supabase';
 import Razorpay from 'razorpay';
-
-function getSupabaseAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseKey) {
-    throw new Error('CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing. Cannot execute webhook operations.');
-  }
-  return createClient(supabaseUrl, supabaseKey);
-}
 
 import { getRazorpayKeys } from '@/lib/razorpay';
 

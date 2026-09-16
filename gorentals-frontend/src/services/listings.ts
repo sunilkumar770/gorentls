@@ -464,7 +464,9 @@ export async function createListing(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
-  const payload = {
+  const isCar = ['car', 'cars'].includes((listing.category || '').toLowerCase());
+
+  const payload: Record<string, unknown> = {
     owner_id: user.id,
     title: listing.title,
     description: listing.description,
@@ -472,11 +474,6 @@ export async function createListing(
     type: listing.subcategory ?? 'General',
     price_per_day: listing.price_per_day,
     security_deposit: listing.security_deposit,
-    offers_self_drive: listing.offers_self_drive !== undefined ? listing.offers_self_drive : listing.offersSelfDrive,
-    offers_with_driver: listing.offers_with_driver !== undefined ? listing.offers_with_driver : listing.offersWithDriver,
-    self_drive_price_per_day: listing.self_drive_price_per_day !== undefined ? listing.self_drive_price_per_day : (listing.selfDrivePricePerDay ?? null),
-    with_driver_price_per_day: listing.with_driver_price_per_day !== undefined ? listing.with_driver_price_per_day : (listing.withDriverPricePerDay ?? null),
-    driver_notes: listing.driver_notes ?? listing.driverNotes ?? null,
     is_available: listing.is_available ?? true,
     is_published: listing.is_published ?? false,
     status: listing.is_published ? 'active' : 'draft',
@@ -497,6 +494,16 @@ export async function createListing(
     address_verified_at: listing.is_address_verified ? new Date().toISOString() : null,
     images: listing.images || listing.listing_images?.map(i => i.image_url) || [],
   };
+
+  if (isCar) {
+    const offersSD = listing.offers_self_drive !== undefined ? Boolean(listing.offers_self_drive) : Boolean(listing.offersSelfDrive);
+    const offersWD = listing.offers_with_driver !== undefined ? Boolean(listing.offers_with_driver) : Boolean(listing.offersWithDriver);
+    payload.offers_self_drive = offersSD;
+    payload.offers_with_driver = offersWD;
+    payload.self_drive_price_per_day = offersSD ? (listing.self_drive_price_per_day ?? listing.selfDrivePricePerDay ?? null) : null;
+    payload.with_driver_price_per_day = offersWD ? (listing.with_driver_price_per_day ?? listing.withDriverPricePerDay ?? null) : null;
+    payload.driver_notes = listing.driver_notes ?? listing.driverNotes ?? null;
+  }
 
   const { data, error } = await supabase
     .from('listings')

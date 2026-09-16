@@ -20,7 +20,8 @@ import {
   Mail,
   Building,
   CheckCircle2,
-  ShoppingBag
+  ShoppingBag,
+  ShieldCheck
 } from 'lucide-react'
 
 import { useAuth } from '@/hooks/useAuth'
@@ -222,7 +223,13 @@ export default function ProfilePage() {
     }
   }
 
+  const isVerifiedOwner = (profile?.userType === 'OWNER' || user?.role === 'OWNER') && Boolean(profile?.isVerified || profile?.kycStatus === 'APPROVED' || user?.isVerified || user?.kycStatus === 'APPROVED');
+
   const handleRoleSwitch = async (targetRole: 'owner' | 'renter') => {
+    if (isVerifiedOwner && targetRole === 'renter') {
+      toast.error('Verified store owners operate dedicated business accounts and cannot switch to renter mode.');
+      return;
+    }
     setIsSwitchingRole(true)
     try {
       const res = await fetch('/api/auth/switch-role', {
@@ -774,26 +781,33 @@ export default function ProfilePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => handleRoleSwitch(profile?.userType === 'OWNER' ? 'renter' : 'owner')}
-              disabled={isSwitchingRole}
-              className="inline-flex h-10 items-center justify-center rounded-xl border border-border-default bg-surface-lowest px-4 text-sm font-semibold text-text-primary transition hover:bg-surface-subtle disabled:opacity-50"
-            >
-              {isSwitchingRole ? (
-                <Loader2 className="w-4 h-4 animate-spin mr-2" />
-              ) : profile?.userType === 'OWNER' ? (
-                <>
-                  <ShoppingBag className="w-4 h-4 mr-1.5" />
-                  Switch to Renter Mode
-                </>
-              ) : (
-                <>
-                  <Store className="w-4 h-4 mr-1.5" />
-                  Switch to Owner Mode
-                </>
-              )}
-            </button>
+            {isVerifiedOwner ? (
+              <span className="inline-flex h-10 items-center px-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold gap-1.5 shadow-xs">
+                <ShieldCheck className="w-4 h-4" />
+                Verified Store Operations Console
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleRoleSwitch(profile?.userType === 'OWNER' ? 'renter' : 'owner')}
+                disabled={isSwitchingRole}
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-border-default bg-surface-lowest px-4 text-sm font-semibold text-text-primary transition hover:bg-surface-subtle disabled:opacity-50"
+              >
+                {isSwitchingRole ? (
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                ) : profile?.userType === 'OWNER' ? (
+                  <>
+                    <ShoppingBag className="w-4 h-4 mr-1.5" />
+                    Switch to Renter Mode
+                  </>
+                ) : (
+                  <>
+                    <Store className="w-4 h-4 mr-1.5" />
+                    Switch to Owner Mode
+                  </>
+                )}
+              </button>
+            )}
 
             <button
               type="button"

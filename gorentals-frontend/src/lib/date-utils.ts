@@ -1,6 +1,9 @@
+import { getTodayIST, isDateInPastIST as isDateInPastISTBase } from '@/utils/dateIST';
+
 /**
  * Date utility functions for calendar-day and timezone normalization.
  * Standardizes on IST (Asia/Kolkata, UTC+05:30) for marketplace booking validity.
+ * Delegates to canonical @/utils/dateIST.
  */
 
 /**
@@ -12,7 +15,7 @@ export function formatISTDate(date: Date | string): string {
     return date.trim().slice(0, 10);
   }
   const d = typeof date === 'string' ? new Date(date) : date;
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+  return getTodayIST(d);
 }
 
 /**
@@ -21,6 +24,5 @@ export function formatISTDate(date: Date | string): string {
  */
 export function isDateInPastIST(dateInput: Date | string, referenceNow: Date = new Date()): boolean {
   const targetDay = formatISTDate(dateInput);
-  const todayIST = formatISTDate(referenceNow);
-  return targetDay < todayIST;
+  return isDateInPastISTBase(targetDay, referenceNow);
 }

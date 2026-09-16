@@ -127,15 +127,67 @@ export function OwnerActionRequiredPanel({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 self-end sm:self-center shrink-0 w-full sm:w-auto mt-3 sm:mt-0">
+          <Button
+            onClick={async () => {
+              try {
+                const { toast } = await import('react-hot-toast');
+                const { acceptBookingAction } = await import('@/app/actions/bookings');
+                toast.promise(acceptBookingAction(topRequest.id), {
+                  loading: 'Approving request...',
+                  success: (res: any) => {
+                    if (res.success) {
+                      window.location.reload();
+                      return 'Request approved!';
+                    }
+                    throw new Error(res.error || 'Failed to approve');
+                  },
+                  error: (err: any) => err.message || 'Failed to approve',
+                });
+              } catch (e) {
+                console.error(e);
+              }
+            }}
+            variant="primary"
+            size="sm"
+            className="rounded-full text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white min-h-[36px] px-4"
+          >
+            Approve
+          </Button>
+          <Button
+            onClick={async () => {
+              try {
+                const { toast } = await import('react-hot-toast');
+                const { rejectBookingAction } = await import('@/app/actions/bookings');
+                toast.promise(rejectBookingAction(topRequest.id), {
+                  loading: 'Rejecting request...',
+                  success: (res: any) => {
+                    if (res.success) {
+                      window.location.reload();
+                      return 'Request rejected!';
+                    }
+                    throw new Error(res.error || 'Failed to reject');
+                  },
+                  error: (err: any) => err.message || 'Failed to reject',
+                });
+              } catch (e) {
+                console.error(e);
+              }
+            }}
+            variant="outline"
+            size="sm"
+            className="rounded-full text-xs font-bold border-rose-500/40 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30 min-h-[36px] px-4"
+          >
+            Reject
+          </Button>
           <Button
             asChild
             variant="outline"
             size="sm"
-            className="rounded-full text-xs font-bold border-amber-500/40 text-amber-900 dark:text-amber-200 hover:bg-amber-500/10 min-h-[36px]"
+            className="rounded-full text-xs font-bold border-amber-500/40 text-amber-900 dark:text-amber-200 hover:bg-amber-500/10 min-h-[36px] px-4"
           >
             <Link href={`/dashboard/bookings?tab=pending&bookingId=${topRequest.id}`}>
-              View Details
+              Details
             </Link>
           </Button>
         </div>
