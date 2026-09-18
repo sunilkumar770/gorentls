@@ -9,6 +9,7 @@ import { Footer } from '@/components/layout/Footer';
 import { DashboardNav } from '@/app/(dashboard)/components/DashboardNav';
 import { MobileTopBar } from '@/components/layout/MobileTopBar';
 import { BottomNav } from '@/components/layout/BottomNav';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 
 export const metadata: Metadata = {
   title: 'Become a Verified Owner | Rent Out Your Gear | GoRentls',
@@ -62,7 +63,9 @@ export default async function OwnerLayout({
       <main className="flex-1 pb-20 md:pb-0 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 md:pt-8 pt-4">
         {children}
       </main>
-      <BottomNav userRole={user.role} />
+      <ErrorBoundary fallback={null}>
+        <BottomNav userRole={user.role} />
+      </ErrorBoundary>
     </div>
   );
 }

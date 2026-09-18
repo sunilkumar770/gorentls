@@ -80,14 +80,68 @@ export function getSupabaseAdminClient() {
 }
 
 
-interface ChannelRegistryEntry {
+export interface ChannelRegistryEntry {
   channel: ReturnType<typeof supabase.channel>
   refCount: number
-  listeners: Set<(message: Record<string, unknown>) => void>
+  listeners: Set<(data: any) => void>
+  errorListeners?: Set<(error: any) => void>
 }
 
 // Map to manage active channels, reference counts, and callbacks per channelKey
-const activeChannels = new Map<string, ChannelRegistryEntry>()
+export const activeChannels = new Map<string, ChannelRegistryEntry>()
+
+/**
+ * Defensively cleans up and purges any stale channel from RealtimeClient internal cache
+ * before creating or re-subscribing on the same topic.
+ */
+function purgeStaleChannel(channelKey: string) {
+  try {
+    const getChannels = (supabase as any)?.getChannels
+    if (typeof getChannels === 'function') {
+      const existingChannels = getChannels.call(supabase) || []
+      const staleChannel = existingChannels.find(
+        (c: any) => c.topic === channelKey || c.topic === `realtime:${channelKey}`
+      )
+      if (staleChannel) {
+        if (typeof staleChannel.teardown === 'function') {
+          staleChannel.teardown()
+        }
+        const realtime = (supabase as any)?.realtime
+        if (realtime && Array.isArray(realtime.channels)) {
+          realtime.channels = realtime.channels.filter(
+            (c: any) => c !== staleChannel && c.topic !== staleChannel.topic
+          )
+        }
+        try {
+          supabase.removeChannel(staleChannel)
+        } catch (e) {
+          console.warn(`[Realtime] Failed to remove stale channel for ${channelKey}:`, e)
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[Realtime] Stale channel inspection failed:', e)
+  }
+}
+
+/**
+ * Synchronously removes channel from RealtimeClient cache and invokes removeChannel.
+ */
+function cleanupChannelEntry(channelKey: string, currentEntry: ChannelRegistryEntry) {
+  activeChannels.delete(channelKey)
+  try {
+    const chan = currentEntry.channel
+    const realtime = (supabase as any)?.realtime
+    if (realtime && Array.isArray(realtime.channels)) {
+      realtime.channels = realtime.channels.filter(
+        (c: any) => c !== chan && c.topic !== chan?.topic
+      )
+    }
+    supabase.removeChannel(chan)
+  } catch (e) {
+    console.warn(`[Realtime] Error removing channel ${channelKey}:`, e)
+  }
+}
 
 /**
  * Subscribes to real-time changes for a specific conversation.
@@ -101,7 +155,9 @@ export function subscribeToConversation(
   conversationId: string,
   onMessage: (message: Record<string, unknown>) => void
 ) {
-  if (!supabaseUrl || !supabaseKey) return () => {}
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || supabaseUrl
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || supabaseKey
+  if ((!url || !key) && process.env.NODE_ENV !== 'test') return () => {}
 
   const channelKey = `conversation:${conversationId}`
   let entry = activeChannels.get(channelKey)
@@ -111,50 +167,56 @@ export function subscribeToConversation(
     entry.refCount++
     entry.listeners.add(onMessage)
   } else {
+    purgeStaleChannel(channelKey)
+
     // Instantiate new shared channel with a set of callbacks
-    const listeners = new Set<(message: Record<string, unknown>) => void>()
+    const listeners = new Set<(data: any) => void>()
     listeners.add(onMessage)
 
-    const channel = supabase
-      .channel(channelKey)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        (payload: any) => {
-          const currentEntry = activeChannels.get(channelKey)
-          if (currentEntry) {
-            currentEntry.listeners.forEach((listener) => {
-              try {
-                listener(payload.new)
-              } catch (err) {
-                console.error('[Realtime] Listener callback error:', err)
-              }
-            })
+    try {
+      const channel = supabase
+        .channel(channelKey)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'messages',
+            filter: `conversation_id=eq.${conversationId}`,
+          },
+          (payload: any) => {
+            const currentEntry = activeChannels.get(channelKey)
+            if (currentEntry) {
+              currentEntry.listeners.forEach((listener) => {
+                try {
+                  listener(payload.new)
+                } catch (err) {
+                  console.error('[Realtime] Listener callback error:', err)
+                }
+              })
+            }
           }
-        }
-      )
-      .subscribe((status) => {
-        if (status === 'CHANNEL_ERROR') {
-          console.error(`[Realtime] Channel ${channelKey} error, tearing down registration.`)
-          const errEntry = activeChannels.get(channelKey)
-          if (errEntry) {
-            activeChannels.delete(channelKey)
-            supabase.removeChannel(errEntry.channel)
+        )
+        .subscribe((status) => {
+          if (status === 'CHANNEL_ERROR') {
+            console.error(`[Realtime] Channel ${channelKey} error, tearing down registration.`)
+            const errEntry = activeChannels.get(channelKey)
+            if (errEntry) {
+              cleanupChannelEntry(channelKey, errEntry)
+            }
           }
-        }
-      })
+        })
 
-    entry = {
-      channel,
-      refCount: 1,
-      listeners
+      entry = {
+        channel,
+        refCount: 1,
+        listeners
+      }
+      activeChannels.set(channelKey, entry)
+    } catch (err) {
+      console.error(`[Realtime] Failed to initialize channel ${channelKey}:`, err)
+      return () => {}
     }
-    activeChannels.set(channelKey, entry)
   }
 
   // Return scoped unsubscribe handler
@@ -166,8 +228,120 @@ export function subscribeToConversation(
     currentEntry.listeners.delete(onMessage)
 
     if (currentEntry.refCount <= 0) {
-      supabase.removeChannel(currentEntry.channel)
-      activeChannels.delete(channelKey)
+      cleanupChannelEntry(channelKey, currentEntry)
+    }
+  }
+}
+
+/**
+ * Subscribes to real-time changes for owner bookings.
+ * Manages channel sharing via reference counting to avoid duplicate sockets,
+ * mount collisions, and premature teardowns.
+ *
+ * @param userId The UUID of the owner (or user identifier)
+ * @param onBookingEvent Callback function for booking events
+ * @param onError Optional callback function for channel errors / initialization failures
+ * @returns An unsubscribe function
+ */
+export function subscribeToOwnerBookings(
+  userId: string,
+  onBookingEvent: (payload: any) => void,
+  onError?: (error: any) => void
+): () => void {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || supabaseUrl
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || supabaseKey
+  if ((!url || !key) && process.env.NODE_ENV !== 'test') return () => {}
+
+  const cleanUserId = userId?.trim() || 'anon'
+  const channelKey = `owner-bookings-${cleanUserId}`
+  let entry = activeChannels.get(channelKey)
+
+  if (entry) {
+    // Increment reference count and add callbacks
+    entry.refCount++
+    entry.listeners.add(onBookingEvent)
+    if (onError) {
+      if (!entry.errorListeners) entry.errorListeners = new Set()
+      entry.errorListeners.add(onError)
+    }
+  } else {
+    // Defensive check: purge any stale channel before re-creating
+    purgeStaleChannel(channelKey)
+
+    // Instantiate new shared channel with a set of callbacks
+    const listeners = new Set<(data: any) => void>()
+    listeners.add(onBookingEvent)
+    const errorListeners = new Set<(error: any) => void>()
+    if (onError) errorListeners.add(onError)
+
+    try {
+      const channel = supabase
+        .channel(channelKey)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'bookings',
+          },
+          (payload: any) => {
+            const currentEntry = activeChannels.get(channelKey)
+            if (currentEntry) {
+              currentEntry.listeners.forEach((listener) => {
+                try {
+                  listener(payload)
+                } catch (err) {
+                  console.error('[Realtime] Owner bookings listener callback error:', err)
+                }
+              })
+            }
+          }
+        )
+
+      channel.subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error(`[Realtime] Channel ${channelKey} status: ${status}, tearing down registration.`)
+          const errEntry = activeChannels.get(channelKey)
+          if (errEntry) {
+            errEntry.errorListeners?.forEach((errCb) => {
+              try {
+                errCb(status)
+              } catch (e) {
+                console.warn('[Realtime] Error listener callback failed:', e)
+              }
+            })
+            cleanupChannelEntry(channelKey, errEntry)
+          }
+        }
+      })
+
+      entry = {
+        channel,
+        refCount: 1,
+        listeners,
+        errorListeners
+      }
+      activeChannels.set(channelKey, entry)
+    } catch (err) {
+      console.error(`[Realtime] Failed to initialize channel ${channelKey}:`, err)
+      onError?.(err)
+      return () => {}
+    }
+  }
+
+  // Return scoped unsubscribe handler
+  return () => {
+    const currentEntry = activeChannels.get(channelKey)
+    if (!currentEntry) return
+
+    currentEntry.refCount--
+    currentEntry.listeners.delete(onBookingEvent)
+    if (onError && currentEntry.errorListeners) {
+      currentEntry.errorListeners.delete(onError)
+    }
+
+    if (currentEntry.refCount <= 0) {
+      cleanupChannelEntry(channelKey, currentEntry)
     }
   }
 }

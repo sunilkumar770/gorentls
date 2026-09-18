@@ -727,6 +727,38 @@
       "output_excerpt": "62 passed, tsc exited 0",
       "fingerprint": "714c5a42e1e3",
       "status": "success"
+    },
+    {
+      "ts": 1789713676,
+      "task": "Check and push to production",
+      "action": "Verified all 78 test suites, clean tsc type check, fixed schema contract in published-success, verified next build, and pushed all commits to origin/main",
+      "output_excerpt": "78 passed (551/551 tests), tsc 0, build 0, origin/main up to date",
+      "fingerprint": "bfc718eef38e",
+      "status": "success"
+    },
+    {
+      "ts": 1789722735,
+      "task": "PHASE 1 - FIX Realtime Channel Registry and Layout Inversion",
+      "action": "Refactored useOwnerBookings to activeChannels registry in supabase.ts, decoupled BottomNav badge, isolated layout boundary with ErrorBoundary, verified 79/79 test suites and clean tsc",
+      "output_excerpt": "79 passed (79), 562 passed (562), tsc clean",
+      "fingerprint": "77915c38ee39",
+      "status": "success"
+    },
+    {
+      "ts": 1789724951,
+      "task": "PHASE 1 - FIX Realtime Channel Registry and Layout Inversion Review",
+      "action": "Fixed async cleanup race with synchronous realtime.channels purge, enabled dual setup/runtime degradation to 30s polling, added silent refetch to prevent skeleton flash, isolated BottomNav across all layouts with ErrorBoundary, verified 79/79 test suites and clean tsc",
+      "output_excerpt": "79 passed (79), 566 passed (566), tsc zero errors",
+      "fingerprint": "84428b1caf80",
+      "status": "success"
+    },
+    {
+      "ts": 1789733152,
+      "task": "Fix Supabase Realtime channel collision on /dashboard/bookings",
+      "action": "Implemented reference-counted activeChannels multiplexer in supabase.ts, added synchronous purge of stale channels, wired onError callbacks with 30s polling fallback, added silent refetch to prevent skeleton flashes, and wrapped BottomNav in ErrorBoundary across all 3 layouts",
+      "output_excerpt": "15/15 unit tests passed, schema contract passed, tsc zero errors",
+      "fingerprint": "346662a6c32e",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -763,7 +795,11 @@
     "transition_booking_status RPC in Supabase requires 2 arguments (p_booking_id, p_new_status) with NOTIFY pgrst, 'reload schema' to prevent PGRST202 cache desync",
     "Forward-only migration 20260910183000 applied to live Supabase DB; public.listings has offers_self_drive, offers_with_driver, self_drive_price_per_day, with_driver_price_per_day, driver_notes; public.bookings has rental_mode; get_owner_inventory returns car columns; PostgREST schema cache reloaded",
     "Mobile/tablet BottomNav renders Bookings (/dashboard/bookings) with pending badge in slot 2 for all owners (verified or unverified) and replaces Search",
-    "Option A strict owner isolation enforced: owners never view renter dashboard or segmented booking switcher; auth.ts fast-path mock removed; AuthContext enriches user_type and kyc_status on init, refresh and auth state change"
+    "Option A strict owner isolation enforced: owners never view renter dashboard or segmented booking switcher; auth.ts fast-path mock removed; AuthContext enriches user_type and kyc_status on init, refresh and auth state change",
+    "Production readiness verified: 78/78 vitest suites (551 tests) passed, tsc zero errors, schema contract verified, next build successful with 78 routes, pushed to origin/main commit ba6a933",
+    "Realtime owner bookings multiplexed via subscribeToOwnerBookings in src/lib/supabase.ts with activeChannels reference counting; BottomNav badge decoupled with enabled: isOwnerContext; layout boundary protected by ErrorBoundary",
+    "Realtime channel multiplexer in supabase.ts synchronously purges stale channels from realtime.channels and notifies errorListeners on CHANNEL_ERROR/TIMED_OUT; useOwnerBookings performs silent refetch and degrades to 30s polling on setup and runtime errors; BottomNav isolated with ErrorBoundary across all 3 dashboard/owner/protected layouts",
+    "Supabase Realtime channels for owner bookings are multiplexed via activeChannels in src/lib/supabase.ts with synchronous purge from realtime.channels and reference counting; useOwnerBookings has silent refetch and degrades gracefully to 30s polling on setup or runtime errors; BottomNav is isolated with ErrorBoundary across dashboard, owner, and protected layouts."
   ],
   "forced_continuations": 0
 }

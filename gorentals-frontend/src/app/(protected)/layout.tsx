@@ -38,7 +38,9 @@ export default async function ProtectedLayout({
           {children}
         </ErrorBoundary>
       </main>
-      <BottomNav userRole={user.role} />
+      <ErrorBoundary fallback={null}>
+        <BottomNav userRole={user.role} />
+      </ErrorBoundary>
     </div>
   );
 }

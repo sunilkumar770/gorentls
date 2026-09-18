@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '@/lib/supabase';
+import { supabase, subscribeToOwnerBookings } from '@/lib/supabase';
 import type { Booking } from '@/types';
 import { toast } from 'react-hot-toast';
 
@@ -184,16 +184,22 @@ function mapOwnerItemToBooking(item: OwnerBookingItem): EnrichedOwnerBooking {
   };
 }
 
+export interface UseOwnerBookingsOptions {
+  enabled?: boolean;
+  showToast?: boolean;
+}
+
 // ── Owner: their listings' bookings ────────────────────────────────
-export function useOwnerBookings() {
+export function useOwnerBookings(options: UseOwnerBookingsOptions = {}) {
+  const { enabled = true, showToast = true } = options;
   const [bookings, setBookings] = useState<EnrichedOwnerBooking[]>([]);
   const [rawItems, setRawItems] = useState<OwnerBookingItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
 
-  const refetch = useCallback(async () => {
+  const refetch = useCallback(async (isSilent = false) => {
     try {
-      setLoading(true);
+      if (!isSilent) setLoading(true);
       setError(null);
       const res = await getOwnerBookingsAction();
       if (res.error) {
@@ -212,39 +218,82 @@ export function useOwnerBookings() {
       const _err = err as { message?: string };
       setError(_err?.message ?? 'Failed to load bookings.');
     } finally {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
+
     refetch();
 
     let userId = 'anon';
     try {
-      const userStr = window.localStorage.getItem('gorentals_user');
-      if (userStr) {
-        const u = JSON.parse(userStr);
-        if (u && u.id) userId = u.id;
-      }
-    } catch (e) {}
-
-    // Setup realtime subscription on bookings table for live updates
-    const channelName = `owner-bookings-${userId}`;
-    const channel = supabase
-      .channel(channelName)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, (payload) => {
-        refetch();
-        if (payload.eventType === 'INSERT') {
-          toast.success('New booking request received!');
+      if (typeof window !== 'undefined') {
+        const userStr = window.localStorage.getItem('gorentals_user');
+        if (userStr) {
+          const u = JSON.parse(userStr);
+          if (u && u.id) userId = u.id;
         }
-      })
-      .subscribe();
+      }
+    } catch (e) {
+      // ignore storage access errors
+    }
+
+    let unsubscribe: (() => void) | undefined;
+    let pollInterval: ReturnType<typeof setInterval> | null = null;
+
+    const startPollingFallback = () => {
+      if (!pollInterval) {
+        pollInterval = setInterval(() => {
+          refetch(true);
+        }, 30000);
+      }
+    };
+
+    try {
+      unsubscribe = subscribeToOwnerBookings(
+        userId,
+        (payload) => {
+          try {
+            refetch(true);
+            if (showToast && payload?.eventType === 'INSERT') {
+              toast.success('New booking request received!');
+            }
+          } catch (listenerErr) {
+            console.warn('[useOwnerBookings] Listener callback error:', listenerErr);
+          }
+        },
+        (err) => {
+          // Runtime channel failure or error callback degradation to periodic polling
+          console.warn('[useOwnerBookings] Realtime channel failure, degrading to periodic polling:', err);
+          startPollingFallback();
+        }
+      );
+    } catch (realtimeErr) {
+      // Defensive degradation: if realtime setup throws, fall back to 30s polling
+      console.warn('[useOwnerBookings] Realtime subscription threw, degrading to periodic polling:', realtimeErr);
+      startPollingFallback();
+    }
 
     return () => {
-      supabase.removeChannel(channel);
+      if (pollInterval) {
+        clearInterval(pollInterval);
+      }
+      if (unsubscribe) {
+        try {
+          unsubscribe();
+        } catch (unsubErr) {
+          console.warn('[useOwnerBookings] Error during realtime unsubscribe:', unsubErr);
+        }
+      }
     };
-  }, [refetch]);
+  }, [enabled, showToast, refetch]);
 
   return { bookings, rawItems, loading, error, refetch };
 }
+
 

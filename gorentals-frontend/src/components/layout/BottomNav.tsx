@@ -66,15 +66,27 @@ export function BottomNav({
     pathname?.startsWith('/owner')
   );
 
-  const { bookings: ownerBookings } = useOwnerBookings();
-  const pendingBookingsCount = isOwnerContext
-    ? ownerBookings.filter(b => 
+  // Decoupled badge count: Only query owner bookings and subscribe to realtime when in owner context.
+  // showToast: false prevents duplicate toast alerts with the bookings operations page.
+  const { bookings: ownerBookings = [] } = useOwnerBookings({
+    enabled: isOwnerContext,
+    showToast: false,
+  });
+
+  const pendingBookingsCount = useMemo(() => {
+    if (!isOwnerContext || !ownerBookings) return 0;
+    try {
+      return (ownerBookings || []).filter(b => 
         b.status === 'PENDING' || 
         b.status === 'PENDING_OWNER_REVIEW' || 
         b.bookingStatus === 'PENDING' || 
         b.bookingStatus === 'PENDING_OWNER_REVIEW'
-      ).length
-    : 0;
+      ).length;
+    } catch (err) {
+      console.warn('[BottomNav] Failed to compute pendingBookingsCount:', err);
+      return 0;
+    }
+  }, [isOwnerContext, ownerBookings]);
 
   // On phone and tablet: owners have Overview, Bookings (/dashboard/bookings), Inbox, Alerts, Profile.
   // Search is replaced by Bookings so owners have direct access to their store booking operations and history.

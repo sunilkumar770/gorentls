@@ -8,6 +8,7 @@ import { redirect } from 'next/navigation';
 import { MobileTopBar } from '@/components/layout/MobileTopBar';
 import { BottomNav } from '@/components/layout/BottomNav';
 import { DashboardNav } from './components/DashboardNav';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -37,8 +38,10 @@ export default async function DashboardLayout({
         {children}
       </main>
       
-      {/* Mobile bottom nav */}
-      <BottomNav userRole={user.role} />
+      {/* Mobile bottom nav isolated with ErrorBoundary to eliminate layout boundary inversion */}
+      <ErrorBoundary fallback={null}>
+        <BottomNav userRole={user.role} />
+      </ErrorBoundary>
     </div>
   )
 }
