@@ -1,4 +1,4 @@
-﻿import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { generateTestJWT } from './helpers/mockHarness';
 import { getAvailabilityAction, blockDatesAction, unblockDatesAction } from '@/app/actions/availability';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
@@ -34,6 +34,10 @@ vi.mock('@supabase/supabase-js', () => ({
 vi.mock('@/lib/supabase', () => ({
   getSupabaseServerClient: vi.fn(() => ({
     from: (...args: any[]) => mockFromHandler(...args),
+  })),
+  getSupabaseAdminClient: vi.fn(() => ({
+    from: (...args: any[]) => mockFromHandler(...args),
+    rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
   })),
   supabase: {
     from: (...args: any[]) => mockFromHandler(...args),
@@ -128,8 +132,8 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
   describe('Bug 1 & Invariant Verification: Overview == Bookings == Active Blocked Periods', () => {
     it('guarantees live-order count matches booking-derived active blocked periods', async () => {
       const activeBookings = [
-        { id: 'act-1', start_date: '2026-09-10', end_date: '2026-09-15', booking_status: 'CONFIRMED' },
-        { id: 'act-2', start_date: '2026-09-20', end_date: '2026-09-25', booking_status: 'CONFIRMED' },
+        { id: 'act-1', start_date: '2026-10-10', end_date: '2026-10-15', booking_status: 'CONFIRMED' },
+        { id: 'act-2', start_date: '2026-10-20', end_date: '2026-10-25', booking_status: 'CONFIRMED' },
       ];
 
       mockFromHandler.mockImplementation((table: string) => {

@@ -34,6 +34,16 @@ vi.mock('@/lib/supabase', () => ({
       return { upsert: vi.fn() };
     }),
   })),
+  getSupabaseAdminClient: vi.fn(() => ({
+    from: vi.fn((table: string) => {
+      if (table === 'user_settings') {
+        return {
+          upsert: (...args: any[]) => mockAdminUpsert(...args),
+        };
+      }
+      return { upsert: vi.fn() };
+    }),
+  })),
 }));
 
 vi.mock('@supabase/supabase-js', () => ({

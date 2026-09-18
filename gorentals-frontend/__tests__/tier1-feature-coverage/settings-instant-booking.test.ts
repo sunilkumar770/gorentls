@@ -1,4 +1,4 @@
-﻿import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { generateTestJWT } from '../helpers/mockHarness';
 import { updateAutoApproveAction } from '@/app/actions/settings';
 import { buildViewer, getShellRoleBadge } from '@/lib/roleResolver';
@@ -34,6 +34,9 @@ vi.mock('@supabase/supabase-js', () => ({
 vi.mock('@/lib/supabase', () => ({
   getSupabaseServerClient: vi.fn(() => ({
     from: (...args: any[]) => mockFromHandler(...args),
+  })),
+  getSupabaseAdminClient: vi.fn(() => ({
+    from: (...args: any[]) => mockAdminFromHandler(...args),
   })),
   supabase: {
     from: (...args: any[]) => mockFromHandler(...args),
