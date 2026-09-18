@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/hooks/useAuth'
+import { useUserRole } from '@/hooks/useUserRole'
 import { authService, setToken } from '@/services/auth'
 import { supabase } from '@/lib/supabase'
 import { parseToken } from '@/utils/jwt'
@@ -66,6 +67,7 @@ function StatusBadge({
 export default function ProfilePage() {
   const router = useRouter()
   const { user, updateUser, logout, isLoading: authLoading } = useAuth()
+  const { isVerifiedOwner } = useUserRole()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
@@ -222,8 +224,6 @@ export default function ProfilePage() {
       toast.error('Paste valid coordinates or Google Maps link (e.g. 18.89018, 79.44623)')
     }
   }
-
-  const isVerifiedOwner = (profile?.userType === 'OWNER' || user?.role === 'OWNER') && Boolean(profile?.isVerified || profile?.kycStatus === 'APPROVED' || user?.isVerified || user?.kycStatus === 'APPROVED');
 
   const handleRoleSwitch = async (targetRole: 'owner' | 'renter') => {
     if (isVerifiedOwner && targetRole === 'renter') {

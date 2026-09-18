@@ -18,9 +18,12 @@ export interface Viewer {
  * Resolves canonical account capability/role from userType or role fields.
  */
 export function resolveAccountType(userType?: string | null, role?: string | null): AccountType {
-  const raw = (userType || role || '').replace(/^ROLE_/, '').toUpperCase().trim();
-  if (raw === 'OWNER') return 'OWNER';
-  if (raw === 'ADMIN' || raw === 'SUPER_ADMIN') return raw as AccountType;
+  const clean = (val?: string | null) => (val || '').replace(/^ROLE_/, '').toUpperCase().trim();
+  const t1 = clean(userType);
+  const t2 = clean(role);
+  if (t1 === 'SUPER_ADMIN' || t2 === 'SUPER_ADMIN') return 'SUPER_ADMIN';
+  if (t1 === 'ADMIN' || t2 === 'ADMIN') return 'ADMIN';
+  if (t1 === 'OWNER' || t2 === 'OWNER') return 'OWNER';
   return 'RENTER';
 }
 

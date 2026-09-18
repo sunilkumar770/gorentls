@@ -18,6 +18,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useNotifications } from "@/hooks/useNotifications";
 import { buildViewer } from "@/lib/roleResolver";
 import { useOwnerBookings } from "@/hooks/useBookings";
+import { useUserRole } from "@/hooks/useUserRole";
 import { useState, useEffect, useMemo } from "react";
 
 export function BottomNav({
@@ -32,6 +33,7 @@ export function BottomNav({
   const pathname = usePathname();
   const { totalUnread: chatUnread } = useChat();
   const { user } = useAuth();
+  const { isVerifiedOwner, isUnverifiedOwner, accountType } = useUserRole();
   const { unreadCount: notificationsUnread } = useNotifications(user?.id);
 
   const totalUnreadMessages = unreadMessages !== undefined ? unreadMessages : chatUnread;
@@ -47,17 +49,36 @@ export function BottomNav({
   }, [pathname]);
 
   const viewer = useMemo(() => {
-    const overrideUser = userRole ? { ...user, role: userRole } : user;
+    const overrideUser = userRole ? { ...user, role: userRole, userType: userRole } : user;
     return buildViewer(overrideUser, pathname, savedMode);
   }, [user, userRole, pathname, savedMode]);
 
-  const showOwnerNav = viewer.isOwner && (viewer.activeMode === 'OWNER' || viewer.isVerified || pathname?.startsWith('/owner'));
+  // Comprehensive owner context detection across viewer, role hook, layout prop, and route prefix
+  const isOwnerContext = Boolean(
+    viewer.isOwner ||
+    isVerifiedOwner ||
+    isUnverifiedOwner ||
+    accountType === 'OWNER' ||
+    accountType === 'ADMIN' ||
+    accountType === 'SUPER_ADMIN' ||
+    userRole === 'OWNER' ||
+    pathname?.startsWith('/dashboard') ||
+    pathname?.startsWith('/owner')
+  );
 
   const { bookings: ownerBookings } = useOwnerBookings();
-  const pendingBookingsCount = showOwnerNav ? ownerBookings.filter(b => b.status === 'PENDING' || b.status === 'PENDING_OWNER_REVIEW' || b.bookingStatus === 'PENDING' || b.bookingStatus === 'PENDING_OWNER_REVIEW').length : 0;
+  const pendingBookingsCount = isOwnerContext
+    ? ownerBookings.filter(b => 
+        b.status === 'PENDING' || 
+        b.status === 'PENDING_OWNER_REVIEW' || 
+        b.bookingStatus === 'PENDING' || 
+        b.bookingStatus === 'PENDING_OWNER_REVIEW'
+      ).length
+    : 0;
 
-  // Role-aware nav items
-  const navItems = showOwnerNav
+  // On phone and tablet: owners have Overview, Bookings (/dashboard/bookings), Inbox, Alerts, Profile.
+  // Search is replaced by Bookings so owners have direct access to their store booking operations and history.
+  const navItems = isOwnerContext
     ? [
         { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
         { href: "/dashboard/bookings", label: "Bookings", icon: CalendarCheck, badge: pendingBookingsCount },

@@ -13,7 +13,16 @@ const PROTECTED_PATHS = [
   '/profile',
   '/wishlist',
   '/my-rentals',
+  '/rentals',
+  '/renter',
   '/notifications',
+];
+
+const RENTER_PATHS = [
+  '/my-rentals',
+  '/rentals',
+  '/renter',
+  '/dashboard/renter',
 ];
 
 const ADMIN_PATHS = ['/admin'];
@@ -162,6 +171,8 @@ export async function baseMiddleware(request: NextRequest) {
     return pathname === path || pathname.startsWith(path + '/');
   });
   const isAdminPath = ADMIN_PATHS.some(path => pathname === path || pathname.startsWith(path + '/'));
+  const isRenterRoute = RENTER_PATHS.some(path => pathname === path || pathname.startsWith(path + '/')) ||
+    (pathname === '/dashboard' && request.nextUrl.searchParams.get('mode') === 'renter');
 
   // 1. Check for gorentals_token cookie and verify cryptographically (prevents Supabase desync loops)
   const token = request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value;
@@ -297,6 +308,47 @@ export async function baseMiddleware(request: NextRequest) {
       return NextResponse.redirect(dashUrl);
     }
 
+    // Intercept verified owners attempting to access renter-only routes or renter mode
+    if (isRenterRoute && (role === 'OWNER' || role === 'ADMIN' || role === 'SUPER_ADMIN')) {
+      try {
+        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        if (supabaseUrl && supabaseKey) {
+          const profileRes = await fetch(`${supabaseUrl}/rest/v1/user_profiles?user_id=eq.${userId}&select=kyc_status`, {
+            headers: {
+              'apikey': supabaseKey,
+              'Authorization': `Bearer ${token || supabaseKey}`,
+            },
+          });
+          if (profileRes.ok) {
+            const profileData = await profileRes.json();
+            const kycStatus = profileData?.[0]?.kyc_status;
+            const isVerifiedOwner = kycStatus === 'APPROVED' || role === 'ADMIN' || role === 'SUPER_ADMIN';
+
+            if (isVerifiedOwner) {
+              const redirectUrl = request.nextUrl.clone();
+              redirectUrl.pathname = '/dashboard/bookings';
+              redirectUrl.search = '?blocked=renter_disabled';
+
+              const redirectResponse = NextResponse.redirect(redirectUrl);
+              response.cookies.getAll().forEach(cookie => {
+                redirectResponse.cookies.set(cookie.name, cookie.value, {
+                  path: cookie.path,
+                  domain: cookie.domain,
+                  secure: cookie.secure,
+                  sameSite: cookie.sameSite,
+                  expires: cookie.expires,
+                });
+              });
+              return redirectResponse;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[Middleware] Error verifying owner status for renter route:', err);
+      }
+    }
+
     // Note: /owner and /create-listing RBAC is authoritatively handled by downstream Server Components
     // with full database profile access to prevent edge-vs-database ping-pong redirect loops.
 
@@ -418,6 +470,8 @@ export const config = {
     '/wishlist/:path*',
     '/my-rentals',
     '/my-rentals/:path*',
+    '/rentals/:path*',
+    '/renter/:path*',
     '/notifications',
     '/notifications/:path*',
     '/admin',

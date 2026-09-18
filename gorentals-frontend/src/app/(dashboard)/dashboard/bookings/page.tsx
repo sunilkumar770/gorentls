@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useOwnerBookings, useRenterBookings } from '@/hooks/useBookings';
 import { acceptBookingAction, rejectBookingAction, handoverBookingAction, completeBookingAction, ownerReturnBookingAction } from '@/app/actions/bookings';
 import { resolveAccountType } from '@/lib/roleResolver';
+import { useUserRole } from '@/hooks/useUserRole';
 import { isPendingReviewStatus, isCanonicalActiveStatus } from '@/constants/bookingStatus';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/Button';
@@ -69,13 +70,23 @@ function UnifiedBookingsContent() {
 
   const modeParam = searchParams.get('mode');
 
-  // Role resolution
-  const accountType = resolveAccountType(user?.userType, user?.role);
+  // Centralized role resolution
+  const { isVerifiedOwner, isUnverifiedOwner, isRenter, accountType } = useUserRole();
   const isOwnerUser = accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN';
-  const isVerifiedOwner = isOwnerUser && Boolean(user?.isVerified || (user as any)?.kycStatus === 'APPROVED' || (user as any)?.kyc_status === 'APPROVED');
 
-  // Mode state: verified owners are locked to 'owner' operations console
+  // Mode state: verified owners are strictly locked to 'owner' operations console
   const [viewMode, setViewMode] = useState<'owner' | 'renter'>('owner');
+
+  // Handle defense-in-depth redirect alert from middleware
+  useEffect(() => {
+    if (searchParams.get('blocked') === 'renter_disabled') {
+      toast.error('Renter features are disabled for verified owner accounts.');
+      const newParams = new URLSearchParams(searchParams.toString());
+      newParams.delete('blocked');
+      const query = newParams.toString() ? `?${newParams.toString()}` : '';
+      router.replace(`/dashboard/bookings${query}`);
+    }
+  }, [searchParams, router]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -412,9 +423,9 @@ function UnifiedBookingsContent() {
   }
 
   // ──────────────────────────────────────────────────────────────────────────
-  // OWNER OPERATIONS VIEW
+  // OWNER OPERATIONS VIEW (Verified owners strictly locked here; unverified owners can toggle)
   // ──────────────────────────────────────────────────────────────────────────
-  if (viewMode === 'owner' && isOwnerUser) {
+  if (isVerifiedOwner || (viewMode === 'owner' && isOwnerUser)) {
     const currentList =
       ownerTab === 'pending' ? pendingList :
       ownerTab === 'upcoming' ? upcomingList :

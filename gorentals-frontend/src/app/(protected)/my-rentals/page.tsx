@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getOrCreateConversation } from '@/services/messages';
+import { RenterRouteGuard } from '@/components/auth/RenterRouteGuard';
 
 
 type TabType = 'bookings' | 'favorites';
@@ -164,7 +165,8 @@ export default function MyRentalsPage() {
   if (authLoading) return <div className="p-10 text-center">Loading session...</div>;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-10 md:py-16">
+    <RenterRouteGuard>
+      <div className="max-w-6xl mx-auto px-4 py-10 md:py-16">
       <header className="mb-10">
         <h1 className="text-4xl font-extrabold text-[#0f172a] tracking-tight">My Rentals</h1>
         <p className="text-[#64748b] mt-2 text-lg">Manage your active rentals, history, and favorites all in one place.</p>
@@ -306,6 +308,7 @@ export default function MyRentalsPage() {
         )}
       </div>
     </div>
+    </RenterRouteGuard>
   );
 }
 
