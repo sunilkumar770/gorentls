@@ -8,7 +8,7 @@ import { CATEGORIES } from '@/constants';
 afterEach(cleanup);
 
 let mockSearchParams = new URLSearchParams();
-let mockPush = vi.fn();
+const mockPush = vi.fn();
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,

@@ -20,8 +20,8 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }));
 
-let mockUserUpsert = vi.fn();
-let mockAdminUpsert = vi.fn();
+const mockUserUpsert = vi.fn();
+const mockAdminUpsert = vi.fn();
 
 vi.mock('@/lib/supabase', () => ({
   getSupabaseServerClient: vi.fn(() => ({

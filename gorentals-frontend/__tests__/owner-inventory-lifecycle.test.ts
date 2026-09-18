@@ -61,8 +61,8 @@ const mockDb = vi.hoisted(() => {
         return { data: null, error: new Error('Unknown RPC') };
       }),
       from: vi.fn((table: string) => {
-        let currentTable = table;
-        let filters: { field: string; op: string; val: any }[] = [];
+        const currentTable = table;
+        const filters: { field: string; op: string; val: any }[] = [];
         let selectFields = '*';
 
         const builder: any = {

@@ -29,7 +29,7 @@ vi.mock('next/cache', () => ({
 }));
 
 // Query builder mock
-let mockFromHandler = vi.fn();
+const mockFromHandler = vi.fn();
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: vi.fn(() => ({

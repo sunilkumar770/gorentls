@@ -97,10 +97,7 @@ export function DashboardNav({
 
   // Resolve baseNav dynamically based on canonical viewer object
   const nav = useMemo(() => {
-    let items = RENTER_NAV
-    if (viewer.isOwner) {
-      items = (viewer.activeMode === 'OWNER' || viewer.isVerified || pathname?.startsWith('/owner')) ? OWNER_NAV : RENTER_NAV
-    }
+    let items = viewer.isOwner ? OWNER_NAV : RENTER_NAV
     if (['ADMIN', 'SUPER_ADMIN'].includes(viewer.accountType)) {
       items = [
         { href: '/admin', label: 'Control Center', icon: <Shield className="w-4 h-4" /> },
@@ -111,7 +108,7 @@ export function DashboardNav({
       items = items.filter(item => !item.hideForVerifiedOwner)
     }
     return items
-  }, [viewer.isOwner, viewer.activeMode, viewer.isVerified, viewer.accountType, pathname, isVerifiedOwner])
+  }, [viewer.isOwner, viewer.accountType, isVerifiedOwner])
 
   return (
     <nav className="border-b border-border-subtle bg-surface-base sticky top-0 z-50">

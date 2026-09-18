@@ -16,16 +16,18 @@ interface RenterRouteGuardProps {
  */
 export function RenterRouteGuard({ children }: RenterRouteGuardProps) {
   const router = useRouter();
-  const { isVerifiedOwner, loading, isAuthenticated } = useUserRole();
+  const { accountType, isVerifiedOwner, isUnverifiedOwner, loading, isAuthenticated } = useUserRole();
+
+  const isBlocked = accountType === 'OWNER' || isVerifiedOwner || isUnverifiedOwner;
 
   useEffect(() => {
-    if (!loading && isAuthenticated && isVerifiedOwner) {
-      toast.error('Renter features are disabled for verified owner accounts.');
+    if (!loading && isAuthenticated && isBlocked) {
+      toast.error('Renter features are disabled for owner accounts.');
       router.replace('/dashboard/bookings');
     }
-  }, [isVerifiedOwner, loading, isAuthenticated, router]);
+  }, [isBlocked, loading, isAuthenticated, router]);
 
-  if (!loading && isAuthenticated && isVerifiedOwner) {
+  if (!loading && isAuthenticated && isBlocked) {
     return null;
   }
 

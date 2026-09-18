@@ -212,8 +212,8 @@ describe('OAuth Role Single Source of Truth & Profile Switch Verification', () =
   describe('Hook Simulation: Claims Injection Fallbacks & Uppercase Normalization', () => {
     function simulateCustomAccessTokenHook(event: { user_id?: string | null; claims?: any }, dbUserType?: string | null) {
       try {
-        let userRole = dbUserType ? dbUserType.toUpperCase() : 'RENTER';
-        let claims = event.claims || {};
+        const userRole = dbUserType ? dbUserType.toUpperCase() : 'RENTER';
+        const claims = event.claims || {};
         if (!claims.app_metadata || typeof claims.app_metadata !== 'object') {
           claims.app_metadata = {};
         }

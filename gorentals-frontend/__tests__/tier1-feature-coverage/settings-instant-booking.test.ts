@@ -22,8 +22,8 @@ vi.mock('next/cache', () => ({
 }));
 
 // Mock PostgREST builder
-let mockFromHandler = vi.fn();
-let mockAdminFromHandler = vi.fn();
+const mockFromHandler = vi.fn();
+const mockAdminFromHandler = vi.fn();
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: vi.fn(() => ({

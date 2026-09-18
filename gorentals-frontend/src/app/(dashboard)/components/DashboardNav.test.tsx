@@ -143,4 +143,24 @@ describe('DashboardNav Shell Role Badge Tests', () => {
     expect(screen.getByText('Owner setup')).toBeDefined()
     expect(screen.queryByText('Loading mode...')).toBeNull()
   })
+
+  it('renders OWNER_NAV and resolves roleBadge to Owner setup for unverified owner with stale renter mode in localStorage', () => {
+    mockPathname = '/dashboard'
+    window.localStorage.setItem('dashboard_mode', 'renter')
+    const pendingOwner = createMockUser('OWNER', { isVerified: false, kycStatus: 'PENDING', listingCount: 0 })
+
+    render(<DashboardNav user={pendingOwner} />)
+
+    // Confirms roleBadge is Owner setup (never Renter)
+    expect(screen.getByText('Owner setup')).toBeDefined()
+    expect(screen.queryByText('Renter')).toBeNull()
+
+    // Confirms nav items are active
+    expect(screen.getByText('Overview')).toBeDefined()
+    expect(screen.getByText('Bookings')).toBeDefined()
+    expect(screen.getByText('Messages')).toBeDefined()
+    expect(screen.getByText('Profile')).toBeDefined()
+    
+    window.localStorage.clear()
+  })
 })

@@ -6,7 +6,7 @@ import { Navbar } from '@/components/layout/Navbar';
 
 afterEach(cleanup);
 
-let mockUser: any = {
+const mockUser: any = {
   id: 'usr-1',
   fullName: 'Sunil Teja',
   email: 'sunil@example.com',

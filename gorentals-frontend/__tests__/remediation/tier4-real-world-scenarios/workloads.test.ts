@@ -11,7 +11,7 @@ describe('Tier 4: Real-World Application Workloads (End-to-End User Journeys)', 
     // Step 1: Unauthenticated visitor lands at /owner
     let currentUser: any = MOCK_USERS.guest;
     let accountType = currentUser ? resolveAccountType(currentUser.userType, currentUser.role) : null;
-    let listingCount = currentUser?.listingCount ?? 0;
+    const listingCount = currentUser?.listingCount ?? 0;
 
     expect(!currentUser || accountType === 'RENTER' || listingCount === 0).toBe(true);
 

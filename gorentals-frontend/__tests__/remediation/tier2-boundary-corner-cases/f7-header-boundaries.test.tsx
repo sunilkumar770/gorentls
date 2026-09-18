@@ -6,7 +6,7 @@ import { Navbar } from '@/components/layout/Navbar';
 
 afterEach(cleanup);
 
-let currentAuth: any = {
+const currentAuth: any = {
   user: {
     id: 'usr-boundary-1',
     fullName: 'Sunil Teja',

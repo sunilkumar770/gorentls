@@ -134,7 +134,7 @@ export function CalendarGrid({
         onRangeSelect({ from: target, to: undefined });
       }
     },
-    [selectedRange, onRangeSelect, today]
+    [selectedRange, onRangeSelect, today, blockedRanges]
   );
 
   // Keyboard navigation across grid
