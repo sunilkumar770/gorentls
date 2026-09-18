@@ -1,5 +1,5 @@
 # Weekly SEO Optimizations & Playbook — GoRentls
-*Generated: 2026-09-18 09:35:55 | Orchestrated Multi-Agent SEO Pipeline*
+*Generated: 2026-09-18 21:00:37 | Orchestrated Multi-Agent SEO Pipeline*
 
 ---
 
@@ -24,9 +24,9 @@ _No new untracked high-value GSC keywords found._
 ## 📋 Technical Audit Issues
 | Page Path | Word Count | Schema Structured Data | Issues & Warnings |
 |-----------|------------|------------------------|-------------------|
-| `/` | 25 | ❌ No | Missing <title> tag, Missing <meta name="description"> tag, Low word count (25 words). Target at lea... |
-| `/rentals` | 25 | ❌ No | Missing <title> tag, Missing <meta name="description"> tag, Low word count (25 words). Target at lea... |
-| `/about` | 25 | ❌ No | Missing <title> tag, Missing <meta name="description"> tag, Low word count (25 words). Target at lea... |
+| `/` | 534 | ❌ No | No schema/JSON-LD structured data detected, Content exceeds 500 words but no FAQ block found, Low in... |
+| `/rentals` | 85 | ❌ No | Description length (195 chars) should be between 70 and 160 chars, Low word count (85 words). Target... |
+| `/about` | 463 | ❌ No | Title length (19 chars) should be between 30 and 60 chars (Title: 'About Us | GoRentls'), No schema/... |
 
 
 ---
@@ -39,13 +39,6 @@ _No new untracked high-value GSC keywords found._
 
 ### Queued Auto-Healing Actions:
 - **[Publisher]** sync_keywords_serpbear: Need to insert target keywords: ['laptop rental bangalore', 'projector rental chennai', 'sofa rental mumbai']
-- **[Publisher]** fix_metadata: Auto-heal metadata for: https://gorentls.com/
-- **[Publisher]** fix_metadata: Auto-heal metadata for: https://gorentls.com/
-- **[Publisher]** fix_metadata: Auto-heal metadata for: https://gorentls.com/rentals
-- **[Publisher]** fix_metadata: Auto-heal metadata for: https://gorentls.com/rentals
-- **[Publisher]** fix_metadata: Auto-heal metadata for: https://gorentls.com/about
-- **[Publisher]** fix_metadata: Auto-heal metadata for: https://gorentls.com/about
-- **[Publisher]** regenerate_llmstxt: llms.txt issue: ['llms.txt not found or too short (< 100 chars)']
 
 
 ---
