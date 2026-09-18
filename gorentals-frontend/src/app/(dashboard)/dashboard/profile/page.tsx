@@ -67,7 +67,8 @@ function StatusBadge({
 export default function ProfilePage() {
   const router = useRouter()
   const { user, updateUser, logout, isLoading: authLoading } = useAuth()
-  const { isVerifiedOwner } = useUserRole()
+  const { isVerifiedOwner, isUnverifiedOwner, accountType } = useUserRole()
+  const isOwner = isVerifiedOwner || isUnverifiedOwner || accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN'
   const [profile, setProfile] = useState<Profile | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
@@ -226,8 +227,8 @@ export default function ProfilePage() {
   }
 
   const handleRoleSwitch = async (targetRole: 'owner' | 'renter') => {
-    if (isVerifiedOwner && targetRole === 'renter') {
-      toast.error('Verified store owners operate dedicated business accounts and cannot switch to renter mode.');
+    if (isOwner && targetRole === 'renter') {
+      toast.error('Store owner accounts operate dedicated business operations consoles and cannot switch to renter mode.');
       return;
     }
     setIsSwitchingRole(true)
@@ -781,25 +782,20 @@ export default function ProfilePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {isVerifiedOwner ? (
+            {isOwner ? (
               <span className="inline-flex h-10 items-center px-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold gap-1.5 shadow-xs">
                 <ShieldCheck className="w-4 h-4" />
-                Verified Store Operations Console
+                {isVerifiedOwner ? 'Verified Store Operations Console' : 'Store Setup Operations'}
               </span>
             ) : (
               <button
                 type="button"
-                onClick={() => handleRoleSwitch(profile?.userType === 'OWNER' ? 'renter' : 'owner')}
+                onClick={() => handleRoleSwitch('owner')}
                 disabled={isSwitchingRole}
                 className="inline-flex h-10 items-center justify-center rounded-xl border border-border-default bg-surface-lowest px-4 text-sm font-semibold text-text-primary transition hover:bg-surface-subtle disabled:opacity-50"
               >
                 {isSwitchingRole ? (
                   <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                ) : profile?.userType === 'OWNER' ? (
-                  <>
-                    <ShoppingBag className="w-4 h-4 mr-1.5" />
-                    Switch to Renter Mode
-                  </>
                 ) : (
                   <>
                     <Store className="w-4 h-4 mr-1.5" />

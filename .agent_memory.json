@@ -703,6 +703,30 @@
       "output_excerpt": "530/530 unit tests passed across 76 test suites; tsc --noEmit 0 errors; SQL verification confirmed all 5 car columns on listings and rental_mode on bookings",
       "fingerprint": "c82668fd83a4",
       "status": "success"
+    },
+    {
+      "ts": 1789558526,
+      "task": "Verified Owner and Renter separation",
+      "action": "Implemented useUserRole, RenterRouteGuard, middleware interception, nav filtering, bookings toggle unmounting",
+      "output_excerpt": "6/6 vitest tests passed, 0 tsc errors",
+      "fingerprint": "6997972701e0",
+      "status": "success"
+    },
+    {
+      "ts": 1789708940,
+      "task": "Replace Search with Bookings in mobile bottom nav for phone and tablet",
+      "action": "Updated BottomNav.tsx with isOwnerContext and useUserRole to render Bookings (/dashboard/bookings) with pending badge in slot 2 on all mobile/tablet viewports, hardened resolveAccountType in roleResolver.ts, and verified 8/8 unit tests",
+      "output_excerpt": "8 passed in owner-renter-separation.test.ts, 34 passed in roleResolver.test.ts",
+      "fingerprint": "578a58cb54f0",
+      "status": "success"
+    },
+    {
+      "ts": 1789712587,
+      "task": "Strict Owner Isolation Option A remediation",
+      "action": "Removed auth.ts fast-path mock, hardened middleware RBAC and edge redirects, eliminated renter view switchers, enriched AuthContext queries with user_type, verified all 62 vitest tests and clean tsc",
+      "output_excerpt": "62 passed, tsc exited 0",
+      "fingerprint": "714c5a42e1e3",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -737,7 +761,9 @@
     "Car listings support SELF_DRIVE, WITH_DRIVER, or BOTH rental modes with independent pricing; create_booking_transaction RPC is strictly restricted to service_role (VULN-05 compliance) and booking quotes strictly reject QUOTE_MODE_MISMATCH across modes.",
     "Owner booking operations page requires guarding viewMode against authLoading desync and supporting token cookie fallback for getAuthToken.",
     "transition_booking_status RPC in Supabase requires 2 arguments (p_booking_id, p_new_status) with NOTIFY pgrst, 'reload schema' to prevent PGRST202 cache desync",
-    "Forward-only migration 20260910183000 applied to live Supabase DB; public.listings has offers_self_drive, offers_with_driver, self_drive_price_per_day, with_driver_price_per_day, driver_notes; public.bookings has rental_mode; get_owner_inventory returns car columns; PostgREST schema cache reloaded"
+    "Forward-only migration 20260910183000 applied to live Supabase DB; public.listings has offers_self_drive, offers_with_driver, self_drive_price_per_day, with_driver_price_per_day, driver_notes; public.bookings has rental_mode; get_owner_inventory returns car columns; PostgREST schema cache reloaded",
+    "Mobile/tablet BottomNav renders Bookings (/dashboard/bookings) with pending badge in slot 2 for all owners (verified or unverified) and replaces Search",
+    "Option A strict owner isolation enforced: owners never view renter dashboard or segmented booking switcher; auth.ts fast-path mock removed; AuthContext enriches user_type and kyc_status on init, refresh and auth state change"
   ],
   "forced_continuations": 0
 }

@@ -405,13 +405,7 @@ export default function OwnerProfilePage() {
         </Card>
 
         {/* Save Bar */}
-        <div className="flex items-center justify-between pt-2">
-          <Link
-            href="/dashboard/profile"
-            className="text-xs font-bold text-brand-primary hover:underline flex items-center gap-1"
-          >
-            Switch to Renter Profile View →
-          </Link>
+        <div className="flex items-center justify-end pt-2">
 
           <Button
             type="submit"

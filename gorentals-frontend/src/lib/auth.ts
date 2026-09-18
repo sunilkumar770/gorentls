@@ -43,35 +43,63 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
     const headerUserId = headersList.get('x-user-id');
     const headerUserRole = headersList.get('x-user-role') as UserRole | null;
 
-    if (headerUserId && headerUserRole) {
+    if (headerUserId) {
       let resolvedFullName = 'GoRentls User';
+      let resolvedRole: UserRole = headerUserRole || 'RENTER';
       let kycStatus: 'NOT_SUBMITTED' | 'PENDING' | 'APPROVED' | 'REJECTED' = 'PENDING';
       try {
         const supabase = getSupabaseServerClientCached('');
         const [userRes, profileRes] = await Promise.all([
-          supabase.from('users').select('full_name').eq('id', headerUserId).single(),
+          supabase.from('users').select('full_name, user_type').eq('id', headerUserId).single(),
           supabase.from('user_profiles').select('kyc_status').eq('user_id', headerUserId).single()
         ]);
         if (userRes?.data?.full_name) {
           resolvedFullName = userRes.data.full_name;
         }
+        if (userRes?.data?.user_type) {
+          resolvedRole = userRes.data.user_type.replace(/^ROLE_/, '').toUpperCase() as UserRole;
+        }
         if (profileRes?.data?.kyc_status) {
           kycStatus = profileRes.data.kyc_status as any;
+        }
+
+        // Fallback to service role if user-scoped / anon client was restricted by RLS
+        if ((!userRes?.data || !profileRes?.data) && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+          const { createClient } = await import('@supabase/supabase-js');
+          const adminClient = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL,
+            process.env.SUPABASE_SERVICE_ROLE_KEY
+          );
+          const [adminUser, adminProfile] = await Promise.all([
+            adminClient.from('users').select('full_name, user_type').eq('id', headerUserId).maybeSingle(),
+            adminClient.from('user_profiles').select('kyc_status').eq('user_id', headerUserId).maybeSingle()
+          ]);
+          if (adminUser?.data?.full_name) {
+            resolvedFullName = adminUser.data.full_name;
+          }
+          if (adminUser?.data?.user_type) {
+            resolvedRole = adminUser.data.user_type.replace(/^ROLE_/, '').toUpperCase() as UserRole;
+          }
+          if (adminProfile?.data?.kyc_status) {
+            kycStatus = adminProfile.data.kyc_status as any;
+          }
         }
       } catch (e) {
         // ignore
       }
+
+      const isVerified = kycStatus === 'APPROVED';
 
       const profile: Profile = {
         id:              headerUserId,
         fullName:        resolvedFullName,
         email:           '',
         phone:           '',
-        role:            headerUserRole,
-        userType:        headerUserRole,
+        role:            resolvedRole,
+        userType:        resolvedRole,
         kycStatus,
         isActive:        true,
-        isVerified:      kycStatus === 'APPROVED',
+        isVerified,
         profilePicture:  '',
         avatarUrl:       '',
         address:         '',
@@ -197,28 +225,6 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
     const cached = userCache.get(token);
     if (cached && (now - cached.timestamp < CACHE_TTL)) {
       return cached.profile;
-    }
-
-    // Fast-path local verify using claims if header is present
-    if (headerUserId && headerUserRole) {
-      const profile: Profile = {
-        id: headerUserId,
-        email: '',
-        role: headerUserRole,
-        userType: headerUserRole,
-        kycStatus: 'PENDING',
-        isActive: true,
-        isVerified: false,
-        fullName: 'GoRentls User',
-        profilePicture: '',
-        avatarUrl: '',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        subscriptionStatus: 'NONE',
-        autoApproveBookings: false,
-      };
-      userCache.set(token, { profile, timestamp: now });
-      return profile;
     }
 
     const payload = await verifyAndParseToken(token);

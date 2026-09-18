@@ -157,16 +157,23 @@ export function AuthProvider({
               role: cleanRole,
               userType: cleanRole
             };
-            // OWN-04: Enrich with KYC data from DB
+            // OWN-04: Fetch user_type, full_name, kycStatus, isVerified from DB
             if (claims.sub) {
               try {
-                const { data: profileRow } = await supabase
-                  .from('user_profiles')
-                  .select('kyc_status')
-                  .eq('user_id', claims.sub)
-                  .maybeSingle();
-                if (profileRow) {
-                  profile.kycStatus = profileRow.kyc_status || 'NOT_SUBMITTED';
+                const [userRes, profileRes] = await Promise.all([
+                  supabase.from('users').select('user_type, full_name').eq('id', claims.sub).maybeSingle(),
+                  supabase.from('user_profiles').select('kyc_status').eq('user_id', claims.sub).maybeSingle()
+                ]);
+                if (userRes?.data?.user_type) {
+                  const dbRole = userRes.data.user_type.replace(/^ROLE_/, '').toUpperCase();
+                  profile.role = dbRole;
+                  profile.userType = dbRole;
+                }
+                if (userRes?.data?.full_name) {
+                  profile.fullName = userRes.data.full_name;
+                }
+                if (profileRes?.data) {
+                  profile.kycStatus = profileRes.data.kyc_status || 'NOT_SUBMITTED';
                   profile.isVerified = profile.kycStatus === 'APPROVED';
                 }
               } catch {
@@ -247,16 +254,23 @@ export function AuthProvider({
             role: cleanRole,
             userType: cleanRole
           };
-          // OWN-04: Enrich with KYC data from DB
+          // OWN-04: Fetch user_type, full_name, kycStatus, isVerified from DB
           if (claims.sub) {
             try {
-              const { data: profileRow } = await supabase
-                .from('user_profiles')
-                .select('kyc_status')
-                .eq('user_id', claims.sub)
-                .maybeSingle();
-              if (profileRow) {
-                profile.kycStatus = profileRow.kyc_status || 'NOT_SUBMITTED';
+              const [userRes, profileRes] = await Promise.all([
+                supabase.from('users').select('user_type, full_name').eq('id', claims.sub).maybeSingle(),
+                supabase.from('user_profiles').select('kyc_status').eq('user_id', claims.sub).maybeSingle()
+              ]);
+              if (userRes?.data?.user_type) {
+                const dbRole = userRes.data.user_type.replace(/^ROLE_/, '').toUpperCase();
+                profile.role = dbRole;
+                profile.userType = dbRole;
+              }
+              if (userRes?.data?.full_name) {
+                profile.fullName = userRes.data.full_name;
+              }
+              if (profileRes?.data) {
+                profile.kycStatus = profileRes.data.kyc_status || 'NOT_SUBMITTED';
                 profile.isVerified = profile.kycStatus === 'APPROVED';
               }
             } catch {

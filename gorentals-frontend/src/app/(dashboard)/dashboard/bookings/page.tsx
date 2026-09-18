@@ -90,29 +90,12 @@ function UnifiedBookingsContent() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (isVerifiedOwner) {
+    if (isOwnerUser) {
       setViewMode('owner');
       return;
     }
-    if (!isOwnerUser) {
-      setViewMode('renter');
-    } else if (modeParam === 'renter') {
-      setViewMode('renter');
-    } else if (modeParam === 'owner' || tabParam || bookingIdParam) {
-      setViewMode('owner');
-    } else {
-      try {
-        const saved = window.localStorage.getItem('dashboard_mode');
-        if (saved?.toUpperCase() === 'RENTER') {
-          setViewMode('renter');
-        } else {
-          setViewMode('owner');
-        }
-      } catch {
-        setViewMode('owner');
-      }
-    }
-  }, [authLoading, isOwnerUser, isVerifiedOwner, modeParam, tabParam, bookingIdParam]);
+    setViewMode('renter');
+  }, [authLoading, isOwnerUser]);
 
   // Data queries (must be declared before any useEffect that depends on them)
   const {
@@ -425,7 +408,7 @@ function UnifiedBookingsContent() {
   // ──────────────────────────────────────────────────────────────────────────
   // OWNER OPERATIONS VIEW (Verified owners strictly locked here; unverified owners can toggle)
   // ──────────────────────────────────────────────────────────────────────────
-  if (isVerifiedOwner || (viewMode === 'owner' && isOwnerUser)) {
+  if (isOwnerUser || isVerifiedOwner || viewMode === 'owner') {
     const currentList =
       ownerTab === 'pending' ? pendingList :
       ownerTab === 'upcoming' ? upcomingList :
@@ -445,36 +428,6 @@ function UnifiedBookingsContent() {
               Review, approve, and track reservations for your rental listings in real time
             </p>
           </div>
-
-          {/* Switcher for unverified owners who also rent gear */}
-          {!isVerifiedOwner && (
-            <div className="flex items-center gap-1.5 p-1 bg-surface-base border border-border-subtle rounded-2xl self-start sm:self-auto">
-              <button
-                type="button"
-                onClick={() => setViewMode('owner')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all min-h-[36px] flex items-center gap-1.5 ${
-                  (viewMode as string) === 'owner'
-                    ? 'bg-brand-primary text-white shadow-sm'
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                <Building className="w-3.5 h-3.5" />
-                Owner Operations
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('renter')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all min-h-[36px] flex items-center gap-1.5 ${
-                  (viewMode as string) === 'renter'
-                    ? 'bg-brand-primary text-white shadow-sm'
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                <ClipboardList className="w-3.5 h-3.5" />
-                My Rentals as Renter
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Operational Error Banner */}
@@ -1292,35 +1245,6 @@ function UnifiedBookingsContent() {
             Manage your rental requests, active reservations, and history
           </p>
         </div>
-
-        {isOwnerUser && !isVerifiedOwner && (
-          <div className="flex items-center gap-1.5 p-1 bg-surface-base border border-border-subtle rounded-2xl self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={() => setViewMode('owner')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all min-h-[36px] flex items-center gap-1.5 ${
-                viewMode === 'owner'
-                  ? 'bg-brand-primary text-white shadow-sm'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <Building className="w-3.5 h-3.5" />
-              Owner Operations
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('renter')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all min-h-[36px] flex items-center gap-1.5 ${
-                viewMode === 'renter'
-                  ? 'bg-brand-primary text-white shadow-sm'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <ClipboardList className="w-3.5 h-3.5" />
-              My Rentals as Renter
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Renter Filter Tabs */}

@@ -149,25 +149,6 @@ export function DashboardNav({
 
           {/* User section */}
           <div className="flex items-center gap-3">
-            {viewer.isOwner && !viewer.isVerified && (
-              <button
-                type="button"
-                onClick={() => {
-                  const nextMode = viewer.activeMode === 'OWNER' ? 'RENTER' : 'OWNER';
-                  try {
-                    window.localStorage.setItem('dashboard_mode', nextMode);
-                  } catch {}
-                  if (nextMode === 'RENTER') {
-                    window.location.href = '/dashboard?mode=renter';
-                  } else {
-                    window.location.href = '/dashboard';
-                  }
-                }}
-                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-border-subtle bg-surface-base hover:bg-surface-subtle text-text-secondary hover:text-text-primary transition-all min-h-[36px]"
-              >
-                {viewer.activeMode === 'OWNER' ? 'Switch to Renter View' : 'Switch to Owner View'}
-              </button>
-            )}
             <div className="hidden sm:block">
               <ThemeToggle />
             </div>
