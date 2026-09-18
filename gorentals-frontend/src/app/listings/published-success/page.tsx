@@ -16,7 +16,7 @@ function SuccessContent() {
 
   useEffect(() => {
     if (id) {
-      supabase.from("listings").select("title, category, price_per_day, city, listing_images").eq("id", id).maybeSingle().then(({ data }) => {
+      supabase.from("listings").select("title, category, price_per_day, city, images").eq("id", id).maybeSingle().then(({ data }) => {
         if (data) setListing(data);
       });
     }
@@ -40,8 +40,8 @@ function SuccessContent() {
       {listing && (
         <div className="bg-surface-subtle border border-border-subtle rounded-2xl p-4 mb-8 text-left max-w-sm mx-auto shadow-sm flex gap-4 items-center">
           <div className="w-16 h-16 bg-surface-lowest rounded-xl overflow-hidden shrink-0 border border-border-subtle relative">
-            {listing.listing_images && listing.listing_images.length > 0 ? (
-              <img src={listing.listing_images[0].image_url} alt={listing.title} className="object-cover w-full h-full" />
+            {listing.images && (Array.isArray(listing.images) ? listing.images.length > 0 : Boolean(listing.images)) ? (
+              <img src={Array.isArray(listing.images) ? listing.images[0] : listing.images} alt={listing.title} className="object-cover w-full h-full" />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-text-muted">
                 <Tag className="w-6 h-6" />
