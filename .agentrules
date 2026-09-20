@@ -1,3 +1,20 @@
+# Antigravity Multi-Agent Execution Rules
+
+## 1. Sandbox Policy
+- All terminal actions must execute inside the Antigravity SDK Linux sandbox environment.
+- Any file modifications must be verified via `npx tsc --noEmit` or `npm test` before declaring complete.
+
+## 2. Model Routing & Telemetry Bridge
+- Macro Supervisor: AVO Engine (.agent_memory.json)
+- Tool Runner & Sub-Agents: DeepSeek Harness (DSH)
+- Telemetry: Send OpenTelemetry traces to Cloudflare Agents Harness (`https://telemetry.cloudflare.com/v1/traces`)
+- Model Inference Endpoint: `https://integrate.api.nvidia.com/v1`
+
+## 3. Mandatory Proof Requirement
+- Every security claim or bug reported MUST be accompanied by real stdout/stderr terminal output from inside the sandbox.
+
+---
+
 # AVO Mode — Global Long-Horizon Agent Rules
 
 This workspace runs in AVO mode (persistent memory + execution grounding + supervisor pivot), modeled on NVIDIA's Agentic Variation Operators research and DeepSeek Harness (DSH) hybrid architecture.
