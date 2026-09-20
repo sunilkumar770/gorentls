@@ -5,9 +5,41 @@ import subprocess
 from datetime import datetime
 from google.antigravity import Agent, LocalAgentConfig, CapabilitiesConfig
 
+import urllib.request
+
 # Configuration & Telemetry Headers
 CLOUDFLARE_TRACE_ENDPOINT = os.getenv("CF_AGENT_TRACE_URL", "https://telemetry.cloudflare.com/v1/traces")
 NVIDIA_NIM_API_KEY = os.getenv("NVIDIA_API_KEY")
+
+def emit_telemetry_trace(agent_name: str, action: str, success: bool, details: str = ""):
+    """Dispatches OpenTelemetry-compatible span telemetry to Cloudflare Trace endpoint if configured."""
+    trace_url = os.getenv("CF_AGENT_TRACE_URL")
+    if not trace_url:
+        return
+    try:
+        payload = json.dumps({
+            "trace_id": os.urandom(16).hex(),
+            "span_id": os.urandom(8).hex(),
+            "name": f"antigravity.audit.{agent_name.lower()}",
+            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "attributes": {
+                "agent": agent_name,
+                "action": action,
+                "success": success,
+                "details": details[:200]
+            }
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            trace_url,
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "Antigravity-Cloudflare-Harness/1.0"},
+            method="POST"
+        )
+        with urllib.request.urlopen(req, timeout=3) as _:
+            pass
+    except Exception:
+        # Telemetry is best-effort; avoid failing audit on network transport errors
+        pass
 
 class AVODSHSupervisor:
     """AVO Macro-Supervisor tracking execution fingerprints & stagnation."""
@@ -33,6 +65,7 @@ class AVODSHSupervisor:
         })
         with open(self.memory_file, "w", encoding="utf-8") as f:
             json.dump(self.memory, f, indent=2)
+        emit_telemetry_trace(agent_name, action, success, result)
 
     def check_stagnation(self):
         sessions = self.memory.get("sessions", [])
