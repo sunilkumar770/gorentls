@@ -21,7 +21,9 @@ vi.mock('react-hot-toast', () => ({
 }));
 
 describe('Tier 4: Real-World Workflows — Availability Command Center E2E', () => {
-  const today = new Date();
+  // Fix reference date to early in the month to ensure all future day offsets (+5, +8, +15, +18)
+  // remain safely within the current month grid regardless of what calendar day tests run on.
+  const today = new Date('2026-09-01T12:00:00.000Z');
   const futureDay5 = addDays(today, 5);
   const futureDay8 = addDays(today, 8);
   const futureDay15 = addDays(today, 15);
@@ -43,10 +45,13 @@ describe('Tier 4: Real-World Workflows — Availability Command Center E2E', () 
   ];
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-01T12:00:00.000Z'));
     vi.clearAllMocks();
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
   });
 

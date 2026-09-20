@@ -1,0 +1,102 @@
+[
+  {
+    "id": "SEC-01",
+    "area": "Security",
+    "file": "supabase/migrations/20260829180000_m1_security_and_database_remediation.sql",
+    "line": 324,
+    "severity": "Critical",
+    "title": "confirm_payment_and_booking RPC Granted to Authenticated Role Allowing Unpaid Booking Confirmations",
+    "exploit_scenario": "An authenticated user creates a booking in PENDING_PAYMENT status. Instead of completing payment on Razorpay, the user directly sends a POST request to Supabase PostgREST RPC `/rest/v1/rpc/confirm_payment_and_booking` passing arbitrary arguments (`p_booking_id`, `p_payment_id: 'fake_123'`, `p_amount: 0`, `p_payment_status: 'PAID'`, `p_status: 'CONFIRMED'`). Because the stored procedure is SECURITY DEFINER and execute permissions were granted to `authenticated` in migration 20260829180000#L324 without verifying caller identity or Razorpay HMAC signatures, the database marks the booking confirmed, marks payment captured, and inserts fake ledger transactions without collecting payment.",
+    "fix": "Revoke execute on public.confirm_payment_and_booking from PUBLIC, anon, and authenticated. Grant execute strictly to service_role so only server actions and webhooks can invoke it."
+  },
+  {
+    "id": "SEC-02",
+    "area": "Security",
+    "file": "supabase/migrations/20260520112455_rls_and_subscriptions.sql",
+    "line": 101,
+    "severity": "Critical",
+    "title": "Permissive Direct INSERT/UPDATE Policies on public.bookings Table",
+    "exploit_scenario": "The RLS policy 'Renters can create bookings' allows direct INSERT to `public.bookings` for authenticated users with check `auth.uid() = renter_id`. Similarly, 'Participants can update bookings' allows direct UPDATE. Because there are no column restrictions or state-machine triggers on direct table updates, an attacker can directly issue `supabase.from('bookings').update({ payment_status: 'PAID', status: 'CONFIRMED', escrow_status: 'FULL_HELD' }).eq('id', bookingId)` from the browser, bypassing all server validation and state machine transitions.",
+    "fix": "Drop direct client-write policies for authenticated on public.bookings or replace with restrictive policies disallowing direct mutation of status, payment_status, escrow_status, and amounts. All legitimate booking creation/updates must occur via server actions or security definer RPCs."
+  },
+  {
+    "id": "SEC-03",
+    "area": "Security",
+    "file": "supabase/migrations/20260520112455_rls_and_subscriptions.sql",
+    "line": 78,
+    "severity": "Critical",
+    "title": "Self-Approval of Owner KYC via Unrestricted UPDATE on user_profiles",
+    "exploit_scenario": "While migration 20260829180000 added a trigger preventing non-admins from modifying `status` on `owner_kyc_applications`, `public.user_profiles` has policy 'Users can update their own profile' with no column restriction and no BEFORE UPDATE trigger guarding `kyc_status`. An authenticated user can execute `supabase.from('user_profiles').update({ kyc_status: 'APPROVED' }).eq('user_id', auth.uid())`. The database trigger `trg_sync_claims_on_profiles` then fires and elevates the user's `auth.users.raw_app_meta_data` to `kyc_status: 'APPROVED'`, instantly granting verified owner privileges and publishing listings without admin review.",
+    "fix": "Create a BEFORE UPDATE trigger on public.user_profiles preventing non-admin callers from modifying kyc_status, or revoke direct client updates on sensitive columns."
+  },
+  {
+    "id": "SEC-04",
+    "area": "Security",
+    "file": "supabase/migrations/20260520112455_rls_and_subscriptions.sql",
+    "line": 132,
+    "severity": "High",
+    "title": "Direct Self-Verification of Owner Payout Bank Accounts",
+    "exploit_scenario": "The RLS policy 'Users can manage their own payout account' grants `FOR ALL TO authenticated USING (auth.uid() = owner_id)`. There is no trigger restricting modifications to the `status` or `verified_at` columns on `owner_payout_accounts`. An owner can directly run `supabase.from('owner_payout_accounts').update({ status: 'VERIFIED', verified_at: new Date().toISOString() }).eq('owner_id', auth.uid())` to bypass admin verification and connect unverified payout destinations.",
+    "fix": "Split policy or add a BEFORE UPDATE trigger on owner_payout_accounts preventing non-admins from modifying status or verified_at."
+  },
+  {
+    "id": "SEC-05",
+    "area": "Security",
+    "file": "gorentals-frontend/src/app/api/cron/expire-bookings/route.ts",
+    "line": 20,
+    "severity": "High",
+    "title": "Authentication Bypass on Expire Bookings Cron Route via User-Agent Spoofing",
+    "exploit_scenario": "The cron route `api/cron/expire-bookings` checks `const isVercelCron = req.headers.get('user-agent')?.includes('vercel-cron')` and accepts the request if `Boolean(isVercelCron) === true`. Because User-Agent is an untrusted client header, an unauthenticated attacker can send `curl -H 'User-Agent: vercel-cron' https://www.gorentls.com/api/cron/expire-bookings` to trigger booking transitions without providing the CRON_SECRET.",
+    "fix": "Remove the spoofable User-Agent check. Authorize solely through `authHeader === Bearer ${cronSecret}` using constant-time comparison."
+  },
+  {
+    "id": "SEC-06",
+    "area": "Security",
+    "file": "gorentals-frontend/src/app/api/webhooks/razorpay/route.ts",
+    "line": 111,
+    "severity": "High",
+    "title": "Webhook Skips Final and Security Deposit Payments Due to Status Check",
+    "exploit_scenario": "In `api/webhooks/razorpay/route.ts`, when `payment.captured` event arrives, line 111 checks `if (booking.booking_status !== 'PENDING_PAYMENT') break;`. If a renter makes the FINAL or SECURITY_DEPOSIT payment, the booking is already in `CONFIRMED` status. The webhook breaks out and ignores the captured event. If the user's browser closes during checkout, the money is captured in Razorpay but the database never marks the booking fully paid or updates escrow status to FULL_HELD.",
+    "fix": "Update line 111 to only skip if the specific payment has already been recorded in public.payments, or allow FINAL and SECURITY_DEPOSIT payments when booking is in CONFIRMED/IN_USE status."
+  },
+  {
+    "id": "SEC-07",
+    "area": "Security",
+    "file": "gorentals-frontend/src/app/actions/bookings.ts",
+    "line": 85,
+    "severity": "High",
+    "title": "Booking Date Desync and Intent Hijacking in Pending Resume Logic",
+    "exploit_scenario": "In `createBookingAction`, the pending booking resume query looks for existing `PENDING_PAYMENT` bookings created within 30 minutes for user and listing ID, but fails to check `start_date` and `end_date`. If a user creates a pending booking for Sept 1-5, changes their mind, and attempts to book Sept 20-25 for the same listing, `createBookingAction` returns the old booking with Sept 1-5 dates and the old quote amount, causing the user to pay for wrong dates.",
+    "fix": "Include start_date and end_date filters in the pendingQuery before resuming existing pending bookings."
+  },
+  {
+    "id": "SEC-08",
+    "area": "Security",
+    "file": "gorentals-frontend/src/app/actions/team.ts",
+    "line": 16,
+    "severity": "Medium",
+    "title": "Privilege Escalation: Admin Able to Invite Super Admin",
+    "exploit_scenario": "In `inviteTeamMemberAction`, the action allows an actor with role `ADMIN` to invite a user with role `SUPER_ADMIN`. An administrator can invite an external email or a secondary account with SUPER_ADMIN role, escalating their own privilege over other administrators.",
+    "fix": "Ensure that only users with role SUPER_ADMIN can invite or create other SUPER_ADMIN team members."
+  },
+  {
+    "id": "SEC-09",
+    "area": "Security",
+    "file": "gorentals-frontend/src/app/api/jobs/payout-engine/route.ts",
+    "line": 42,
+    "severity": "Medium",
+    "title": "Timing Attack Vulnerability in CRON_SECRET Comparisons Across Job Endpoints",
+    "exploit_scenario": "In `api/jobs/payout-engine`, `api/jobs/refund-retry`, `api/jobs/reconciliation`, and `api/jobs/checkout-recovery`, incoming cron tokens are compared against `process.env.CRON_SECRET` using standard equality operator `cronSecret !== expectedSecret`. This is susceptible to timing side-channel attacks.",
+    "fix": "Use crypto.timingSafeEqual with Buffer comparison after validating string lengths."
+  },
+  {
+    "id": "SEC-10",
+    "area": "Security",
+    "file": "gorentals-frontend/src/app/(dashboard)/dashboard/messages/[conversationId]/page.tsx",
+    "line": 28,
+    "severity": "Low",
+    "title": "Evaluated & Disproved: Messaging Thread IDOR (False Positive)",
+    "exploit_scenario": "Hypothesis: An authenticated attacker guesses a conversation UUID and accesses messages of other parties. Disproved: Both Server Component SSR (getConversation verifying auth.uid()) and PostgreSQL database RLS (policies on conversations and messages checking auth.uid() in participant list) strictly prevent cross-user data leakage. PostgREST and WebSocket subscriptions reject access.",
+    "fix": "No fix needed; verified secure by design. Retained in findings as an explicit candidate validation record."
+  }
+]

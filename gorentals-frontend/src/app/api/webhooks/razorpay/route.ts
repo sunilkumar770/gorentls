@@ -15,11 +15,11 @@ export async function POST(req: Request) {
 
     if (!webhookSecretRawPrimary) {
       console.error('[CRITICAL_ALERT] Webhook Secret Unconfigured: Neither RAZORPAY_WEBHOOK_SECRET_PRIMARY nor RAZORPAY_WEBHOOK_SECRET environment variables are configured.');
-      return new Response('Webhook Secret Unconfigured', { status: 500 });
+      return NextResponse.json({ error: 'Webhook Secret Unconfigured' }, { status: 500 });
     }
 
     if (!signature) {
-      return new Response('Missing signature header', { status: 400 });
+      return NextResponse.json({ error: 'Missing signature header' }, { status: 400 });
     }
 
     const secretsToTry = [webhookSecretRawPrimary];
@@ -48,7 +48,7 @@ export async function POST(req: Request) {
 
     if (!isValidSignature) {
       console.warn('[CRITICAL_ALERT] Webhook Signature Mismatch: Razorpay payload signature is invalid.');
-      return new Response('Invalid Signature', { status: 400 });
+      return NextResponse.json({ error: 'Invalid Signature' }, { status: 400 });
     }
 
     const payload = JSON.parse(rawBody);
@@ -107,9 +107,21 @@ export async function POST(req: Request) {
           break;
         }
 
-        // If the booking is already confirmed, skip to avoid duplicate splits
-        if (booking.booking_status !== 'PENDING_PAYMENT') {
-          console.info(`[webhook] Booking ${bookingId} already confirmed, skipping webhook confirm.`);
+        // Check if this specific payment ID has already been recorded to prevent duplicate processing
+        const { data: existingPayment } = await supabase
+          .from('payments')
+          .select('id')
+          .eq('razorpay_payment_id', rpPaymentId)
+          .maybeSingle();
+
+        if (existingPayment) {
+          console.info(`[webhook] Payment ${rpPaymentId} already recorded, skipping duplicate confirm.`);
+          break;
+        }
+
+        // For ADVANCE payments, skip if the booking has already transitioned past PENDING_PAYMENT
+        if (paymentKind === 'ADVANCE' && booking.booking_status !== 'PENDING_PAYMENT') {
+          console.info(`[webhook] Booking ${bookingId} already confirmed for advance, skipping webhook confirm.`);
           break;
         }
 
@@ -379,6 +391,6 @@ export async function POST(req: Request) {
 
   } catch (err: any) {
     console.error('[CRITICAL_ALERT] Webhook crash: Unexpected crash in handler:', err);
-    return new Response(err.message || 'Internal Server Error', { status: 500 });
+    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
   }
 }

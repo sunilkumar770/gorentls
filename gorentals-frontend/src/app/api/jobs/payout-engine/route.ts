@@ -1,6 +1,7 @@
 // src/app/api/jobs/payout-engine/route.ts
 import { NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase';
+import { verifyCronSecret } from '@/lib/cronAuth';
 
 import { getRazorpayKeys } from '@/lib/razorpay';
 
@@ -34,14 +35,10 @@ export async function POST(req: Request) {
   try {
     validateEnv('payout-engine');
     validateRazorpayXConfig();
-    // 1. Authenticate the cron request
-    const authHeader = req.headers.get('Authorization');
-    const cronSecret = authHeader?.split(' ')[1] || req.headers.get('x-cron-secret');
-    const expectedSecret = process.env.CRON_SECRET;
-
-    if (!expectedSecret || cronSecret !== expectedSecret) {
+    // 1. Authenticate the cron request using constant-time comparison (SEC-09)
+    if (!verifyCronSecret(req)) {
       console.warn('[CRITICAL_ALERT] Payout Cron unauthorized access attempt blocked.');
-      return new Response('Unauthorized', { status: 401 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     if (process.env.ENABLE_PAYOUTS === 'false') {

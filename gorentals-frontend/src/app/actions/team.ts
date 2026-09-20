@@ -35,6 +35,11 @@ export async function inviteTeamMemberAction(payload: InviteTeamMemberInput) {
       throw new Error('Access Denied: Inadequate administrative clearing permissions.');
     }
 
+    // Privilege Escalation Guard: Only SUPER_ADMIN can invite another SUPER_ADMIN
+    if (payload.role === 'SUPER_ADMIN' && verifiedRole !== 'SUPER_ADMIN') {
+      return { success: false, error: 'Access Denied: Only Super Administrators can invite or provision Super Admin members.' };
+    }
+
     const cleanEmail = payload.email.trim().toLowerCase();
     if (!cleanEmail) {
       return { success: false, error: 'A valid email destination address is required.' };

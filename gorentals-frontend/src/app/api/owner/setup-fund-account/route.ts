@@ -3,6 +3,34 @@ import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 import { createClient } from '@supabase/supabase-js';
 import { getRazorpayKeys } from '@/lib/razorpay';
 
+export function validateBankAccountInput(
+  bankAccountNumber: unknown,
+  ifscCode: unknown,
+  accountHolderName: unknown
+): { valid: boolean; error?: string; cleanAccount?: string; cleanIfsc?: string; cleanName?: string } {
+  if (!bankAccountNumber || !ifscCode || !accountHolderName) {
+    return { valid: false, error: 'Missing bank account number, IFSC code, or account holder name' };
+  }
+
+  const cleanAccount = String(bankAccountNumber).trim();
+  const cleanIfsc = String(ifscCode).trim().toUpperCase();
+  const cleanName = String(accountHolderName).trim();
+
+  if (!/^\d{9,18}$/.test(cleanAccount)) {
+    return { valid: false, error: 'Invalid bank account number. Must be between 9 and 18 numeric digits.' };
+  }
+
+  if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(cleanIfsc)) {
+    return { valid: false, error: 'Invalid IFSC code format. Expected 11 alphanumeric characters (e.g., HDFC0001234).' };
+  }
+
+  if (cleanName.length < 2 || cleanName.length > 120) {
+    return { valid: false, error: 'Invalid account holder name length.' };
+  }
+
+  return { valid: true, cleanAccount, cleanIfsc, cleanName };
+}
+
 export async function POST(req: NextRequest) {
   try {
     // 1. Auth check
@@ -49,9 +77,14 @@ export async function POST(req: NextRequest) {
 
     const { bank_account_number, ifsc_code, account_holder_name } = await req.json();
 
-    if (!bank_account_number || !ifsc_code || !account_holder_name) {
-      return NextResponse.json({ error: 'Missing bank account number, IFSC code, or account holder name' }, { status: 400 });
+    const validation = validateBankAccountInput(bank_account_number, ifsc_code, account_holder_name);
+    if (!validation.valid) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
     }
+
+    const cleanAccount = validation.cleanAccount!;
+    const cleanIfsc = validation.cleanIfsc!;
+    const cleanName = validation.cleanName!;
 
     const { keyId, keySecret } = getRazorpayKeys();
     const isTestMode = keyId.startsWith('rzp_test_');
@@ -78,7 +111,7 @@ export async function POST(req: NextRequest) {
             'Authorization': `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`,
           },
           body: JSON.stringify({
-            name: account_holder_name || userData?.full_name || 'Vendor',
+            name: cleanName || userData?.full_name || 'Vendor',
             email: userData?.email || undefined,
             type: 'vendor',
             reference_id: userId,
@@ -104,9 +137,9 @@ export async function POST(req: NextRequest) {
           contact_id: contactId,
           account_type: 'bank_account',
           bank_account: {
-            name: account_holder_name,
-            ifsc: ifsc_code,
-            account_number: bank_account_number,
+            name: cleanName,
+            ifsc: cleanIfsc,
+            account_number: cleanAccount,
           },
         }),
       });
@@ -134,8 +167,8 @@ export async function POST(req: NextRequest) {
       .upsert({
         owner_id: userId,
         fund_account_id: fundAccountId,
-        account_number: bank_account_number,
-        ifsc: ifsc_code,
+        account_number: cleanAccount,
+        ifsc: cleanIfsc,
         status: 'VERIFIED',
         verified_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),

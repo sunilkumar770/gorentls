@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { verifyCronSecret } from '@/lib/cronAuth';
 import { CANONICAL_ACTIVE_BOOKING_STATUSES } from '@/constants/bookingStatus';
 import { getTodayIST } from '@/utils/dateIST';
 
@@ -14,17 +15,8 @@ function getAdminClient() {
 
 export async function GET(req: NextRequest) {
   try {
-    // 1. Authorization check: Vercel Cron header or CRON_SECRET bearer token
-    const authHeader = req.headers.get('authorization');
-    const cronSecret = process.env.CRON_SECRET;
-    const isVercelCron = req.headers.get('user-agent')?.includes('vercel-cron');
-
-    const isAuthorized = 
-      (Boolean(cronSecret) && authHeader === `Bearer ${cronSecret}`) ||
-      Boolean(isVercelCron) ||
-      process.env.NODE_ENV === 'development';
-
-    if (!isAuthorized) {
+    // 1. Authorization check: strictly require CRON_SECRET bearer token using constant-time comparison (SEC-05, SEC-09)
+    if (!verifyCronSecret(req)) {
       return NextResponse.json({ error: 'Unauthorized cron invocation' }, { status: 401 });
     }
 

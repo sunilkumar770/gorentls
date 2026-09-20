@@ -97,3 +97,13 @@ ralph-loop:ralph_merge(branch: "<branch-name>")
 
 ## ⚠️ Known Issues & Patterns
 - **NVIDIA Rate Limits**: The bridge handles 429 retries. By using the Enterprise Pipeline (Graphify + Eigent), you should never trigger rate limits because you never load massive files into your own context window.
+
+
+# Claude Code AVO + DSH Mode Instructions
+
+This project uses the AVO + DSH (DeepSeek Harness) Hybrid protocol.
+
+1. **Memory Inspection**: Always inspect `.agent_memory.json` (or run `python avo.py summary`) before writing code.
+2. **Execution Grounding**: Never claim code is complete without showing passing terminal/dsh execution output.
+3. **Logging**: Record outcomes using `python avo.py log --task "<task>" --action "<action>" --output "<output>" --status <success|fail>`.
+4. **Stagnation Prevention**: Run `python avo.py check`. If stagnation is flagged (3x identical failures), halt and change strategy completely.

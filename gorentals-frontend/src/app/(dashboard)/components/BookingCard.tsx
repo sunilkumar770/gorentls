@@ -2,6 +2,27 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { Package, Flame, Car, UserCheck } from 'lucide-react'
+import { Booking } from '@/types'
+
+export interface BookingCardData {
+  id: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+  totalAmount?: number | null;
+  listing?: {
+    id?: string;
+    title?: string;
+    images?: string[] | null;
+    listing_images?: Array<{ id?: string; image_url: string; is_primary?: boolean }> | null;
+    type?: string;
+    rental_mode?: string;
+    [key: string]: any;
+  } | null;
+  renterVerified?: boolean;
+  bookingStatus?: string;
+  [key: string]: any;
+}
 
 const STATUS_STYLES: Record<string, string> = {
   ACTIVE:    'bg-status-success-bg text-status-success-text',
@@ -16,7 +37,7 @@ const STATUS_STYLES: Record<string, string> = {
   EXPIRED:   'bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800/40 dark:text-slate-400 dark:border-slate-700/50',
 }
 
-export function BookingCard({ booking }: { booking: any }) {
+export function BookingCard({ booking }: { booking: BookingCardData }) {
   const startDate = new Date(booking.startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
   const endDate = new Date(booking.endDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 

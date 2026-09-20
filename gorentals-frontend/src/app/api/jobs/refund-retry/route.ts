@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase';
 import Razorpay from 'razorpay';
+import { verifyCronSecret } from '@/lib/cronAuth';
 
 import { getRazorpayKeys } from '@/lib/razorpay';
 import { validateEnv } from '@/lib/validateEnv';
@@ -9,14 +10,10 @@ import { validateEnv } from '@/lib/validateEnv';
 export async function POST(req: Request) {
   try {
     validateEnv('refund-retry');
-    // 1. Authenticate cron call
-    const authHeader = req.headers.get('Authorization');
-    const cronSecret = authHeader?.split(' ')[1] || req.headers.get('x-cron-secret');
-    const expectedSecret = process.env.CRON_SECRET;
-
-    if (!expectedSecret || cronSecret !== expectedSecret) {
+    // 1. Authenticate cron call using constant-time comparison (SEC-09)
+    if (!verifyCronSecret(req)) {
       console.warn('[CRITICAL_ALERT] Refund Cron unauthorized access attempt blocked.');
-      return new Response('Unauthorized', { status: 401 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     if (process.env.ENABLE_REFUNDS === 'false') {

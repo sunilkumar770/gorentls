@@ -1,22 +1,46 @@
-﻿/**
+/**
  * src/utils/dateIST.ts
- * Date utility strictly pinned to Indian Standard Time (IST, Asia/Kolkata).
- * Ensures serverless and edge environments running in UTC do not experience
- * midnight rollover drift between 00:00 IST and 05:30 IST (18:30 UTC - 23:59 UTC).
+ * Single source of truth for Indian Standard Time (IST, Asia/Kolkata) date calculations.
+ * Ensures serverless, edge, and browser runtimes do not suffer from UTC rollover drift
+ * or inconsistencies between calendar days and ISO timestamps (QUAL-05).
  */
 
 export const IST_TIMEZONE = 'Asia/Kolkata';
 
+/**
+ * Returns today's date formatted as YYYY-MM-DD in IST (Asia/Kolkata).
+ */
 export function getTodayIST(referenceDate: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: IST_TIMEZONE }).format(referenceDate);
 }
 
-export function isDateInPastIST(dateStr: string, referenceDate: Date = new Date()): boolean {
-  const todayIST = getTodayIST(referenceDate);
-  return dateStr < todayIST;
+/**
+ * Formats a Date object or ISO string as YYYY-MM-DD in IST (Asia/Kolkata).
+ * If a plain calendar string YYYY-MM-DD is passed, it is preserved without shifting.
+ */
+export function formatISTDate(date: Date | string): string {
+  if (typeof date === 'string' && !date.includes('T')) {
+    return date.trim().slice(0, 10);
+  }
+  const d = typeof date === 'string' ? new Date(date) : date;
+  return getTodayIST(d);
 }
 
-export function isDateActiveOrFutureIST(dateStr: string, referenceDate: Date = new Date()): boolean {
+/**
+ * Checks if a given start date (string or Date) represents a calendar day before today in IST.
+ * Same-day bookings created in IST evaluate as valid (false).
+ */
+export function isDateInPastIST(dateInput: Date | string, referenceDate: Date = new Date()): boolean {
+  const targetDay = formatISTDate(dateInput);
   const todayIST = getTodayIST(referenceDate);
-  return dateStr >= todayIST;
+  return targetDay < todayIST;
+}
+
+/**
+ * Checks if a given date (string or Date) represents today or a future day in IST.
+ */
+export function isDateActiveOrFutureIST(dateInput: Date | string, referenceDate: Date = new Date()): boolean {
+  const targetDay = formatISTDate(dateInput);
+  const todayIST = getTodayIST(referenceDate);
+  return targetDay >= todayIST;
 }
