@@ -815,6 +815,14 @@
       "output_excerpt": "35/35 RBAC/security tests passing, tsc 0 errors, lint 0 errors, 0 stagnation",
       "fingerprint": "bbf187721016",
       "status": "success"
+    },
+    {
+      "ts": 1789909971,
+      "task": "Execute Database Security Migration on Production",
+      "action": "Applied migration 20260920170000_audit_security_fixes.sql to Supabase production database; revoked confirm_payment_and_booking from public/authenticated, installed RESTRICTIVE RLS policies on public.bookings, and attached triggers preventing client-side KYC and payout status modification. Verified live rejection.",
+      "output_excerpt": "Migration applied and verified against live DB",
+      "fingerprint": "8ee8d6d491fd",
+      "status": "success"
     }
   ],
   "failed_patterns": [
