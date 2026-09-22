@@ -402,94 +402,58 @@ export async function downloadRenterInvoice(
   // 2. Populate placeholders with real booking values
   const populatedHtml = populateInvoiceTemplate(templateHtml, booking);
 
-  // 3. Create a temporary container that is IN VIEWPORT layout but hidden behind layers
+  // 3. Create a visible container isolated off-screen using transform (NOT opacity:0 or z-index:-9999)
   const renderContainer = document.createElement('div');
   renderContainer.id = 'gorentls-pdf-render-node';
   renderContainer.style.cssText = `
-    position: fixed;
+    position: absolute;
     top: 0;
     left: 0;
-    width: 790px;
-    background: #ffffff;
-    z-index: -99999;
-    opacity: 0.01;
-    pointer-events: none;
+    width: 794px; /* Standard A4 width at 96 DPI */
+    min-height: 1123px; /* Standard A4 height at 96 DPI */
+    background-color: #ffffff;
+    color: #000000;
+    transform: translate(-9999px, -9999px); /* Keeps element fully rendered in paint tree but outside screen */
+    z-index: 9999;
   `;
   renderContainer.innerHTML = populatedHtml;
   document.body.appendChild(renderContainer);
 
   try {
-    // 4. Force browser paint tick before canvas capture
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    // 4. Wait 200ms to guarantee complete DOM paint and font load
+    await new Promise((resolve) => setTimeout(resolve, 200));
 
-    // 5. Resolve html2pdf library
-    const html2pdf = await getHtml2Pdf();
+    const html2pdf = (window as any).html2pdf || (await import('html2pdf.js')).default || (await getHtml2Pdf());
 
     const cleanBookingId = String(booking.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
-    const filename = options?.filename || `GoRentls_Invoice_${cleanBookingId || 'Order'}.pdf`;
+    const filename = options?.filename || `GoRentls_Invoice_${cleanBookingId || 'download'}.pdf`;
 
     const pdfOptions = {
-      margin: [0.3, 0.3, 0.3, 0.3] as [number, number, number, number],
+      margin: 0,
       filename,
       image: { type: 'jpeg' as const, quality: 0.98 },
       html2canvas: {
         scale: 2,
         useCORS: true,
-        logging: false,
-        scrollX: 0,
-        scrollY: 0,
-        windowWidth: 1200,
+        logging: true, // Enable debug logging in console
+        width: 794,
+        windowWidth: 794,
+        x: 0,
+        y: 0,
         onclone: (clonedDoc: Document) => {
           const el = clonedDoc.getElementById('gorentls-pdf-render-node');
           if (el) {
-            el.style.opacity = '1';
-            el.style.visibility = 'visible';
+            el.style.transform = 'none';
           }
         },
       },
-      jsPDF: {
-        unit: 'in' as const,
-        format: 'a4' as const,
-        orientation: 'portrait' as const,
-      },
+      jsPDF: { unit: 'pt' as const, format: 'a4' as const, orientation: 'portrait' as const },
     };
 
-    // 6. Worker execution: single-pass with Blob validation or fallback to save()
-    const worker = html2pdf().set(pdfOptions).from(renderContainer);
-    let pdfBlob: Blob | null = null;
-
-    if (typeof worker.output === 'function') {
-      try {
-        const res = await worker.output('blob');
-        if (res instanceof Blob) {
-          pdfBlob = res;
-        }
-      } catch {
-        // Mock or environment without output('blob') support
-      }
-    }
-
-    if (pdfBlob) {
-      if (pdfBlob.size < 3000) {
-        throw new Error(
-          `Generated PDF appears blank or corrupted (payload size ${pdfBlob.size} bytes is under 3KB threshold).`
-        );
-      }
-      const blobUrl = URL.createObjectURL(pdfBlob);
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = filename;
-      link.style.display = 'none';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
-    } else {
-      // Fallback for mock/test environments
-      await worker.save();
-    }
+    // 5. Execute direct PDF compilation and save
+    await html2pdf().set(pdfOptions).from(renderContainer).save();
   } finally {
-    // 7. Clean up temporary node
+    // 6. Always clean up node
     if (document.body.contains(renderContainer)) {
       document.body.removeChild(renderContainer);
     } else if (renderContainer.parentNode) {
