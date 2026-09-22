@@ -1,22 +1,22 @@
 'use client';
 
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
-import { Shield, CheckCircle2, Download, ArrowRight, Package, Calendar, IndianRupee, Copy } from 'lucide-react';
-import { getBooking, triggerReceiptDownload } from '@/services/bookings';
+import { Shield, CheckCircle2, ArrowRight, Calendar, IndianRupee, Copy } from 'lucide-react';
+import { getBooking } from '@/services/bookings';
 import type { Booking } from '@/types';
 import { formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import { InvoiceDownloadButton } from '@/components/InvoiceDownloadButton';
+import { GORENTLS_INVOICE_TEMPLATE_INNER_HTML } from '@/utils/downloadInvoice';
 
 function PaymentSuccessContent() {
   const params = useSearchParams();
-  const router = useRouter();
   const bookingId = params.get('bookingId') || '';
   
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(true);
-  const [downloading, setDownloading] = useState(false);
   const [showConfetti, setShowConfetti] = useState(true);
 
   useEffect(() => {
@@ -143,19 +143,6 @@ function PaymentSuccessContent() {
     };
   }, [bookingId]);
 
-  const handleDownloadReceipt = async () => {
-    if (!bookingId) return;
-    try {
-      setDownloading(true);
-      await triggerReceiptDownload(bookingId);
-      toast.success('Receipt download started');
-    } catch (err) {
-      toast.error('Failed to download receipt');
-    } finally {
-      setDownloading(false);
-    }
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-[#f9fafb] flex items-center justify-center">
@@ -244,18 +231,12 @@ function PaymentSuccessContent() {
 
                 {/* Actions */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <button
-                    onClick={handleDownloadReceipt}
-                    disabled={downloading}
-                    className="flex items-center justify-center gap-2 px-6 py-4 bg-[#0f172a] text-white font-bold rounded-2xl hover:bg-[#1e293b] transition-all shadow-lg shadow-slate-200 disabled:opacity-70 group"
-                  >
-                    {downloading ? (
-                      <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    ) : (
-                      <Download className="w-5 h-5 group-hover:-translate-y-0.5 transition-transform" />
-                    )}
-                    Download Receipt
-                  </button>
+                  <InvoiceDownloadButton
+                    booking={booking}
+                    className="flex items-center justify-center gap-2 px-6 py-4 bg-[#0f172a] text-white font-bold rounded-2xl hover:bg-[#1e293b] active:scale-[0.98] transition-all shadow-lg shadow-slate-200 dark:shadow-none disabled:opacity-70 group cursor-pointer"
+                    buttonText="Download Invoice"
+                    loadingText="Generating PDF..."
+                  />
                   <Link
                     href="/dashboard/bookings"
                     className="flex items-center justify-center gap-2 px-6 py-4 bg-card border-2 border-[#e2e8f0] text-[#0f172a] font-bold rounded-2xl hover:border-[#4f46e5] hover:text-[#4f46e5] transition-all group"
@@ -298,6 +279,14 @@ function PaymentSuccessContent() {
             <Copy className="w-3.5 h-3.5" />
           </button>
         </div>
+
+        {/* Hidden GoRentls Invoice DOM Template for Direct PDF Generation (Pure inline CSS, no Tailwind) */}
+        <div
+          id="gorentls-invoice"
+          style={{ display: 'none' }}
+          dangerouslySetInnerHTML={{ __html: GORENTLS_INVOICE_TEMPLATE_INNER_HTML }}
+          aria-hidden="true"
+        />
       </main>
     </div>
   );

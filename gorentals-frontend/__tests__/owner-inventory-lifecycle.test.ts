@@ -565,8 +565,8 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
           listing_id: LISTING_ID,
           status: 'CONFIRMED',
           booking_status: 'CONFIRMED',
-          start_date: '2026-09-20',
-          end_date: '2026-09-25',
+          start_date: '2099-09-20',
+          end_date: '2099-09-25',
         },
       ]);
 
@@ -588,7 +588,7 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
       expect(data.listings[0].id).toBe(LISTING_ID);
       expect(data.listings[0].status).toBe('active');
       expect(data.listings[0].has_future_bookings).toBe(true);
-      expect(data.listings[0].next_booking_date).toBe('2026-09-20');
+      expect(data.listings[0].next_booking_date).toBe('2099-09-20');
     });
   });
 
