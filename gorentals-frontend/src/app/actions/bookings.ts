@@ -80,35 +80,8 @@ export async function createBookingAction(request: {
       return { error: 'This item is no longer available for new bookings.' };
     }
 
-    // Check for an existing recent PENDING_PAYMENT booking for this user + listing + dates + rentalMode
-    const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-    let pendingQuery = supabase
-      .from('bookings')
-      .select('id, status, razorpay_order_id, rental_mode, created_at')
-      .eq('listing_id', request.listingId)
-      .eq('renter_id', claims.sub)
-      .eq('start_date', request.startDate)
-      .eq('end_date', request.endDate)
-      .eq('status', 'PENDING_PAYMENT')
-      .gte('created_at', thirtyMinutesAgo)
-      .order('created_at', { ascending: false })
-      .limit(1);
-
-    if (request.rentalMode) {
-      pendingQuery = pendingQuery.eq('rental_mode', request.rentalMode);
-    }
-
-    const { data: existingPending } = await pendingQuery.maybeSingle();
-
-    if (existingPending) {
-      console.info('[createBookingAction] Resuming existing pending booking for identical dates', existingPending.id);
-      return {
-        success: true,
-        data: existingPending,
-        resumed: true
-      };
-    }
-
+    // Atomically create or resume booking via create_booking_transaction RPC
+    // Postgres advisory xact lock on (listing_id + date_range) inside the RPC prevents concurrent duplicate creation
     const admin = getSupabaseAdminClient();
     const { data, error } = await admin.rpc('create_booking_transaction', {
       p_renter_id: claims.sub,
