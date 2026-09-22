@@ -56,6 +56,35 @@ export async function POST(req: NextRequest) {
       return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`, 303);
     }
 
+    // Atomic deduplication via processed_events table keyed on razorpay_payment_id (BUG-05)
+    const { error: processedEventErr } = await supabase
+      .from('processed_events')
+      .insert({
+        razorpay_payment_id: razorpay_payment_id,
+        booking_id: booking.id,
+        source: 'callback'
+      });
+
+    if (processedEventErr) {
+      if (processedEventErr.code === '23505') {
+        console.info(`[razorpay-callback] Payment ${razorpay_payment_id} already processed (deduped via processed_events), redirecting.`);
+        return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`, 303);
+      }
+      console.warn('[razorpay-callback] processed_events insert warning:', processedEventErr.message);
+    }
+
+    // Check if this specific payment ID has already been recorded to prevent duplicate processing
+    const { data: existingPayment } = await supabase
+      .from('payments')
+      .select('id')
+      .eq('razorpay_payment_id', razorpay_payment_id)
+      .maybeSingle();
+
+    if (existingPayment) {
+      console.info(`[razorpay-callback] Payment ${razorpay_payment_id} already recorded, skipping duplicate confirm.`);
+      return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`, 303);
+    }
+
     // 3. Fetch payment from Razorpay to get the exact captured amount
     const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
     const rzpPayment = await rzp.payments.fetch(razorpay_payment_id);

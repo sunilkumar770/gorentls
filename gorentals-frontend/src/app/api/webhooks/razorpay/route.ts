@@ -107,6 +107,23 @@ export async function POST(req: Request) {
           break;
         }
 
+        // Atomic deduplication via processed_events table keyed on razorpay_payment_id (BUG-05)
+        const { error: processedEventErr } = await supabase
+          .from('processed_events')
+          .insert({
+            razorpay_payment_id: rpPaymentId,
+            booking_id: bookingId,
+            source: 'webhook'
+          });
+
+        if (processedEventErr) {
+          if (processedEventErr.code === '23505') {
+            console.info(`[webhook] Payment ${rpPaymentId} already processed (deduped via processed_events).`);
+            break;
+          }
+          console.warn('[webhook] processed_events insert warning:', processedEventErr.message);
+        }
+
         // Check if this specific payment ID has already been recorded in payments table
         const { data: existingPayment } = await supabase
           .from('payments')
