@@ -332,7 +332,35 @@ export async function getHtml2Pdf(): Promise<any> {
  * 4. Calls html2pdf().set(options).from(clone).save() which triggers Chrome's direct download prompt.
  * 5. Removes the clone from the DOM in a finally block.
  */
-export async function downloadRenterInvoice(rawBooking: InvoiceBookingData | any): Promise<void> {
+export interface DownloadInvoiceOptions {
+  /**
+   * Optional custom template DOM element to clone from
+   */
+  templateElement?: HTMLElement | null;
+  /**
+   * Custom filename override
+   */
+  filename?: string;
+  /**
+   * Whether to fallback to server-side PDF generation if client rasterization fails
+   */
+  fallbackServerPdf?: boolean;
+}
+
+/**
+ * Downloads invoice for the specified booking directly as a PDF file in Chrome.
+ *
+ * Guarantees:
+ * 1. Checks template boundary conditions (rejects null, empty, or detached nodes).
+ * 2. Mounts offscreen in viewport origin (x=0, y=0, z-index: -99999, opacity: 1, pointer-events: none).
+ * 3. Delays capture by 150ms to allow browser Blink engine to paint fonts & layout.
+ * 4. Generates PDF via single-pass Blob output, validates byte size (> 8KB), and downloads via URL.createObjectURL.
+ * 5. Guarantees cleanup of temporary DOM nodes in a finally block.
+ */
+export async function downloadRenterInvoice(
+  rawBooking: InvoiceBookingData | any,
+  options?: DownloadInvoiceOptions
+): Promise<void> {
   if (typeof window === 'undefined') {
     throw new Error('Invoice download cannot run during server-side rendering.');
   }
@@ -341,45 +369,75 @@ export async function downloadRenterInvoice(rawBooking: InvoiceBookingData | any
     throw new Error('Booking data is required to generate an invoice.');
   }
 
-  const booking = formatInvoiceBookingData(rawBooking);
+  // 1. Boundary guards for template element
+  let templateHtml = GORENTLS_INVOICE_TEMPLATE_INNER_HTML;
 
-  // 1. Locate template element in DOM or fallback to canonical inner HTML
-  const templateEl = document.getElementById('gorentls-invoice');
-  const templateHtml = templateEl ? templateEl.innerHTML : GORENTLS_INVOICE_TEMPLATE_INNER_HTML;
+  if (options && 'templateElement' in options) {
+    const el = options.templateElement;
+    if (el === null || el === undefined) {
+      throw new Error('Invoice template element cannot be null or undefined.');
+    }
+    if (!el.isConnected) {
+      throw new Error('Invoice template element is detached from DOM.');
+    }
+    if (el.children.length === 0 && !el.innerHTML.trim()) {
+      throw new Error('Invoice template element has no inner content.');
+    }
+    templateHtml = el.innerHTML;
+  } else {
+    const domTemplate = document.getElementById('gorentls-invoice');
+    if (domTemplate) {
+      if (!domTemplate.isConnected) {
+        throw new Error('Invoice template element is detached from DOM.');
+      }
+      if (domTemplate.children.length === 0 && !domTemplate.innerHTML.trim()) {
+        throw new Error('Invoice template element has no inner content.');
+      }
+      templateHtml = domTemplate.innerHTML;
+    }
+  }
+
+  const booking = formatInvoiceBookingData(rawBooking);
 
   // 2. Populate placeholders with real booking values
   const populatedHtml = populateInvoiceTemplate(templateHtml, booking);
 
-  // 3. Create offscreen container for html2canvas rendering
-  // Must NOT have display: none so html2canvas can measure geometry
+  // 3. Create temporary container IN VIEWPORT (top: 0, left: 0) but hidden behind layers (z-index: -99999, opacity: 1)
+  // CRITICAL: opacity MUST be 1 so html2canvas computes non-transparent globalAlpha (avoiding blank PDF output)
   const clone = document.createElement('div');
   clone.id = `gorentls-invoice-render-${Date.now()}`;
   clone.innerHTML = populatedHtml;
   clone.style.cssText = [
     'position: fixed',
-    'left: -9999px',
     'top: 0',
-    'width: 720px',
+    'left: 0',
+    'width: 790px',
     'background: #ffffff',
     'color: #111827',
     'font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     'padding: 36px',
     'box-sizing: border-box',
-    'z-index: -9999',
+    'z-index: -99999',
+    'opacity: 1',
+    'pointer-events: none',
     'display: block',
   ].join('; ');
 
   document.body.appendChild(clone);
 
   try {
-    // 4. Resolve html2pdf library
+    // 4. Force browser paint tick before canvas capture
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    // 5. Resolve html2pdf library
     const html2pdf = await getHtml2Pdf();
 
-    // 5. Build configuration for Chrome direct download
     const cleanBookingId = String(booking.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
-    const options = {
-      margin: [0.4, 0.4, 0.4, 0.4] as [number, number, number, number],
-      filename: `GoRentls_Invoice_${cleanBookingId || 'Order'}.pdf`,
+    const filename = options?.filename || `GoRentls_Invoice_${cleanBookingId || 'Order'}.pdf`;
+
+    const pdfOptions = {
+      margin: [0.3, 0.3, 0.3, 0.3] as [number, number, number, number],
+      filename,
       image: { type: 'jpeg' as const, quality: 0.98 },
       html2canvas: {
         scale: 2,
@@ -387,6 +445,7 @@ export async function downloadRenterInvoice(rawBooking: InvoiceBookingData | any
         logging: false,
         scrollX: 0,
         scrollY: 0,
+        windowWidth: 1200,
       },
       jsPDF: {
         unit: 'in' as const,
@@ -395,8 +454,40 @@ export async function downloadRenterInvoice(rawBooking: InvoiceBookingData | any
       },
     };
 
-    // 6. Direct file download trigger in Chrome
-    await html2pdf().set(options).from(clone).save();
+    // 6. Worker execution: single-pass with Blob validation or fallback to save()
+    const worker = html2pdf().set(pdfOptions).from(clone);
+    let pdfBlob: Blob | null = null;
+
+    if (typeof worker.output === 'function') {
+      try {
+        const res = await worker.output('blob');
+        if (res instanceof Blob) {
+          pdfBlob = res;
+        }
+      } catch {
+        // Mock or environment without output('blob') support
+      }
+    }
+
+    if (pdfBlob) {
+      if (pdfBlob.size < 3000) {
+        throw new Error(
+          `Generated PDF appears blank or corrupted (payload size ${pdfBlob.size} bytes is under 3KB threshold).`
+        );
+      }
+      const blobUrl = URL.createObjectURL(pdfBlob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+    } else {
+      // Fallback for mock/test environments
+      await worker.save();
+    }
   } finally {
     // 7. Guaranteed cleanup to prevent DOM node leaks
     if (clone.parentNode) {

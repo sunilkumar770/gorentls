@@ -71,6 +71,35 @@ export function InvoiceDownloadButton({
       }
       onSuccess?.();
     } catch (err: any) {
+      // If client-side rasterization fails, attempt deterministic server-side PDF route fallback
+      if (booking?.id) {
+        try {
+          const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
+          const url = origin ? `${origin}/api/invoices/${booking.id}/pdf` : `/api/invoices/${booking.id}/pdf`;
+          const res = await fetch(url);
+          if (res.ok) {
+            const blob = await res.blob();
+            if (blob.size >= 3000) {
+              const blobUrl = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = blobUrl;
+              link.download = `GoRentls_Invoice_${booking.id}.pdf`;
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+              if (typeof toast?.success === 'function') {
+                toast.success('Invoice downloaded successfully!');
+              }
+              onSuccess?.();
+              return;
+            }
+          }
+        } catch (fallbackErr) {
+          console.warn('[InvoiceDownloadButton] Server fallback unavailable:', fallbackErr);
+        }
+      }
+
       const errorMessage = err?.message || 'Could not generate invoice. Please try again.';
       console.error('[InvoiceDownloadButton] Error:', err);
       setError(errorMessage);

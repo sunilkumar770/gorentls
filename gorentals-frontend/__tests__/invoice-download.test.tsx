@@ -103,6 +103,26 @@ describe('Direct PDF Invoice Download Suite', () => {
     it('throws descriptive error if booking data is null or undefined', () => {
       expect(() => formatInvoiceBookingData(null)).toThrow('Cannot format undefined booking data');
     });
+
+    it('downloadRenterInvoice rejects null booking payload', async () => {
+      await expect(downloadRenterInvoice(null)).rejects.toThrow('Booking data is required to generate an invoice.');
+    });
+
+    it('downloadRenterInvoice rejects detached template elements', async () => {
+      const detached = document.createElement('div');
+      detached.innerHTML = '<div>Sample</div>';
+      await expect(
+        downloadRenterInvoice(sampleBookingData, { templateElement: detached })
+      ).rejects.toThrow('Invoice template element is detached from DOM.');
+    });
+
+    it('downloadRenterInvoice rejects empty template elements', async () => {
+      const emptyNode = document.createElement('div');
+      document.body.appendChild(emptyNode);
+      await expect(
+        downloadRenterInvoice(sampleBookingData, { templateElement: emptyNode })
+      ).rejects.toThrow('Invoice template element has no inner content.');
+    });
   });
 
   describe('2. Template Structure & Compliance', () => {

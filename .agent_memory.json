@@ -847,6 +847,14 @@
       "output_excerpt": "607/607 tests passing across 82 files, tsc 0 errors, eslint 0 errors",
       "fingerprint": "6b348ab62ffe",
       "status": "success"
+    },
+    {
+      "ts": 1790066817,
+      "task": "Invoice PDF Direct Download & Route Hardening",
+      "action": "Implemented in-viewport mounting (top:0,left:0,z-index:-99999,opacity:1), paint tick (150ms), blob validation (>3KB), boundary unit tests, server-side route (/api/invoices/[id]/pdf) with @react-pdf/renderer, and Playwright E2E spec",
+      "output_excerpt": "84/84 test files passing, 620/620 unit/integration tests passing, tsc 0 errors, eslint 0 errors",
+      "fingerprint": "ec810c9d7714",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -892,7 +900,8 @@
     "Fused Security & Quality Audit completed: All Critical and High items remediated or staged per stop conditions; SEC-09 hardened with SHA-256 fixed-digest constant-time equality and fail-closed security; QUAL-02 exported and tested directly; QUAL-04 typed with Booking interface; QUAL-05 consolidated in dateIST.ts with full Date/string parity; QUAL-06 standardized with structured NextResponse.json envelopes; SEC-02 migration updated with declarative RESTRICTIVE policies for INSERT, UPDATE, DELETE.",
     "Client-side direct PDF invoice download uses html2pdf.js with dynamic loading and CDN fallback; clones hidden #gorentls-invoice DOM node offscreen, populates booking placeholders, triggers Chrome file download directly, and cleans up clone in finally block; template strictly uses inline CSS with zero Tailwind classes and GoRentls #10b981 branding.",
     "Ambient typing for html2pdf.js requires declaration without top-level exports in src/types/html2pdf.d.ts combined with triple-slash reference in downloadInvoice.ts to prevent TS2307 when tsconfig.json restricts types to google.maps.",
-    "Direct PDF invoice download for renters verified with html2pdf.js, zero print modal/tab opening, 100% inline CSS with #10b981 brand green, 13/13 invoice unit tests passing, and 82/82 test files passing (607 tests)."
+    "Direct PDF invoice download for renters verified with html2pdf.js, zero print modal/tab opening, 100% inline CSS with #10b981 brand green, 13/13 invoice unit tests passing, and 82/82 test files passing (607 tests).",
+    "Direct invoice PDF generation architecture hardened: client-side html2pdf mounted in-viewport (x=0, y=0, z-index:-99999, opacity:1) with 150ms paint delay and blob size validation; server-side deterministic PDF stream via @react-pdf/renderer at /api/invoices/[id]/pdf; 84/84 test files (620 tests) passing."
   ],
   "forced_continuations": 0,
   "sessions": [
