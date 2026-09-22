@@ -107,7 +107,7 @@ export async function POST(req: Request) {
           break;
         }
 
-        // Check if this specific payment ID has already been recorded to prevent duplicate processing
+        // Check if this specific payment ID has already been recorded in payments table
         const { data: existingPayment } = await supabase
           .from('payments')
           .select('id')
@@ -220,10 +220,12 @@ export async function POST(req: Request) {
 
         // Trigger automated PDF invoice generation & uploading asynchronously
         try {
-          const { generateAndUploadInvoice } = await import('@/services/invoicing');
-          await generateAndUploadInvoice(bookingId);
+          await supabase.from('invoice_generation_jobs').insert({
+            booking_id: bookingId,
+            status: 'PENDING'
+          });
         } catch (invoiceErr: any) {
-          console.error(`[webhook] Automated invoice generation failed for booking ${bookingId}:`, invoiceErr.message);
+          console.error(`[webhook] Automated invoice generation enqueue failed for booking ${bookingId}:`, invoiceErr.message);
         }
         break;
       }

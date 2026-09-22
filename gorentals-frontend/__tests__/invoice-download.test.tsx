@@ -153,7 +153,8 @@ describe('Direct PDF Invoice Download Suite', () => {
       await downloadRenterInvoice(sampleBookingData);
 
       expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/api/invoices/BK-2026-HYD-9988/pdf')
+        expect.stringContaining('/api/invoices/BK-2026-HYD-9988/pdf'),
+        expect.anything()
       );
       expect(global.URL.createObjectURL).toHaveBeenCalledWith(mockBlob);
     });
