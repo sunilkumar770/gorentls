@@ -871,6 +871,14 @@
       "output_excerpt": "84/84 test files passing, 620/620 tests passing, tsc 0 errors, eslint 0 errors",
       "fingerprint": "63ff86cea335",
       "status": "success"
+    },
+    {
+      "ts": 1790087469,
+      "task": "Direct Vector PDF Invoice Generation and Admin Route Bypass",
+      "action": "Implemented getSupabaseAdminClient in supabase-admin.ts, rewritten /api/invoices/[id]/pdf route with auth, maybeSingle and vector PDF stream, created invoicePdf.tsx with @react-pdf/renderer, updated InvoiceDownloadButton.tsx to use server stream with >1000 byte guard, added integration test verified against real Supabase booking",
+      "output_excerpt": "85/85 test files passed (625 tests), tsc clean, integration test verified with live booking 59b763ef-82c2-4711-9179-597383036432",
+      "fingerprint": "1f9c54e3590a",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -917,7 +925,8 @@
     "Client-side direct PDF invoice download uses html2pdf.js with dynamic loading and CDN fallback; clones hidden #gorentls-invoice DOM node offscreen, populates booking placeholders, triggers Chrome file download directly, and cleans up clone in finally block; template strictly uses inline CSS with zero Tailwind classes and GoRentls #10b981 branding.",
     "Ambient typing for html2pdf.js requires declaration without top-level exports in src/types/html2pdf.d.ts combined with triple-slash reference in downloadInvoice.ts to prevent TS2307 when tsconfig.json restricts types to google.maps.",
     "Direct PDF invoice download for renters verified with html2pdf.js, zero print modal/tab opening, 100% inline CSS with #10b981 brand green, 13/13 invoice unit tests passing, and 82/82 test files passing (607 tests).",
-    "Direct invoice PDF generation architecture hardened: client-side html2pdf mounted in-viewport (x=0, y=0, z-index:-99999, opacity:1) with 150ms paint delay and blob size validation; server-side deterministic PDF stream via @react-pdf/renderer at /api/invoices/[id]/pdf; 84/84 test files (620 tests) passing."
+    "Direct invoice PDF generation architecture hardened: client-side html2pdf mounted in-viewport (x=0, y=0, z-index:-99999, opacity:1) with 150ms paint delay and blob size validation; server-side deterministic PDF stream via @react-pdf/renderer at /api/invoices/[id]/pdf; 84/84 test files (620 tests) passing.",
+    "Direct vector PDF invoice generation implemented server-side with @react-pdf/renderer at /api/invoices/[id]/pdf; caller authenticated via session/bearer token, booking queried via getSupabaseAdminClient with maybeSingle() bypassing RLS, verified renter/owner/admin ownership; InvoiceDownloadButton fetches direct blob stream with >1000 byte size validation; zero client-side html2pdf canvas dependencies."
   ],
   "forced_continuations": 0,
   "sessions": [

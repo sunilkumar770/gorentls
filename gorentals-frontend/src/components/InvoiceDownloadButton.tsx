@@ -2,14 +2,17 @@
 
 import React, { useState } from 'react';
 import { Download, Loader2 } from 'lucide-react';
-import { downloadRenterInvoice, type InvoiceBookingData } from '../utils/downloadInvoice';
 import toast from 'react-hot-toast';
 
 export interface InvoiceDownloadButtonProps {
   /**
    * Booking data adhering to InvoiceBookingData or full Supabase Booking interface
    */
-  booking: InvoiceBookingData | any;
+  booking?: any;
+  /**
+   * Directly provided booking ID
+   */
+  bookingId?: string;
   /**
    * Whether button is disabled
    */
@@ -42,6 +45,7 @@ export interface InvoiceDownloadButtonProps {
 
 export function InvoiceDownloadButton({
   booking,
+  bookingId,
   disabled = false,
   className,
   buttonText = 'Download Invoice',
@@ -53,11 +57,23 @@ export function InvoiceDownloadButton({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleDownload = async (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const targetId = bookingId || booking?.id;
 
-    if (loading || disabled || !booking) {
+  const handleDownload = async (e?: React.MouseEvent<HTMLButtonElement>) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+
+    if (loading || disabled) {
+      return;
+    }
+
+    if (!targetId) {
+      const msg = 'Booking ID is required to download invoice.';
+      setError(msg);
+      toast.error(msg);
+      onError?.(new Error(msg));
       return;
     }
 
@@ -65,47 +81,55 @@ export function InvoiceDownloadButton({
     setError(null);
 
     try {
-      await downloadRenterInvoice(booking);
-      if (typeof toast?.success === 'function') {
-        toast.success('Invoice downloaded successfully!');
-      }
-      onSuccess?.();
-    } catch (err: any) {
-      // If client-side rasterization fails, attempt deterministic server-side PDF route fallback
-      if (booking?.id) {
-        try {
-          const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
-          const url = origin ? `${origin}/api/invoices/${booking.id}/pdf` : `/api/invoices/${booking.id}/pdf`;
-          const res = await fetch(url);
-          if (res.ok) {
-            const blob = await res.blob();
-            if (blob.size >= 3000) {
-              const blobUrl = URL.createObjectURL(blob);
-              const link = document.createElement('a');
-              link.href = blobUrl;
-              link.download = `GoRentls_Invoice_${booking.id}.pdf`;
-              document.body.appendChild(link);
-              link.click();
-              document.body.removeChild(link);
-              setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
-              if (typeof toast?.success === 'function') {
-                toast.success('Invoice downloaded successfully!');
-              }
-              onSuccess?.();
-              return;
-            }
-          }
-        } catch (fallbackErr) {
-          console.warn('[InvoiceDownloadButton] Server fallback unavailable:', fallbackErr);
+      const endpoint = `/api/invoices/${targetId}/pdf`;
+      const url =
+        typeof window !== 'undefined' &&
+        window.location?.origin &&
+        !window.location.origin.includes('null') &&
+        !window.location.origin.includes('blank')
+          ? `${window.location.origin}${endpoint}`
+          : endpoint;
+
+      let headers: Record<string, string> = {};
+      try {
+        const { supabase } = await import('@/lib/supabase');
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.access_token) {
+          headers = { Authorization: `Bearer ${session.access_token}` };
         }
+      } catch {
+        // Fall back to cookie authentication
       }
 
-      const errorMessage = err?.message || 'Could not generate invoice. Please try again.';
-      console.error('[InvoiceDownloadButton] Error:', err);
-      setError(errorMessage);
-      if (typeof toast?.error === 'function') {
-        toast.error(errorMessage);
+      const res = await fetch(url, { headers });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || `Server returned ${res.status}`);
       }
+
+      const blob = await res.blob();
+
+      // Byte-size guard: reject anything suspiciously small (blank/corrupt)
+      if (blob.size < 1000) {
+        throw new Error('Generated PDF appears empty or corrupted. Please contact support.');
+      }
+
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = `GoRentls_Invoice_${targetId}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+
+      toast.success('Invoice downloaded successfully!');
+      onSuccess?.();
+    } catch (err: any) {
+      console.error('[InvoiceDownloadButton] Download failed:', err);
+      const errorMessage = err?.message || 'Could not download invoice. Please try again.';
+      setError(errorMessage);
+      toast.error(errorMessage);
       onError?.(err instanceof Error ? err : new Error(errorMessage));
     } finally {
       setLoading(false);
@@ -120,7 +144,7 @@ export function InvoiceDownloadButton({
       <button
         type="button"
         onClick={handleDownload}
-        disabled={disabled || loading || !booking}
+        disabled={disabled || loading || !targetId}
         className={className || defaultClasses}
         aria-label={ariaLabel}
         aria-busy={loading}

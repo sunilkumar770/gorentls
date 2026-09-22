@@ -131,17 +131,31 @@ export function formatInvoiceBookingData(raw: any): InvoiceBookingData {
   }
 
   const rawRenter = raw.renter || {};
-  const rawOwner = raw.owner || {};
   const rawListing = raw.listing || raw.listings || {};
+  const rawOwner = raw.owner || rawListing.users || rawListing.owner || {};
 
-  const renterName = rawRenter.name || rawRenter.fullName || 'Renter';
+  const renterName =
+    rawRenter.full_name ||
+    rawRenter.fullName ||
+    rawRenter.name ||
+    'Renter';
   const renterEmail = rawRenter.email || 'renter@gorentls.com';
   const renterPhone = rawRenter.phone || '—';
 
-  const ownerName = rawOwner.name || rawOwner.fullName || 'Verified Owner';
-  const ownerStore = rawOwner.storeName || rawListing.stores?.store_name || rawOwner.name || rawOwner.fullName || 'GoRentls Partner Store';
+  const ownerName =
+    rawOwner.full_name ||
+    rawOwner.fullName ||
+    rawOwner.name ||
+    'Verified Owner';
+  const ownerStore =
+    rawOwner.storeName ||
+    rawOwner.store_name ||
+    rawListing.stores?.store_name ||
+    rawListing.store_name ||
+    ownerName ||
+    'GoRentls Partner Store';
 
-  const itemTitle = rawListing.title || 'Rental Gear';
+  const itemTitle = rawListing.title || rawListing.name || 'Rental Gear';
   const pricePerDay = Number(rawListing.pricePerDay || rawListing.price_per_day || 0);
 
   const totalDays = Number(raw.totalDays || raw.total_days || 1);
@@ -179,7 +193,8 @@ export function formatInvoiceBookingData(raw: any): InvoiceBookingData {
 
   const paymentMethod =
     raw.paymentMethod ||
-    (raw.razorpayPaymentId ? 'Razorpay' : raw.payment_method ? raw.payment_method : 'Razorpay / UPI');
+    raw.payment_method ||
+    (raw.razorpayPaymentId || raw.razorpay_payment_id ? 'Razorpay' : 'Razorpay / UPI');
 
   const paidAt =
     raw.paidAt ||
@@ -399,65 +414,47 @@ export async function downloadRenterInvoice(
 
   const booking = formatInvoiceBookingData(rawBooking);
 
-  // 2. Populate placeholders with real booking values
-  const populatedHtml = populateInvoiceTemplate(templateHtml, booking);
+  // 2. Fetch vector PDF directly from server route /api/invoices/[id]/pdf
+  const cleanBookingId = String(booking.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+  const filename = options?.filename || `GoRentls_Invoice_${cleanBookingId || 'download'}.pdf`;
 
-  // 3. Create a visible container isolated off-screen using transform (NOT opacity:0 or z-index:-9999)
-  const renderContainer = document.createElement('div');
-  renderContainer.id = 'gorentls-pdf-render-node';
-  renderContainer.style.cssText = `
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 794px; /* Standard A4 width at 96 DPI */
-    min-height: 1123px; /* Standard A4 height at 96 DPI */
-    background-color: #ffffff;
-    color: #000000;
-    transform: translate(-9999px, -9999px); /* Keeps element fully rendered in paint tree but outside screen */
-    z-index: 9999;
-  `;
-  renderContainer.innerHTML = populatedHtml;
-  document.body.appendChild(renderContainer);
+  const endpoint = `/api/invoices/${booking.id}/pdf`;
+  const url =
+    typeof window !== 'undefined' &&
+    window.location?.origin &&
+    !window.location.origin.includes('null') &&
+    !window.location.origin.includes('blank')
+      ? `${window.location.origin}${endpoint}`
+      : endpoint;
 
+  let headers: Record<string, string> = {};
   try {
-    // 4. Wait 200ms to guarantee complete DOM paint and font load
-    await new Promise((resolve) => setTimeout(resolve, 200));
-
-    const html2pdf = (window as any).html2pdf || (await import('html2pdf.js')).default || (await getHtml2Pdf());
-
-    const cleanBookingId = String(booking.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
-    const filename = options?.filename || `GoRentls_Invoice_${cleanBookingId || 'download'}.pdf`;
-
-    const pdfOptions = {
-      margin: 0,
-      filename,
-      image: { type: 'jpeg' as const, quality: 0.98 },
-      html2canvas: {
-        scale: 2,
-        useCORS: true,
-        logging: true, // Enable debug logging in console
-        width: 794,
-        windowWidth: 794,
-        x: 0,
-        y: 0,
-        onclone: (clonedDoc: Document) => {
-          const el = clonedDoc.getElementById('gorentls-pdf-render-node');
-          if (el) {
-            el.style.transform = 'none';
-          }
-        },
-      },
-      jsPDF: { unit: 'pt' as const, format: 'a4' as const, orientation: 'portrait' as const },
-    };
-
-    // 5. Execute direct PDF compilation and save
-    await html2pdf().set(pdfOptions).from(renderContainer).save();
-  } finally {
-    // 6. Always clean up node
-    if (document.body.contains(renderContainer)) {
-      document.body.removeChild(renderContainer);
-    } else if (renderContainer.parentNode) {
-      renderContainer.parentNode.removeChild(renderContainer);
+    const { supabase } = await import('@/lib/supabase');
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.access_token) {
+      headers = { Authorization: `Bearer ${session.access_token}` };
     }
+  } catch {
+    // Fall back to cookie authentication
   }
+
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || `Failed to download invoice (status ${res.status})`);
+  }
+
+  const blob = await res.blob();
+  if (blob.size < 1000) {
+    throw new Error('Generated PDF appears blank or corrupted (payload size under 1KB threshold).');
+  }
+
+  const blobUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
 }
