@@ -855,6 +855,14 @@
       "output_excerpt": "84/84 test files passing, 620/620 unit/integration tests passing, tsc 0 errors, eslint 0 errors",
       "fingerprint": "ec810c9d7714",
       "status": "success"
+    },
+    {
+      "ts": 1790067280,
+      "task": "Harden DOM mounting and opacity for html2pdf",
+      "action": "Updated downloadInvoice.ts container to id gorentls-pdf-render-node with opacity 0.01 and html2canvas onclone opacity 1 hook",
+      "output_excerpt": "All 84 test suites passing, tsc clean, eslint clean",
+      "fingerprint": "d9b8ef2775f1",
+      "status": "success"
     }
   ],
   "failed_patterns": [

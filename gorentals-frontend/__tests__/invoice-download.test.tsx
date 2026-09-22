@@ -198,7 +198,7 @@ describe('Direct PDF Invoice Download Suite', () => {
       expect(mockSave).toHaveBeenCalled();
 
       // Verify cloned node was removed and did not leak into DOM
-      const clones = document.querySelectorAll('[id^="gorentls-invoice-render-"]');
+      const clones = document.querySelectorAll('#gorentls-pdf-render-node, [id^="gorentls-invoice-render-"]');
       expect(clones.length).toBe(0);
 
       // Original hidden template remains intact
@@ -217,7 +217,7 @@ describe('Direct PDF Invoice Download Suite', () => {
       await expect(downloadRenterInvoice(sampleBookingData)).rejects.toThrow('Canvas rasterization error');
 
       // Clones must be cleaned up
-      const clones = document.querySelectorAll('[id^="gorentls-invoice-render-"]');
+      const clones = document.querySelectorAll('#gorentls-pdf-render-node, [id^="gorentls-invoice-render-"]');
       expect(clones.length).toBe(0);
     });
   });

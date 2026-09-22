@@ -402,28 +402,21 @@ export async function downloadRenterInvoice(
   // 2. Populate placeholders with real booking values
   const populatedHtml = populateInvoiceTemplate(templateHtml, booking);
 
-  // 3. Create temporary container IN VIEWPORT (top: 0, left: 0) but hidden behind layers (z-index: -99999, opacity: 1)
-  // CRITICAL: opacity MUST be 1 so html2canvas computes non-transparent globalAlpha (avoiding blank PDF output)
-  const clone = document.createElement('div');
-  clone.id = `gorentls-invoice-render-${Date.now()}`;
-  clone.innerHTML = populatedHtml;
-  clone.style.cssText = [
-    'position: fixed',
-    'top: 0',
-    'left: 0',
-    'width: 790px',
-    'background: #ffffff',
-    'color: #111827',
-    'font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    'padding: 36px',
-    'box-sizing: border-box',
-    'z-index: -99999',
-    'opacity: 1',
-    'pointer-events: none',
-    'display: block',
-  ].join('; ');
-
-  document.body.appendChild(clone);
+  // 3. Create a temporary container that is IN VIEWPORT layout but hidden behind layers
+  const renderContainer = document.createElement('div');
+  renderContainer.id = 'gorentls-pdf-render-node';
+  renderContainer.style.cssText = `
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 790px;
+    background: #ffffff;
+    z-index: -99999;
+    opacity: 0.01;
+    pointer-events: none;
+  `;
+  renderContainer.innerHTML = populatedHtml;
+  document.body.appendChild(renderContainer);
 
   try {
     // 4. Force browser paint tick before canvas capture
@@ -446,6 +439,13 @@ export async function downloadRenterInvoice(
         scrollX: 0,
         scrollY: 0,
         windowWidth: 1200,
+        onclone: (clonedDoc: Document) => {
+          const el = clonedDoc.getElementById('gorentls-pdf-render-node');
+          if (el) {
+            el.style.opacity = '1';
+            el.style.visibility = 'visible';
+          }
+        },
       },
       jsPDF: {
         unit: 'in' as const,
@@ -455,7 +455,7 @@ export async function downloadRenterInvoice(
     };
 
     // 6. Worker execution: single-pass with Blob validation or fallback to save()
-    const worker = html2pdf().set(pdfOptions).from(clone);
+    const worker = html2pdf().set(pdfOptions).from(renderContainer);
     let pdfBlob: Blob | null = null;
 
     if (typeof worker.output === 'function') {
@@ -489,9 +489,11 @@ export async function downloadRenterInvoice(
       await worker.save();
     }
   } finally {
-    // 7. Guaranteed cleanup to prevent DOM node leaks
-    if (clone.parentNode) {
-      clone.parentNode.removeChild(clone);
+    // 7. Clean up temporary node
+    if (document.body.contains(renderContainer)) {
+      document.body.removeChild(renderContainer);
+    } else if (renderContainer.parentNode) {
+      renderContainer.parentNode.removeChild(renderContainer);
     }
   }
 }
