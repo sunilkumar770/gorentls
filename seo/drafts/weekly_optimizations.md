@@ -1,5 +1,5 @@
 # Weekly SEO Optimizations & Playbook — GoRentls
-*Generated: 2026-09-23 12:59:22 | Orchestrated Multi-Agent SEO Pipeline*
+*Generated: 2026-09-23 21:00:50 | Orchestrated Multi-Agent SEO Pipeline*
 
 ---
 
@@ -26,7 +26,7 @@ _No new untracked high-value GSC keywords found._
 |-----------|------------|------------------------|-------------------|
 | `/` | 534 | ❌ No | No schema/JSON-LD structured data detected, Content exceeds 500 words but no FAQ block found, Low in... |
 | `/rentals` | 85 | ❌ No | Description length (195 chars) should be between 70 and 160 chars, Low word count (85 words). Target... |
-| `/about` | 463 | ❌ No | Title length (19 chars) should be between 30 and 60 chars (Title: 'About Us | GoRentls'), No schema/... |
+| `/about` | 424 | ❌ No | Title length (19 chars) should be between 30 and 60 chars (Title: 'About Us | GoRentls'), No schema/... |
 
 
 ---
