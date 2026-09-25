@@ -752,7 +752,7 @@ This file logs daily rankings reconciled with Google Search Console data.
 | electronics | projector rental chennai | — | — | — | — | — | — | ❌ Not tracked in SerpBear |
 | furniture | sofa rental mumbai | — | — | — | — | — | — | ❌ Not tracked in SerpBear |
 
-## Scan Date: 2026-09-25 09:52:44
+## Scan Date: 2026-09-25 17:47:23
 
 | Cluster | Keyword | SerpBear Pos | Prev Pos | GSC Avg Pos | Clicks | Impressions | CTR | Note |
 |---------|---------|--------------|----------|-------------|--------|-------------|-----|------|
