@@ -27,7 +27,7 @@ import {
 import { useAuth } from '@/hooks/useAuth'
 import { useUserRole } from '@/hooks/useUserRole'
 import { authService, setToken } from '@/services/auth'
-import { getToken } from '@/lib/cookies'
+import { getToken, setTokenCookie } from '@/lib/cookies'
 import { supabase } from '@/lib/supabase'
 import { parseToken } from '@/utils/jwt'
 import { safeStorage } from '@/lib/safeStorage'
@@ -67,7 +67,7 @@ function StatusBadge({
 
 export default function ProfilePage() {
   const router = useRouter()
-  const { user, updateUser, logout, isLoading: authLoading } = useAuth()
+  const { user, token, updateUser, logout, isLoading: authLoading } = useAuth()
   const { isVerifiedOwner, isUnverifiedOwner, accountType } = useUserRole()
   const [profile, setProfile] = useState<Profile | null>(null)
   const isOwner = isVerifiedOwner || isUnverifiedOwner || accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN' || user?.role === 'OWNER' || profile?.userType === 'OWNER'
@@ -228,13 +228,20 @@ export default function ProfilePage() {
   }
 
   const handleRoleSwitch = async (targetRole: 'owner' | 'renter') => {
-    if (isOwner && targetRole === 'renter') {
-      toast.error('Store owner accounts operate dedicated business operations consoles and cannot switch to renter mode.');
+    if (isVerifiedOwner && targetRole === 'renter') {
+      toast.error('Verified store owner accounts operate dedicated business operations consoles and cannot switch to renter mode.');
       return;
     }
     setIsSwitchingRole(true)
     try {
-      const activeToken = getToken()
+      let activeToken = token || getToken();
+      if (!activeToken) {
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          activeToken = session?.access_token || null;
+        } catch {}
+      }
+
       const res = await fetch('/api/auth/switch-role', {
         method: 'POST',
         headers: {
@@ -254,6 +261,7 @@ export default function ProfilePage() {
 
       // 1. Synchronize refreshed JWT into cookies and client storage
       if (newToken) {
+        setTokenCookie(newToken)
         try {
           await setToken(newToken)
         } catch (tokenErr) {
@@ -279,12 +287,7 @@ export default function ProfilePage() {
 
       toast.success(`Switched account mode to ${resolvedRole}!`)
 
-      // 4. Refetch profile in background
-      try {
-        await fetchProfile()
-      } catch {}
-
-      // 5. Navigate to canonical owner dashboard
+      // 4. Navigate to canonical owner dashboard
       window.location.href = '/dashboard'
     } catch {
       toast.error('Network error while switching role')

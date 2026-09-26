@@ -215,7 +215,7 @@ export const authService = {
   },
 
   getProfile: async (): Promise<Profile> => {
-    // ── Supabase get profile with fallback to token ──
+    // ── Supabase get profile with fallback to session, token, and cache ──
     let userId: string | null = null;
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -223,11 +223,28 @@ export const authService = {
     } catch {}
 
     if (!userId) {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user?.id) userId = session.user.id;
+      } catch {}
+    }
+
+    if (!userId) {
       const token = getToken();
       if (token) {
         const claims = parseToken(token);
         if (claims?.sub) userId = claims.sub;
       }
+    }
+
+    if (!userId) {
+      try {
+        const cachedUser = safeStorage.getItem('gorentals_user');
+        if (cachedUser) {
+          const parsed = JSON.parse(cachedUser);
+          if (parsed?.id) userId = parsed.id;
+        }
+      } catch {}
     }
 
     if (!userId) throw new Error('Not authenticated');
@@ -243,7 +260,7 @@ export const authService = {
   },
 
   updateProfile: async (data: Record<string, unknown>): Promise<Profile> => {
-    // ── Supabase update profile with fallback to token ──
+    // ── Supabase update profile with fallback to session, token, and cache ──
     let userId: string | null = null;
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -251,11 +268,28 @@ export const authService = {
     } catch {}
 
     if (!userId) {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user?.id) userId = session.user.id;
+      } catch {}
+    }
+
+    if (!userId) {
       const token = getToken();
       if (token) {
         const claims = parseToken(token);
         if (claims?.sub) userId = claims.sub;
       }
+    }
+
+    if (!userId) {
+      try {
+        const cachedUser = safeStorage.getItem('gorentals_user');
+        if (cachedUser) {
+          const parsed = JSON.parse(cachedUser);
+          if (parsed?.id) userId = parsed.id;
+        }
+      } catch {}
     }
 
     if (!userId) throw new Error('Not authenticated');

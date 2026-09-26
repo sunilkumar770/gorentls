@@ -12,7 +12,8 @@ export async function POST(req: Request) {
     const cookieStore = await cookies();
     const tokenCookie = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
     const authHeader = req.headers.get('Authorization') || req.headers.get('authorization');
-    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+    const bearerMatch = authHeader?.match(/^bearer\s+(.+)$/i);
+    const bearerToken = bearerMatch ? bearerMatch[1].trim() : null;
     const token = bearerToken || tokenCookie;
 
     let userId: string | null = null;
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
     if (!userId) {
       try {
         const supabase = await createServerSupabaseClient();
-        const { data: { user }, error: authError } = await supabase.auth.getUser(token || undefined);
+        const { data: { user }, error: authError } = await supabase.auth.getUser(bearerToken || undefined);
         if (!authError && user?.id) {
           userId = user.id;
           userEmail = user.email || '';
@@ -52,7 +53,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+
     const role = body?.role as string; // 'owner' | 'renter'
 
     if (!role || !['owner', 'renter', 'OWNER', 'RENTER'].includes(role)) {
@@ -61,6 +68,19 @@ export async function POST(req: Request) {
 
     const normalizedRole = role.toUpperCase(); // 'OWNER' | 'RENTER'
     const adminClient = getSupabaseAdminClient();
+
+    // Guard: Prevent admin accounts from accidental role demotion
+    const { data: currentUser } = await adminClient
+      .from('users')
+      .select('user_type')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (currentUser?.user_type === 'ADMIN' || currentUser?.user_type === 'SUPER_ADMIN') {
+      return NextResponse.json({
+        error: 'Administrator accounts cannot switch roles.'
+      }, { status: 403 });
+    }
 
     // Guard: Prevent verified KYC-approved owners from demoting their business console to renter mode
     if (normalizedRole === 'RENTER') {
@@ -78,7 +98,7 @@ export async function POST(req: Request) {
     }
 
     // Update public.users (single source of truth in database)
-    const { data: updatedDbUser, error: dbError } = await adminClient
+    let { data: updatedDbUser, error: dbError } = await adminClient
       .from('users')
       .update({
         user_type: normalizedRole,
@@ -91,6 +111,27 @@ export async function POST(req: Request) {
     if (dbError) {
       console.error('[switch-role] Database update failed:', dbError.message);
       return NextResponse.json({ error: dbError.message || 'Failed to update role' }, { status: 500 });
+    }
+
+    if (!updatedDbUser) {
+      // User row does not exist in public.users yet; upsert to ensure source of truth
+      const { data: upsertedUser, error: upsertError } = await adminClient
+        .from('users')
+        .upsert({
+          id: userId,
+          email: userEmail,
+          full_name: userFullName,
+          user_type: normalizedRole,
+          updated_at: new Date().toISOString(),
+        })
+        .select('id, email, full_name, user_type')
+        .maybeSingle();
+
+      if (upsertError) {
+        console.error('[switch-role] Database upsert failed:', upsertError.message);
+        return NextResponse.json({ error: upsertError.message || 'Failed to update role' }, { status: 500 });
+      }
+      updatedDbUser = upsertedUser;
     }
 
     const finalEmail = updatedDbUser?.email || userEmail;

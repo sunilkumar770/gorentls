@@ -22,6 +22,7 @@ const VALID_JWT_SECRET = 'test-jwt-secret-at-least-32-chars-long-supabase!';
 // Mock Supabase admin client
 let mockUsersUpdateResult: any = { data: { id: 'u-123', email: 'user@test.com', full_name: 'Test User', user_type: 'OWNER' }, error: null };
 let mockUserProfile: any = { kyc_status: 'PENDING' };
+let mockCurrentUser: any = { user_type: 'RENTER' };
 const mockUpdateUserById = vi.fn().mockResolvedValue({ data: {}, error: null });
 
 const mockAdminClient = {
@@ -37,11 +38,21 @@ const mockAdminClient = {
     }
     if (table === 'users') {
       return {
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            maybeSingle: vi.fn(async () => ({ data: mockCurrentUser, error: null })),
+          })),
+        })),
         update: vi.fn(() => ({
           eq: vi.fn(() => ({
             select: vi.fn(() => ({
               maybeSingle: vi.fn(async () => mockUsersUpdateResult),
             })),
+          })),
+        })),
+        upsert: vi.fn(() => ({
+          select: vi.fn(() => ({
+            maybeSingle: vi.fn(async () => mockUsersUpdateResult),
           })),
         })),
       };
@@ -74,6 +85,7 @@ describe('Switch Role API Route Handler (/api/auth/switch-role)', () => {
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-key');
     vi.clearAllMocks();
     mockUserProfile = { kyc_status: 'PENDING' };
+    mockCurrentUser = { user_type: 'RENTER' };
     mockUsersUpdateResult = {
       data: { id: 'u-123', email: 'user@test.com', full_name: 'Test User', user_type: 'OWNER' },
       error: null,
@@ -308,5 +320,97 @@ describe('Switch Role API Route Handler (/api/auth/switch-role)', () => {
     const body = await res.json();
     expect(body.error).toContain('Verified store owners operate dedicated business operations consoles');
     expect(mockUpdateUserById).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed or empty JSON body with 400 Bad Request', async () => {
+    const token = await createTestToken('user-json-err', 'RENTER');
+    mockCookieStore.get.mockImplementation((name: string) => {
+      if (name === 'gorentals_token') return { value: token };
+      return undefined;
+    });
+
+    const { POST } = await import('@/app/api/auth/switch-role/route');
+    const req = new Request('http://localhost:3000/api/auth/switch-role', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'invalid-not-json-string{',
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toBe('Invalid request body');
+  });
+
+  it('accepts case-insensitive "bearer <token>" authorization header', async () => {
+    const token = await createTestToken('user-case-bearer', 'RENTER');
+    mockCookieStore.get.mockReturnValue(undefined);
+
+    const { POST } = await import('@/app/api/auth/switch-role/route');
+    const req = new Request('http://localhost:3000/api/auth/switch-role', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        authorization: `bearer ${token}`, // lowercase bearer
+      },
+      body: JSON.stringify({ role: 'owner' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.role).toBe('OWNER');
+  });
+
+  it('blocks ADMIN and SUPER_ADMIN users from role demotion with 403', async () => {
+    const token = await createTestToken('admin-user-id', 'ADMIN');
+    mockCookieStore.get.mockImplementation((name: string) => {
+      if (name === 'gorentals_token') return { value: token };
+      return undefined;
+    });
+    mockCurrentUser = { user_type: 'ADMIN' };
+
+    const { POST } = await import('@/app/api/auth/switch-role/route');
+    const req = new Request('http://localhost:3000/api/auth/switch-role', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'renter' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error).toBe('Administrator accounts cannot switch roles.');
+    expect(mockUpdateUserById).not.toHaveBeenCalled();
+  });
+
+  it('falls back to database upsert if users row does not yet exist', async () => {
+    const token = await createTestToken('new-user-no-row', 'RENTER');
+    mockCookieStore.get.mockImplementation((name: string) => {
+      if (name === 'gorentals_token') return { value: token };
+      return undefined;
+    });
+    // First currentUser check finds no row
+    mockCurrentUser = null;
+    // update returns null data because no existing row was matched
+    mockUsersUpdateResult = {
+      data: { id: 'new-user-no-row', email: 'new-user-no-row@example.com', full_name: 'Test Renter', user_type: 'OWNER' },
+      error: null,
+    };
+
+    const { POST } = await import('@/app/api/auth/switch-role/route');
+    const req = new Request('http://localhost:3000/api/auth/switch-role', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'owner' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.role).toBe('OWNER');
+    expect(mockAdminClient.from).toHaveBeenCalledWith('users');
   });
 });

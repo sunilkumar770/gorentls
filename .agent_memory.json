@@ -903,6 +903,14 @@
       "output_excerpt": "27/27 tests passed, tsc 0 errors",
       "fingerprint": "c08ad3b68a6f",
       "status": "success"
+    },
+    {
+      "ts": 1790407261,
+      "task": "Review and harden real-time switch-to-owner mode",
+      "action": "Added admin demotion guard, case-insensitive bearer parsing, safe JSON parsing, upsert fallback, client setTokenCookie sync, and 4 edge case tests",
+      "output_excerpt": "31/31 auth tests passing, tsc 0 errors",
+      "fingerprint": "c0766c2d12c3",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -952,7 +960,8 @@
     "Direct invoice PDF generation architecture hardened: client-side html2pdf mounted in-viewport (x=0, y=0, z-index:-99999, opacity:1) with 150ms paint delay and blob size validation; server-side deterministic PDF stream via @react-pdf/renderer at /api/invoices/[id]/pdf; 84/84 test files (620 tests) passing.",
     "Direct vector PDF invoice generation implemented server-side with @react-pdf/renderer at /api/invoices/[id]/pdf; caller authenticated via session/bearer token, booking queried via getSupabaseAdminClient with maybeSingle() bypassing RLS, verified renter/owner/admin ownership; InvoiceDownloadButton fetches direct blob stream with >1000 byte size validation; zero client-side html2pdf canvas dependencies.",
     "Switch to Owner Mode in /dashboard/profile and /api/auth/switch-role requires extracting user from gorentals_token or Bearer header, updating public.users.user_type, synchronizing auth.users app_metadata/user_metadata via admin client, signing a fresh JWT with new role, setting the gorentals_token cookie on the response, and updating client React state and profile in real-time before navigating to /dashboard.",
-    "Switch role hardening verified: unverified parseToken removed from server route, cryptographic verification via verifyAndParseToken and createServerSupabaseClient enforced, 27/27 tests passing across switch-role and auth suites."
+    "Switch role hardening verified: unverified parseToken removed from server route, cryptographic verification via verifyAndParseToken and createServerSupabaseClient enforced, 27/27 tests passing across switch-role and auth suites.",
+    "Switch role review hardened: added case-insensitive bearer token parsing, safe JSON body parsing with 400 error, admin demotion prevention with 403 error, missing user row database upsert fallback, client setTokenCookie sync, and 31/31 unit tests passing."
   ],
   "forced_continuations": 0,
   "sessions": [
