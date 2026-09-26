@@ -281,6 +281,9 @@ export async function POST(req: Request) {
 
     // Fallback to service role adminClient if admin-scoped client encountered an error or returned no user
     if ((dbError || !updatedDbUser) && scopedDbClient !== adminClient) {
+      if (dbError) {
+        cachedAdminToken = null; // Invalidate potentially expired/rejected admin token
+      }
       console.warn('[switch-role] Falling back to standard service role client for user_type update');
       const fallbackResult = await adminClient
         .from('users')
@@ -324,6 +327,9 @@ export async function POST(req: Request) {
         let upsertError = upsertRes.error;
 
         if ((upsertError || !updatedDbUser) && scopedDbClient !== adminClient) {
+          if (upsertError) {
+            cachedAdminToken = null; // Invalidate potentially expired/rejected admin token
+          }
           const fallbackUpsert = await adminClient
             .from('users')
             .upsert({

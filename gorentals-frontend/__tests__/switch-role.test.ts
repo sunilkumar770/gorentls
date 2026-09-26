@@ -23,6 +23,7 @@ const VALID_JWT_SECRET = 'test-jwt-secret-at-least-32-chars-long-supabase!';
 let mockUsersUpdateResult: any = { data: { id: 'u-123', email: 'user@test.com', full_name: 'Test User', user_type: 'OWNER' }, error: null };
 let mockUserProfile: any = { kyc_status: 'PENDING' };
 let mockCurrentUser: any = { user_type: 'RENTER' };
+let mockAdminLookupUser: any = { id: 'admin-uuid-1', email: 'admin@gorentals.com', user_type: 'ADMIN' };
 const mockUpdateUserById = vi.fn().mockResolvedValue({ data: {}, error: null });
 const mockSignInWithPassword = vi.fn().mockResolvedValue({
   data: { session: { access_token: 'mock-admin-access-token', expires_in: 3600 } },
@@ -49,7 +50,7 @@ const mockAdminClient = {
           in: vi.fn(() => ({
             limit: vi.fn(() => ({
               maybeSingle: vi.fn(async () => ({
-                data: { id: 'admin-uuid-1', email: 'admin@gorentals.com', user_type: 'ADMIN' },
+                data: mockAdminLookupUser,
                 error: null,
               })),
             })),
@@ -112,6 +113,7 @@ describe('Switch Role API Route Handler (/api/auth/switch-role)', () => {
     vi.clearAllMocks();
     mockUserProfile = { kyc_status: 'PENDING' };
     mockCurrentUser = { user_type: 'RENTER' };
+    mockAdminLookupUser = { id: 'admin-uuid-1', email: 'admin@gorentals.com', user_type: 'ADMIN' };
     mockUsersUpdateResult = {
       data: { id: 'u-123', email: 'user@test.com', full_name: 'Test User', user_type: 'OWNER' },
       error: null,
@@ -507,8 +509,8 @@ describe('Switch Role API Route Handler (/api/auth/switch-role)', () => {
 
   it('falls back to standard service role client if all admin-scoped methods fail', async () => {
     mockSignInWithPassword.mockRejectedValueOnce(new Error('Network offline'));
-    // Disable JWT secret to prevent JWT minting fallback
-    vi.stubEnv('SUPABASE_JWT_SECRET', '');
+    // Simulate no admin user found in database, preventing JWT minting fallback
+    mockAdminLookupUser = null;
 
     const token = await createTestToken('user-full-fallback', 'RENTER');
     mockCookieStore.get.mockImplementation((name: string) => {

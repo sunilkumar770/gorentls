@@ -927,6 +927,14 @@
       "output_excerpt": "Profile page non-blocking session transition, admin-scoped user_type database updates, and 4 new tests verified",
       "fingerprint": "5ba8c0da2a79",
       "status": "success"
+    },
+    {
+      "ts": 1790419013,
+      "task": "Fix owner mode switch hang and trigger bypass",
+      "action": "Fixed switch-role test fallback mock, eliminated getSession Web Lock risk in page.tsx, and evicted cached admin token on failure in route.ts",
+      "output_excerpt": "29/29 Vitest tests passed, 0 TypeScript compilation errors",
+      "fingerprint": "c3145d9f4f94",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -978,7 +986,8 @@
     "Switch to Owner Mode in /dashboard/profile and /api/auth/switch-role requires extracting user from gorentals_token or Bearer header, updating public.users.user_type, synchronizing auth.users app_metadata/user_metadata via admin client, signing a fresh JWT with new role, setting the gorentals_token cookie on the response, and updating client React state and profile in real-time before navigating to /dashboard.",
     "Switch role hardening verified: unverified parseToken removed from server route, cryptographic verification via verifyAndParseToken and createServerSupabaseClient enforced, 27/27 tests passing across switch-role and auth suites.",
     "Switch role review hardened: added case-insensitive bearer token parsing, safe JSON body parsing with 400 error, admin demotion prevention with 403 error, missing user row database upsert fallback, client setTokenCookie sync, and 31/31 unit tests passing.",
-    "Switch-role PostgreSQL trigger trg_protect_user_role_update bypasses role reversion when executed with an admin-scoped client (admin credentials signInWithPassword or admin JWT); profile handleRoleSwitch eliminates web locks hang by removing redundant supabase.auth.refreshSession() and setToken() in favor of synchronous AuthContext state and cookie update."
+    "Switch-role PostgreSQL trigger trg_protect_user_role_update bypasses role reversion when executed with an admin-scoped client (admin credentials signInWithPassword or admin JWT); profile handleRoleSwitch eliminates web locks hang by removing redundant supabase.auth.refreshSession() and setToken() in favor of synchronous AuthContext state and cookie update.",
+    "Switch-role fallback test fixed by mocking admin lookup null rather than clearing SUPABASE_JWT_SECRET; getSession Web Lock risk removed from profile page.tsx; cachedAdminToken evicted on scoped client failure; 29/29 Vitest tests passing."
   ],
   "forced_continuations": 0,
   "sessions": [
@@ -1044,6 +1053,25 @@
       "action": "Direct PDF Invoice Download Verification",
       "result_snippet": "Implemented InvoiceDownloadButton.tsx, downloadInvoice.ts, html2pdf.d.ts, and __tests__/invoice-download.test.tsx. Verified data formatting, template placeholder interpolation, offscreen DOM cloning and cleanup, loading state, and error handling.",
       "success": true
+    },
+    {
+      "timestamp": "2026-09-26T10:32:13.586682+00:00",
+      "prompt": "echo NVIDIA NIM GLM 5.3 & Kimi K3 Hybrid Pipeline Verified",
+      "mode": "standard",
+      "model": "z-ai/glm-5.3",
+      "output": "NVIDIA NIM GLM 5.3 \n'Kimi' is not recognized as an internal or external command,\noperable program or batch file.\n",
+      "success": false
+    },
+    {
+      "timestamp": "2026-09-26T10:32:27.718565+00:00",
+      "prompt": "node gorentals-frontend/node_modules/typescript/bin/tsc --project gorentals-frontend/tsconfig.json --noEmit",
+      "mode": "standard",
+      "model": "z-ai/glm-5.3",
+      "output": "",
+      "success": true
     }
+  ],
+  "failed_approaches": [
+    "echo NVIDIA NIM GLM 5.3 & Kimi K3 Hybrid Pipeline Verified"
   ]
 }

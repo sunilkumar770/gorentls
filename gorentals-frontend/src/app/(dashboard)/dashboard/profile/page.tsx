@@ -33,8 +33,6 @@ import { useAuth } from '@/hooks/useAuth'
 import { useUserRole } from '@/hooks/useUserRole'
 import { authService } from '@/services/auth'
 import { getToken, setTokenCookie } from '@/lib/cookies'
-import { supabase } from '@/lib/supabase'
-import { parseToken } from '@/utils/jwt'
 import { safeStorage } from '@/lib/safeStorage'
 import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField'
 import { validateVerifiedAddress } from '@/lib/addressValidation'
@@ -245,13 +243,7 @@ export default function ProfilePage() {
     setSwitchStep(1) // Step 1: Updating account permissions in database...
 
     try {
-      let activeToken = token || getToken();
-      if (!activeToken) {
-        try {
-          const { data: { session } } = await supabase.auth.getSession();
-          activeToken = session?.access_token || null;
-        } catch {}
-      }
+      const activeToken = token || getToken();
 
       const res = await fetch('/api/auth/switch-role', {
         method: 'POST',
@@ -289,6 +281,9 @@ export default function ProfilePage() {
       setProfile(prev => prev ? { ...prev, role: resolvedRole as any, userType: resolvedRole as any } : prev)
       safeStorage.setItem('gorentals_user', JSON.stringify(updatedUser))
       localStorage.setItem('dashboard_mode', targetRole)
+
+      // Short delay so the user visually sees Step 2 transition into Step 3
+      await new Promise(r => setTimeout(r, 250));
 
       // 3. Transition to Step 3 and navigate smoothly to Owner Command Center
       setSwitchStep(3) // Step 3: Redirecting to Owner Command Center...
