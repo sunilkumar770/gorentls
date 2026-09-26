@@ -31,7 +31,7 @@ import {
 
 import { useAuth } from '@/hooks/useAuth'
 import { useUserRole } from '@/hooks/useUserRole'
-import { authService, setToken } from '@/services/auth'
+import { authService } from '@/services/auth'
 import { getToken, setTokenCookie } from '@/lib/cookies'
 import { supabase } from '@/lib/supabase'
 import { parseToken } from '@/utils/jwt'
@@ -274,22 +274,12 @@ export default function ProfilePage() {
       const resolvedRole = (data.role || targetRole).toUpperCase()
       const newToken = data.token
 
-      // 1. Synchronize refreshed JWT into cookies and client storage
+      // 1. Synchronize refreshed JWT into client cookies
       if (newToken) {
         setTokenCookie(newToken)
-        try {
-          await setToken(newToken)
-        } catch (tokenErr) {
-          console.warn('[handleRoleSwitch] setToken sync warning:', tokenErr)
-        }
       }
 
-      // 2. Also trigger Supabase client session refresh if browser session exists
-      try {
-        await supabase.auth.refreshSession()
-      } catch {}
-
-      // 3. Update in-memory user and profile state immediately in real time
+      // 2. Synchronously update in-memory user, profile, and local storage state in real time
       const updatedUser = {
         ...user,
         role: resolvedRole,
@@ -300,13 +290,14 @@ export default function ProfilePage() {
       safeStorage.setItem('gorentals_user', JSON.stringify(updatedUser))
       localStorage.setItem('dashboard_mode', targetRole)
 
+      // 3. Transition to Step 3 and navigate smoothly to Owner Command Center
       setSwitchStep(3) // Step 3: Redirecting to Owner Command Center...
       toast.success(`Switched account mode to ${resolvedRole}!`)
 
       // Allow visual confirmation before navigation
       setTimeout(() => {
         window.location.href = '/dashboard'
-      }, 700)
+      }, 500)
     } catch (err: any) {
       const errMsg = err?.message || 'Network error while switching role';
       setSwitchError(errMsg);

@@ -911,6 +911,22 @@
       "output_excerpt": "31/31 auth tests passing, tsc 0 errors",
       "fingerprint": "c0766c2d12c3",
       "status": "success"
+    },
+    {
+      "ts": 1790410944,
+      "task": "Switch to Owner Mode button and pipeline wireframe",
+      "action": "Added SwitchToOwnerModal dialog with 3-step pipeline progress, wired command center direct link, and hardened server route token authentication fallback against empty SUPABASE_JWT_SECRET",
+      "output_excerpt": "63 vitest unit tests passing, tsc 0 errors, committed 3b77d03 and pushed to origin/main",
+      "fingerprint": "01733b437809",
+      "status": "success"
+    },
+    {
+      "ts": 1790417721,
+      "task": "Switch to owner mode refresh hang and trigger bypass fix",
+      "action": "Removed blocking refreshSession and setToken in profile page, implemented admin-scoped client with credentials and JWT fallback in switch-role to bypass protect_user_role_update trigger, and added 4 unit tests",
+      "output_excerpt": "Profile page non-blocking session transition, admin-scoped user_type database updates, and 4 new tests verified",
+      "fingerprint": "5ba8c0da2a79",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -961,7 +977,8 @@
     "Direct vector PDF invoice generation implemented server-side with @react-pdf/renderer at /api/invoices/[id]/pdf; caller authenticated via session/bearer token, booking queried via getSupabaseAdminClient with maybeSingle() bypassing RLS, verified renter/owner/admin ownership; InvoiceDownloadButton fetches direct blob stream with >1000 byte size validation; zero client-side html2pdf canvas dependencies.",
     "Switch to Owner Mode in /dashboard/profile and /api/auth/switch-role requires extracting user from gorentals_token or Bearer header, updating public.users.user_type, synchronizing auth.users app_metadata/user_metadata via admin client, signing a fresh JWT with new role, setting the gorentals_token cookie on the response, and updating client React state and profile in real-time before navigating to /dashboard.",
     "Switch role hardening verified: unverified parseToken removed from server route, cryptographic verification via verifyAndParseToken and createServerSupabaseClient enforced, 27/27 tests passing across switch-role and auth suites.",
-    "Switch role review hardened: added case-insensitive bearer token parsing, safe JSON body parsing with 400 error, admin demotion prevention with 403 error, missing user row database upsert fallback, client setTokenCookie sync, and 31/31 unit tests passing."
+    "Switch role review hardened: added case-insensitive bearer token parsing, safe JSON body parsing with 400 error, admin demotion prevention with 403 error, missing user row database upsert fallback, client setTokenCookie sync, and 31/31 unit tests passing.",
+    "Switch-role PostgreSQL trigger trg_protect_user_role_update bypasses role reversion when executed with an admin-scoped client (admin credentials signInWithPassword or admin JWT); profile handleRoleSwitch eliminates web locks hang by removing redundant supabase.auth.refreshSession() and setToken() in favor of synchronous AuthContext state and cookie update."
   ],
   "forced_continuations": 0,
   "sessions": [

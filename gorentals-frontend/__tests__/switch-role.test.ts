@@ -24,6 +24,10 @@ let mockUsersUpdateResult: any = { data: { id: 'u-123', email: 'user@test.com', 
 let mockUserProfile: any = { kyc_status: 'PENDING' };
 let mockCurrentUser: any = { user_type: 'RENTER' };
 const mockUpdateUserById = vi.fn().mockResolvedValue({ data: {}, error: null });
+const mockSignInWithPassword = vi.fn().mockResolvedValue({
+  data: { session: { access_token: 'mock-admin-access-token', expires_in: 3600 } },
+  error: null,
+});
 
 const mockAdminClient = {
   from: vi.fn((table: string) => {
@@ -41,6 +45,14 @@ const mockAdminClient = {
         select: vi.fn(() => ({
           eq: vi.fn(() => ({
             maybeSingle: vi.fn(async () => ({ data: mockCurrentUser, error: null })),
+          })),
+          in: vi.fn(() => ({
+            limit: vi.fn(() => ({
+              maybeSingle: vi.fn(async () => ({
+                data: { id: 'admin-uuid-1', email: 'admin@gorentals.com', user_type: 'ADMIN' },
+                error: null,
+              })),
+            })),
           })),
         })),
         update: vi.fn(() => ({
@@ -60,11 +72,24 @@ const mockAdminClient = {
     return {};
   }),
   auth: {
+    signInWithPassword: mockSignInWithPassword,
     admin: {
       updateUserById: mockUpdateUserById,
     },
   },
 };
+
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: vi.fn((url: string, key: string, options?: any) => ({
+    from: (table: string) => mockAdminClient.from(table),
+    auth: {
+      signInWithPassword: mockSignInWithPassword,
+      admin: {
+        updateUserById: mockUpdateUserById,
+      },
+    },
+  })),
+}));
 
 vi.mock('@/lib/supabase', () => ({
   getSupabaseAdminClient: vi.fn(() => mockAdminClient),
@@ -79,9 +104,10 @@ vi.mock('@/lib/supabase-server', () => ({
 }));
 
 describe('Switch Role API Route Handler (/api/auth/switch-role)', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.stubEnv('SUPABASE_JWT_SECRET', VALID_JWT_SECRET);
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-key');
     vi.clearAllMocks();
     mockUserProfile = { kyc_status: 'PENDING' };
@@ -90,6 +116,14 @@ describe('Switch Role API Route Handler (/api/auth/switch-role)', () => {
       data: { id: 'u-123', email: 'user@test.com', full_name: 'Test User', user_type: 'OWNER' },
       error: null,
     };
+    mockSignInWithPassword.mockResolvedValue({
+      data: { session: { access_token: 'mock-admin-access-token', expires_in: 3600 } },
+      error: null,
+    });
+    try {
+      const { _resetCachedAdminToken } = await import('@/app/api/auth/switch-role/route');
+      _resetCachedAdminToken();
+    } catch {}
   });
 
   async function createTestToken(sub: string, role: string) {
@@ -412,5 +446,131 @@ describe('Switch Role API Route Handler (/api/auth/switch-role)', () => {
     expect(body.success).toBe(true);
     expect(body.role).toBe('OWNER');
     expect(mockAdminClient.from).toHaveBeenCalledWith('users');
+  });
+
+  it('executes user_type database update via admin-scoped client to satisfy PostgreSQL protect_user_role_update trigger', async () => {
+    const token = await createTestToken('user-trigger-bypass', 'RENTER');
+    mockCookieStore.get.mockImplementation((name: string) => {
+      if (name === 'gorentals_token') return { value: token };
+      return undefined;
+    });
+
+    const { POST, _resetCachedAdminToken } = await import('@/app/api/auth/switch-role/route');
+    _resetCachedAdminToken();
+
+    const req = new Request('http://localhost:3000/api/auth/switch-role', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'owner' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.role).toBe('OWNER');
+
+    // Admin credentials sign-in was attempted to obtain admin session
+    expect(mockSignInWithPassword).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'admin@gorentals.com' })
+    );
+  });
+
+  it('falls back to minting admin JWT if signInWithPassword fails or is unavailable', async () => {
+    mockSignInWithPassword.mockResolvedValueOnce({
+      data: null,
+      error: new Error('Invalid login credentials'),
+    });
+
+    const token = await createTestToken('user-jwt-fallback', 'RENTER');
+    mockCookieStore.get.mockImplementation((name: string) => {
+      if (name === 'gorentals_token') return { value: token };
+      return undefined;
+    });
+
+    const { POST, _resetCachedAdminToken } = await import('@/app/api/auth/switch-role/route');
+    _resetCachedAdminToken();
+
+    const req = new Request('http://localhost:3000/api/auth/switch-role', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'owner' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.role).toBe('OWNER');
+    expect(mockAdminClient.from).toHaveBeenCalledWith('users');
+  });
+
+  it('falls back to standard service role client if all admin-scoped methods fail', async () => {
+    mockSignInWithPassword.mockRejectedValueOnce(new Error('Network offline'));
+    // Disable JWT secret to prevent JWT minting fallback
+    vi.stubEnv('SUPABASE_JWT_SECRET', '');
+
+    const token = await createTestToken('user-full-fallback', 'RENTER');
+    mockCookieStore.get.mockImplementation((name: string) => {
+      if (name === 'gorentals_token') return { value: token };
+      return undefined;
+    });
+
+    const { POST, _resetCachedAdminToken } = await import('@/app/api/auth/switch-role/route');
+    _resetCachedAdminToken();
+
+    const req = new Request('http://localhost:3000/api/auth/switch-role', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'owner' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.role).toBe('OWNER');
+    expect(mockAdminClient.from).toHaveBeenCalledWith('users');
+  });
+
+  it('verifies that switch-role response provides self-contained auth state without requiring client-side refreshSession', async () => {
+    const token = await createTestToken('user-self-contained', 'RENTER');
+    mockCookieStore.get.mockImplementation((name: string) => {
+      if (name === 'gorentals_token') return { value: token };
+      return undefined;
+    });
+
+    const { POST, _resetCachedAdminToken } = await import('@/app/api/auth/switch-role/route');
+    _resetCachedAdminToken();
+
+    const req = new Request('http://localhost:3000/api/auth/switch-role', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'owner' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+
+    // Verify response contains complete user object and token for immediate synchronous React state update
+    expect(body).toEqual(expect.objectContaining({
+      success: true,
+      role: 'OWNER',
+      userType: 'OWNER',
+      token: expect.any(String),
+      user: expect.objectContaining({
+        id: 'user-self-contained',
+        role: 'OWNER',
+        userType: 'OWNER',
+      }),
+    }));
+
+    // Verify cookie was set server-side via cookieStore
+    expect(mockCookieStore.set).toHaveBeenCalledWith(
+      'gorentals_token',
+      body.token,
+      expect.objectContaining({ httpOnly: true, path: '/' })
+    );
   });
 });
