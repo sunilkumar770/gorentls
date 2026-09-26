@@ -21,7 +21,12 @@ import {
   Building,
   CheckCircle2,
   ShoppingBag,
-  ShieldCheck
+  ShieldCheck,
+  X,
+  Sparkles,
+  Check,
+  ArrowRight,
+  AlertCircle
 } from 'lucide-react'
 
 import { useAuth } from '@/hooks/useAuth'
@@ -74,6 +79,9 @@ export default function ProfilePage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [isSwitchingRole, setIsSwitchingRole] = useState(false)
+  const [showSwitchModal, setShowSwitchModal] = useState(false)
+  const [switchStep, setSwitchStep] = useState<number>(0)
+  const [switchError, setSwitchError] = useState<string | null>(null)
   const [showAddressPicker, setShowAddressPicker] = useState(false)
   const [pinLink, setPinLink] = useState('')
 
@@ -233,6 +241,9 @@ export default function ProfilePage() {
       return;
     }
     setIsSwitchingRole(true)
+    setSwitchError(null)
+    setSwitchStep(1) // Step 1: Updating account permissions in database...
+
     try {
       let activeToken = token || getToken();
       if (!activeToken) {
@@ -252,9 +263,13 @@ export default function ProfilePage() {
       })
       const data = await res.json()
       if (!res.ok || data.error) {
-        toast.error(data.error || 'Failed to switch role')
-        return
+        const errMsg = data.error || 'Failed to switch role';
+        setSwitchError(errMsg);
+        toast.error(errMsg);
+        return;
       }
+
+      setSwitchStep(2) // Step 2: Synchronizing store credentials & session...
 
       const resolvedRole = (data.role || targetRole).toUpperCase()
       const newToken = data.token
@@ -285,12 +300,17 @@ export default function ProfilePage() {
       safeStorage.setItem('gorentals_user', JSON.stringify(updatedUser))
       localStorage.setItem('dashboard_mode', targetRole)
 
+      setSwitchStep(3) // Step 3: Redirecting to Owner Command Center...
       toast.success(`Switched account mode to ${resolvedRole}!`)
 
-      // 4. Navigate to canonical owner dashboard
-      window.location.href = '/dashboard'
-    } catch {
-      toast.error('Network error while switching role')
+      // Allow visual confirmation before navigation
+      setTimeout(() => {
+        window.location.href = '/dashboard'
+      }, 700)
+    } catch (err: any) {
+      const errMsg = err?.message || 'Network error while switching role';
+      setSwitchError(errMsg);
+      toast.error(errMsg);
     } finally {
       setIsSwitchingRole(false)
     }
@@ -804,25 +824,33 @@ export default function ProfilePage() {
 
           <div className="flex flex-wrap items-center gap-3">
             {isOwner ? (
-              <span className="inline-flex h-10 items-center px-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold gap-1.5 shadow-xs">
-                <ShieldCheck className="w-4 h-4" />
-                {isVerifiedOwner ? 'Verified Store Operations Console' : 'Store Setup Operations'}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex h-10 items-center px-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold gap-1.5 shadow-xs">
+                  <ShieldCheck className="w-4 h-4" />
+                  {isVerifiedOwner ? 'Verified Store Operations Console' : 'Store Setup Operations'}
+                </span>
+                <Link
+                  href="/dashboard"
+                  className="inline-flex h-10 items-center justify-center rounded-xl bg-brand-primary px-4 text-xs font-bold text-white transition hover:bg-brand-hover shadow-xs gap-1.5"
+                >
+                  <Store className="w-3.5 h-3.5" />
+                  Open Command Center
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             ) : (
               <button
                 type="button"
-                onClick={() => handleRoleSwitch('owner')}
+                onClick={() => {
+                  setSwitchError(null);
+                  setSwitchStep(0);
+                  setShowSwitchModal(true);
+                }}
                 disabled={isSwitchingRole}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-border-default bg-surface-lowest px-4 text-sm font-semibold text-text-primary transition hover:bg-surface-subtle disabled:opacity-50"
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-brand-primary/40 bg-brand-50/50 dark:bg-brand-950/20 px-4 text-sm font-semibold text-brand-primary transition hover:bg-brand-primary hover:text-white disabled:opacity-50 shadow-xs cursor-pointer"
               >
-                {isSwitchingRole ? (
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                ) : (
-                  <>
-                    <Store className="w-4 h-4 mr-1.5" />
-                    Switch to Owner Mode
-                  </>
-                )}
+                <Store className="w-4 h-4 mr-1.5" />
+                Switch to Owner Mode
               </button>
             )}
 
@@ -840,6 +868,156 @@ export default function ProfilePage() {
           </div>
         </div>
       </section>
+
+      {/* ── 5. SWITCH TO OWNER MODE MODAL ────────────────────────── */}
+      {showSwitchModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isSwitchingRole) {
+              setShowSwitchModal(false);
+            }
+          }}
+        >
+          <div className="relative w-full max-w-lg rounded-3xl border border-border-subtle bg-surface-lowest dark:bg-slate-900 p-6 sm:p-8 shadow-2xl space-y-6 animate-in zoom-in-95 duration-200">
+            {/* Close button */}
+            {!isSwitchingRole && (
+              <button
+                type="button"
+                onClick={() => setShowSwitchModal(false)}
+                className="absolute top-5 right-5 p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-subtle transition cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
+
+            {/* Header */}
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-950/40 text-brand-primary flex items-center justify-center shrink-0 border border-brand-200/40 shadow-xs">
+                <Store className="w-6 h-6" />
+              </div>
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/40 text-brand-primary text-xs font-bold uppercase tracking-wider mb-1">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Account Elevation
+                </div>
+                <h2 className="text-xl sm:text-2xl font-black text-text-primary">
+                  Activate Store Owner Mode
+                </h2>
+                <p className="text-xs sm:text-sm text-text-secondary mt-1">
+                  Transition your account from Renter to a verified Gear Lender & Store Operator.
+                </p>
+              </div>
+            </div>
+
+            {/* Wireframe Preview Cards */}
+            <div className="space-y-3 bg-surface-subtle/60 dark:bg-slate-800/40 p-4 rounded-2xl border border-border-subtle">
+              <p className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                What unlocks in Owner Mode:
+              </p>
+              <div className="space-y-2.5 text-xs text-text-secondary">
+                <div className="flex items-start gap-2.5">
+                  <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <Check className="w-3 h-3 stroke-[3]" />
+                  </div>
+                  <div>
+                    <strong className="text-text-primary">Owner Command Center:</strong> Access inventory analytics, booking approvals, and store configuration.
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <Check className="w-3 h-3 stroke-[3]" />
+                  </div>
+                  <div>
+                    <strong className="text-text-primary">List & Monetize Gear:</strong> Upload camera gear, vehicles, audio equipment, and set daily rates.
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <Check className="w-3 h-3 stroke-[3]" />
+                  </div>
+                  <div>
+                    <strong className="text-text-primary">Automated Escrow Payouts:</strong> Direct bank account or UPI payouts secured by Razorpay & GoRentls.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Target Destination Callout */}
+            <div className="p-3.5 rounded-2xl bg-brand-50/70 dark:bg-brand-950/30 border border-brand-200/50 text-xs text-brand-primary flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <ArrowRight className="w-4 h-4 shrink-0" />
+                <span>
+                  Destination after activation: <strong>Owner Command Center (/dashboard)</strong>
+                </span>
+              </div>
+            </div>
+
+            {/* Step-by-step progress when switching */}
+            {isSwitchingRole && (
+              <div className="p-4 rounded-2xl bg-surface-subtle dark:bg-slate-800 border border-border-subtle space-y-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-brand-primary">
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  <span>
+                    {switchStep === 1 && 'Step 1/3: Updating database permissions to OWNER...'}
+                    {switchStep === 2 && 'Step 2/3: Synchronizing store credentials & session...'}
+                    {switchStep >= 3 && 'Step 3/3: Redirecting to Owner Command Center...'}
+                  </span>
+                </div>
+                <div className="w-full bg-surface-lowest rounded-full h-1.5 overflow-hidden">
+                  <div
+                    className="bg-brand-primary h-full transition-all duration-300"
+                    style={{ width: `${(switchStep / 3) * 100}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Error display */}
+            {switchError && (
+              <div className="p-3.5 rounded-2xl bg-status-error-bg text-status-error-text border border-status-error-border text-xs flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div>
+                  <strong className="font-bold">Switch Failed:</strong> {switchError}
+                </div>
+              </div>
+            )}
+
+            {/* Modal Actions */}
+            <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowSwitchModal(false)}
+                disabled={isSwitchingRole}
+                className="w-full sm:w-auto inline-flex h-11 items-center justify-center rounded-xl border border-border-default bg-surface-lowest px-5 text-sm font-semibold text-text-secondary transition hover:bg-surface-subtle disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleRoleSwitch('owner')}
+                disabled={isSwitchingRole}
+                className="w-full sm:w-auto inline-flex h-11 items-center justify-center rounded-xl bg-brand-primary px-6 text-sm font-bold text-white transition hover:bg-brand-hover disabled:opacity-50 shadow-sm gap-2 cursor-pointer"
+              >
+                {isSwitchingRole ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Activating Owner Mode...
+                  </>
+                ) : (
+                  <>
+                    <Store className="w-4 h-4" />
+                    Confirm & Switch to Owner Mode
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

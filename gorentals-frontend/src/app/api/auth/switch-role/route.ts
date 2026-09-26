@@ -19,8 +19,10 @@ export async function POST(req: Request) {
     let userId: string | null = null;
     let userEmail: string = '';
     let userFullName: string = '';
+    const adminClient = getSupabaseAdminClient();
 
     // 1. Authenticate via token (gorentals_token / Bearer)
+    let cryptoVerifyFailed = false;
     if (token) {
       try {
         const verifiedPayload = await verifyAndParseToken(token);
@@ -29,16 +31,36 @@ export async function POST(req: Request) {
           userEmail = verifiedPayload.email || '';
           userFullName = verifiedPayload.fullName || '';
         }
-      } catch (err) {
-        console.warn('[switch-role] verifyAndParseToken warning:', err);
+      } catch (err: any) {
+        if (err?.code === 'ERR_JWS_SIGNATURE_VERIFICATION_FAILED' || err?.code === 'ERR_JWT_EXPIRED') {
+          cryptoVerifyFailed = true;
+          console.warn('[switch-role] Token cryptographically rejected:', err.code);
+        } else {
+          console.warn('[switch-role] verifyAndParseToken warning:', err?.message || err);
+        }
       }
     }
 
-    // 2. Fallback to Supabase auth (validates token or SSR session cookies)
-    if (!userId) {
+    // 2. Fallback to Supabase auth if cryptographic verification didn't explicitly fail for forgery/expiration
+    if (!userId && !cryptoVerifyFailed) {
+      try {
+        if (token && typeof adminClient.auth?.getUser === 'function') {
+          const { data: adminAuthData, error: adminAuthErr } = await adminClient.auth.getUser(token);
+          if (!adminAuthErr && adminAuthData?.user?.id) {
+            userId = adminAuthData.user.id;
+            userEmail = adminAuthData.user.email || '';
+            userFullName = (adminAuthData.user.user_metadata?.full_name || adminAuthData.user.user_metadata?.name || '') as string;
+          }
+        }
+      } catch (adminAuthErr) {
+        console.warn('[switch-role] Admin auth getUser warning:', adminAuthErr);
+      }
+    }
+
+    if (!userId && !cryptoVerifyFailed) {
       try {
         const supabase = await createServerSupabaseClient();
-        const { data: { user }, error: authError } = await supabase.auth.getUser(bearerToken || undefined);
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token || undefined);
         if (!authError && user?.id) {
           userId = user.id;
           userEmail = user.email || '';
@@ -67,7 +89,6 @@ export async function POST(req: Request) {
     }
 
     const normalizedRole = role.toUpperCase(); // 'OWNER' | 'RENTER'
-    const adminClient = getSupabaseAdminClient();
 
     // Guard: Prevent admin accounts from accidental role demotion
     const { data: currentUser } = await adminClient
