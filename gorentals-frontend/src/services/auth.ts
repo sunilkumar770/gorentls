@@ -3,6 +3,8 @@ const isSupabaseConfigured = true; // always Supabase
 import type { Profile, UserRole } from '@/types';
 import { safeStorage } from '@/lib/safeStorage';
 import { setTokenAction, deleteTokenAction } from '@/app/actions/auth';
+import { getToken } from '@/lib/cookies';
+import { parseToken } from '@/utils/jwt';
 
 // Shape the backend/Supabase actually returns
 export interface BackendAuthResponse {
@@ -213,14 +215,27 @@ export const authService = {
   },
 
   getProfile: async (): Promise<Profile> => {
-    // ── Supabase get profile ──
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) throw new Error('Not authenticated');
+    // ── Supabase get profile with fallback to token ──
+    let userId: string | null = null;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user?.id) userId = user.id;
+    } catch {}
+
+    if (!userId) {
+      const token = getToken();
+      if (token) {
+        const claims = parseToken(token);
+        if (claims?.sub) userId = claims.sub;
+      }
+    }
+
+    if (!userId) throw new Error('Not authenticated');
 
     const { data, error } = await supabase
       .from('users')
       .select('*, user_profiles(*)')
-      .eq('id', user.id)
+      .eq('id', userId)
       .single();
     if (error) throw error;
 
@@ -228,9 +243,22 @@ export const authService = {
   },
 
   updateProfile: async (data: Record<string, unknown>): Promise<Profile> => {
-    // ── Supabase update profile ──
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) throw new Error('Not authenticated');
+    // ── Supabase update profile with fallback to token ──
+    let userId: string | null = null;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user?.id) userId = user.id;
+    } catch {}
+
+    if (!userId) {
+      const token = getToken();
+      if (token) {
+        const claims = parseToken(token);
+        if (claims?.sub) userId = claims.sub;
+      }
+    }
+
+    if (!userId) throw new Error('Not authenticated');
 
     const userFields: Record<string, unknown> = {};
     const profileFields: Record<string, unknown> = {};
@@ -272,7 +300,7 @@ export const authService = {
       const { error: uErr } = await supabase
         .from('users')
         .update(userFields)
-        .eq('id', user.id);
+        .eq('id', userId);
       if (uErr) throw uErr;
     }
 
@@ -280,7 +308,7 @@ export const authService = {
       const { error: pErr } = await supabase
         .from('user_profiles')
         .update(profileFields)
-        .eq('user_id', user.id);
+        .eq('user_id', userId);
       if (pErr) throw pErr;
     }
 

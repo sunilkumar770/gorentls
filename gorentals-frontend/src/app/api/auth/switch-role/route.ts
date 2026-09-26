@@ -1,26 +1,54 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { clearAuthCache } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
-import { createClient } from '@supabase/supabase-js';
-
-function getAdminAuthClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-  return createClient(supabaseUrl, supabaseServiceKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  });
-}
+import { getSupabaseAdminClient } from '@/lib/supabase';
+import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
+import * as jose from 'jose';
 
 export async function POST(req: Request) {
   try {
-    const supabase = await createServerSupabaseClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const cookieStore = await cookies();
+    const tokenCookie = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
+    const authHeader = req.headers.get('Authorization') || req.headers.get('authorization');
+    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+    const token = bearerToken || tokenCookie;
 
-    if (authError || !user?.id) {
+    let userId: string | null = null;
+    let userEmail: string = '';
+    let userFullName: string = '';
+
+    // 1. Authenticate via token (gorentals_token / Bearer)
+    if (token) {
+      try {
+        const verifiedPayload = await verifyAndParseToken(token);
+        if (verifiedPayload && !isTokenExpired(verifiedPayload)) {
+          userId = verifiedPayload.sub;
+          userEmail = verifiedPayload.email || '';
+          userFullName = verifiedPayload.fullName || '';
+        }
+      } catch (err) {
+        console.warn('[switch-role] verifyAndParseToken warning:', err);
+      }
+    }
+
+    // 2. Fallback to Supabase auth (validates token or SSR session cookies)
+    if (!userId) {
+      try {
+        const supabase = await createServerSupabaseClient();
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token || undefined);
+        if (!authError && user?.id) {
+          userId = user.id;
+          userEmail = user.email || '';
+          userFullName = (user.user_metadata?.full_name || user.user_metadata?.name || '') as string;
+        }
+      } catch (ssrErr) {
+        console.warn('[switch-role] Supabase auth lookup warning:', ssrErr);
+      }
+    }
+
+    if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -31,15 +59,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid role' }, { status: 400 });
     }
 
-    const userId = user.id;
     const normalizedRole = role.toUpperCase(); // 'OWNER' | 'RENTER'
-
-    // Update public.users (single source of truth)
-    const dbClient = process.env.SUPABASE_SERVICE_ROLE_KEY ? getAdminAuthClient() : supabase;
+    const adminClient = getSupabaseAdminClient();
 
     // Guard: Prevent verified KYC-approved owners from demoting their business console to renter mode
     if (normalizedRole === 'RENTER') {
-      const { data: profile } = await dbClient
+      const { data: profile } = await adminClient
         .from('user_profiles')
         .select('kyc_status')
         .eq('user_id', userId)
@@ -52,17 +77,80 @@ export async function POST(req: Request) {
       }
     }
 
-    const { error: dbError } = await dbClient
+    // Update public.users (single source of truth in database)
+    const { data: updatedDbUser, error: dbError } = await adminClient
       .from('users')
       .update({
         user_type: normalizedRole,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', userId);
+      .eq('id', userId)
+      .select('id, email, full_name, user_type')
+      .maybeSingle();
 
     if (dbError) {
       console.error('[switch-role] Database update failed:', dbError.message);
       return NextResponse.json({ error: dbError.message || 'Failed to update role' }, { status: 500 });
+    }
+
+    const finalEmail = updatedDbUser?.email || userEmail;
+    const finalFullName = updatedDbUser?.full_name || userFullName;
+
+    // Synchronize auth.users app_metadata & user_metadata so Supabase Auth recognizes new role
+    try {
+      await adminClient.auth.admin.updateUserById(userId, {
+        app_metadata: { user_type: normalizedRole, role: normalizedRole },
+        user_metadata: { user_type: normalizedRole, role: normalizedRole },
+      });
+    } catch (metaErr) {
+      console.warn('[switch-role] Failed to sync auth.users metadata:', metaErr);
+    }
+
+    // Re-sign / issue new JWT token with updated role claims
+    let newToken = '';
+    if (process.env.SUPABASE_JWT_SECRET) {
+      try {
+        const secretKey = new TextEncoder().encode(process.env.SUPABASE_JWT_SECRET);
+        newToken = await new jose.SignJWT({
+          sub: userId,
+          email: finalEmail,
+          aud: 'authenticated',
+          role: 'authenticated',
+          app_metadata: {
+            provider: 'email',
+            providers: ['email'],
+            user_type: normalizedRole,
+            role: normalizedRole,
+          },
+          user_metadata: {
+            full_name: finalFullName,
+            user_type: normalizedRole,
+            role: normalizedRole,
+          },
+        })
+          .setProtectedHeader({ alg: 'HS256' })
+          .setIssuedAt()
+          .setExpirationTime('1d')
+          .sign(secretKey);
+      } catch (jwtErr) {
+        console.error('[switch-role] Error signing new JWT:', jwtErr);
+      }
+    }
+
+    // Write updated token cookie
+    const isProd = process.env.NODE_ENV === 'production';
+    const host = req.headers.get('host') || '';
+    const domain = (isProd && host.includes('gorentls.com')) ? 'gorentls.com' : undefined;
+
+    if (newToken) {
+      cookieStore.set('gorentals_token', newToken, {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24, // 1 day
+        path: '/',
+        domain,
+      });
     }
 
     // Clear server-side cache and revalidate layout trees
@@ -70,8 +158,34 @@ export async function POST(req: Request) {
     revalidatePath('/', 'layout');
     revalidatePath('/dashboard', 'layout');
     revalidatePath('/owner', 'layout');
+    revalidatePath('/dashboard/profile', 'page');
 
-    return NextResponse.json({ success: true, role: normalizedRole });
+    const response = NextResponse.json({
+      success: true,
+      role: normalizedRole,
+      userType: normalizedRole,
+      token: newToken || undefined,
+      user: {
+        id: userId,
+        email: finalEmail,
+        fullName: finalFullName,
+        role: normalizedRole,
+        userType: normalizedRole,
+      },
+    });
+
+    if (newToken) {
+      response.cookies.set('gorentals_token', newToken, {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24,
+        path: '/',
+        domain,
+      });
+    }
+
+    return response;
   } catch (err: any) {
     console.error('[switch-role] Unexpected route error:', err);
     return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500 });

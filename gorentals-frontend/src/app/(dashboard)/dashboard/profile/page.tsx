@@ -27,6 +27,7 @@ import {
 import { useAuth } from '@/hooks/useAuth'
 import { useUserRole } from '@/hooks/useUserRole'
 import { authService, setToken } from '@/services/auth'
+import { getToken } from '@/lib/cookies'
 import { supabase } from '@/lib/supabase'
 import { parseToken } from '@/utils/jwt'
 import { safeStorage } from '@/lib/safeStorage'
@@ -68,8 +69,8 @@ export default function ProfilePage() {
   const router = useRouter()
   const { user, updateUser, logout, isLoading: authLoading } = useAuth()
   const { isVerifiedOwner, isUnverifiedOwner, accountType } = useUserRole()
-  const isOwner = isVerifiedOwner || isUnverifiedOwner || accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN'
   const [profile, setProfile] = useState<Profile | null>(null)
+  const isOwner = isVerifiedOwner || isUnverifiedOwner || accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN' || user?.role === 'OWNER' || profile?.userType === 'OWNER'
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [isSwitchingRole, setIsSwitchingRole] = useState(false)
@@ -233,9 +234,13 @@ export default function ProfilePage() {
     }
     setIsSwitchingRole(true)
     try {
+      const activeToken = getToken()
       const res = await fetch('/api/auth/switch-role', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(activeToken ? { 'Authorization': `Bearer ${activeToken}` } : {}),
+        },
         body: JSON.stringify({ role: targetRole }),
       })
       const data = await res.json()
@@ -244,30 +249,43 @@ export default function ProfilePage() {
         return
       }
 
-      // Force the hook to re-issue a JWT reflecting the new DB role
-      await supabase.auth.refreshSession()
-      const { data: { session } } = await supabase.auth.getSession()
-      if (session?.access_token) {
+      const resolvedRole = (data.role || targetRole).toUpperCase()
+      const newToken = data.token
+
+      // 1. Synchronize refreshed JWT into cookies and client storage
+      if (newToken) {
         try {
-          await setToken(session.access_token)
+          await setToken(newToken)
         } catch (tokenErr) {
           console.warn('[handleRoleSwitch] setToken sync warning:', tokenErr)
         }
       }
-      const claims = session?.access_token ? parseToken(session.access_token) : null
-      const resolvedRole = (claims?.userType || claims?.role || targetRole.toUpperCase())
 
-      updateUser({
+      // 2. Also trigger Supabase client session refresh if browser session exists
+      try {
+        await supabase.auth.refreshSession()
+      } catch {}
+
+      // 3. Update in-memory user and profile state immediately in real time
+      const updatedUser = {
         ...user,
         role: resolvedRole,
         userType: resolvedRole,
-      })
-      safeStorage.setItem('gorentals_user', JSON.stringify({ ...user, role: resolvedRole, userType: resolvedRole }))
+      }
+      updateUser(updatedUser)
+      setProfile(prev => prev ? { ...prev, role: resolvedRole as any, userType: resolvedRole as any } : prev)
+      safeStorage.setItem('gorentals_user', JSON.stringify(updatedUser))
       localStorage.setItem('dashboard_mode', targetRole)
 
       toast.success(`Switched account mode to ${resolvedRole}!`)
 
-      window.location.href = targetRole === 'owner' ? '/owner' : '/dashboard'
+      // 4. Refetch profile in background
+      try {
+        await fetchProfile()
+      } catch {}
+
+      // 5. Navigate to canonical owner dashboard
+      window.location.href = '/dashboard'
     } catch {
       toast.error('Network error while switching role')
     } finally {
