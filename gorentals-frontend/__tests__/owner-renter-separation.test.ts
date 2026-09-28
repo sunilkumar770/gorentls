@@ -148,10 +148,11 @@ describe('Phase 2 Validation: Owner-Renter Separation Matrix', () => {
     expect(isOwnerContextForUnverified('RENTER', '/listings')).toBe(false);
   });
 
-  it('Role Resolution: elevated role takes precedence over default renter userType', () => {
-    expect(resolveAccountType('RENTER', 'OWNER')).toBe('OWNER');
+  it('Role Resolution: authoritative dbUserType takes precedence over sessionRole', () => {
+    expect(resolveAccountType('RENTER', 'OWNER')).toBe('RENTER');
     expect(resolveAccountType('OWNER', 'RENTER')).toBe('OWNER');
-    expect(resolveAccountType('RENTER', 'ADMIN')).toBe('ADMIN');
-    expect(resolveAccountType('RENTER', 'SUPER_ADMIN')).toBe('SUPER_ADMIN');
+    expect(resolveAccountType(null, 'ADMIN')).toBe('ADMIN');
+    expect(resolveAccountType(null, 'SUPER_ADMIN')).toBe('SUPER_ADMIN');
+    expect(resolveAccountType('ADMIN', 'RENTER')).toBe('ADMIN');
   });
 });

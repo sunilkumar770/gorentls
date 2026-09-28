@@ -580,4 +580,33 @@ describe('Switch Role API Route Handler (/api/auth/switch-role)', () => {
       expect.objectContaining({ httpOnly: true, path: '/' })
     );
   });
+
+  it('Fix 2 Verification: rejects with 500 when database silently reverts role mutation', async () => {
+    const token = await createTestToken('owner-revert-test', 'OWNER');
+    mockCookieStore.get.mockImplementation((name: string) => {
+      if (name === 'gorentals_token') return { value: token };
+      return undefined;
+    });
+
+    mockCurrentUser = { user_type: 'OWNER' };
+    mockUserProfile = { kyc_status: 'PENDING' };
+    mockKycApp = { status: 'PENDING' };
+    // Simulate DB trigger silently reverting the role update back to OWNER
+    mockUsersUpdateResult = {
+      data: { id: 'owner-revert-test', email: 'revert@example.com', full_name: 'Revert Test', user_type: 'OWNER' },
+      error: null,
+    };
+
+    const { POST } = await import('@/app/api/auth/switch-role/route');
+    const req = new Request('http://localhost:3000/api/auth/switch-role', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'renter' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.error).toContain('Database rejected role transition');
+  });
 });

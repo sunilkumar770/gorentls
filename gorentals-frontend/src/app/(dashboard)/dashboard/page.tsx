@@ -376,6 +376,7 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
 
   if (dbUser?.user_type) {
     user.role = dbUser.user_type;
+    user.userType = dbUser.user_type;
   }
 
   if (dbUser?.full_name) {
@@ -384,7 +385,7 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
 
   const resolvedParams = await searchParams;
   const accountType = resolveAccountType(dbUser?.user_type || user.role, user.userType);
-  const isOwner = accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN' || user.role === 'OWNER';
+  const isOwner = accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN';
 
   // Option A (Strict Owner Isolation): Owners NEVER view renter mode, regardless of KYC status
   if (isOwner && resolvedParams?.mode === 'renter') {

@@ -203,6 +203,16 @@ export async function POST(req: Request) {
       }
     }
 
+    // Fix 2: Verify that the database actually persisted the requested role transition
+    if (updatedDbUser?.user_type !== normalizedRole) {
+      console.error(
+        `[switch-role] Database rejected role transition for ${userId}: requested ${normalizedRole}, persisted ${updatedDbUser?.user_type}`
+      );
+      return NextResponse.json({
+        error: `Database rejected role transition from ${currentUser?.user_type} to ${normalizedRole}. Check trigger permissions.`
+      }, { status: 500 });
+    }
+
     const finalEmail = updatedDbUser?.email || userEmail;
     const finalFullName = updatedDbUser?.full_name || userFullName;
 
@@ -216,11 +226,19 @@ export async function POST(req: Request) {
       console.warn('[switch-role] Failed to sync auth.users metadata:', metaErr);
     }
 
-    // Re-sign / issue new JWT token with updated role claims
+    // Fix 3: Re-sign / issue new JWT token with updated role claims, failing loudly on missing secret in production
     let newToken = '';
-    if (process.env.SUPABASE_JWT_SECRET) {
+    const jwtSecret = process.env.SUPABASE_JWT_SECRET;
+    if (process.env.NODE_ENV === 'production' && !jwtSecret) {
+      console.error('[switch-role] CRITICAL: SUPABASE_JWT_SECRET is missing in production environment');
+      return NextResponse.json({
+        error: 'Server security configuration error: SUPABASE_JWT_SECRET is required to sign role session token.'
+      }, { status: 500 });
+    }
+
+    if (jwtSecret) {
       try {
-        const secretKey = new TextEncoder().encode(process.env.SUPABASE_JWT_SECRET);
+        const secretKey = new TextEncoder().encode(jwtSecret);
         newToken = await new jose.SignJWT({
           sub: userId,
           email: finalEmail,
@@ -247,7 +265,7 @@ export async function POST(req: Request) {
       }
     }
 
-    // Write updated token cookie
+    // Write updated token cookie or clear stale cookie if new token was not produced
     const isProd = process.env.NODE_ENV === 'production';
     const host = req.headers.get('host') || '';
     const domain = (isProd && host.includes('gorentls.com')) ? 'gorentls.com' : undefined;
@@ -261,6 +279,8 @@ export async function POST(req: Request) {
         path: '/',
         domain,
       });
+    } else {
+      cookieStore.delete('gorentals_token');
     }
 
     // Clear server-side cache and revalidate layout trees
@@ -293,6 +313,8 @@ export async function POST(req: Request) {
         path: '/',
         domain,
       });
+    } else {
+      response.cookies.delete('gorentals_token');
     }
 
     return response;
