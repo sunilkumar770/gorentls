@@ -10,8 +10,9 @@ describe('Tier 1: CalendarGrid Component Tests (11 Visual States & Interactions)
   const mockOnMonthChange = vi.fn();
 
   // Reference date: 15th of current month to ensure available future and past dates
-  const today = new Date();
-  const currentMonth = startOfMonth(today);
+  const now = new Date();
+  const currentMonth = startOfMonth(now);
+  const today = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 15);
 
   // Future dates for deterministic testing
   const futureDay1 = addDays(today, 5);
@@ -40,10 +41,13 @@ describe('Tier 1: CalendarGrid Component Tests (11 Visual States & Interactions)
   ];
 
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(today);
     vi.clearAllMocks();
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
   });
 

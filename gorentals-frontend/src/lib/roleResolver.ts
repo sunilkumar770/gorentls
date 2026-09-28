@@ -147,10 +147,7 @@ export function buildViewer(
   savedMode?: string | null
 ): Viewer {
   const isLoaded = Boolean(user && (user.id || user.role || user.userType));
-  let accountType = resolveAccountType(user?.userType, user?.role);
-  if (accountType === 'RENTER' && (user?.listingCount ?? 0) > 0) {
-    accountType = 'OWNER';
-  }
+  const accountType = resolveAccountType(user?.userType, user?.role);
   const isVerified = Boolean(user?.isVerified || (user as any)?.kycStatus === 'APPROVED' || (user as any)?.kyc_status === 'APPROVED');
   const activeMode = resolveActiveMode(accountType, pathname, savedMode, user?.activeMode, isVerified);
   const workspaceState = isLoaded 

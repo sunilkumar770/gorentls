@@ -13,6 +13,8 @@ export interface UserRoleState {
   isRenter: boolean;
   isAdmin: boolean;
   kycStatus: string;
+  canSwitchToRenter: boolean;
+  canSwitchToOwner: boolean;
 }
 
 /**
@@ -38,6 +40,15 @@ export function useUserRole(): UserRoleState {
   const isVerifiedOwner = isOwnerAccount && isKycApproved;
   const isUnverifiedOwner = isOwnerAccount && !isKycApproved;
   const isRenter = !isOwnerAccount;
+  const isAdmin = accountType === 'ADMIN' || accountType === 'SUPER_ADMIN';
+
+  // Server-aligned mode switching capabilities:
+  // - Verified owners are locked in Owner mode and cannot switch to Renter mode.
+  // - Incomplete/unverified owners CAN switch back to Renter mode.
+  // - Pure renters can switch to Owner mode.
+  // - Admins cannot switch roles.
+  const canSwitchToRenter = !isAdmin && isUnverifiedOwner;
+  const canSwitchToOwner = !isAdmin && isRenter;
 
   return {
     user,
@@ -47,7 +58,9 @@ export function useUserRole(): UserRoleState {
     isVerifiedOwner,
     isUnverifiedOwner,
     isRenter,
-    isAdmin: accountType === 'ADMIN' || accountType === 'SUPER_ADMIN',
+    isAdmin,
     kycStatus: user?.kycStatus || (user as any)?.kyc_status || 'NOT_SUBMITTED',
+    canSwitchToRenter,
+    canSwitchToOwner,
   };
 }

@@ -41,6 +41,8 @@ describe('RenterRouteGuard Unit Tests (Fix 3 RBAC Verification)', () => {
       isAuthenticated: true,
       kycStatus: 'NOT_SUBMITTED',
       isAdmin: false,
+      canSwitchToRenter: false,
+      canSwitchToOwner: true,
     });
 
     render(
@@ -66,6 +68,8 @@ describe('RenterRouteGuard Unit Tests (Fix 3 RBAC Verification)', () => {
       isAuthenticated: true,
       kycStatus: 'APPROVED',
       isAdmin: false,
+      canSwitchToRenter: false,
+      canSwitchToOwner: false,
     });
 
     const { container } = render(
@@ -91,6 +95,8 @@ describe('RenterRouteGuard Unit Tests (Fix 3 RBAC Verification)', () => {
       isAuthenticated: true,
       kycStatus: 'PENDING',
       isAdmin: false,
+      canSwitchToRenter: true,
+      canSwitchToOwner: false,
     });
 
     const { container } = render(
@@ -116,6 +122,8 @@ describe('RenterRouteGuard Unit Tests (Fix 3 RBAC Verification)', () => {
       isAuthenticated: true,
       kycStatus: 'NOT_SUBMITTED',
       isAdmin: false,
+      canSwitchToRenter: false,
+      canSwitchToOwner: false,
     });
 
     const { container } = render(
@@ -141,6 +149,8 @@ describe('RenterRouteGuard Unit Tests (Fix 3 RBAC Verification)', () => {
       isAuthenticated: true,
       kycStatus: 'APPROVED',
       isAdmin: false,
+      canSwitchToRenter: false,
+      canSwitchToOwner: false,
     });
 
     render(
@@ -165,6 +175,8 @@ describe('RenterRouteGuard Unit Tests (Fix 3 RBAC Verification)', () => {
       isAuthenticated: false, // Not authenticated
       kycStatus: 'NOT_SUBMITTED',
       isAdmin: false,
+      canSwitchToRenter: false,
+      canSwitchToOwner: true,
     });
 
     render(

@@ -64,6 +64,15 @@ export async function verifyUserKYCAction(userId: string) {
 
     if (profileErr) throw profileErr;
 
+    // 3. Reconcile users.user_type to OWNER so approved store operators are locked into Owner Command Center
+    await supabaseAdmin
+      .from('users')
+      .update({
+        user_type: 'OWNER',
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', userId);
+
     const { error: notifErr } = await supabaseAdmin
       .from('notifications')
       .insert({

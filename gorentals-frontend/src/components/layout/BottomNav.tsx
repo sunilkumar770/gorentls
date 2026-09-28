@@ -62,7 +62,6 @@ export function BottomNav({
     accountType === 'ADMIN' ||
     accountType === 'SUPER_ADMIN' ||
     userRole === 'OWNER' ||
-    pathname?.startsWith('/dashboard') ||
     pathname?.startsWith('/owner')
   );
 

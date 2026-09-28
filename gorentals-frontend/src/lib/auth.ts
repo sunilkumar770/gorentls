@@ -5,31 +5,6 @@ import { Profile, UserRole } from '@/types';
 import { getSupabaseServerClientCached } from '@/lib/supabase';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 
-interface CachedProfile {
-  profile: Profile | null;
-  timestamp: number;
-}
-
-const userCache = new Map<string, CachedProfile>();
-const CACHE_TTL = 0; // Disable in-memory cache in serverless — each request hits Supabase
-const MAX_CACHE_SIZE = 500; // Maximum cached entries per map
-
-/** Evicts expired and excess entries to prevent memory leaks in warm serverless instances. */
-function pruneCache(cacheMap: Map<string, CachedProfile>) {
-  if (cacheMap.size <= MAX_CACHE_SIZE) return;
-  const now = Date.now();
-  for (const [key, value] of cacheMap) {
-    if (now - value.timestamp > CACHE_TTL) {
-      cacheMap.delete(key);
-    }
-  }
-  // If still over limit after TTL pruning, evict oldest entries
-  if (cacheMap.size > MAX_CACHE_SIZE) {
-    const entries = [...cacheMap.entries()].sort((a, b) => a[1].timestamp - b[1].timestamp);
-    const toRemove = entries.slice(0, cacheMap.size - MAX_CACHE_SIZE);
-    toRemove.forEach(([key]) => cacheMap.delete(key));
-  }
-}
 
 /**
  * HIGH-PERFORMANCE: Local token self-verification split.
@@ -157,17 +132,7 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
         kycStatus = profileRes.data.kyc_status as any;
       }
 
-      // If userType resolved to RENTER, check if user has published listings
-      if (userType === 'RENTER' && payload.sub) {
-        const { count } = await supabase
-          .from('listings')
-          .select('id', { count: 'exact', head: true })
-          .eq('owner_id', payload.sub)
-          .eq('is_published', true);
-        if ((count ?? 0) > 0) {
-          userType = 'OWNER' as UserRole;
-        }
-      }
+
     } catch (e) {
       // ignore
     }
@@ -220,16 +185,8 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
     const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
     if (!token) return null;
 
-    const now = Date.now();
-    pruneCache(userCache);
-    const cached = userCache.get(token);
-    if (cached && (now - cached.timestamp < CACHE_TTL)) {
-      return cached.profile;
-    }
-
     const payload = await verifyAndParseToken(token);
     if (!payload || isTokenExpired(payload)) {
-      userCache.set(token, { profile: null, timestamp: now });
       return null;
     }
 
@@ -292,26 +249,11 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
         subscriptionStatus: 'NONE',
         autoApproveBookings: false,
       };
-      userCache.set(token, { profile: fallbackProfile, timestamp: now });
       return fallbackProfile;
     }
 
     const rawType: string = userData.user_type || 'RENTER';
-    let userType = rawType.replace(/^ROLE_/, '').toUpperCase() as UserRole;
-    if (userType === 'RENTER' && payload.sub) {
-      try {
-        const { count } = await supabase
-          .from('listings')
-          .select('id', { count: 'exact', head: true })
-          .eq('owner_id', payload.sub)
-          .eq('is_published', true);
-        if ((count ?? 0) > 0) {
-          userType = 'OWNER' as UserRole;
-        }
-      } catch {
-        // ignore
-      }
-    }
+    const userType = rawType.replace(/^ROLE_/, '').toUpperCase() as UserRole;
     const profileDetails = (userData.user_profiles && Array.isArray(userData.user_profiles) ? userData.user_profiles[0] : userData.user_profiles) || {};
 
     const profile: Profile = {
@@ -336,7 +278,6 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
       autoApproveBookings: false,
     };
 
-    userCache.set(token, { profile, timestamp: now });
     return profile;
   } catch (error) {
     if (error instanceof Error && (
@@ -559,5 +500,5 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
 });
 
 export function clearAuthCache() {
-  userCache.clear();
+  // In-memory userCache was pruned in favor of React request-scoped cache()
 }

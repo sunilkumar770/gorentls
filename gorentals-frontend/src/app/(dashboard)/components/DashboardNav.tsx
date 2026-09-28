@@ -26,18 +26,10 @@ interface DashboardNavItem {
   href: string;
   label: string;
   icon: React.ReactNode;
-  hideForVerifiedOwner?: boolean;
 }
 
-const RENTER_NAV: DashboardNavItem[] = [
+const DASHBOARD_NAV: DashboardNavItem[] = [
   { href: '/dashboard',           label: 'Overview',  icon: <Home className="w-4 h-4" /> },
-  { href: '/dashboard/bookings',  label: 'Bookings',  icon: <ClipboardList className="w-4 h-4" /> },
-  { href: '/dashboard/messages',  label: 'Messages',  icon: <MessageSquare className="w-4 h-4" /> },
-  { href: '/dashboard/profile',   label: 'Profile',   icon: <User className="w-4 h-4" /> },
-]
-
-const OWNER_NAV: DashboardNavItem[] = [
-  { href: '/dashboard',           label: 'Overview', icon: <Home className="w-4 h-4" /> },
   { href: '/dashboard/bookings',  label: 'Bookings',  icon: <ClipboardList className="w-4 h-4" /> },
   { href: '/dashboard/messages',  label: 'Messages',  icon: <MessageSquare className="w-4 h-4" /> },
   { href: '/dashboard/profile',   label: 'Profile',   icon: <User className="w-4 h-4" /> },
@@ -93,22 +85,17 @@ export function DashboardNav({
     return viewer.shellBadge
   }, [activeUser, viewer.shellBadge])
 
-  const isVerifiedOwner = viewer.isOwner && viewer.isVerified;
-
   // Resolve baseNav dynamically based on canonical viewer object
   const nav = useMemo(() => {
-    let items = viewer.isOwner ? OWNER_NAV : RENTER_NAV
+    let items = [...DASHBOARD_NAV]
     if (['ADMIN', 'SUPER_ADMIN'].includes(viewer.accountType)) {
       items = [
         { href: '/admin', label: 'Control Center', icon: <Shield className="w-4 h-4" /> },
         ...items
       ]
     }
-    if (isVerifiedOwner) {
-      items = items.filter(item => !item.hideForVerifiedOwner)
-    }
     return items
-  }, [viewer.isOwner, viewer.accountType, isVerifiedOwner])
+  }, [viewer.accountType])
 
   return (
     <nav className="border-b border-border-subtle bg-surface-base sticky top-0 z-50">

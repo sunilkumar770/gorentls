@@ -935,6 +935,22 @@
       "output_excerpt": "29/29 Vitest tests passed, 0 TypeScript compilation errors",
       "fingerprint": "c3145d9f4f94",
       "status": "success"
+    },
+    {
+      "ts": 1790419730,
+      "task": "switch-to-owner-mode-step-2-fix",
+      "action": "eliminated web lock hang and database trigger rollback, verified 29/29 tests and pushed to origin/main",
+      "output_excerpt": "29/29 tests passed, tsc exited 0, pushed 49d1c11 to origin/main",
+      "fingerprint": "0f11d3e50333",
+      "status": "success"
+    },
+    {
+      "ts": 1790579179,
+      "task": "Safe account-mode switch & CodeRabbit remediation",
+      "action": "Implemented safe dual-mode switch on profile page, hardened switch-role API with service_role trigger bypass, consolidated DashboardNav, pruned auth cache and dead code, verified 645 tests and 0 lint errors",
+      "output_excerpt": "88/88 test files passing, 645/645 tests passing, tsc exited 0, lint exited 0 with 0 errors",
+      "fingerprint": "66ae0be8f11a",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -987,7 +1003,8 @@
     "Switch role hardening verified: unverified parseToken removed from server route, cryptographic verification via verifyAndParseToken and createServerSupabaseClient enforced, 27/27 tests passing across switch-role and auth suites.",
     "Switch role review hardened: added case-insensitive bearer token parsing, safe JSON body parsing with 400 error, admin demotion prevention with 403 error, missing user row database upsert fallback, client setTokenCookie sync, and 31/31 unit tests passing.",
     "Switch-role PostgreSQL trigger trg_protect_user_role_update bypasses role reversion when executed with an admin-scoped client (admin credentials signInWithPassword or admin JWT); profile handleRoleSwitch eliminates web locks hang by removing redundant supabase.auth.refreshSession() and setToken() in favor of synchronous AuthContext state and cookie update.",
-    "Switch-role fallback test fixed by mocking admin lookup null rather than clearing SUPABASE_JWT_SECRET; getSession Web Lock risk removed from profile page.tsx; cachedAdminToken evicted on scoped client failure; 29/29 Vitest tests passing."
+    "Switch-role fallback test fixed by mocking admin lookup null rather than clearing SUPABASE_JWT_SECRET; getSession Web Lock risk removed from profile page.tsx; cachedAdminToken evicted on scoped client failure; 29/29 Vitest tests passing.",
+    "Safe mode switch permits unverified/incomplete KYC owners to switch between Owner and Renter modes without data loss; permanently locks approved KYC owners in Owner mode rejecting demotion with 403; service_role is granted role update permissions in migration 20260928120000; DashboardNav is consolidated and auth.ts in-memory cache pruned."
   ],
   "forced_continuations": 0,
   "sessions": [

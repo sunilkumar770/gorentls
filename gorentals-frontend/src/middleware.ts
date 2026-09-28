@@ -311,55 +311,29 @@ export async function baseMiddleware(request: NextRequest) {
     // Option A: Strict Owner Isolation
     // Intercept ANY owner account (verified or pending) attempting to access renter-only routes or ?mode=renter
     if (isRenterRoute && userId) {
-      try {
-        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-        if (supabaseUrl && supabaseKey) {
-          // If role is missing or RENTER, query users table to prevent bypass from stale/missing JWT claims
-          let effectiveRole = role;
-          if (!effectiveRole || effectiveRole === 'RENTER') {
-            const userRes = await fetch(`${supabaseUrl}/rest/v1/users?id=eq.${userId}&select=user_type`, {
-              headers: {
-                'apikey': supabaseKey,
-                'Authorization': `Bearer ${token || supabaseKey}`,
-              },
-            });
-            if (userRes.ok) {
-              const userData = await userRes.json();
-              if (userData?.[0]?.user_type) {
-                effectiveRole = userData[0].user_type.replace(/^ROLE_/, '').toUpperCase();
-                role = effectiveRole;
-              }
-            }
-          }
+      const isOwnerAccount = role === 'OWNER' || role === 'ADMIN' || role === 'SUPER_ADMIN';
 
-          const isOwnerAccount = effectiveRole === 'OWNER' || effectiveRole === 'ADMIN' || effectiveRole === 'SUPER_ADMIN';
-
-          if (isOwnerAccount) {
-            const redirectUrl = request.nextUrl.clone();
-            if (pathname === '/dashboard') {
-              redirectUrl.pathname = '/dashboard';
-              redirectUrl.search = '';
-            } else {
-              redirectUrl.pathname = '/dashboard/bookings';
-              redirectUrl.search = '?blocked=renter_disabled';
-            }
-
-            const redirectResponse = NextResponse.redirect(redirectUrl);
-            response.cookies.getAll().forEach(cookie => {
-              redirectResponse.cookies.set(cookie.name, cookie.value, {
-                path: cookie.path,
-                domain: cookie.domain,
-                secure: cookie.secure,
-                sameSite: cookie.sameSite,
-                expires: cookie.expires,
-              });
-            });
-            return redirectResponse;
-          }
+      if (isOwnerAccount) {
+        const redirectUrl = request.nextUrl.clone();
+        if (pathname === '/dashboard') {
+          redirectUrl.pathname = '/dashboard';
+          redirectUrl.search = '';
+        } else {
+          redirectUrl.pathname = '/dashboard/bookings';
+          redirectUrl.search = '?blocked=renter_disabled';
         }
-      } catch (err) {
-        console.warn('[Middleware] Error verifying owner status for renter route:', err);
+
+        const redirectResponse = NextResponse.redirect(redirectUrl);
+        response.cookies.getAll().forEach(cookie => {
+          redirectResponse.cookies.set(cookie.name, cookie.value, {
+            path: cookie.path,
+            domain: cookie.domain,
+            secure: cookie.secure,
+            sameSite: cookie.sameSite,
+            expires: cookie.expires,
+          });
+        });
+        return redirectResponse;
       }
     }
 
