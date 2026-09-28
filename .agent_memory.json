@@ -951,6 +951,14 @@
       "output_excerpt": "88/88 test files passing, 645/645 tests passing, tsc exited 0, lint exited 0 with 0 errors",
       "fingerprint": "66ae0be8f11a",
       "status": "success"
+    },
+    {
+      "ts": 1790583293,
+      "task": "Production deployment of safe owner-renter mode switch",
+      "action": "Merged feat/safe-owner-renter-mode-switch into main and pushed to origin/main and origin/feat/safe-owner-renter-mode-switch",
+      "output_excerpt": "Pushed commit ac8b24e to origin/main successfully",
+      "fingerprint": "1213f97bac9c",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -1004,7 +1012,8 @@
     "Switch role review hardened: added case-insensitive bearer token parsing, safe JSON body parsing with 400 error, admin demotion prevention with 403 error, missing user row database upsert fallback, client setTokenCookie sync, and 31/31 unit tests passing.",
     "Switch-role PostgreSQL trigger trg_protect_user_role_update bypasses role reversion when executed with an admin-scoped client (admin credentials signInWithPassword or admin JWT); profile handleRoleSwitch eliminates web locks hang by removing redundant supabase.auth.refreshSession() and setToken() in favor of synchronous AuthContext state and cookie update.",
     "Switch-role fallback test fixed by mocking admin lookup null rather than clearing SUPABASE_JWT_SECRET; getSession Web Lock risk removed from profile page.tsx; cachedAdminToken evicted on scoped client failure; 29/29 Vitest tests passing.",
-    "Safe mode switch permits unverified/incomplete KYC owners to switch between Owner and Renter modes without data loss; permanently locks approved KYC owners in Owner mode rejecting demotion with 403; service_role is granted role update permissions in migration 20260928120000; DashboardNav is consolidated and auth.ts in-memory cache pruned."
+    "Safe mode switch permits unverified/incomplete KYC owners to switch between Owner and Renter modes without data loss; permanently locks approved KYC owners in Owner mode rejecting demotion with 403; service_role is granted role update permissions in migration 20260928120000; DashboardNav is consolidated and auth.ts in-memory cache pruned.",
+    "Commit ac8b24e successfully merged to main and pushed to origin/main; safe owner-renter mode switch, CodeRabbit remediation, trigger bypass migration 20260928120000, and Ponytail pruning are deployed to production."
   ],
   "forced_continuations": 0,
   "sessions": [
