@@ -1,5 +1,5 @@
 # Weekly SEO Optimizations & Playbook — GoRentls
-*Generated: 2026-09-29 10:38:36 | Orchestrated Multi-Agent SEO Pipeline*
+*Generated: 2026-09-29 10:51:45 | Orchestrated Multi-Agent SEO Pipeline*
 
 ---
 
@@ -26,7 +26,7 @@ _No new untracked high-value GSC keywords found._
 |-----------|------------|------------------------|-------------------|
 | `/` | 534 | ❌ No | No schema/JSON-LD structured data detected, Content exceeds 500 words but no FAQ block found, Low in... |
 | `/rentals` | 85 | ❌ No | Description length (195 chars) should be between 70 and 160 chars, Low word count (85 words). Target... |
-| `/about` | 424 | ❌ No | Title length (19 chars) should be between 30 and 60 chars (Title: 'About Us | GoRentls'), No schema/... |
+| `/about` | 463 | ❌ No | Title length (19 chars) should be between 30 and 60 chars (Title: 'About Us | GoRentls'), No schema/... |
 
 
 ---
@@ -39,7 +39,6 @@ _No new untracked high-value GSC keywords found._
 
 ### Queued Auto-Healing Actions:
 - **[Publisher]** sync_keywords_serpbear: Need to insert target keywords: ['laptop rental bangalore', 'projector rental chennai', 'sofa rental mumbai']
-- **[Publisher]** regenerate_llmstxt: llms.txt issue: ['llms.txt not found or too short (< 100 chars)']
 
 
 ---
