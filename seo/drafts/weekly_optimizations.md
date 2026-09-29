@@ -1,5 +1,5 @@
 # Weekly SEO Optimizations & Playbook — GoRentls
-*Generated: 2026-09-25 17:49:20 | Orchestrated Multi-Agent SEO Pipeline*
+*Generated: 2026-09-29 10:38:36 | Orchestrated Multi-Agent SEO Pipeline*
 
 ---
 
@@ -39,6 +39,7 @@ _No new untracked high-value GSC keywords found._
 
 ### Queued Auto-Healing Actions:
 - **[Publisher]** sync_keywords_serpbear: Need to insert target keywords: ['laptop rental bangalore', 'projector rental chennai', 'sofa rental mumbai']
+- **[Publisher]** regenerate_llmstxt: llms.txt issue: ['llms.txt not found or too short (< 100 chars)']
 
 
 ---
