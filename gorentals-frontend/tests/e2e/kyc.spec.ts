@@ -45,17 +45,12 @@ test.describe('Store KYC Flow - Owner & Admin E2E', () => {
       // 7. Security Passkey (exactly 6 digits numeric)
       await page.fill('input[placeholder="••••••"]', '882200');
 
-      // 8. Upload dummy Aadhaar front/back files
+      // 8. Upload dummy Aadhaar front file
       const fileInputs = page.locator('input[type="file"]');
       await fileInputs.nth(0).setInputFiles({
         name: 'aadhaar_front.png',
         mimeType: 'image/png',
         buffer: Buffer.from('dummy-aadhaar-front')
-      });
-      await fileInputs.nth(1).setInputFiles({
-        name: 'aadhaar_back.png',
-        mimeType: 'image/png',
-        buffer: Buffer.from('dummy-aadhaar-back')
       });
 
       // 9. Submit KYC Form

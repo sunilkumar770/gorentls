@@ -959,6 +959,14 @@
       "output_excerpt": "Pushed commit ac8b24e to origin/main successfully",
       "fingerprint": "1213f97bac9c",
       "status": "success"
+    },
+    {
+      "ts": 1790587696,
+      "task": "Fix Owner-Renter Role Reversion",
+      "action": "Applied hardened DB migration 20260928120000, added role_change_log audit table, hardened switch-role API to verify persistence, enforced authoritative DB precedence in roleResolver and dashboard, verified 88 test files (646/646 passing), verified live E2E probe, pushed abeedeb to origin/main",
+      "output_excerpt": "Push to main successful (abeedeb). 646/646 tests passing, live E2E probe passed.",
+      "fingerprint": "60603dbdf1ff",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -1013,7 +1021,8 @@
     "Switch-role PostgreSQL trigger trg_protect_user_role_update bypasses role reversion when executed with an admin-scoped client (admin credentials signInWithPassword or admin JWT); profile handleRoleSwitch eliminates web locks hang by removing redundant supabase.auth.refreshSession() and setToken() in favor of synchronous AuthContext state and cookie update.",
     "Switch-role fallback test fixed by mocking admin lookup null rather than clearing SUPABASE_JWT_SECRET; getSession Web Lock risk removed from profile page.tsx; cachedAdminToken evicted on scoped client failure; 29/29 Vitest tests passing.",
     "Safe mode switch permits unverified/incomplete KYC owners to switch between Owner and Renter modes without data loss; permanently locks approved KYC owners in Owner mode rejecting demotion with 403; service_role is granted role update permissions in migration 20260928120000; DashboardNav is consolidated and auth.ts in-memory cache pruned.",
-    "Commit ac8b24e successfully merged to main and pushed to origin/main; safe owner-renter mode switch, CodeRabbit remediation, trigger bypass migration 20260928120000, and Ponytail pruning are deployed to production."
+    "Commit ac8b24e successfully merged to main and pushed to origin/main; safe owner-renter mode switch, CodeRabbit remediation, trigger bypass migration 20260928120000, and Ponytail pruning are deployed to production.",
+    "Commit abeedeb deployed to origin/main: live Supabase migration 20260928120000 applied with role_change_log audit table, protect_user_role_update trigger bypass for service_role and admins, switch-role route hardened with DB persistence verification and fail-loud JWT secret, authoritative DB precedence in roleResolver and dashboard page.tsx, and 646/646 vitest tests passing."
   ],
   "forced_continuations": 0,
   "sessions": [

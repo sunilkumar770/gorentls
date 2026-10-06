@@ -101,9 +101,6 @@ export default function OwnerKYCPage() {
 
   // Files State
   const [aadhaarFront, setAadhaarFront] = useState<File | null>(null);
-  const [aadhaarBack, setAadhaarBack] = useState<File | null>(null);
-  const [storeBill, setStoreBill] = useState<File | null>(null);
-  const [storePhoto, setStorePhoto] = useState<File | null>(null);
 
   // Fetch Existing KYC
   useEffect(() => {
@@ -222,8 +219,8 @@ export default function OwnerKYCPage() {
     }
 
     // Aadhaar checks
-    if (!existingKyc && (!aadhaarFront || !aadhaarBack)) {
-      return toast.error('Please upload both Aadhaar Front and Back files');
+    if (!existingKyc && !aadhaarFront) {
+      return toast.error('Please upload your Aadhaar Card Front file');
     }
 
     setSubmitting(true);
@@ -231,21 +228,12 @@ export default function OwnerKYCPage() {
 
     try {
       let aadhaarFrontUrl = existingKyc?.aadhaar_front_url || null;
-      let aadhaarBackUrl = existingKyc?.aadhaar_back_url || null;
-      let storeBillUrl = existingKyc?.store_bill_url || null;
-      let storePhotoUrl = existingKyc?.store_photo_url || null;
+      const aadhaarBackUrl = existingKyc?.aadhaar_back_url || null;
+      const storeBillUrl = existingKyc?.store_bill_url || null;
+      const storePhotoUrl = existingKyc?.store_photo_url || null;
 
       if (aadhaarFront) {
         aadhaarFrontUrl = await uploadDoc(aadhaarFront, 'aadhaar_front');
-      }
-      if (aadhaarBack) {
-        aadhaarBackUrl = await uploadDoc(aadhaarBack, 'aadhaar_back');
-      }
-      if (storeBill) {
-        storeBillUrl = await uploadDoc(storeBill, 'store_bill');
-      }
-      if (storePhoto) {
-        storePhotoUrl = await uploadDoc(storePhoto, 'store_photo');
       }
 
       const payload = {
@@ -346,7 +334,6 @@ export default function OwnerKYCPage() {
               <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider">Required Document Checklist:</h4>
               <ul className="text-xs text-text-secondary space-y-2 font-sans list-disc list-inside">
                 <li>Aadhaar Card (Mandatory document)</li>
-                <li>Electricity/Store utility bill (Optional, but accelerates verification)</li>
                 <li>6-digit verification passkey chosen below</li>
               </ul>
             </div>
@@ -524,51 +511,18 @@ export default function OwnerKYCPage() {
             <Card className="p-6 md:p-8 space-y-6 shadow-card rounded-3xl">
               <div className="flex items-center gap-3 border-b border-border pb-4">
                 <FileUp className="w-5 h-5 text-brand-primary" />
-                <Typography variant="h4" className="text-text-primary font-bold">Verification Documents</Typography>
+                <Typography variant="h4" className="text-text-primary font-bold">Verification Document</Typography>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div className="max-w-md mx-auto w-full">
                 {/* Aadhaar Front */}
-                <div className="border border-dashed border-border rounded-2xl p-5 flex flex-col gap-3 justify-center items-center text-center bg-surface-lowest">
+                <div className="border border-dashed border-border rounded-2xl p-6 flex flex-col gap-3 justify-center items-center text-center bg-surface-lowest">
                   <FileUp className="w-8 h-8 text-brand-primary opacity-60" />
                   <div>
                     <h5 className="text-xs font-bold text-text-primary">Aadhaar Card Front *</h5>
                     <p className="text-xs text-text-secondary mt-1">JPEG/PNG/PDF (Max 5MB)</p>
                   </div>
                   <input id="aadhaar-front" aria-label="Aadhaar Card Front" type="file" required={!existingKyc} accept="image/*,application/pdf" onChange={(e) => setAadhaarFront(e.target.files?.[0] || null)}
-                    className="text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-primary file:cursor-pointer hover:file:bg-brand-100 cursor-pointer" />
-                </div>
-
-                {/* Aadhaar Back */}
-                <div className="border border-dashed border-border rounded-2xl p-5 flex flex-col gap-3 justify-center items-center text-center bg-surface-lowest">
-                  <FileUp className="w-8 h-8 text-brand-primary opacity-60" />
-                  <div>
-                    <h5 className="text-xs font-bold text-text-primary">Aadhaar Card Back *</h5>
-                    <p className="text-xs text-text-secondary mt-1">JPEG/PNG/PDF (Max 5MB)</p>
-                  </div>
-                  <input id="aadhaar-back" aria-label="Aadhaar Card Back" type="file" required={!existingKyc} accept="image/*,application/pdf" onChange={(e) => setAadhaarBack(e.target.files?.[0] || null)}
-                    className="text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-primary file:cursor-pointer hover:file:bg-brand-100 cursor-pointer" />
-                </div>
-
-                {/* Current Store Bill */}
-                <div className="border border-dashed border-border rounded-2xl p-5 flex flex-col gap-3 justify-center items-center text-center bg-surface-lowest">
-                  <FileUp className="w-8 h-8 text-brand-primary opacity-60" />
-                  <div>
-                    <h5 className="text-xs font-bold text-text-primary">Current Store/Electricity Bill</h5>
-                    <p className="text-xs text-text-secondary mt-1">Optional · JPEG/PNG/PDF (Max 5MB)</p>
-                  </div>
-                  <input id="store-bill" aria-label="Current Store or Electricity Bill" type="file" accept="image/*,application/pdf" onChange={(e) => setStoreBill(e.target.files?.[0] || null)}
-                    className="text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-primary file:cursor-pointer hover:file:bg-brand-100 cursor-pointer" />
-                </div>
-
-                {/* Store Photo */}
-                <div className="border border-dashed border-border rounded-2xl p-5 flex flex-col gap-3 justify-center items-center text-center bg-surface-lowest">
-                  <FileUp className="w-8 h-8 text-brand-primary opacity-60" />
-                  <div>
-                    <h5 className="text-xs font-bold text-text-primary">Store Front/Interior Photo</h5>
-                    <p className="text-xs text-text-secondary mt-1">Optional · JPEG/PNG/PDF (Max 5MB)</p>
-                  </div>
-                  <input id="store-photo" aria-label="Store Front or Interior Photo" type="file" accept="image/*,application/pdf" onChange={(e) => setStorePhoto(e.target.files?.[0] || null)}
                     className="text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-primary file:cursor-pointer hover:file:bg-brand-100 cursor-pointer" />
                 </div>
               </div>

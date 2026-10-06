@@ -10,7 +10,7 @@ export const metadata = {
 const DOCUMENTS = [
   {
     title: 'Government Identity Proof',
-    desc: 'Individual owners must upload a clean, legible scan of their Aadhaar Card (front and back) or PAN Card. This name must match your bank account name exactly.',
+    desc: 'Individual owners must upload a clean, legible scan of their Aadhaar Card (front) or PAN Card. This name must match your bank account name exactly.',
   },
   {
     title: 'Business Registration (If Applicable)',
