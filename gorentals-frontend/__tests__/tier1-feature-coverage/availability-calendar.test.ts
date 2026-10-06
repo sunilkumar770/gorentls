@@ -81,7 +81,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockResolvedValue({
             data: [
-              { id: BLOCK_ID, start_date: '2026-10-01', end_date: '2026-10-05', reason: 'MANUAL' }
+              { id: BLOCK_ID, start_date: '2027-10-01', end_date: '2027-10-05', reason: 'MANUAL' }
             ],
             error: null
           }),
@@ -93,7 +93,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
           eq: vi.fn().mockReturnThis(),
           in: vi.fn().mockResolvedValue({
             data: [
-              { id: 'bkg-1', start_date: '2026-10-10', end_date: '2026-10-15', booking_status: 'CONFIRMED' }
+              { id: 'bkg-1', start_date: '2027-10-10', end_date: '2027-10-15', booking_status: 'CONFIRMED' }
             ],
             error: null
           }),
@@ -107,14 +107,14 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
     expect(res.data?.blockedRanges).toHaveLength(2);
     expect(res.data?.blockedRanges[0]).toEqual({
       id: BLOCK_ID,
-      startDate: '2026-10-01',
-      endDate: '2026-10-05',
+      startDate: '2027-10-01',
+      endDate: '2027-10-05',
       reason: 'MANUAL',
     });
     expect(res.data?.blockedRanges[1]).toEqual({
       id: 'booking-bkg-1',
-      startDate: '2026-10-10',
-      endDate: '2026-10-15',
+      startDate: '2027-10-10',
+      endDate: '2027-10-15',
       reason: 'BOOKING',
     });
   });

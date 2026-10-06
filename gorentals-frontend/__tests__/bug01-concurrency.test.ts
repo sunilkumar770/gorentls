@@ -113,15 +113,15 @@ describe('BUG-01 Concurrency Test: Advisory Lock on create_booking_transaction',
 
     const request1 = {
       listingId: 'listing-1',
-      startDate: '2026-10-01',
-      endDate: '2026-10-05',
+      startDate: '2027-01-01',
+      endDate: '2027-01-05',
       quoteId: 'quote-1'
     };
 
     const request2 = {
       listingId: 'listing-1',
-      startDate: '2026-10-01',
-      endDate: '2026-10-05',
+      startDate: '2027-01-01',
+      endDate: '2027-01-05',
       quoteId: 'quote-2'
     };
 

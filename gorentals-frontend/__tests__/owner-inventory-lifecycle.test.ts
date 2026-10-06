@@ -503,8 +503,8 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
 
       const result = await createBookingAction({
         listingId: LISTING_ID,
-        startDate: '2026-10-01',
-        endDate: '2026-10-05',
+        startDate: '2027-01-01',
+        endDate: '2027-01-05',
         quoteId: '00000000-0000-0000-0000-000000000000',
       });
 
@@ -522,7 +522,7 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
       );
 
       const req = new NextRequest(
-        `https://www.gorentls.com/api/payments/quote?listingId=${LISTING_ID}&startDate=2026-10-01&endDate=2026-10-05`,
+        `https://www.gorentls.com/api/payments/quote?listingId=${LISTING_ID}&startDate=2027-01-01&endDate=2027-01-05`,
         {
           method: 'GET',
           headers: { Authorization: `Bearer ${token}` },
