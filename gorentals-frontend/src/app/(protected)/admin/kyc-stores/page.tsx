@@ -924,7 +924,7 @@ export default function AdminKYCStoresPage() {
               <textarea
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="e.g. Aadhaar image is blurry, passkey mismatch, or store front electricity bill is expired/invalid."
+                placeholder="e.g. Aadhaar front image is blurry or passkey mismatch."
                 className="w-full h-32 p-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition text-sm text-text-primary resize-none"
               />
               <div className="pt-4 flex gap-3">

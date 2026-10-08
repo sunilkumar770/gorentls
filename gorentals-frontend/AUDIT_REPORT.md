@@ -193,7 +193,7 @@ Total Console Invocations: 431
     * Key Mechanics: Queries `listings` where `is_published = false`, KYC approval guard check, `publishListing`, `deleteListing`.
 15. **`/owner/kyc`** (`src/app/(dashboard)/owner/kyc/page.tsx`):
     * Strategy: `'use client'` | Protection: Owner Protected
-    * Key Mechanics: **Store KYC Flow**: Writes to `owner_kyc_applications` table. Form fields: `store_name`, `store_phone`, `store_email`, `store_type`, Google Maps verified address, `products_description`, `products_quantity_summary`, 6-digit numeric `passkey`, file uploads (`aadhaar_front`, `aadhaar_back`, `store_bill`, `store_photo`) to `kyc-documents` bucket.
+    * Key Mechanics: **Store KYC Flow**: Writes to `owner_kyc_applications` table. Form fields: `store_name`, `store_phone`, `store_email`, `store_type`, Google Maps verified address, `products_description`, `products_quantity_summary`, 6-digit numeric `passkey`, simplified single document upload (`aadhaar_front`) to `kyc-documents` bucket. Legacy electricity bill and store photo fields completely removed. Supabase Realtime channel subscription for instant status sync.
 16. **`/owner/listings`** (`src/app/(dashboard)/owner/listings/page.tsx`):
     * Strategy: `'use client'` | Protection: Owner Protected
     * Key Mechanics: `getOwnerListings()`, checks `owner_payout_accounts.status === 'VERIFIED'`, renders 5-step onboarding progress checklist.

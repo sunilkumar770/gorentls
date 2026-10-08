@@ -1055,6 +1055,30 @@
       "output_excerpt": "npm run lint passed (0 errors), npx tsc --noEmit passed (0 errors), npm run build passed (83 routes compiled), npm test passed (883/883 tests in 97 suites), node verify_phase1_sql.js passed (127 checks)",
       "fingerprint": "b8f5cd04c93a",
       "status": "success"
+    },
+    {
+      "ts": 1791429755,
+      "task": "implement into production",
+      "action": "verified live deployment on https://www.gorentls.com: routes /owner/compliance, /admin/compliance, and /api/owner/onboarding/* live and responding; verified live Supabase database snxcehmbwdqrsyxjhene with 16 tables, RLS active, 8 backfilled owners; generated production encryption keys",
+      "output_excerpt": "Production implementation active and verified on live site",
+      "fingerprint": "e1db2dbefab7",
+      "status": "success"
+    },
+    {
+      "ts": 1791433299,
+      "task": "Owner Store KYC Review and Hardening",
+      "action": "Verified and hardened real-time KYC, purged legacy document fields, validated test suite",
+      "output_excerpt": "12/12 vitest tests passed",
+      "fingerprint": "56ad84675361",
+      "status": "success"
+    },
+    {
+      "ts": 1791434971,
+      "task": "realtime kyc filling form update",
+      "action": "Verified real-time Supabase WebSocket, eliminated legacy kyc upload boxes, simplified to centered Aadhaar Front, 895 tests passing, tsc 0 errors, build clean",
+      "output_excerpt": "Channel subscription SUBSCRIBED verified, 12/12 owner-kyc tests passing, 895/895 vitest passing, tsc 0 errors, lint 0 errors, next build 82 dynamic routes successful",
+      "fingerprint": "dda49805b2b1",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -1117,7 +1141,10 @@
     "Mock query builder in __tests__/compliance/admin-and-gates.test.ts requires updateBuilder supporting .in() and .neq() fluent chaining, condition arrays for multiple neq/in filters, executedResult caching to prevent stale re-filtering on mutated records, and mutation execution in single() and maybeSingle().",
     "Phase 5 Admin Review and Gates complete: default OFF feature flags (OWNER_COMPLIANCE_ONBOARDING, PLATFORM_COLLECTION, UNREGISTERED_PLATFORM_COLLECTION), admin queue and detail with short-lived signed URLs, append-only admin compliance actions (approve/reject/request_info/suspend with mandatory reason), listing activation & checkout compliance gates with compound location code resolution, and 788/788 vitest tests passing.",
     "Phase 6 Verification & CodeRabbit review complete: Fixed crypto.ts COMPLIANCE_ENCRYPTION_KEY and COMPLIANCE_BLIND_INDEX_KEY production mismatch, corrected gates.ts isGstRegisteredSegment to handle derived segments and legacy categories, overhauled Playwright compliance-wizard.spec.ts with real React DOM selectors across desktop and mobile, extended onboarding-wizard.test.tsx with refresh-resume and UNSURE review tests, and extended rls-security-negative.test.ts with decisions DELETE and verification events UPDATE immutability checks.",
-    "Phase 6 comprehensive verification passed: npm run lint 0 errors, npx tsc --noEmit 0 errors, npm run build 0 errors (83 routes), npm test 883/883 passed across 97 suites, 89 RLS negative assertions verified, 127 SQL schema contracts verified, CodeRabbit review completed."
+    "Phase 6 comprehensive verification passed: npm run lint 0 errors, npx tsc --noEmit 0 errors, npm run build 0 errors (83 routes), npm test 883/883 passed across 97 suites, 89 RLS negative assertions verified, 127 SQL schema contracts verified, CodeRabbit review completed.",
+    "Commit 8717ae7 pushed to origin/main: live Supabase migrations 20261007120000 and 20261007120001 applied to snxcehmbwdqrsyxjhene with 16 additive tables, RLS enabled, anon revoked, private bucket owner-compliance-documents, 8 existing owners backfilled as REVIEW_REQUIRED, and 883/883 vitest tests passing.",
+    "Production implementation verified on https://www.gorentls.com: /owner/compliance and /admin/compliance protected routes live, /api/owner/onboarding/* live with 401 unauthenticated enforcement, live Supabase database snxcehmbwdqrsyxjhene active with 16 tables, RLS enabled, and 8 backfilled owners.",
+    "KYC filling form updated to simplified single Aadhaar Front document upload (JPEG/PNG/WebP/PDF, max 10MB); Electricity bill, store photo, and Aadhaar back removed and nullified; real-time Supabase WebSocket subscription verified with SUBSCRIBED status on live db; 895/895 tests passing; Next.js route dynamic = 'force-dynamic' configured."
   ],
   "forced_continuations": 0,
   "sessions": [

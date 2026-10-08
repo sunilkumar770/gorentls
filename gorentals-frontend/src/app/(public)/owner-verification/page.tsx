@@ -17,16 +17,16 @@ const DOCUMENTS = [
     desc: 'If listing under a company or commercial shop name, you must upload your GST registration certificate or Udyam registration details.',
   },
   {
-    title: 'Bank Details & Address Verification',
-    desc: 'Cancel cheque or bank passbook print displaying your name, account number, and IFSC code. Proof of local address (utility bill or rental agreement) in Hyderabad.',
+    title: 'Bank Settlement & Address Verification',
+    desc: 'Cancel cheque or bank passbook print displaying your name, account number, and IFSC code for direct payouts. Store physical address is verified securely via Google Maps location.',
   },
 ];
 
 const STEPS = [
   { title: '1. Register Owner Account', desc: 'Choose "List Equipment" during signup or switch roles in your profile.' },
-  { title: '2. Upload KYC Docs', desc: 'Go to Owner Dashboard > Verify Store (KYC) or Renter Dashboard > Profile > Verification & Documents to securely submit your identity documents.' },
-  { title: '3. Fast Staff Audit', desc: 'Our trust team verifies your details. Review is completed in 12-24 hours.' },
-  { title: '4. Start Deploying Assets', desc: 'Once approved, list your bikes, cameras, cars, or event gear immediately!' },
+  { title: '2. Upload KYC Docs', desc: 'Go to Owner Dashboard > Verify Store (KYC) to securely submit your store details and Aadhaar Card (front).' },
+  { title: '3. Fast Staff Audit', desc: 'Our trust team reviews your store and conducts a brief video verification call with your chosen passkey.' },
+  { title: '4. Start Deploying Assets', desc: 'Once approved, list your bikes, cameras, cars, or event gear immediately and configure payouts in Owner Compliance!' },
 ];
 
 export default function OwnerVerificationPage() {
