@@ -967,6 +967,94 @@
       "output_excerpt": "Push to main successful (abeedeb). 646/646 tests passing, live E2E probe passed.",
       "fingerprint": "60603dbdf1ff",
       "status": "success"
+    },
+    {
+      "ts": 1791372987,
+      "task": "approve phase 1",
+      "action": "start phase 1 DB schema design and migration",
+      "output_excerpt": "initialized phase 1",
+      "fingerprint": "0825d27f440c",
+      "status": "success"
+    },
+    {
+      "ts": 1791375924,
+      "task": "phase 1 database",
+      "action": "completed and validated 16 additive tables, RLS, storage policies, AST and Vitest contracts",
+      "output_excerpt": "127 AST checks passed, 14 DB unit tests passed, 660 global tests passed",
+      "fingerprint": "38535725c66f",
+      "status": "success"
+    },
+    {
+      "ts": 1791378815,
+      "task": "phase 2 shared logic",
+      "action": "implemented types, classifier, gstin, crypto, schemas, and 58 Vitest unit tests",
+      "output_excerpt": "58 compliance tests passed, 718 total tests passed, tsc 0 errors, eslint 0 errors",
+      "fingerprint": "82552ab7b314",
+      "status": "success"
+    },
+    {
+      "ts": 1791380562,
+      "task": "phase 3 server apis",
+      "action": "implemented authenticated rate-limited zod-validated server APIs in api/owner/onboarding",
+      "output_excerpt": "94 test files passed (740/740 tests passing), tsc clean, eslint clean",
+      "fingerprint": "d2bd3b8f3352",
+      "status": "success"
+    },
+    {
+      "ts": 1791382863,
+      "task": "phase 3 server apis",
+      "action": "implemented and verified 8 server endpoints, providers, rate limiters, and 32 integration tests",
+      "output_excerpt": "90/90 compliance tests passed, 750/750 global tests passed, tsc 0 errors, eslint 0 errors",
+      "fingerprint": "8b2d5f9ad6ed",
+      "status": "success"
+    },
+    {
+      "ts": 1791384700,
+      "task": "phase 4 frontend wizard",
+      "action": "implemented Select component, 4-step wizard, onboarding & compliance routes, and 8 comprehensive integration tests",
+      "output_excerpt": "95/95 test files passed, 758/758 tests passed, zero lint errors, zero tsc errors",
+      "fingerprint": "1e0f9b5888d3",
+      "status": "success"
+    },
+    {
+      "ts": 1791387600,
+      "task": "phase 5 admin review and gates",
+      "action": "remediated queue proposedDecision, state code resolution for compound locations, KYC rejection checks, and append-only timestamp ordering across admin endpoints and gates",
+      "output_excerpt": "15+ compliance tests verified, zero type errors, append-only immutability enforced",
+      "fingerprint": "p5_admin_gates_remediation",
+      "status": "success"
+    },
+    {
+      "ts": 1791388900,
+      "task": "admin and gates compliance mock query builder update and kyc sync verification",
+      "action": "updated updateBuilder with in, neq, is, order, limit, select, single, maybeSingle, catch, finally; added executedResult caching; updated getFilteredData with neq/in conditions; added unit tests for document & KYC sync on approve, reject, request_info, suspend",
+      "output_excerpt": "admin-and-gates.test.ts query builder mock hardened with in, neq, single/maybeSingle mutation, and tenant isolation tests",
+      "fingerprint": "p5_admin_gates_query_builder_neq_in_fix",
+      "status": "success"
+    },
+    {
+      "ts": 1791396311,
+      "task": "phase 5 admin review and gates",
+      "action": "implemented feature flags, admin queue, detail with signed URLs, append-only admin actions, listing activation & checkout gates, and 26 integration tests",
+      "output_excerpt": "788/788 tests passing across 96 test suites, 0 tsc errors, 0 lint errors",
+      "fingerprint": "462e13563801",
+      "status": "success"
+    },
+    {
+      "ts": 1791397939,
+      "task": "phase 6 verify",
+      "action": "completed static verification, RLS negative security tests, and playwright specs",
+      "output_excerpt": "127/127 db checks passed, 87/87 RLS security negative tests passed, lint passed with 0 errors",
+      "fingerprint": "8eaadf14dfb0",
+      "status": "success"
+    },
+    {
+      "ts": 1791399847,
+      "task": "phase 6 verify",
+      "action": "completed lint, tsc, build, 883 unit & integration tests, 89 RLS negative assertions, 127 SQL schema contracts, and e2e specifications",
+      "output_excerpt": "npm run lint passed (0 errors), npx tsc --noEmit passed (0 errors), npm run build passed (83 routes compiled), npm test passed (883/883 tests in 97 suites), node verify_phase1_sql.js passed (127 checks)",
+      "fingerprint": "b8f5cd04c93a",
+      "status": "success"
     }
   ],
   "failed_patterns": [
@@ -1022,7 +1110,14 @@
     "Switch-role fallback test fixed by mocking admin lookup null rather than clearing SUPABASE_JWT_SECRET; getSession Web Lock risk removed from profile page.tsx; cachedAdminToken evicted on scoped client failure; 29/29 Vitest tests passing.",
     "Safe mode switch permits unverified/incomplete KYC owners to switch between Owner and Renter modes without data loss; permanently locks approved KYC owners in Owner mode rejecting demotion with 403; service_role is granted role update permissions in migration 20260928120000; DashboardNav is consolidated and auth.ts in-memory cache pruned.",
     "Commit ac8b24e successfully merged to main and pushed to origin/main; safe owner-renter mode switch, CodeRabbit remediation, trigger bypass migration 20260928120000, and Ponytail pruning are deployed to production.",
-    "Commit abeedeb deployed to origin/main: live Supabase migration 20260928120000 applied with role_change_log audit table, protect_user_role_update trigger bypass for service_role and admins, switch-role route hardened with DB persistence verification and fail-loud JWT secret, authoritative DB precedence in roleResolver and dashboard page.tsx, and 646/646 vitest tests passing."
+    "Commit abeedeb deployed to origin/main: live Supabase migration 20260928120000 applied with role_change_log audit table, protect_user_role_update trigger bypass for service_role and admins, switch-role route hardened with DB persistence verification and fail-loud JWT secret, authoritative DB precedence in roleResolver and dashboard page.tsx, and 646/646 vitest tests passing.",
+    "Phase 3 Server APIs implemented and validated: GET/POST/PATCH draft with OCC revision control, POST verify-gstin (sandbox manual review guard), POST verify-bank (AES-256-GCM zero plaintext), POST documents/sign-upload (strict bucket path format), POST submit (idempotent, server-side derivation, zero plaintext), GET status (safe compliance summary), with 740/740 passing vitest tests.",
+    "Phase 4 Frontend Wizard implemented and validated: 4-step wizard with draft autosave, OCC 409 re-sync, GSTIN and Bank read-only locking, statutory turnover declarations (PAN-wide scope), zero Type A/B/C exposure, and 758/758 passing vitest tests.",
+    "Phase 5 Admin Review and Gates implemented and hardened: GET /queue returns proposedDecision vs currentDecision, GET /[ownerId] returns registeredAddress and attaches provider verification snapshots to GST registrations, resolveListingStateCode parses compound locations, evaluateListingActivationGate inspects KYC documents & cases for rejections, and POST /action protects retireTimestamp against clock skew with append-only immutability.",
+    "Mock query builder in __tests__/compliance/admin-and-gates.test.ts requires updateBuilder supporting .in() and .neq() fluent chaining, condition arrays for multiple neq/in filters, executedResult caching to prevent stale re-filtering on mutated records, and mutation execution in single() and maybeSingle().",
+    "Phase 5 Admin Review and Gates complete: default OFF feature flags (OWNER_COMPLIANCE_ONBOARDING, PLATFORM_COLLECTION, UNREGISTERED_PLATFORM_COLLECTION), admin queue and detail with short-lived signed URLs, append-only admin compliance actions (approve/reject/request_info/suspend with mandatory reason), listing activation & checkout compliance gates with compound location code resolution, and 788/788 vitest tests passing.",
+    "Phase 6 Verification & CodeRabbit review complete: Fixed crypto.ts COMPLIANCE_ENCRYPTION_KEY and COMPLIANCE_BLIND_INDEX_KEY production mismatch, corrected gates.ts isGstRegisteredSegment to handle derived segments and legacy categories, overhauled Playwright compliance-wizard.spec.ts with real React DOM selectors across desktop and mobile, extended onboarding-wizard.test.tsx with refresh-resume and UNSURE review tests, and extended rls-security-negative.test.ts with decisions DELETE and verification events UPDATE immutability checks.",
+    "Phase 6 comprehensive verification passed: npm run lint 0 errors, npx tsc --noEmit 0 errors, npm run build 0 errors (83 routes), npm test 883/883 passed across 97 suites, 89 RLS negative assertions verified, 127 SQL schema contracts verified, CodeRabbit review completed."
   ],
   "forced_continuations": 0,
   "sessions": [

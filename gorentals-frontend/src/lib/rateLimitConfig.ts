@@ -10,5 +10,6 @@ export const SENSITIVE_ROUTES = [
   '/api/auth',
   '/otp',
   '/checkout',
-  '/api/payments'
+  '/api/payments',
+  '/api/owner/onboarding'
 ];

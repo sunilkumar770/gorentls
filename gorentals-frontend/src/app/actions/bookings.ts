@@ -43,7 +43,7 @@ export async function createBookingAction(request: {
         const adminClient = getSupabaseAdminClient();
         const adminRes = await adminClient
           .from('listings')
-          .select('owner_id, status, is_bookable, is_published, is_available')
+          .select('owner_id, status, is_bookable, is_published, is_available, state, location, payment_model')
           .eq('id', request.listingId)
           .maybeSingle();
         listing = adminRes.data;
@@ -56,7 +56,7 @@ export async function createBookingAction(request: {
     if (!listing && !listingError) {
       const userRes = await supabase
         .from('listings')
-        .select('owner_id, status, is_bookable, is_published, is_available')
+        .select('owner_id, status, is_bookable, is_published, is_available, state, location, payment_model')
         .eq('id', request.listingId)
         .maybeSingle();
       listing = userRes.data;
@@ -78,6 +78,19 @@ export async function createBookingAction(request: {
       !listing.is_published
     ) {
       return { error: 'This item is no longer available for new bookings.' };
+    }
+
+    // Compliance Checkout Gate Evaluation
+    const { evaluateCheckoutGate } = await import('@/lib/compliance/gates');
+    const gateResult = await evaluateCheckoutGate({
+      ownerId: listing.owner_id,
+      listingId: request.listingId,
+      listingStateCode: listing.state || listing.location,
+      paymentModel: listing.payment_model,
+    });
+
+    if (!gateResult.allowed) {
+      return { error: `Booking blocked: ${gateResult.reason}` };
     }
 
     // Atomically create or resume booking via create_booking_transaction RPC

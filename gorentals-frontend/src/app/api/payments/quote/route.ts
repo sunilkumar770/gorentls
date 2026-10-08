@@ -110,6 +110,22 @@ export async function GET(req: Request) {
       }, { status: 409 });
     }
 
+    // Compliance Checkout Gate Evaluation
+    const { evaluateCheckoutGate } = await import('@/lib/compliance/gates');
+    const checkoutGate = await evaluateCheckoutGate({
+      ownerId: listing.owner_id,
+      listingId: listing.id,
+      listingStateCode: listing.state || listing.location,
+      paymentModel: listing.payment_model,
+    });
+
+    if (!checkoutGate.allowed) {
+      return NextResponse.json({
+        error: 'ComplianceGateBlocked',
+        message: checkoutGate.reason,
+      }, { status: 409 });
+    }
+
     // Double Booking / Overlapping active bookings validation
     const { data: overlappingBookings, error: overlapError } = await supabase
       .from('bookings')

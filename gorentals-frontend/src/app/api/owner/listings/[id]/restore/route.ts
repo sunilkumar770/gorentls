@@ -75,7 +75,7 @@ export async function PATCH(
     // 1. Fetch listing to validate ownership and state
     const { data: listing, error: fetchErr } = await supabase
       .from('listings')
-      .select('id, owner_id, status')
+      .select('id, owner_id, status, state, location')
       .eq('id', listingId)
       .maybeSingle();
 
@@ -98,6 +98,19 @@ export async function PATCH(
       return NextResponse.json(
         { success: false, message: 'Only archived listings can be restored' },
         { status: 400 }
+      );
+    }
+
+    // Evaluate listing compliance gate before activating
+    const { evaluateListingActivationGate } = await import('@/lib/compliance/gates');
+    const gateResult = await evaluateListingActivationGate(
+      listing.owner_id,
+      listing.state || listing.location || '36'
+    );
+    if (!gateResult.allowed) {
+      return NextResponse.json(
+        { success: false, message: `Listing activation blocked: ${gateResult.reason}` },
+        { status: 403 }
       );
     }
 

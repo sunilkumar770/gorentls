@@ -204,6 +204,26 @@ export async function approveListingAction(listingId: string) {
 
     const supabaseAdmin = getSupabaseAdminClient();
 
+    // Compliance Gate Evaluation
+    const { data: listingData } = await supabaseAdmin
+      .from('listings')
+      .select('owner_id, state, location')
+      .eq('id', listingId)
+      .maybeSingle();
+
+    if (listingData?.owner_id) {
+      const { evaluateListingActivationGate } = await import('@/lib/compliance/gates');
+      const gateResult = await evaluateListingActivationGate(
+        listingData.owner_id,
+        listingData.state || listingData.location || '36'
+      );
+      if (!gateResult.allowed) {
+        return {
+          error: `Listing activation blocked: ${gateResult.reason}`,
+        };
+      }
+    }
+
     const { error } = await supabaseAdmin
       .from('listings')
       .update({
