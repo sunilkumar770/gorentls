@@ -67,7 +67,16 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
   });
 
   describe('Bug 2 Verification: Expired Bookings Must Never Render as Active', () => {
-    it('excludes expired past bookings (e.g. Jun 29-30) from active blocked ranges', async () => {
+    it('excludes expired past bookings (e.g. past dates) from active blocked ranges', async () => {
+      const pastBlockStart = '2020-01-01';
+      const pastBlockEnd = '2020-01-05';
+      const pastBkgStart = '2020-02-01';
+      const pastBkgEnd = '2020-02-05';
+      const futureBlockStart = new Date(Date.now() + 20 * 864e5).toISOString().split('T')[0];
+      const futureBlockEnd = new Date(Date.now() + 25 * 864e5).toISOString().split('T')[0];
+      const futureBkgStart = new Date(Date.now() + 10 * 864e5).toISOString().split('T')[0];
+      const futureBkgEnd = new Date(Date.now() + 15 * 864e5).toISOString().split('T')[0];
+
       mockFromHandler.mockImplementation((table: string) => {
         if (table === 'listings') {
           return {
@@ -84,10 +93,10 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockResolvedValue({
               data: [
-                // Past manual block that ended in June
-                { id: 'old-block', start_date: '2026-06-01', end_date: '2026-06-05', reason: 'MANUAL' },
-                // Future manual block in November
-                { id: 'future-block', start_date: '2026-11-01', end_date: '2026-11-05', reason: 'MANUAL' }
+                // Past manual block that ended long ago
+                { id: 'old-block', start_date: pastBlockStart, end_date: pastBlockEnd, reason: 'MANUAL' },
+                // Future manual block
+                { id: 'future-block', start_date: futureBlockStart, end_date: futureBlockEnd, reason: 'MANUAL' }
               ],
               error: null,
             }),
@@ -97,12 +106,13 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
           return {
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),
+            or: vi.fn().mockResolvedValue({ data: [], error: null }),
             in: vi.fn().mockResolvedValue({
               data: [
-                // Expired booking: Jun 29-30, 2026
-                { id: 'past-bkg-1', start_date: '2026-06-29', end_date: '2026-06-30', booking_status: 'CONFIRMED' },
-                // Active future booking: Oct 10-15, 2026
-                { id: 'future-bkg-1', start_date: '2026-10-10', end_date: '2026-10-15', booking_status: 'CONFIRMED' }
+                // Expired booking in the past
+                { id: 'past-bkg-1', start_date: pastBkgStart, end_date: pastBkgEnd, booking_status: 'CONFIRMED' },
+                // Active future booking
+                { id: 'future-bkg-1', start_date: futureBkgStart, end_date: futureBkgEnd, booking_status: 'CONFIRMED' }
               ],
               error: null,
             }),
@@ -115,15 +125,15 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
       expect(res.success).toBe(true);
 
       const ranges = res.data?.blockedRanges || [];
-      // Past booking Jun 29-30 and past block Jun 1-5 must NOT be present
-      const hasPastBooking = ranges.some(r => r.startDate === '2026-06-29' || r.endDate === '2026-06-30');
-      const hasPastBlock = ranges.some(r => r.startDate === '2026-06-01' || r.endDate === '2026-06-05');
+      // Past booking and past block must NOT be present
+      const hasPastBooking = ranges.some(r => r.startDate === pastBkgStart || r.endDate === pastBkgEnd);
+      const hasPastBlock = ranges.some(r => r.startDate === pastBlockStart || r.endDate === pastBlockEnd);
       expect(hasPastBooking).toBe(false);
       expect(hasPastBlock).toBe(false);
 
       // Future block and future booking MUST be present
-      const hasFutureBlock = ranges.some(r => r.startDate === '2026-11-01');
-      const hasFutureBooking = ranges.some(r => r.startDate === '2026-10-10');
+      const hasFutureBlock = ranges.some(r => r.startDate === futureBlockStart);
+      const hasFutureBooking = ranges.some(r => r.startDate === futureBkgStart);
       expect(hasFutureBlock).toBe(true);
       expect(hasFutureBooking).toBe(true);
     });
@@ -131,9 +141,14 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
 
   describe('Bug 1 & Invariant Verification: Overview == Bookings == Active Blocked Periods', () => {
     it('guarantees live-order count matches booking-derived active blocked periods', async () => {
+      const act1Start = new Date(Date.now() + 10 * 864e5).toISOString().split('T')[0];
+      const act1End = new Date(Date.now() + 15 * 864e5).toISOString().split('T')[0];
+      const act2Start = new Date(Date.now() + 20 * 864e5).toISOString().split('T')[0];
+      const act2End = new Date(Date.now() + 25 * 864e5).toISOString().split('T')[0];
+
       const activeBookings = [
-        { id: 'act-1', start_date: '2026-10-10', end_date: '2026-10-15', booking_status: 'CONFIRMED' },
-        { id: 'act-2', start_date: '2026-10-20', end_date: '2026-10-25', booking_status: 'CONFIRMED' },
+        { id: 'act-1', start_date: act1Start, end_date: act1End, booking_status: 'CONFIRMED' },
+        { id: 'act-2', start_date: act2Start, end_date: act2End, booking_status: 'CONFIRMED' },
       ];
 
       mockFromHandler.mockImplementation((table: string) => {
@@ -157,6 +172,7 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
           return {
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),
+            or: vi.fn().mockResolvedValue({ data: [], error: null }),
             in: vi.fn().mockResolvedValue({
               data: activeBookings,
               error: null,
@@ -206,12 +222,18 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
         return {};
       });
 
-      const res = await blockDatesAction(LISTING_ID, '2026-10-10', '2026-10-12', 'MAINTENANCE');
+      const conflictStart = new Date(Date.now() + 7 * 864e5).toISOString().split('T')[0];
+      const conflictEnd = new Date(Date.now() + 9 * 864e5).toISOString().split('T')[0];
+
+      const res = await blockDatesAction(LISTING_ID, conflictStart, conflictEnd, 'MAINTENANCE');
       expect(res.error).toBe('INVALID_DATE_RANGE');
       expect(res.message).toContain('conflicts with an existing confirmed booking');
     });
 
     it('successfully inserts manual block and returns persistent data', async () => {
+      const futureBlockStart = new Date(Date.now() + 30 * 864e5).toISOString().split('T')[0];
+      const futureBlockEnd = new Date(Date.now() + 33 * 864e5).toISOString().split('T')[0];
+
       mockFromHandler.mockImplementation((table: string) => {
         if (table === 'listings') {
           return {
@@ -246,8 +268,8 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
                   data: {
                     id: 'new-manual-block-123',
                     listing_id: LISTING_ID,
-                    start_date: '2026-11-15',
-                    end_date: '2026-11-18',
+                    start_date: futureBlockStart,
+                    end_date: futureBlockEnd,
                     reason: 'MAINTENANCE',
                   },
                   error: null,
@@ -259,7 +281,7 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
         return {};
       });
 
-      const res = await blockDatesAction(LISTING_ID, '2026-11-15', '2026-11-18', 'MAINTENANCE');
+      const res = await blockDatesAction(LISTING_ID, futureBlockStart, futureBlockEnd, 'MAINTENANCE');
       expect(res.success).toBe(true);
       expect(res.data?.id).toBe('new-manual-block-123');
     });

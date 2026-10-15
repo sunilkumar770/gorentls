@@ -42,10 +42,7 @@ test.describe('Store KYC Flow - Owner & Admin E2E', () => {
       await page.fill('textarea[placeholder="Briefly describe the categories and specifications of your catalog..."]', 'Premium sports bikes and luxury SUVs for rent.');
       await page.fill('input[placeholder="e.g. Cars: 5, Bikes: 10 or Total Units: 25"]', 'Cars: 3, Bikes: 12');
 
-      // 7. Security Passkey (exactly 6 digits numeric)
-      await page.fill('input[placeholder="••••••"]', '882200');
-
-      // 8. Upload dummy Aadhaar front file
+      // 7. Upload dummy Aadhaar front file
       const fileInputs = page.locator('input[type="file"]');
       await fileInputs.nth(0).setInputFiles({
         name: 'aadhaar_front.png',
@@ -53,7 +50,7 @@ test.describe('Store KYC Flow - Owner & Admin E2E', () => {
         buffer: Buffer.from('dummy-aadhaar-front')
       });
 
-      // 9. Submit KYC Form
+      // 8. Submit KYC Form
       const submitBtn = page.locator('button:has-text("Submit KYC Application")');
       await expect(submitBtn).toBeVisible();
       await submitBtn.click();

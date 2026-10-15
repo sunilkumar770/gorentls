@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { 
   Building2, Phone, Mail, MapPin, 
-  Sparkles, KeyRound, FileUp, Loader2, 
+  Sparkles, FileUp, Loader2, 
   CheckCircle2, ArrowLeft, ShieldAlert,
-  Eye, EyeOff, AlertCircle, ShieldCheck,
+  AlertCircle, ShieldCheck,
   Video, Calendar, ArrowRight, ExternalLink
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -52,7 +52,6 @@ interface StoreKYCApplication {
   address_verified_at?: string | null;
   products_description: string;
   products_quantity_summary: string;
-  passkey: string;
   aadhaar_front_url: string | null;
   aadhaar_back_url: string | null;
   store_bill_url: string | null;
@@ -98,8 +97,6 @@ export default function OwnerKYCPage() {
   const [isAddressVerified, setIsAddressVerified] = useState(false);
   const [productsDescription, setProductsDescription] = useState('');
   const [productsQuantitySummary, setProductsQuantitySummary] = useState('');
-  const [passkey, setPasskey] = useState('');
-  const [showPasskey, setShowPasskey] = useState(false);
 
   // File State - Simplified to only Aadhaar Front
   const [aadhaarFront, setAadhaarFront] = useState<File | null>(null);
@@ -141,7 +138,6 @@ export default function OwnerKYCPage() {
           setIsAddressVerified(data.is_address_verified === true);
           setProductsDescription(data.products_description || '');
           setProductsQuantitySummary(data.products_quantity_summary || '');
-          if (data.passkey) setPasskey(data.passkey);
         }
       } catch (err) {
         console.error('Error fetching KYC applications:', err);
@@ -187,7 +183,6 @@ export default function OwnerKYCPage() {
           if (payload.new) {
             const updated = payload.new as StoreKYCApplication;
             setExistingKyc(updated);
-            if (updated.passkey) setPasskey(updated.passkey);
 
             if (payload.eventType === 'UPDATE') {
               if (updated.status === 'APPROVED') {
@@ -351,12 +346,6 @@ export default function OwnerKYCPage() {
 
     if (!productsDescription.trim()) return toast.error('Description of items is required');
     if (!productsQuantitySummary.trim()) return toast.error('Quantity summary is required');
-    
-    // Passkey regex check (strictly 6 numeric digits)
-    const passkeyRegex = /^[0-9]{6}$/;
-    if (!passkeyRegex.test(passkey)) {
-      return toast.error('Passkey must be exactly 6 numeric digits');
-    }
 
     // Aadhaar checks (front only)
     if (!existingKyc?.aadhaar_front_url && !aadhaarFront) {
@@ -397,7 +386,6 @@ export default function OwnerKYCPage() {
         address_verified_at: isAddressVerified ? new Date().toISOString() : null,
         products_description: productsDescription,
         products_quantity_summary: productsQuantitySummary,
-        passkey: passkey,
         aadhaar_front_url: aadhaarFrontUrl,
         aadhaar_back_url: null,
         store_bill_url: null,
@@ -562,7 +550,7 @@ export default function OwnerKYCPage() {
                 </div>
               )}
               <p className="text-xs text-text-secondary pt-2 border-t border-border-subtle">
-                <strong>Important:</strong> Please be present at your registered store location ({existingKyc.store_address_line1}) and have your 6-digit numeric passkey ready.
+                <strong>Important:</strong> Please be present at your registered store location ({existingKyc.store_address_line1}) for the scheduled video verification call.
               </p>
             </div>
 
@@ -590,7 +578,6 @@ export default function OwnerKYCPage() {
               <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider">Required Document Checklist:</h4>
               <ul className="text-xs text-text-secondary space-y-2 font-sans list-disc list-inside">
                 <li>Aadhaar Card Front (Uploaded & encrypted)</li>
-                <li>6-digit verification passkey chosen below</li>
               </ul>
             </div>
 
@@ -730,46 +717,6 @@ export default function OwnerKYCPage() {
                     className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
                     placeholder="e.g. Cars: 5, Bikes: 10 or Total Units: 25" />
                 </div>
-              </div>
-            </Card>
-
-            {/* Secure Call Passkey */}
-            <Card className="p-6 md:p-8 space-y-6 shadow-card rounded-3xl border-2 border-brand-200/30">
-              <div className="flex items-center gap-3 border-b border-border pb-4">
-                <KeyRound className="w-5 h-5 text-brand-primary" />
-                <Typography variant="h4" className="text-text-primary font-bold">Secure Call Passkey</Typography>
-              </div>
-
-              <div className="space-y-4">
-                <div className="space-y-1.5 w-full max-w-sm">
-                  <label htmlFor="kyc-passkey" className="text-xs font-bold text-text-secondary uppercase tracking-wider">6-Digit Secure Passkey *</label>
-                  <div className="relative">
-                    <input 
-                      id="kyc-passkey"
-                      type={showPasskey ? "text" : "password"} 
-                      required 
-                      maxLength={6} 
-                      pattern="^[0-9]{6}$" 
-                      value={passkey} 
-                      onChange={(e) => setPasskey(e.target.value)}
-                      className="w-full h-11 pl-4 pr-12 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary tracking-widest text-center font-mono font-bold"
-                      placeholder="••••••" 
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPasskey(!showPasskey)}
-                      aria-label={showPasskey ? "Hide passkey" : "Show passkey"}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 p-2 text-text-faint hover:text-text-secondary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center"
-                      title={showPasskey ? "Hide passkey" : "Show passkey"}
-                    >
-                      {showPasskey ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                    </button>
-                  </div>
-                </div>
-                <p className="text-xs text-text-secondary font-sans leading-relaxed flex items-start gap-1.5">
-                  <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                  <span><span className="font-semibold text-text-primary">User Hint:</span> We will ask you to read out this exact 6-digit numeric passkey during the live video verification call to certify your identity. Keep this code completely secure and do not share it with anyone else.</span>
-                </p>
               </div>
             </Card>
 

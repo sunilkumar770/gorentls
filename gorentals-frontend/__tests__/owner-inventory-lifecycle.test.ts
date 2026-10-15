@@ -599,11 +599,33 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
       mockListings[0].is_published = false;
       mockListings[0].is_bookable = false;
 
-      const updated = await publishListing(LISTING_ID);
-      expect(mockListings[0].status).toBe('active');
-      expect(mockListings[0].is_published).toBe(true);
-      expect(mockListings[0].is_bookable).toBe(true);
-      expect(mockListings[0].archived_at).toBeNull();
+      const originalFetch = global.fetch;
+      global.fetch = vi.fn().mockImplementation(async (url: string, opts: any) => {
+        if (url.includes(`/api/owner/listings/${LISTING_ID}/publish`)) {
+          mockListings[0].status = 'active';
+          mockListings[0].is_published = true;
+          mockListings[0].is_bookable = true;
+          mockListings[0].archived_at = null;
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              listing: mockListings[0],
+            }),
+          };
+        }
+        return { ok: false, json: async () => ({ success: false }) };
+      });
+
+      try {
+        const updated = await publishListing(LISTING_ID);
+        expect(mockListings[0].status).toBe('active');
+        expect(mockListings[0].is_published).toBe(true);
+        expect(mockListings[0].is_bookable).toBe(true);
+        expect(mockListings[0].archived_at).toBeNull();
+      } finally {
+        global.fetch = originalFetch;
+      }
     });
 
     it('getListingsByOwner should exclude archived and deleted listings from public view', async () => {

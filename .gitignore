@@ -55,3 +55,7 @@ perf_profiles/
 .tmp/
 GORENTALS/.tmp/
 
+
+# Local agent memory and AVO facts
+.agent_memory.json
+.avo/

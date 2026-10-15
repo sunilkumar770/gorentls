@@ -193,7 +193,7 @@ Total Console Invocations: 431
     * Key Mechanics: Queries `listings` where `is_published = false`, KYC approval guard check, `publishListing`, `deleteListing`.
 15. **`/owner/kyc`** (`src/app/(dashboard)/owner/kyc/page.tsx`):
     * Strategy: `'use client'` | Protection: Owner Protected
-    * Key Mechanics: **Store KYC Flow**: Writes to `owner_kyc_applications` table. Form fields: `store_name`, `store_phone`, `store_email`, `store_type`, Google Maps verified address, `products_description`, `products_quantity_summary`, 6-digit numeric `passkey`, simplified single document upload (`aadhaar_front`) to `kyc-documents` bucket. Legacy electricity bill and store photo fields completely removed. Supabase Realtime channel subscription for instant status sync.
+    * Key Mechanics: **Store KYC Flow**: Writes to `owner_kyc_applications` table. Form fields: `store_name`, `store_phone`, `store_email`, `store_type`, Google Maps verified address, `products_description`, `products_quantity_summary`, simplified single document upload (`aadhaar_front`) to `kyc-documents` bucket. Legacy electricity bill, store photo, and passkey fields completely removed. Supabase Realtime channel subscription for instant status sync.
 16. **`/owner/listings`** (`src/app/(dashboard)/owner/listings/page.tsx`):
     * Strategy: `'use client'` | Protection: Owner Protected
     * Key Mechanics: `getOwnerListings()`, checks `owner_payout_accounts.status === 'VERIFIED'`, renders 5-step onboarding progress checklist.
@@ -222,7 +222,7 @@ Total Console Invocations: 431
     * Key Mechanics: Owner identity and banking review queue (queries `user_profiles` and `owner_payout_accounts`), triggers `approveKYCAction` (RazorpayX Fund Account creation) and `rejectKYCAction`.
 24. **`/admin/kyc-stores`** (`src/app/(protected)/admin/kyc-stores/page.tsx`):
     * Strategy: `'use client'` | Protection: Admin Guard (Redirects to `/admin?tab=kyc-stores`)
-    * Key Mechanics: Store KYC applications review queue (queries `owner_kyc_applications`), video call scheduler, passkey verification, admin notes updater, CSV export.
+    * Key Mechanics: Store KYC applications review queue (queries `owner_kyc_applications`), video call scheduler, admin notes updater, CSV export.
 25. **`/admin/operations`** (`src/app/(protected)/admin/operations/page.tsx`):
     * Strategy: `'use client'` | Protection: Admin Guard
     * Key Mechanics: `getAdminOperationsMetrics` (today's payments, refunds, payouts, ledger imbalance count), queue health monitors, manual trigger for `triggerReconciliationAction`, live failures feed.

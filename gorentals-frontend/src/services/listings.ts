@@ -20,6 +20,7 @@ function mapListingResponse(data: any): Listing {
       description:      data.description ?? null,
       category:         data.category ?? '',
       subcategory:      data.type ?? null,
+      specifications:   data.specifications || null,
       price_per_day:    Number(data.pricePerDay) || 0,
       security_deposit: Number(data.securityDeposit) || 0,
       city:             data.city ?? null,
@@ -89,6 +90,7 @@ function mapListingResponse(data: any): Listing {
     description:      data.description ?? null,
     category:         data.category ?? '',
     subcategory:      data.type ?? null,
+    specifications:   data.specifications || null,
     price_per_day:    Number(data.price_per_day) || 0,
     security_deposit: Number(data.security_deposit) || 0,
     offers_self_drive: data.offers_self_drive !== undefined ? Boolean(data.offers_self_drive) : (data.offersSelfDrive !== undefined ? Boolean(data.offersSelfDrive) : undefined),
@@ -472,6 +474,7 @@ export async function createListing(
     description: listing.description,
     category: listing.category,
     type: listing.subcategory ?? 'General',
+    specifications: listing.specifications || null,
     price_per_day: listing.price_per_day,
     security_deposit: listing.security_deposit,
     is_available: listing.is_available ?? true,
@@ -549,30 +552,16 @@ export async function toggleListingAvailability(
 }
 
 export async function publishListing(listingId: string): Promise<Listing> {
-  const { data, error } = await supabase
-    .from('listings')
-    .update({
-      is_published: true,
-      status: 'active',
-      is_bookable: true,
-      archived_at: null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', listingId)
-    .select(`
-      *,
-      users_public!listings_owner_id_fkey (
-        id,
-        full_name,
-        user_type,
-        kyc_status,
-        profile_picture
-      )
-    `)
-    .single();
-
-  if (error) throw error;
-  return mapListingResponse(data);
+  const baseUrl = typeof window !== 'undefined' ? '' : (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000');
+  const res = await fetch(`${baseUrl}/api/owner/listings/${listingId}/publish`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || data.reason || data.message || 'Failed to publish listing');
+  }
+  return data.listing;
 }
 
 export async function updateListing(

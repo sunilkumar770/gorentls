@@ -121,6 +121,7 @@ export interface Listing {
   category: string;
   subcategory: string | null;
   condition?: string | null;
+  specifications?: Record<string, any> | null;
   price_per_day: number;
   offers_self_drive?: boolean;
   offers_with_driver?: boolean;

@@ -1,0 +1,124 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+import { requireOwner } from '@/lib/requireOwner';
+import { evaluateListingActivationGate, resolveListingStateCode } from '@/lib/compliance/gates';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+function getSupabaseAdmin() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+}
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const owner = await requireOwner(req);
+    if (!owner) {
+      return NextResponse.json(
+        { success: false, message: 'Unauthenticated or unauthorized context' },
+        { status: 401 }
+      );
+    }
+
+    const { id } = await context.params;
+    if (!id || typeof id !== 'string') {
+      return NextResponse.json(
+        { success: false, message: 'Missing or invalid listing ID' },
+        { status: 400 }
+      );
+    }
+
+    const supabase = getSupabaseAdmin();
+
+    // 1. Fetch Authoritative Listing
+    const { data: listing, error: fetchErr } = await supabase
+      .from('listings')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (fetchErr || !listing) {
+      return NextResponse.json(
+        { success: false, message: 'Listing not found' },
+        { status: 404 }
+      );
+    }
+
+    // 2. Ownership Verification
+    if (listing.owner_id !== owner.id) {
+      return NextResponse.json(
+        { success: false, message: 'Unauthorized: You do not own this listing.' },
+        { status: 403 }
+      );
+    }
+
+    // 3. Category Restriction: Hard block Vehicles
+    const rawCategory = (listing.category || '').toLowerCase();
+    if (['cars', 'car', 'bikes', 'bike'].includes(rawCategory)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Vehicle listings cannot be activated pending Telangana transport regulatory clearance.',
+          reason: 'Vehicle listings cannot be activated pending Telangana transport regulatory clearance.',
+        },
+        { status: 403 }
+      );
+    }
+
+    // 4. Server-Side Activation Gate Evaluation
+    const stateCode = resolveListingStateCode(listing.state || listing.location || '36');
+    const gateResult = await evaluateListingActivationGate(owner.id, stateCode);
+
+    if (!gateResult.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: gateResult.reason || 'Listing activation gate check failed.',
+          reason: gateResult.reason || 'Listing activation gate check failed.',
+          details: gateResult.details,
+        },
+        { status: 403 }
+      );
+    }
+
+    // 5. Update Listing to Published/Active
+    const { data: updatedListing, error: updateErr } = await supabase
+      .from('listings')
+      .update({
+        is_published: true,
+        status: 'active',
+        is_bookable: true,
+        archived_at: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select('*')
+      .single();
+
+    if (updateErr) {
+      console.error('[PATCH /api/owner/listings/[id]/publish] Update error:', updateErr);
+      return NextResponse.json(
+        { success: false, message: updateErr.message || 'Failed to update listing publication status.' },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      listing: updatedListing,
+      message: 'Listing activated and published successfully.',
+    });
+  } catch (err: any) {
+    console.error('[PATCH /api/owner/listings/[id]/publish] Unexpected error:', err);
+    return NextResponse.json(
+      { success: false, message: err?.message || 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}

@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { 
   Building2, User, Phone, Mail, MapPin, 
-  KeyRound, Calendar, Video, 
+  Calendar, Video, 
   Clipboard, ChevronLeft, ChevronRight, Check, 
   X, Search, ExternalLink, ShieldAlert, 
   Loader2, CheckCircle2
@@ -31,7 +31,6 @@ interface StoreKYCApplication {
   store_pincode: string;
   products_description: string;
   products_quantity_summary: string;
-  passkey: string;
   aadhaar_front_url: string | null;
   aadhaar_back_url: string | null;
   store_bill_url: string | null;
@@ -680,16 +679,6 @@ export default function AdminKYCStoresPage() {
                     </div>
                   </div>
 
-                  {/* Passkey */}
-                  <div className="bg-brand-50/5 border border-brand-200/20 p-3.5 rounded-2xl flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-bold text-text-primary">
-                      <KeyRound className="w-4 h-4 text-brand-primary shrink-0" /> Verification Passkey:
-                    </div>
-                    <span className="font-mono text-sm font-black tracking-widest text-brand-primary px-3 py-1 bg-surface-lowest border border-border rounded-xl">
-                      {selectedApp.passkey}
-                    </span>
-                  </div>
-
                   {/* Video Call Scheduled Info */}
                   {selectedApp.status === 'VIDEO_CALL_SCHEDULED' && (
                     <div className="bg-sky-50 dark:bg-sky-950/15 border border-sky-200/50 p-4 rounded-2xl space-y-2">
@@ -836,7 +825,7 @@ export default function AdminKYCStoresPage() {
             ) : (
               <div className="bg-surface-lowest border-2 border-dashed border-border rounded-3xl p-12 text-center text-text-faint flex flex-col items-center justify-center">
                 <User className="w-12 h-12 mb-3 opacity-20" />
-                <p className="text-xs font-semibold leading-relaxed max-w-[200px]">Select a store row to view full address, documents, secure passkey, and execute operations.</p>
+                <p className="text-xs font-semibold leading-relaxed max-w-[200px]">Select a store row to view full address, documents, and execute operations.</p>
               </div>
             )}
           </div>
@@ -924,7 +913,7 @@ export default function AdminKYCStoresPage() {
               <textarea
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="e.g. Aadhaar front image is blurry or passkey mismatch."
+                placeholder="e.g. Aadhaar front image is blurry or store details mismatch."
                 className="w-full h-32 p-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition text-sm text-text-primary resize-none"
               />
               <div className="pt-4 flex gap-3">

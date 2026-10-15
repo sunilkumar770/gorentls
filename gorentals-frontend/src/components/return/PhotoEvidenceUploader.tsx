@@ -104,13 +104,10 @@ export function PhotoEvidenceUploader({
           if (fallbackError) throw uploadError; // Throw original error if fallback also fails
         }
 
-        const bucketName = "rentals-evidence";
-        const { data } = supabase.storage.from(bucketName).getPublicUrl(fileName);
-        const publicUrl = data?.publicUrl || "";
-
-        photo.url = publicUrl;
+        // Modern evidence storage stores relative paths rather than public URLs
+        photo.url = fileName;
         photo.progress = 100;
-        uploadedUrls.push(publicUrl);
+        uploadedUrls.push(fileName);
       } catch (err: any) {
         console.error(`[PhotoEvidenceUploader] Upload failed for ${photo.file.name}:`, err);
         photo.error = err.message || "Upload failed";

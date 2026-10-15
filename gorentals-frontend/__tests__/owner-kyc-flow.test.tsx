@@ -85,7 +85,6 @@ const mockUpsert = vi.fn().mockReturnValue({
         store_pincode: '500081',
         products_description: 'Cameras & gear',
         products_quantity_summary: '10 units',
-        passkey: '123456',
         aadhaar_front_url: 'test-owner-uuid-1234/aadhaar_front_123.jpg',
         aadhaar_back_url: null,
         store_bill_url: null,
@@ -172,7 +171,7 @@ describe('Owner KYC Form & Real-Time Flow', () => {
     expect(screen.getByLabelText(/Store Rental Type/i)).toBeDefined();
     expect(screen.getByLabelText(/What items do you rent out/i)).toBeDefined();
     expect(screen.getByLabelText(/Total Units Summary/i)).toBeDefined();
-    expect(screen.getByLabelText(/6-Digit Secure Passkey/i)).toBeDefined();
+    expect(screen.queryByLabelText(/6-Digit Secure Passkey/i)).toBeNull();
 
     // Check document upload: ONLY Aadhaar Front
     expect(screen.getByText(/Aadhaar Card Front \*/i)).toBeDefined();
@@ -212,7 +211,6 @@ describe('Owner KYC Form & Real-Time Flow', () => {
     fireEvent.change(screen.getByLabelText(/Store Email Address/i), { target: { value: 'contact@gearhub.com' } });
     fireEvent.change(screen.getByLabelText(/What items do you rent out/i), { target: { value: 'Sony FX3, DJI Drones' } });
     fireEvent.change(screen.getByLabelText(/Total Units Summary/i), { target: { value: '15 units' } });
-    fireEvent.change(screen.getByLabelText(/6-Digit Secure Passkey/i), { target: { value: '654321' } });
 
     // Fill address via mock input
     fireEvent.change(screen.getByTestId('mock-address-input'), { target: { value: 'Madhapur Main Road' } });
@@ -233,7 +231,7 @@ describe('Owner KYC Form & Real-Time Flow', () => {
 
     const payload = mockUpsert.mock.calls[0][0];
     expect(payload.store_name).toBe('Hyderabad Gear Hub');
-    expect(payload.passkey).toBe('654321');
+    expect(payload.passkey).toBeUndefined();
     expect(payload.aadhaar_front_url).toContain('aadhaar_front');
     // Verify removed fields are null
     expect(payload.aadhaar_back_url).toBeNull();
@@ -244,6 +242,8 @@ describe('Owner KYC Form & Real-Time Flow', () => {
     await waitFor(() => {
       expect(screen.getByText('Store KYC Submitted successfully!')).toBeDefined();
     });
+    expect(screen.getByText(/Aadhaar Card Front \(Uploaded & encrypted\)/i)).toBeDefined();
+    expect(screen.queryByText(/passkey/i)).toBeNull();
   });
 
   it('updates in real time when status changes to APPROVED', async () => {
@@ -262,7 +262,6 @@ describe('Owner KYC Form & Real-Time Flow', () => {
         store_pincode: '500081',
         products_description: 'Cameras',
         products_quantity_summary: '5 units',
-        passkey: '654321',
         aadhaar_front_url: 'path/to/front.jpg',
         status: 'SUBMITTED',
       },
@@ -423,31 +422,39 @@ describe('Owner KYC Form & Real-Time Flow', () => {
     expect(mockToast.error).toHaveBeenCalledWith('Uploaded file is empty. Please select a valid document.');
   });
 
-  it('validates passkey must strictly be 6 numeric digits before submission', async () => {
+  it('confirms passkey field and all banner references have been eliminated', async () => {
     render(<OwnerKYCPage />);
 
     await waitFor(() => {
       expect(screen.getByLabelText(/Store Name/i)).toBeDefined();
     });
 
-    fireEvent.change(screen.getByLabelText(/Store Name/i), { target: { value: 'Test Store' } });
-    fireEvent.change(screen.getByLabelText(/Store Contact Number/i), { target: { value: '+91 99999 88888' } });
-    fireEvent.change(screen.getByLabelText(/Store Email Address/i), { target: { value: 'store@test.com' } });
-    fireEvent.change(screen.getByLabelText(/What items do you rent out/i), { target: { value: 'Cameras' } });
-    fireEvent.change(screen.getByLabelText(/Total Units Summary/i), { target: { value: '5' } });
-    fireEvent.change(screen.getByTestId('mock-address-input'), { target: { value: 'Hyderabad' } });
+    expect(screen.queryByLabelText(/6-Digit Secure Passkey/i)).toBeNull();
+    expect(screen.queryByText(/Secure Call Passkey/i)).toBeNull();
+    expect(screen.queryByText(/passkey/i)).toBeNull();
+  });
 
-    // Invalid 5-digit passkey
-    fireEvent.change(screen.getByLabelText(/6-Digit Secure Passkey/i), { target: { value: '12345' } });
+  it('renders VIDEO_CALL_SCHEDULED banner without requesting passkey', async () => {
+    mockSelect.mockResolvedValue({
+      data: {
+        id: 'kyc-app-1',
+        user_id: 'test-owner-uuid-1234',
+        store_name: 'Hyderabad Gear Hub',
+        store_address_line1: 'Madhapur Main Road',
+        status: 'VIDEO_CALL_SCHEDULED',
+        video_call_scheduled_at: new Date().toISOString(),
+        video_call_link: 'https://meet.google.com/abc-defg-hij',
+      },
+      error: null,
+    });
 
-    const file = new File(['content'], 'aadhaar.jpg', { type: 'image/jpeg' });
-    fireEvent.change(screen.getByLabelText(/Aadhaar Card Front/i), { target: { files: [file] } });
+    render(<OwnerKYCPage />);
 
-    const submitBtn = screen.getByText('Submit KYC Application');
-    fireEvent.submit(submitBtn.closest('form')!);
-
-    expect(mockToast.error).toHaveBeenCalledWith('Passkey must be exactly 6 numeric digits');
-    expect(mockUpsert).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(screen.getByText('Live Video Call Verification Scheduled!')).toBeDefined();
+    });
+    expect(screen.getByText(/scheduled video verification call/i)).toBeDefined();
+    expect(screen.queryByText(/passkey/i)).toBeNull();
   });
 
   it('handles real-time DELETE event by resetting application back to fillable form', async () => {
@@ -493,7 +500,6 @@ describe('Owner KYC Form & Real-Time Flow', () => {
         store_pincode: '500081',
         products_description: 'Cameras',
         products_quantity_summary: '5 units',
-        passkey: '654321',
         aadhaar_front_url: 'existing-aadhaar-path.jpg',
         status: 'REJECTED',
         rejection_reason: 'Please clarify inventory details',

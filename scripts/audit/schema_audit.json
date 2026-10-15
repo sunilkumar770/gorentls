@@ -1,0 +1,3691 @@
+{
+  "total_tables": 71,
+  "owner_tables": [
+    "users",
+    "user_profiles",
+    "user_settings",
+    "admin_users",
+    "business_owners",
+    "listings",
+    "bookings",
+    "payments",
+    "payouts",
+    "owner_payout_accounts",
+    "user_subscriptions",
+    "owner_kyc_applications",
+    "compliance_gates",
+    "kyc_verifications",
+    "booking_intents",
+    "booking_events",
+    "booking_audit_log",
+    "payment_events",
+    "payment_reconciliation_issues",
+    "owner_accounts",
+    "owner_addresses",
+    "owner_onboarding_drafts",
+    "owner_tax_profiles",
+    "owner_gst_registrations",
+    "owner_supply_states",
+    "owner_turnover_declarations",
+    "owner_bank_accounts",
+    "owner_consents",
+    "owner_collection_arrangements",
+    "owner_kyc_cases",
+    "owner_documents",
+    "owner_verification_results",
+    "owner_compliance_decisions",
+    "owner_verification_events",
+    "owner_submission_idempotency"
+  ],
+  "tables": {
+    "users": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "email",
+        "user_type",
+        "full_name",
+        "phone",
+        "is_active",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "user_profiles": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "user_id",
+        "profile_picture",
+        "date_of_birth",
+        "address",
+        "city",
+        "state",
+        "pincode",
+        "kyc_status",
+        "kyc_document_type",
+        "kyc_document_id",
+        "kyc_document_url",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "user_settings": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "user_id",
+        "email_notifications",
+        "sms_notifications",
+        "marketing_emails",
+        "dark_mode",
+        "currency",
+        "auto_approve_bookings"
+      ]
+    },
+    "admin_users": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "user_id",
+        "role",
+        "permissions",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "business_owners": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "user_id",
+        "business_name",
+        "business_type",
+        "business_address",
+        "business_city",
+        "business_state",
+        "business_pincode",
+        "business_phone",
+        "business_email",
+        "gst_number",
+        "pan_number",
+        "registration_number",
+        "is_verified",
+        "commission_rate",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "listings": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "title",
+        "description",
+        "category",
+        "type",
+        "price_per_day",
+        "security_deposit",
+        "location",
+        "city",
+        "state",
+        "latitude",
+        "longitude",
+        "specifications",
+        "images",
+        "is_available",
+        "is_published",
+        "total_ratings",
+        "rating_count",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "bookings": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "listing_id",
+        "renter_id",
+        "start_date",
+        "end_date",
+        "total_days",
+        "rental_amount",
+        "security_deposit",
+        "total_amount",
+        "status",
+        "payment_status",
+        "razorpay_order_id",
+        "razorpay_payment_id",
+        "booking_status",
+        "escrow_status",
+        "advance_amount",
+        "remaining_amount",
+        "platform_fee",
+        "gst_amount",
+        "tds_amount",
+        "tcs_amount",
+        "dispute_window_ends_at",
+        "handover_at",
+        "returned_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "blocked_dates": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "listing_id",
+        "booking_id",
+        "start_date",
+        "end_date",
+        "reason",
+        "created_at"
+      ]
+    },
+    "payments": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "booking_id",
+        "amount",
+        "payment_type",
+        "razorpay_order_id",
+        "razorpay_payment_id",
+        "status",
+        "payment_method",
+        "kind",
+        "escrow_reference",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "conversations": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "listing_id",
+        "booking_id",
+        "renter_id",
+        "owner_id",
+        "last_message",
+        "last_message_at",
+        "renter_unread",
+        "owner_unread",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "messages": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "conversation_id",
+        "sender_id",
+        "message_text",
+        "message_type",
+        "status",
+        "temp_id",
+        "created_at"
+      ]
+    },
+    "favorites": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "user_id",
+        "listing_id",
+        "created_at"
+      ]
+    },
+    "notifications": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "user_id",
+        "title",
+        "message",
+        "type",
+        "is_read",
+        "created_at"
+      ]
+    },
+    "ledger_transactions": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "booking_id",
+        "account",
+        "amount",
+        "description",
+        "reference_id",
+        "created_at",
+        "id",
+        "booking_id",
+        "account",
+        "direction",
+        "amount",
+        "description",
+        "reference_id",
+        "created_at"
+      ]
+    },
+    "payouts": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "booking_id",
+        "owner_id",
+        "status",
+        "gross_amount",
+        "tds_amount",
+        "net_amount",
+        "fund_account_id",
+        "rp_payout_id",
+        "scheduled_at",
+        "executed_at",
+        "failure_reason",
+        "retry_count",
+        "next_retry_at",
+        "last_retry_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "owner_payout_accounts": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "status",
+        "account_type",
+        "account_number",
+        "ifsc",
+        "upi_id",
+        "fund_account_id",
+        "verification_ref",
+        "verified_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "disputes": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "booking_id",
+        "opened_by",
+        "opened_by_role",
+        "status",
+        "reason_code",
+        "description",
+        "evidence_urls",
+        "resolved_by",
+        "resolved_at",
+        "owner_amount",
+        "renter_amount",
+        "resolution_notes",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "refund_outbox": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "booking_id",
+        "payment_id",
+        "amount",
+        "reason",
+        "status",
+        "retry_count",
+        "next_retry_at",
+        "last_error",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "webhook_events": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "event_id",
+        "event_type",
+        "processed_at",
+        "payload"
+      ]
+    },
+    "admin_audit_logs": {
+      "migration": "20260520105541_init_schema.sql",
+      "cols": [
+        "id",
+        "admin_user_id",
+        "admin_email",
+        "action",
+        "entity_type",
+        "entity_id",
+        "description",
+        "ip_address",
+        "before_state",
+        "after_state",
+        "created_at"
+      ]
+    },
+    "user_subscriptions": {
+      "migration": "20260520112455_rls_and_subscriptions.sql",
+      "cols": [
+        "id",
+        "user_id",
+        "razorpay_customer_id",
+        "razorpay_subscription_id",
+        "payment_status",
+        "plan_type",
+        "start_date",
+        "expiry_date",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "owner_kyc_applications": {
+      "migration": "20260524185000_owner_store_kyc.sql",
+      "cols": [
+        "id",
+        "user_id",
+        "store_name",
+        "store_phone",
+        "store_email",
+        "store_type",
+        "store_address_line1",
+        "store_address_line2",
+        "store_city",
+        "store_state",
+        "store_pincode",
+        "products_description",
+        "products_quantity_summary",
+        "passkey",
+        "aadhaar_front_url",
+        "aadhaar_back_url",
+        "store_bill_url",
+        "store_photo_url",
+        "status",
+        "video_call_scheduled_at",
+        "video_call_link",
+        "reviewed_by",
+        "reviewed_at",
+        "rejection_reason",
+        "admin_notes",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "compliance_gates": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "company_registered",
+        "marketplace_settlement_provider_approved",
+        "kyc_provider_connected",
+        "legal_tripartite_agreement_signed",
+        "gst_tds_pipeline_ready",
+        "insurance_or_liability_policy_ready",
+        "updated_at"
+      ]
+    },
+    "gateway_approvals": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "provider_name",
+        "environment",
+        "is_approved",
+        "created_at"
+      ]
+    },
+    "verification_levels": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "level_name",
+        "min_score",
+        "description",
+        "created_at"
+      ]
+    },
+    "kyc_verifications": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "user_id",
+        "verification_status",
+        "verification_reference",
+        "updated_at"
+      ]
+    },
+    "liability_acceptances": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "user_id",
+        "booking_intent_id",
+        "accepted_at",
+        "terms_version"
+      ]
+    },
+    "audit_events": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "event_type",
+        "actor_id",
+        "payload",
+        "created_at"
+      ]
+    },
+    "feature_flags": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "payments_enabled",
+        "sandbox_enabled",
+        "settlements_enabled",
+        "deposits_enabled",
+        "kyc_enabled",
+        "disputes_enabled",
+        "updated_at",
+        "key",
+        "enabled",
+        "description",
+        "updated_at"
+      ]
+    },
+    "booking_intents": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "renter_id",
+        "listing_id",
+        "start_date",
+        "end_date",
+        "total_days",
+        "rental_amount",
+        "security_deposit",
+        "total_amount",
+        "advance_pct",
+        "status",
+        "created_at"
+      ]
+    },
+    "booking_events": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "booking_intent_id",
+        "from_state",
+        "to_state",
+        "event_type",
+        "actor_id",
+        "created_at"
+      ]
+    },
+    "booking_audit_log": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "booking_intent_id",
+        "action",
+        "details",
+        "created_at"
+      ]
+    },
+    "payment_events": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "provider_name",
+        "external_transaction_id",
+        "event_type",
+        "payload",
+        "created_at"
+      ]
+    },
+    "financial_ledger": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "booking_intent_id",
+        "from_account",
+        "to_account",
+        "amount",
+        "reference_id",
+        "created_at"
+      ]
+    },
+    "refund_requests": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "booking_intent_id",
+        "amount",
+        "status",
+        "reason",
+        "created_at"
+      ]
+    },
+    "settlement_requests": {
+      "migration": "20260603110000_payment_operations_shell.sql",
+      "cols": [
+        "id",
+        "booking_intent_id",
+        "amount",
+        "status",
+        "created_at"
+      ]
+    },
+    "reviews": {
+      "migration": "20260603120000_add_reviews_and_trust_scores.sql",
+      "cols": [
+        "id",
+        "listing_id",
+        "reviewer_id",
+        "booking_id",
+        "rating",
+        "comment",
+        "created_at",
+        "updated_at",
+        "id",
+        "booking_id",
+        "reviewer_id",
+        "reviewee_id",
+        "rating",
+        "review_text",
+        "moderation_status",
+        "moderated_by",
+        "moderated_at",
+        "created_at",
+        "id",
+        "booking_id",
+        "reviewer_id",
+        "owner_id",
+        "listing_id",
+        "rating",
+        "comment",
+        "moderation_status",
+        "dispute_reason",
+        "disputed_at",
+        "created_at"
+      ]
+    },
+    "trust_scores": {
+      "migration": "20260603120001_trust_engine.sql",
+      "cols": [
+        "user_id",
+        "average_rating",
+        "total_reviews",
+        "completion_rate",
+        "cancellation_rate",
+        "dispute_rate",
+        "reputation_score",
+        "updated_at"
+      ]
+    },
+    "cancellation_logs": {
+      "migration": "20260603120001_trust_engine.sql",
+      "cols": [
+        "id",
+        "booking_id",
+        "cancelled_by",
+        "reason",
+        "penalty_amount",
+        "created_at"
+      ]
+    },
+    "trust_audit_logs": {
+      "migration": "20260603120001_trust_engine.sql",
+      "cols": [
+        "id",
+        "entity_type",
+        "entity_id",
+        "action",
+        "old_value",
+        "new_value",
+        "changed_by",
+        "created_at"
+      ]
+    },
+    "damage_reports": {
+      "migration": "20260620180500_marketplace_foundation.sql",
+      "cols": [
+        "id",
+        "booking_id",
+        "reported_by",
+        "description",
+        "estimated_loss",
+        "evidence_urls",
+        "admin_notes",
+        "resolution_notes",
+        "status",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "dispute_records": {
+      "migration": "20260620180500_marketplace_foundation.sql",
+      "cols": [
+        "id",
+        "booking_id",
+        "opened_by",
+        "status",
+        "reason_code",
+        "description",
+        "evidence_urls",
+        "admin_notes",
+        "resolution_notes",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "advance_rules": {
+      "migration": "20260620180500_marketplace_foundation.sql",
+      "cols": [
+        "id",
+        "category_name",
+        "city_name",
+        "owner_id",
+        "advance_percent",
+        "is_active",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "ledger_audit_alerts": {
+      "migration": "20260622000000_nightly_ledger_audit_cron.sql",
+      "cols": [
+        "id",
+        "booking_id",
+        "net_imbalance_paise",
+        "detected_at",
+        "resolved_at",
+        "notes"
+      ]
+    },
+    "reconciliation_runs": {
+      "migration": "20260622000001_p0_safeguards_remediation.sql",
+      "cols": [
+        "id",
+        "run_date",
+        "status",
+        "total_records_processed",
+        "total_mismatches",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "reconciliation_results": {
+      "migration": "20260622000001_p0_safeguards_remediation.sql",
+      "cols": [
+        "id",
+        "run_id",
+        "entity_type",
+        "external_id",
+        "internal_id",
+        "discrepancy_type",
+        "external_amount",
+        "internal_amount",
+        "external_status",
+        "internal_status",
+        "resolved",
+        "resolved_at",
+        "notes",
+        "created_at"
+      ]
+    },
+    "financial_incident_logs": {
+      "migration": "20260623100000_financial_monitoring_and_audit.sql",
+      "cols": [
+        "id",
+        "category",
+        "severity",
+        "message",
+        "details",
+        "resolved",
+        "resolved_at",
+        "resolved_by",
+        "created_at"
+      ]
+    },
+    "payment_reconciliation_issues": {
+      "migration": "20260628000002_reconciliation_schema.sql",
+      "cols": [
+        "id",
+        "payment_id",
+        "db_status",
+        "gateway_status",
+        "db_amount",
+        "gateway_amount",
+        "observed_at",
+        "resolved_at",
+        "notes"
+      ]
+    },
+    "rate_limit_buckets": {
+      "migration": "20260702000001_rate_limit_table.sql",
+      "cols": [
+        "key",
+        "request_count",
+        "window_start",
+        "updated_at"
+      ]
+    },
+    "csp_violations": {
+      "migration": "202607030001_csp_violations.sql",
+      "cols": [
+        "id",
+        "violated_directive",
+        "blocked_uri",
+        "document_uri",
+        "created_at"
+      ]
+    },
+    "system_config": {
+      "migration": "202607030009_payments_kill_switch.sql",
+      "cols": [
+        "key",
+        "value",
+        "updated_at"
+      ]
+    },
+    "ledger_audit_log": {
+      "migration": "202607030012_immutable_ledger_audit.sql",
+      "cols": [
+        "id",
+        "ledger_id",
+        "action",
+        "old_data",
+        "new_data",
+        "changed_at"
+      ]
+    },
+    "processed_events": {
+      "migration": "20260922120000_processed_events_and_invoice_jobs.sql",
+      "cols": [
+        "razorpay_payment_id",
+        "booking_id",
+        "source",
+        "created_at"
+      ]
+    },
+    "invoice_generation_jobs": {
+      "migration": "20260922120000_processed_events_and_invoice_jobs.sql",
+      "cols": [
+        "id",
+        "booking_id",
+        "status",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "role_change_log": {
+      "migration": "20260928120000_allow_service_role_role_update.sql",
+      "cols": [
+        "id",
+        "user_id",
+        "old_role",
+        "new_role",
+        "changed_by",
+        "changed_at"
+      ]
+    },
+    "owner_accounts": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "user_id",
+        "legal_name",
+        "trade_name",
+        "legal_entity_type",
+        "'INDIVIDUAL'",
+        "'PRIVATE_LIMITED'",
+        "))",
+        "onboarding_status",
+        "'DRAFT'",
+        "))",
+        "marketplace_status",
+        "'REVIEW_REQUIRED'",
+        "))",
+        "phone",
+        "email",
+        "metadata",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "owner_addresses": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "address_type",
+        "is_current",
+        "line1",
+        "line2",
+        "city",
+        "state_code",
+        "state_name",
+        "postal_code",
+        "country_code",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "owner_onboarding_drafts": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "payload",
+        "revision",
+        "current_step",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "owner_tax_profiles": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "pan_ciphertext",
+        "pan_hash",
+        "pan_last4",
+        "pan_holder_name",
+        "is_verified",
+        "effective_from",
+        "effective_to",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "owner_gst_registrations": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "gstin",
+        "state_code",
+        "legal_business_name",
+        "trade_name",
+        "tax_regime",
+        "verification_status",
+        "'UNVERIFIED'",
+        "))",
+        "is_primary_for_state",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "owner_supply_states": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "state_code",
+        "state_name",
+        "is_active",
+        "gst_registration_id",
+        "pan_scope_confirmed",
+        "effective_from",
+        "effective_to",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "owner_turnover_declarations": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "financial_year",
+        "turnover_bracket",
+        "'BELOW_20_LAKHS'",
+        "))",
+        "is_gst_exempt",
+        "pan_scope_confirmed",
+        "declaration_text",
+        "effective_from",
+        "effective_to",
+        "declared_at",
+        "ip_address",
+        "created_at"
+      ]
+    },
+    "owner_bank_accounts": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "account_number_ciphertext",
+        "account_number_hash",
+        "account_number_last4",
+        "ifsc_code",
+        "bank_name",
+        "branch_name",
+        "account_holder_name",
+        "account_type",
+        "verification_status",
+        "'UNVERIFIED'",
+        "))",
+        "is_default",
+        "verified_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "owner_consents": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "consent_type",
+        "'TERMS_OF_SERVICE'",
+        "'COLLECTION_ARRANGEMENT'",
+        "))",
+        "document_version",
+        "document_hash",
+        "agreed_at",
+        "ip_address",
+        "user_agent",
+        "created_at"
+      ]
+    },
+    "owner_collection_arrangements": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "requested_model",
+        "'DIRECT_PAYOUT'",
+        "))",
+        "effective_model",
+        "'DIRECT_PAYOUT'",
+        "))",
+        "collection_status",
+        "'PENDING_SETUP'",
+        "))",
+        "payment_provider",
+        "provider_account_id",
+        "provider_customer_id",
+        "agreement_consent_id",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "owner_kyc_cases": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "case_status",
+        "'DRAFT'",
+        "))",
+        "risk_score",
+        "reviewer_id",
+        "reviewed_at",
+        "review_notes",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "owner_documents": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "kyc_case_id",
+        "document_type",
+        "'PAN_CARD'",
+        "'AADHAAR_BACK'",
+        "'CANCELLED_CHEQUE'",
+        "))",
+        "file_name",
+        "storage_bucket",
+        "storage_path",
+        "storage_path",
+        ")",
+        "file_size_bytes",
+        "mime_type",
+        "'application/pdf'",
+        "))",
+        "sha256",
+        "status",
+        "'PENDING_UPLOAD'",
+        "))",
+        "rejection_reason",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "owner_verification_results": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "verification_type",
+        "'PAN'",
+        "))",
+        "provider",
+        "reference_id",
+        "status",
+        "provider_snapshot",
+        "verified_at",
+        "created_at"
+      ]
+    },
+    "owner_compliance_decisions": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "derived_segment",
+        "'MICRO_INDIVIDUAL'",
+        "'EXEMPTED_SUPPLIER'",
+        "))",
+        "legacy_category",
+        "decision",
+        "'APPROVED'",
+        "))",
+        "facts_snapshot",
+        "reasons",
+        "rule_version",
+        "effective_from",
+        "effective_to",
+        "decided_by",
+        "created_at"
+      ]
+    },
+    "owner_verification_events": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "event_type",
+        "actor_type",
+        "actor_id",
+        "payload",
+        "created_at"
+      ]
+    },
+    "owner_submission_idempotency": {
+      "migration": "20261007120000_phase1_owner_compliance_database.sql",
+      "cols": [
+        "id",
+        "owner_id",
+        "idempotency_key",
+        "request_hash",
+        "response_payload",
+        "status",
+        "created_at",
+        "updated_at"
+      ]
+    }
+  },
+  "triggers": [
+    {
+      "name": "trg_users_updated_at",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "users",
+      "migration": "20260520105541_init_schema.sql"
+    },
+    {
+      "name": "trg_user_profiles_updated_at",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "user_profiles",
+      "migration": "20260520105541_init_schema.sql"
+    },
+    {
+      "name": "trg_admin_users_updated_at",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "admin_users",
+      "migration": "20260520105541_init_schema.sql"
+    },
+    {
+      "name": "trg_business_owners_updated_at",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "business_owners",
+      "migration": "20260520105541_init_schema.sql"
+    },
+    {
+      "name": "trg_listings_updated_at",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "listings",
+      "migration": "20260520105541_init_schema.sql"
+    },
+    {
+      "name": "trg_bookings_updated_at",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "bookings",
+      "migration": "20260520105541_init_schema.sql"
+    },
+    {
+      "name": "trg_payments_updated_at",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "payments",
+      "migration": "20260520105541_init_schema.sql"
+    },
+    {
+      "name": "trg_conversations_updated_at",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "conversations",
+      "migration": "20260520105541_init_schema.sql"
+    },
+    {
+      "name": "trg_payouts_updated_at",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "payouts",
+      "migration": "20260520105541_init_schema.sql"
+    },
+    {
+      "name": "trg_payout_accounts_updated_at",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "owner_payout_accounts",
+      "migration": "20260520105541_init_schema.sql"
+    },
+    {
+      "name": "trg_disputes_updated_at",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "disputes",
+      "migration": "20260520105541_init_schema.sql"
+    },
+    {
+      "name": "trg_refund_outbox_updated_at",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "refund_outbox",
+      "migration": "20260520105541_init_schema.sql"
+    },
+    {
+      "name": "trigger_sync_kyc_to_profile",
+      "timing": "AFTER",
+      "events": "UPDATE",
+      "table": "owner_kyc_applications",
+      "migration": "20260524185000_owner_store_kyc.sql"
+    },
+    {
+      "name": "on_message_inserted",
+      "timing": "AFTER",
+      "events": "INSERT",
+      "table": "messages",
+      "migration": "20260528093600_sync_conversation_timestamp.sql"
+    },
+    {
+      "name": "trg_protect_user_role_update",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "users",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "trg_handle_invited_user_sync",
+      "timing": "AFTER",
+      "events": "INSERT",
+      "table": "auth",
+      "migration": "20260531110000_automated_team_onboarding.sql"
+    },
+    {
+      "name": "trg_review_eligibility",
+      "timing": "BEFORE",
+      "events": "INSERT",
+      "table": "reviews",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "trg_review_change",
+      "timing": "AFTER",
+      "events": "INSERT OR UPDATE OR DELETE",
+      "table": "reviews",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "trg_booking_change",
+      "timing": "AFTER",
+      "events": "INSERT OR UPDATE OR DELETE",
+      "table": "bookings",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "trg_user_profile_change",
+      "timing": "AFTER",
+      "events": "INSERT OR UPDATE",
+      "table": "user_profiles",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "trg_audit_reviews_change",
+      "timing": "AFTER",
+      "events": "INSERT OR UPDATE OR DELETE",
+      "table": "reviews",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "trg_audit_trust_scores_change",
+      "timing": "AFTER",
+      "events": "INSERT OR UPDATE",
+      "table": "trust_scores",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "trg_audit_cancellations_change",
+      "timing": "AFTER",
+      "events": "INSERT",
+      "table": "cancellation_logs",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "trg_sync_booking_status_column",
+      "timing": "BEFORE",
+      "events": "INSERT OR UPDATE",
+      "table": "bookings",
+      "migration": "20260621120000_sync_booking_status.sql"
+    },
+    {
+      "name": "trg_booking_notifications",
+      "timing": "AFTER",
+      "events": "UPDATE",
+      "table": "bookings",
+      "migration": "202607030006_notification_triggers.sql"
+    },
+    {
+      "name": "trg_prevent_booking_overlap",
+      "timing": "BEFORE",
+      "events": "INSERT OR UPDATE",
+      "table": "bookings",
+      "migration": "202607030007_booking_concurrency_locks.sql"
+    },
+    {
+      "name": "trg_seal_immutable_ledger",
+      "timing": "BEFORE",
+      "events": "UPDATE OR DELETE",
+      "table": "ledger_transactions",
+      "migration": "202607030010_immutable_ledger_sealing.sql"
+    },
+    {
+      "name": "trg_audit_ledger",
+      "timing": "BEFORE",
+      "events": "INSERT OR UPDATE OR DELETE",
+      "table": "ledger_transactions",
+      "migration": "202607030012_immutable_ledger_audit.sql"
+    },
+    {
+      "name": "trg_check_listing_kyc_status",
+      "timing": "BEFORE",
+      "events": "INSERT OR UPDATE",
+      "table": "listings",
+      "migration": "20260719000000_listing_kyc_visibility_guard.sql"
+    },
+    {
+      "name": "trg_sync_listing_review_stats",
+      "timing": "AFTER",
+      "events": "INSERT OR UPDATE OR DELETE",
+      "table": "reviews",
+      "migration": "20260824140000_fix_listings_rating_mismatch_and_favorites.sql"
+    },
+    {
+      "name": "trg_sync_listing_review_stats",
+      "timing": "AFTER",
+      "events": "INSERT OR UPDATE OR DELETE",
+      "table": "reviews",
+      "migration": "20260824150000_listing_review_stats_view_and_cleanup.sql"
+    },
+    {
+      "name": "trg_sync_user_profiles_address",
+      "timing": "BEFORE",
+      "events": "INSERT OR UPDATE",
+      "table": "user_profiles",
+      "migration": "20260827140000_verified_address_postgis_and_triggers.sql"
+    },
+    {
+      "name": "trg_sync_listings_address",
+      "timing": "BEFORE",
+      "events": "INSERT OR UPDATE",
+      "table": "listings",
+      "migration": "20260827140000_verified_address_postgis_and_triggers.sql"
+    },
+    {
+      "name": "trg_sync_owner_kyc_address",
+      "timing": "BEFORE",
+      "events": "INSERT OR UPDATE",
+      "table": "owner_kyc_applications",
+      "migration": "20260827140000_verified_address_postgis_and_triggers.sql"
+    },
+    {
+      "name": "trg_protect_kyc_status_update",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "owner_kyc_applications",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "trg_sync_owner_kyc",
+      "timing": "AFTER",
+      "events": "INSERT OR UPDATE",
+      "table": "owner_kyc_applications",
+      "migration": "20260908120000_sync_owner_kyc_trigger.sql"
+    },
+    {
+      "name": "trg_protect_profile_kyc_status_update",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "user_profiles",
+      "migration": "20260920170000_audit_security_fixes.sql"
+    },
+    {
+      "name": "trg_protect_payout_account_status_update",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "owner_payout_accounts",
+      "migration": "20260920170000_audit_security_fixes.sql"
+    },
+    {
+      "name": "trg_protect_user_role_update",
+      "timing": "BEFORE",
+      "events": "UPDATE",
+      "table": "users",
+      "migration": "20260928120000_allow_service_role_role_update.sql"
+    },
+    {
+      "name": "trg_guard_versioned_tax_profiles",
+      "timing": "BEFORE",
+      "events": "UPDATE OR DELETE",
+      "table": "owner_tax_profiles",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "trg_guard_versioned_supply_states",
+      "timing": "BEFORE",
+      "events": "UPDATE OR DELETE",
+      "table": "owner_supply_states",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "trg_guard_versioned_turnover",
+      "timing": "BEFORE",
+      "events": "UPDATE OR DELETE",
+      "table": "owner_turnover_declarations",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "trg_guard_append_only_consents",
+      "timing": "BEFORE",
+      "events": "UPDATE OR DELETE",
+      "table": "owner_consents",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "trg_guard_append_only_verif_results",
+      "timing": "BEFORE",
+      "events": "UPDATE OR DELETE",
+      "table": "owner_verification_results",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "trg_guard_versioned_decisions",
+      "timing": "BEFORE",
+      "events": "UPDATE OR DELETE",
+      "table": "owner_compliance_decisions",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "trg_guard_append_only_events",
+      "timing": "BEFORE",
+      "events": "UPDATE OR DELETE",
+      "table": "owner_verification_events",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    }
+  ],
+  "policies": [
+    {
+      "name": "Users can view their own subscriptions",
+      "table": "user_subscriptions",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can update their own subscriptions",
+      "table": "user_subscriptions",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can insert their own subscriptions",
+      "table": "user_subscriptions",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can view users",
+      "table": "users",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can update their own user record",
+      "table": "users",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Profiles are viewable by authenticated users",
+      "table": "user_profiles",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can update their own profile",
+      "table": "user_profiles",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can view their own settings",
+      "table": "user_settings",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can update their own settings",
+      "table": "user_settings",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can insert their own settings",
+      "table": "user_settings",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Admins can view admin list",
+      "table": "admin_users",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Business owners are viewable by authenticated users",
+      "table": "business_owners",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can register as business owner",
+      "table": "business_owners",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can update their own business owner profile",
+      "table": "business_owners",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Anyone can view published listings",
+      "table": "listings",
+      "for": "SELECT",
+      "to": "public",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Owners can insert their listings",
+      "table": "listings",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Owners can update their listings",
+      "table": "listings",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Owners can delete their listings",
+      "table": "listings",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can view bookings they are involved in",
+      "table": "bookings",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Renters can create bookings",
+      "table": "bookings",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Participants can update bookings",
+      "table": "bookings",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Anyone can view blocked dates",
+      "table": "blocked_dates",
+      "for": "SELECT",
+      "to": "public",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Listing owners can manage blocked dates",
+      "table": "blocked_dates",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can view payments for their bookings",
+      "table": "payments",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Participants can view conversations",
+      "table": "conversations",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Participants can insert conversations",
+      "table": "conversations",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Participants can update conversations",
+      "table": "conversations",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Participants can view messages",
+      "table": "messages",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Participants can insert messages",
+      "table": "messages",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can manage their own favorites",
+      "table": "favorites",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can manage their own notifications",
+      "table": "notifications",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can view disputes for their bookings",
+      "table": "disputes",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can open disputes",
+      "table": "disputes",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can view their own payout account",
+      "table": "owner_payout_accounts",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can manage their own payout account",
+      "table": "owner_payout_accounts",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Allow public select for listing-images",
+      "table": "storage.objects",
+      "for": "SELECT",
+      "to": "public",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Allow authenticated insert/update/delete for listing-images",
+      "table": "storage.objects",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Allow users to view/manage their own KYC docs",
+      "table": "storage.objects",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Allow admins to view all KYC docs",
+      "table": "storage.objects",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Allow public select for rentals-evidence",
+      "table": "storage.objects",
+      "for": "SELECT",
+      "to": "public",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Allow authenticated insert/update/delete for rentals-evidence",
+      "table": "storage.objects",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "20260520112455_rls_and_subscriptions.sql"
+    },
+    {
+      "name": "Users can view own full profile",
+      "table": "user_profiles",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520180600_tighten_rls_pii.sql"
+    },
+    {
+      "name": "Admins can view all profiles",
+      "table": "user_profiles",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520180600_tighten_rls_pii.sql"
+    },
+    {
+      "name": "Owners can view own business record",
+      "table": "business_owners",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520180600_tighten_rls_pii.sql"
+    },
+    {
+      "name": "Admins can view all business records",
+      "table": "business_owners",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520180600_tighten_rls_pii.sql"
+    },
+    {
+      "name": "Users can manage own evidence",
+      "table": "storage.objects",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520180600_tighten_rls_pii.sql"
+    },
+    {
+      "name": "Admins can read all evidence",
+      "table": "storage.objects",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260520180600_tighten_rls_pii.sql"
+    },
+    {
+      "name": "Allow public insert/update/delete for listing-images",
+      "table": "storage.objects",
+      "for": "ALL",
+      "to": "public",
+      "migration": "20260524074200_allow_public_upload_listing_images.sql"
+    },
+    {
+      "name": "admin_select_users",
+      "table": "users",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_insert_users",
+      "table": "users",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_update_users",
+      "table": "users",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_delete_users",
+      "table": "users",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_select_user_profiles",
+      "table": "user_profiles",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_insert_user_profiles",
+      "table": "user_profiles",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_update_user_profiles",
+      "table": "user_profiles",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_delete_user_profiles",
+      "table": "user_profiles",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_select_listings",
+      "table": "listings",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_insert_listings",
+      "table": "listings",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_update_listings",
+      "table": "listings",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_delete_listings",
+      "table": "listings",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_select_bookings",
+      "table": "bookings",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_insert_bookings",
+      "table": "bookings",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_update_bookings",
+      "table": "bookings",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_delete_bookings",
+      "table": "bookings",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_select_payments",
+      "table": "payments",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_insert_payments",
+      "table": "payments",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_update_payments",
+      "table": "payments",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_delete_payments",
+      "table": "payments",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_select_audit_logs",
+      "table": "admin_audit_logs",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_insert_audit_logs",
+      "table": "admin_audit_logs",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_update_audit_logs",
+      "table": "admin_audit_logs",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_delete_audit_logs",
+      "table": "admin_audit_logs",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_select_owner_payout_accounts",
+      "table": "owner_payout_accounts",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_insert_owner_payout_accounts",
+      "table": "owner_payout_accounts",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_update_owner_payout_accounts",
+      "table": "owner_payout_accounts",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_delete_owner_payout_accounts",
+      "table": "owner_payout_accounts",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_select_payouts",
+      "table": "payouts",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_insert_payouts",
+      "table": "payouts",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_update_payouts",
+      "table": "payouts",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "admin_delete_payouts",
+      "table": "payouts",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260524075800_admin_rls_policies.sql"
+    },
+    {
+      "name": "owner_own_kyc",
+      "table": "owner_kyc_applications",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "20260524185000_owner_store_kyc.sql"
+    },
+    {
+      "name": "admin_read_kyc",
+      "table": "owner_kyc_applications",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260524185000_owner_store_kyc.sql"
+    },
+    {
+      "name": "admin_update_kyc",
+      "table": "owner_kyc_applications",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260524185000_owner_store_kyc.sql"
+    },
+    {
+      "name": "owner_upload_own_kyc_docs",
+      "table": "storage.objects",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260524185000_owner_store_kyc.sql"
+    },
+    {
+      "name": "owner_read_own_kyc_docs",
+      "table": "storage.objects",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260524185000_owner_store_kyc.sql"
+    },
+    {
+      "name": "owner_update_own_kyc_docs",
+      "table": "storage.objects",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260524185000_owner_store_kyc.sql"
+    },
+    {
+      "name": "admin_read_all_kyc_docs",
+      "table": "storage.objects",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260524185000_owner_store_kyc.sql"
+    },
+    {
+      "name": "Renters can insert booking-linked blocked dates",
+      "table": "blocked_dates",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260526113200_fix_blocked_dates_rls_allow_renters.sql"
+    },
+    {
+      "name": "Renters can delete their own booking-linked blocked dates",
+      "table": "blocked_dates",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260526113200_fix_blocked_dates_rls_allow_renters.sql"
+    },
+    {
+      "name": "admin_select_users",
+      "table": "users",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_insert_users",
+      "table": "users",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_update_users",
+      "table": "users",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_delete_users",
+      "table": "users",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_select_user_profiles",
+      "table": "user_profiles",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_insert_user_profiles",
+      "table": "user_profiles",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_update_user_profiles",
+      "table": "user_profiles",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_delete_user_profiles",
+      "table": "user_profiles",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_select_business_owners",
+      "table": "business_owners",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_select_listings",
+      "table": "listings",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_insert_listings",
+      "table": "listings",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_update_listings",
+      "table": "listings",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_delete_listings",
+      "table": "listings",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_select_bookings",
+      "table": "bookings",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_insert_bookings",
+      "table": "bookings",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_update_bookings",
+      "table": "bookings",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_delete_bookings",
+      "table": "bookings",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_select_payments",
+      "table": "payments",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_insert_payments",
+      "table": "payments",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_update_payments",
+      "table": "payments",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_delete_payments",
+      "table": "payments",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_select_audit_logs",
+      "table": "admin_audit_logs",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_insert_audit_logs",
+      "table": "admin_audit_logs",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_update_audit_logs",
+      "table": "admin_audit_logs",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_delete_audit_logs",
+      "table": "admin_audit_logs",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_select_owner_payout_accounts",
+      "table": "owner_payout_accounts",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_insert_owner_payout_accounts",
+      "table": "owner_payout_accounts",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_update_owner_payout_accounts",
+      "table": "owner_payout_accounts",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_delete_owner_payout_accounts",
+      "table": "owner_payout_accounts",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_select_payouts",
+      "table": "payouts",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_insert_payouts",
+      "table": "payouts",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_update_payouts",
+      "table": "payouts",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_delete_payouts",
+      "table": "payouts",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_select_kyc",
+      "table": "owner_kyc_applications",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_update_kyc",
+      "table": "owner_kyc_applications",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_select_kyc_docs",
+      "table": "storage.objects",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "admin_select_rentals_evidence",
+      "table": "storage.objects",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531090000_fix_admin_auth_checks.sql"
+    },
+    {
+      "name": "Users can read own record or connected partners",
+      "table": "users",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531100000_secure_pii_rls.sql"
+    },
+    {
+      "name": "Profiles are restricted to owners and administrators",
+      "table": "user_profiles",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531100000_secure_pii_rls.sql"
+    },
+    {
+      "name": "admin_select_kyc_docs_underscore",
+      "table": "storage.objects",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260531120000_fix_kyc_storage_policy.sql"
+    },
+    {
+      "name": "select_compliance_gates",
+      "table": "compliance_gates",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260603110000_payment_operations_shell.sql"
+    },
+    {
+      "name": "select_feature_flags",
+      "table": "feature_flags",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260603110000_payment_operations_shell.sql"
+    },
+    {
+      "name": "select_verification_levels",
+      "table": "verification_levels",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260603110000_payment_operations_shell.sql"
+    },
+    {
+      "name": "select_kyc_verifications",
+      "table": "kyc_verifications",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260603110000_payment_operations_shell.sql"
+    },
+    {
+      "name": "insert_kyc_verifications",
+      "table": "kyc_verifications",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260603110000_payment_operations_shell.sql"
+    },
+    {
+      "name": "select_booking_intents",
+      "table": "booking_intents",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260603110000_payment_operations_shell.sql"
+    },
+    {
+      "name": "insert_booking_intents",
+      "table": "booking_intents",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260603110000_payment_operations_shell.sql"
+    },
+    {
+      "name": "update_booking_intents",
+      "table": "booking_intents",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260603110000_payment_operations_shell.sql"
+    },
+    {
+      "name": "select_ledger",
+      "table": "financial_ledger",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260603110000_payment_operations_shell.sql"
+    },
+    {
+      "name": "Reviews are viewable by everyone",
+      "table": "reviews",
+      "for": "SELECT",
+      "to": "public",
+      "migration": "20260603120000_add_reviews_and_trust_scores.sql"
+    },
+    {
+      "name": "Renters can create reviews",
+      "table": "reviews",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260603120000_add_reviews_and_trust_scores.sql"
+    },
+    {
+      "name": "Renters can update their own reviews",
+      "table": "reviews",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260603120000_add_reviews_and_trust_scores.sql"
+    },
+    {
+      "name": "Renters can delete their own reviews",
+      "table": "reviews",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260603120000_add_reviews_and_trust_scores.sql"
+    },
+    {
+      "name": "select_public_reviews",
+      "table": "reviews",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "insert_own_reviews",
+      "table": "reviews",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "admin_moderate_reviews",
+      "table": "reviews",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "admin_delete_reviews",
+      "table": "reviews",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "select_public_trust_scores",
+      "table": "trust_scores",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "select_own_cancellations",
+      "table": "cancellation_logs",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "select_admin_audit_logs",
+      "table": "trust_audit_logs",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260603120001_trust_engine.sql"
+    },
+    {
+      "name": "select_public_reviews",
+      "table": "reviews",
+      "for": "SELECT",
+      "to": "public",
+      "migration": "20260608120000_realtime_and_rls_fixes.sql"
+    },
+    {
+      "name": "select_participant_reviews",
+      "table": "reviews",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260608120000_realtime_and_rls_fixes.sql"
+    },
+    {
+      "name": "select_public_trust_scores",
+      "table": "trust_scores",
+      "for": "SELECT",
+      "to": "public",
+      "migration": "20260608120000_realtime_and_rls_fixes.sql"
+    },
+    {
+      "name": "authenticated_insert_listing_images",
+      "table": "storage.objects",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260619181400_security_hardening_phase1.sql"
+    },
+    {
+      "name": "authenticated_update_listing_images",
+      "table": "storage.objects",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260619181400_security_hardening_phase1.sql"
+    },
+    {
+      "name": "authenticated_delete_listing_images",
+      "table": "storage.objects",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260619181400_security_hardening_phase1.sql"
+    },
+    {
+      "name": "select_public_reviews",
+      "table": "reviews",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260620180500_marketplace_foundation.sql"
+    },
+    {
+      "name": "select_damage_reports",
+      "table": "damage_reports",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260620180500_marketplace_foundation.sql"
+    },
+    {
+      "name": "insert_damage_reports",
+      "table": "damage_reports",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260620180500_marketplace_foundation.sql"
+    },
+    {
+      "name": "select_dispute_records",
+      "table": "dispute_records",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260620180500_marketplace_foundation.sql"
+    },
+    {
+      "name": "insert_dispute_records",
+      "table": "dispute_records",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260620180500_marketplace_foundation.sql"
+    },
+    {
+      "name": "select_public_advance_rules",
+      "table": "advance_rules",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260620180500_marketplace_foundation.sql"
+    },
+    {
+      "name": "authenticated_insert_listing_images",
+      "table": "storage.objects",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260621121000_listing_image_security.sql"
+    },
+    {
+      "name": "authenticated_update_listing_images",
+      "table": "storage.objects",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260621121000_listing_image_security.sql"
+    },
+    {
+      "name": "authenticated_delete_listing_images",
+      "table": "storage.objects",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260621121000_listing_image_security.sql"
+    },
+    {
+      "name": "admin_read_alerts",
+      "table": "ledger_audit_alerts",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260622000000_nightly_ledger_audit_cron.sql"
+    },
+    {
+      "name": "admin_update_alerts",
+      "table": "ledger_audit_alerts",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260622000000_nightly_ledger_audit_cron.sql"
+    },
+    {
+      "name": "admin_read_reconciliation_runs",
+      "table": "reconciliation_runs",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260622000001_p0_safeguards_remediation.sql"
+    },
+    {
+      "name": "admin_write_reconciliation_runs",
+      "table": "reconciliation_runs",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "20260622000001_p0_safeguards_remediation.sql"
+    },
+    {
+      "name": "admin_read_reconciliation_results",
+      "table": "reconciliation_results",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260622000001_p0_safeguards_remediation.sql"
+    },
+    {
+      "name": "admin_write_reconciliation_results",
+      "table": "reconciliation_results",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "20260622000001_p0_safeguards_remediation.sql"
+    },
+    {
+      "name": "admin_select_financial_incident_logs",
+      "table": "financial_incident_logs",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260623100000_financial_monitoring_and_audit.sql"
+    },
+    {
+      "name": "admin_insert_financial_incident_logs",
+      "table": "financial_incident_logs",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260623100000_financial_monitoring_and_audit.sql"
+    },
+    {
+      "name": "admin_update_financial_incident_logs",
+      "table": "financial_incident_logs",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260623100000_financial_monitoring_and_audit.sql"
+    },
+    {
+      "name": "admin_delete_financial_incident_logs",
+      "table": "financial_incident_logs",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260623100000_financial_monitoring_and_audit.sql"
+    },
+    {
+      "name": "select_own_liability_acceptances",
+      "table": "liability_acceptances",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260625120000_liability_acceptances_rls.sql"
+    },
+    {
+      "name": "insert_own_liability_acceptances",
+      "table": "liability_acceptances",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260625120000_liability_acceptances_rls.sql"
+    },
+    {
+      "name": "block_client_writes_payments",
+      "table": "payments",
+      "for": "ALL",
+      "to": "PUBLIC",
+      "migration": "20260628000001_financial_rls.sql"
+    },
+    {
+      "name": "allow_renter_read_payments",
+      "table": "payments",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260628000001_financial_rls.sql"
+    },
+    {
+      "name": "block_client_writes_ledger",
+      "table": "ledger_transactions",
+      "for": "ALL",
+      "to": "PUBLIC",
+      "migration": "20260628000001_financial_rls.sql"
+    },
+    {
+      "name": "allow_renter_read_ledger",
+      "table": "ledger_transactions",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260628000001_financial_rls.sql"
+    },
+    {
+      "name": "block_client_writes_payouts",
+      "table": "payouts",
+      "for": "ALL",
+      "to": "PUBLIC",
+      "migration": "20260628000001_financial_rls.sql"
+    },
+    {
+      "name": "allow_owner_read_payouts",
+      "table": "payouts",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260628000001_financial_rls.sql"
+    },
+    {
+      "name": "block_client_writes_refund",
+      "table": "refund_outbox",
+      "for": "ALL",
+      "to": "PUBLIC",
+      "migration": "20260628000001_financial_rls.sql"
+    },
+    {
+      "name": "allow_admin_read_refund",
+      "table": "refund_outbox",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260628000001_financial_rls.sql"
+    },
+    {
+      "name": "block_client_writes_webhook_events",
+      "table": "webhook_events",
+      "for": "ALL",
+      "to": "PUBLIC",
+      "migration": "20260628000001_financial_rls.sql"
+    },
+    {
+      "name": "allow_admin_read_webhook_events",
+      "table": "webhook_events",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260628000001_financial_rls.sql"
+    },
+    {
+      "name": "admin_read_reconciliation_issues",
+      "table": "payment_reconciliation_issues",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260628000002_reconciliation_schema.sql"
+    },
+    {
+      "name": "admin_update_reconciliation_issues",
+      "table": "payment_reconciliation_issues",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260628000002_reconciliation_schema.sql"
+    },
+    {
+      "name": "service_role_only",
+      "table": "csp_violations",
+      "for": "ALL",
+      "to": "public",
+      "migration": "202607030001_csp_violations.sql"
+    },
+    {
+      "name": "owner_read_own_fund_account",
+      "table": "profiles",
+      "for": "SELECT",
+      "to": "public",
+      "migration": "202607030004_fund_account_fields.sql"
+    },
+    {
+      "name": "Allow public read access to system_config",
+      "table": "system_config",
+      "for": "SELECT",
+      "to": "anon, authenticated",
+      "migration": "202607030009_payments_kill_switch.sql"
+    },
+    {
+      "name": "Allow admins full access to system_config",
+      "table": "system_config",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "202607030009_payments_kill_switch.sql"
+    },
+    {
+      "name": "Allow admin read ledger_audit_log",
+      "table": "ledger_audit_log",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "202607030012_immutable_ledger_audit.sql"
+    },
+    {
+      "name": "Anyone can view published listings",
+      "table": "listings",
+      "for": "SELECT",
+      "to": "public",
+      "migration": "20260719000000_listing_kyc_visibility_guard.sql"
+    },
+    {
+      "name": "Owners can update their listings",
+      "table": "listings",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260719000000_listing_kyc_visibility_guard.sql"
+    },
+    {
+      "name": "Public reviews are viewable by everyone",
+      "table": "reviews",
+      "for": "SELECT",
+      "to": "public",
+      "migration": "20260824120000_real_star_ratings_and_google_kyc.sql"
+    },
+    {
+      "name": "Renters with completed bookings can insert reviews",
+      "table": "reviews",
+      "for": "INSERT",
+      "to": "public",
+      "migration": "20260824120000_real_star_ratings_and_google_kyc.sql"
+    },
+    {
+      "name": "Owners can flag dispute reviews",
+      "table": "reviews",
+      "for": "UPDATE",
+      "to": "public",
+      "migration": "20260824120000_real_star_ratings_and_google_kyc.sql"
+    },
+    {
+      "name": "Public can view approved KYC google rating fields",
+      "table": "owner_kyc_applications",
+      "for": "SELECT",
+      "to": "public",
+      "migration": "20260824130000_two_phase_google_and_platform_ratings.sql"
+    },
+    {
+      "name": "owner_select_own_kyc",
+      "table": "owner_kyc_applications",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "owner_insert_own_kyc",
+      "table": "owner_kyc_applications",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "owner_update_own_kyc",
+      "table": "owner_kyc_applications",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "allow_renter_read_payments",
+      "table": "payments",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "allow_renter_read_ledger",
+      "table": "ledger_transactions",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "allow_owner_read_payouts",
+      "table": "payouts",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "allow_admin_read_refund",
+      "table": "refund_outbox",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "allow_admin_read_webhook_events",
+      "table": "webhook_events",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "admin_read_alerts",
+      "table": "ledger_audit_alerts",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "admin_update_alerts",
+      "table": "ledger_audit_alerts",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "admin_read_reconciliation_runs",
+      "table": "reconciliation_runs",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "admin_write_reconciliation_runs",
+      "table": "reconciliation_runs",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "admin_read_reconciliation_results",
+      "table": "reconciliation_results",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "admin_write_reconciliation_results",
+      "table": "reconciliation_results",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "admin_select_kyc",
+      "table": "owner_kyc_applications",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "admin_update_kyc",
+      "table": "owner_kyc_applications",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "owner_upload_own_kyc_docs",
+      "table": "storage.objects",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "owner_read_own_kyc_docs",
+      "table": "storage.objects",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "owner_update_own_kyc_docs",
+      "table": "storage.objects",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "admin_all_kyc_docs",
+      "table": "storage.objects",
+      "for": "ALL",
+      "to": "authenticated",
+      "migration": "20260829180000_m1_security_and_database_remediation.sql"
+    },
+    {
+      "name": "Anyone can view blocked dates",
+      "table": "blocked_dates",
+      "for": "SELECT",
+      "to": "public, anon, authenticated",
+      "migration": "20260904000000_active_blocked_intervals_and_lifecycle.sql"
+    },
+    {
+      "name": "Anyone can view published listings",
+      "table": "listings",
+      "for": "SELECT",
+      "to": "public",
+      "migration": "20260908180000_owner_inventory_lifecycle_and_delete_guard.sql"
+    },
+    {
+      "name": "no_client_direct_insert_bookings",
+      "table": "bookings",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20260920170000_audit_security_fixes.sql"
+    },
+    {
+      "name": "no_client_direct_update_bookings",
+      "table": "bookings",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20260920170000_audit_security_fixes.sql"
+    },
+    {
+      "name": "no_client_direct_delete_bookings",
+      "table": "bookings",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20260920170000_audit_security_fixes.sql"
+    },
+    {
+      "name": "role_change_log_service_role",
+      "table": "role_change_log",
+      "for": "ALL",
+      "to": "service_role",
+      "migration": "20260928120000_allow_service_role_role_update.sql"
+    },
+    {
+      "name": "role_change_log_admin_read",
+      "table": "role_change_log",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20260928120000_allow_service_role_role_update.sql"
+    },
+    {
+      "name": "owner_accounts_select_own",
+      "table": "owner_accounts",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_accounts_service_select",
+      "table": "owner_accounts",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_accounts_service_insert",
+      "table": "owner_accounts",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_accounts_service_update",
+      "table": "owner_accounts",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_accounts_service_delete",
+      "table": "owner_accounts",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_addresses_select_own",
+      "table": "owner_addresses",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_addresses_service_select",
+      "table": "owner_addresses",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_addresses_service_insert",
+      "table": "owner_addresses",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_addresses_service_update",
+      "table": "owner_addresses",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_addresses_service_delete",
+      "table": "owner_addresses",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_drafts_select_own",
+      "table": "owner_onboarding_drafts",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_drafts_insert_own",
+      "table": "owner_onboarding_drafts",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_drafts_update_own",
+      "table": "owner_onboarding_drafts",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_drafts_service_select",
+      "table": "owner_onboarding_drafts",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_drafts_service_insert",
+      "table": "owner_onboarding_drafts",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_drafts_service_update",
+      "table": "owner_onboarding_drafts",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_drafts_service_delete",
+      "table": "owner_onboarding_drafts",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_tax_profiles_select_own",
+      "table": "owner_tax_profiles",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_tax_profiles_service_select",
+      "table": "owner_tax_profiles",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_tax_profiles_service_insert",
+      "table": "owner_tax_profiles",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_tax_profiles_service_update",
+      "table": "owner_tax_profiles",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_tax_profiles_service_delete",
+      "table": "owner_tax_profiles",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_gst_select_own",
+      "table": "owner_gst_registrations",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_gst_service_select",
+      "table": "owner_gst_registrations",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_gst_service_insert",
+      "table": "owner_gst_registrations",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_gst_service_update",
+      "table": "owner_gst_registrations",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_gst_service_delete",
+      "table": "owner_gst_registrations",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_supply_states_select_own",
+      "table": "owner_supply_states",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_supply_states_service_select",
+      "table": "owner_supply_states",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_supply_states_service_insert",
+      "table": "owner_supply_states",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_supply_states_service_update",
+      "table": "owner_supply_states",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_supply_states_service_delete",
+      "table": "owner_supply_states",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_turnover_select_own",
+      "table": "owner_turnover_declarations",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_turnover_service_select",
+      "table": "owner_turnover_declarations",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_turnover_service_insert",
+      "table": "owner_turnover_declarations",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_turnover_service_update",
+      "table": "owner_turnover_declarations",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_turnover_service_delete",
+      "table": "owner_turnover_declarations",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_bank_accounts_select_own",
+      "table": "owner_bank_accounts",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_bank_accounts_service_select",
+      "table": "owner_bank_accounts",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_bank_accounts_service_insert",
+      "table": "owner_bank_accounts",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_bank_accounts_service_update",
+      "table": "owner_bank_accounts",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_bank_accounts_service_delete",
+      "table": "owner_bank_accounts",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_consents_select_own",
+      "table": "owner_consents",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_consents_service_select",
+      "table": "owner_consents",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_consents_service_insert",
+      "table": "owner_consents",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_consents_service_update",
+      "table": "owner_consents",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_consents_service_delete",
+      "table": "owner_consents",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_collection_select_own",
+      "table": "owner_collection_arrangements",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_collection_service_select",
+      "table": "owner_collection_arrangements",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_collection_service_insert",
+      "table": "owner_collection_arrangements",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_collection_service_update",
+      "table": "owner_collection_arrangements",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_collection_service_delete",
+      "table": "owner_collection_arrangements",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_kyc_cases_select_own",
+      "table": "owner_kyc_cases",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_kyc_cases_service_select",
+      "table": "owner_kyc_cases",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_kyc_cases_service_insert",
+      "table": "owner_kyc_cases",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_kyc_cases_service_update",
+      "table": "owner_kyc_cases",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_kyc_cases_service_delete",
+      "table": "owner_kyc_cases",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_documents_select_own",
+      "table": "owner_documents",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_documents_service_select",
+      "table": "owner_documents",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_documents_service_insert",
+      "table": "owner_documents",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_documents_service_update",
+      "table": "owner_documents",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_documents_service_delete",
+      "table": "owner_documents",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_verif_results_select_own",
+      "table": "owner_verification_results",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_verif_results_service_select",
+      "table": "owner_verification_results",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_verif_results_service_insert",
+      "table": "owner_verification_results",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_verif_results_service_update",
+      "table": "owner_verification_results",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_verif_results_service_delete",
+      "table": "owner_verification_results",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_decisions_select_own",
+      "table": "owner_compliance_decisions",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_decisions_service_select",
+      "table": "owner_compliance_decisions",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_decisions_service_insert",
+      "table": "owner_compliance_decisions",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_decisions_service_update",
+      "table": "owner_compliance_decisions",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_decisions_service_delete",
+      "table": "owner_compliance_decisions",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_events_select_own",
+      "table": "owner_verification_events",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_events_service_select",
+      "table": "owner_verification_events",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_events_service_insert",
+      "table": "owner_verification_events",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_events_service_update",
+      "table": "owner_verification_events",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_events_service_delete",
+      "table": "owner_verification_events",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_idempotency_select_own",
+      "table": "owner_submission_idempotency",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_idempotency_service_select",
+      "table": "owner_submission_idempotency",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_idempotency_service_insert",
+      "table": "owner_submission_idempotency",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_idempotency_service_update",
+      "table": "owner_submission_idempotency",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_idempotency_service_delete",
+      "table": "owner_submission_idempotency",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_compliance_storage_select",
+      "table": "storage.objects",
+      "for": "SELECT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_compliance_storage_insert",
+      "table": "storage.objects",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_compliance_storage_update",
+      "table": "storage.objects",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_compliance_storage_service_select",
+      "table": "storage.objects",
+      "for": "SELECT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_compliance_storage_service_insert",
+      "table": "storage.objects",
+      "for": "INSERT",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_compliance_storage_service_update",
+      "table": "storage.objects",
+      "for": "UPDATE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "owner_compliance_storage_service_delete",
+      "table": "storage.objects",
+      "for": "DELETE",
+      "to": "service_role",
+      "migration": "20261007120000_phase1_owner_compliance_database.sql"
+    },
+    {
+      "name": "Public read feature_flags",
+      "table": "feature_flags",
+      "for": "SELECT",
+      "to": "public, anon, authenticated",
+      "migration": "20261012120000_launch_equipment_marketplace.sql"
+    },
+    {
+      "name": "owners_insert_only_own_folder",
+      "table": "storage.objects",
+      "for": "INSERT",
+      "to": "authenticated",
+      "migration": "20261012120000_launch_equipment_marketplace.sql"
+    },
+    {
+      "name": "owners_update_only_own_folder",
+      "table": "storage.objects",
+      "for": "UPDATE",
+      "to": "authenticated",
+      "migration": "20261012120000_launch_equipment_marketplace.sql"
+    },
+    {
+      "name": "owners_delete_only_own_folder",
+      "table": "storage.objects",
+      "for": "DELETE",
+      "to": "authenticated",
+      "migration": "20261012120000_launch_equipment_marketplace.sql"
+    }
+  ]
+}

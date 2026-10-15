@@ -25,7 +25,7 @@ const DOCUMENTS = [
 const STEPS = [
   { title: '1. Register Owner Account', desc: 'Choose "List Equipment" during signup or switch roles in your profile.' },
   { title: '2. Upload KYC Docs', desc: 'Go to Owner Dashboard > Verify Store (KYC) to securely submit your store details and Aadhaar Card (front).' },
-  { title: '3. Fast Staff Audit', desc: 'Our trust team reviews your store and conducts a brief video verification call with your chosen passkey.' },
+  { title: '3. Fast Staff Audit', desc: 'Our trust team reviews your store and conducts a brief video verification call with our trust and safety team.' },
   { title: '4. Start Deploying Assets', desc: 'Once approved, list your bikes, cameras, cars, or event gear immediately and configure payouts in Owner Compliance!' },
 ];
 

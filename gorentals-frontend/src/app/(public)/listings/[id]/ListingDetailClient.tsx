@@ -890,24 +890,96 @@ export default function ListingDetailClient({
                   </div>
                   <div>
                     <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Assurance</p>
-                    <p className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">Escrow Safe Protection</p>
+                    <p className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">Verified Direct Collection</p>
                   </div>
                 </div>
+
+                {/* Additional Dynamic Equipment Specifications */}
+                {listing.specifications?.brand && (
+                  <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                    <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
+                      BR
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Brand & Model</p>
+                      <p className="font-bold text-text-primary text-sm">{listing.specifications.brand} {listing.specifications.model || ''}</p>
+                    </div>
+                  </div>
+                )}
+
+                {listing.specifications?.batteryCount !== undefined && (
+                  <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                    <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
+                      🔋
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Batteries Included</p>
+                      <p className="font-bold text-text-primary text-sm">{listing.specifications.batteryCount} battery(s)</p>
+                    </div>
+                  </div>
+                )}
+
+                {listing.specifications?.lensIncluded !== undefined && (
+                  <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                    <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
+                      🔍
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Lens Included</p>
+                      <p className="font-bold text-text-primary text-sm">
+                        {listing.specifications.lensIncluded ? (listing.specifications.lensModel || 'Yes, included') : 'Body Only'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {listing.specifications?.memoryCardIncluded !== undefined && (
+                  <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                    <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
+                      💾
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Memory Card</p>
+                      <p className="font-bold text-text-primary text-sm">
+                        {listing.specifications.memoryCardIncluded ? 'Yes, memory card included' : 'No memory card'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {listing.specifications?.wattage && (
+                  <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                    <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
+                      ⚡
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Power Rating</p>
+                      <p className="font-bold text-text-primary text-sm">{listing.specifications.wattage}</p>
+                    </div>
+                  </div>
+                )}
+
+                {listing.specifications?.technicianRequired !== undefined && (
+                  <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                    <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
+                      🛠️
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Setup Assistance</p>
+                      <p className="font-bold text-text-primary text-sm">
+                        {listing.specifications.technicianRequired ? 'Operator / technician required' : 'Self-operated setup'}
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Escrow Banner */}
-            <div className="mx-4 sm:mx-0 flex items-start gap-4 p-5 bg-brand-50/50 dark:bg-brand-950/10 rounded-3xl border border-brand-100/30 dark:border-brand-900/20 shadow-sm">
-              <ShieldCheck className="w-6 h-6 text-brand-primary flex-shrink-0 mt-0.5" />
-              <div className="text-sm text-brand-900 dark:text-brand-300 leading-relaxed font-semibold">
-                <strong>GoRentls Secured Escrow Payment</strong> — Your funds are held securely in escrow and only released to the owner after you pick up and verify the gear condition.{" "}
-                <button
-                  type="button"
-                  onClick={() => setShowProtection(true)}
-                  className="text-brand-primary dark:text-brand-400 underline font-bold hover:text-brand-hover transition-colors ml-1"
-                >
-                  Learn about GoRentls Protection
-                </button>
+            {/* Direct Settlement Banner */}
+            <div className="mx-4 sm:mx-0 flex items-start gap-4 p-5 bg-emerald-50/60 dark:bg-emerald-950/20 rounded-3xl border border-emerald-200/50 dark:border-emerald-800/30 shadow-sm">
+              <ShieldCheck className="w-6 h-6 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
+              <div className="text-sm text-emerald-950 dark:text-emerald-200 leading-relaxed font-semibold">
+                <strong>Direct Owner Settlement (0% Platform Fee)</strong> — You pay the equipment owner directly upon pickup or delivery. GoRentls charges 0% commission during beta and does not hold customer funds.
               </div>
             </div>
 
@@ -932,7 +1004,7 @@ export default function ListingDetailClient({
                   <Wallet className="w-5 h-5 text-brand-primary mt-1 shrink-0" />
                   <div>
                     <span className="font-bold text-text-primary block text-sm">Security Deposit</span> 
-                    <span className="text-xs text-text-secondary font-medium">₹{deposit.toLocaleString('en-IN')} (Held in escrow, fully refundable)</span>
+                    <span className="text-xs text-text-secondary font-medium">₹{deposit.toLocaleString('en-IN')} (Collected directly by owner, fully refundable upon safe return)</span>
                   </div>
                 </div>
                 
@@ -1310,7 +1382,7 @@ export default function ListingDetailClient({
                   </div>
                   <div className="flex items-center gap-1">
                     <ShieldCheck className="w-4 h-4 text-trust-gold" />
-                    <span>Secure Escrow</span>
+                    <span>Direct Settlement</span>
                   </div>
                 </div>
 
