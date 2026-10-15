@@ -1,0 +1,5 @@
+[functions.verify-turnstile]
+enabled = true
+verify_jwt = false
+import_map = "./functions/verify-turnstile/deno.json"
+entrypoint = "./functions/verify-turnstile/index.ts"

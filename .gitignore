@@ -59,3 +59,6 @@ GORENTALS/.tmp/
 # Local agent memory and AVO facts
 .agent_memory.json
 .avo/
+
+# Local workflow files not pushed with oauth token
+.github/workflows/database-migrations.yml
