@@ -32,6 +32,20 @@ export async function POST(req: NextRequest) {
     const admin = getSupabaseAdminClient();
     const nowIso = new Date().toISOString();
 
+    // Guard: Prevent demoting already approved owner KYC applications
+    const { data: existingApp } = await admin
+      .from('owner_kyc_applications')
+      .select('id, status')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (existingApp?.status === 'APPROVED') {
+      return NextResponse.json(
+        { success: false, error: 'Your KYC application has already been approved.' },
+        { status: 400 }
+      );
+    }
+
     const clientIp =
       req.headers.get('cf-connecting-ip') ||
       req.headers.get('x-forwarded-for')?.split(',')[0].trim() ||

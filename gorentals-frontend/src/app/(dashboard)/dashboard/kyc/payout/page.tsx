@@ -140,7 +140,7 @@ export default function KycPayoutStepPage() {
       }
 
       // 2. Fetch existing cloud draft to merge
-      let existingData = {};
+      let existingData: any = {};
       try {
         const draftRes = await fetch('/api/owner/kyc/draft');
         if (draftRes.ok) {
@@ -148,6 +148,22 @@ export default function KycPayoutStepPage() {
           existingData = draftJson?.draft?.stepData || {};
         }
       } catch {}
+
+      // Reconcile with local backups for Store and GST if cloud draft is missing them
+      if (typeof window !== 'undefined') {
+        if (!existingData.store) {
+          const localStore = localStorage.getItem('gorentls_kyc_store_draft_backup');
+          if (localStore) {
+            try { existingData.store = JSON.parse(localStore); } catch {}
+          }
+        }
+        if (!existingData.gst) {
+          const localGst = localStorage.getItem('gorentls_kyc_gst_draft_backup');
+          if (localGst) {
+            try { existingData.gst = JSON.parse(localGst); } catch {}
+          }
+        }
+      }
 
       const updatedDraft = {
         ...existingData,
@@ -209,7 +225,7 @@ export default function KycPayoutStepPage() {
         {/* Header */}
         <div className="mb-6">
           <div className="flex items-center gap-2 text-xs font-bold text-brand-primary uppercase tracking-wider mb-1">
-            <span>Step 2 of 3</span>
+            <span>Step 3 of 4</span>
             <span>•</span>
             <span>Direct Settlement</span>
           </div>

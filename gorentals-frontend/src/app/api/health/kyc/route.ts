@@ -27,15 +27,12 @@ export async function GET() {
             .select('*', { count: 'exact', head: true });
 
           if (error) {
-            const isMissing = error.code === 'PGRST205' || error.code === '42P01';
             tableStatus[table] = {
-              exists: !isMissing,
+              exists: false,
               code: error.code,
               message: error.message,
             };
-            if (isMissing) {
-              missingTables.push(table);
-            }
+            missingTables.push(table);
           } else {
             tableStatus[table] = { exists: true };
           }

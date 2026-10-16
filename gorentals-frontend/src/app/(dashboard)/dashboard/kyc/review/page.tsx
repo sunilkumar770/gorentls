@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
 import { maskUpiId, validateFullKycSubmission } from '@/lib/kyc/validation';
 import type { KycDraftState, KycSubmissionPayload } from '@/lib/kyc/types';
+import { supabase } from '@/lib/supabase';
 
 export default function KycReviewStepPage() {
   const router = useRouter();
@@ -39,7 +40,7 @@ export default function KycReviewStepPage() {
   const [draft, setDraft] = useState<KycDraftState | null>(null);
   const [finalConsentAccepted, setFinalConsentAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [missingStepMessage, setMissingStepMessage] = useState<{ step: number; link: string; message: string } | null>(null);
+  const [missingStepMessage, setMissingStepMessage] = useState<{ step: number; label: string; link: string; message: string } | null>(null);
 
   // 1. Load Draft on mount
   useEffect(() => {
@@ -48,6 +49,30 @@ export default function KycReviewStepPage() {
         setLoading(true);
         setError(null);
         setMissingStepMessage(null);
+
+        // Check if application is already submitted or approved
+        try {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            const { data: existingApp } = await supabase
+              .from('owner_kyc_applications')
+              .select('status, store_name')
+              .eq('user_id', user.id)
+              .maybeSingle();
+
+            if (existingApp?.status === 'SUBMITTED' || existingApp?.status === 'VIDEO_CALL_SCHEDULED') {
+              setSubmittedSuccess(true);
+              setLoading(false);
+              return;
+            }
+            if (existingApp?.status === 'APPROVED') {
+              router.replace('/owner');
+              return;
+            }
+          }
+        } catch {
+          // non-blocking existing app check
+        }
 
         let stepData: any = {};
         try {
@@ -84,7 +109,8 @@ export default function KycReviewStepPage() {
 
         if (!stepData.store && !stepData.gst && !stepData.payout) {
           setMissingStepMessage({
-            step: 0,
+            step: 1,
+            label: 'Store Details',
             link: '/dashboard/kyc',
             message: 'Store details and address verification have not been filled.',
           });
@@ -94,21 +120,24 @@ export default function KycReviewStepPage() {
         // Validate completeness of preceding steps
         if (!stepData.store || !stepData.store.storeName) {
           setMissingStepMessage({
-            step: 0,
+            step: 1,
+            label: 'Store Details',
             link: '/dashboard/kyc',
-            message: 'Store details are incomplete. Please complete Step 0.',
+            message: 'Store details are incomplete. Please complete Step 1 (Store Details).',
           });
         } else if (!stepData.gst || !stepData.gst.declarationAccepted) {
           setMissingStepMessage({
-            step: 1,
+            step: 2,
+            label: 'GST Declaration',
             link: '/dashboard/kyc/gst',
-            message: 'GST declaration is missing or unsigned. Please complete Step 1.',
+            message: 'GST declaration is missing or unsigned. Please complete Step 2 (GST Declaration).',
           });
         } else if (!stepData.payout || !stepData.payout.primaryUpiId) {
           setMissingStepMessage({
-            step: 2,
+            step: 3,
+            label: 'Payout (UPI)',
             link: '/dashboard/kyc/payout',
-            message: 'Payout UPI details are incomplete. Please complete Step 2.',
+            message: 'Payout UPI details are incomplete. Please complete Step 3 (Payout).',
           });
         }
 
@@ -122,7 +151,7 @@ export default function KycReviewStepPage() {
     }
 
     loadDraft();
-  }, []);
+  }, [router]);
 
   // 2. Submit Final KYC Application
   const handleSubmit = async (e: React.FormEvent) => {
@@ -158,6 +187,11 @@ export default function KycReviewStepPage() {
       }
 
       toast.success('KYC Application Submitted Successfully!');
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('gorentls_kyc_store_draft_backup');
+        localStorage.removeItem('gorentls_kyc_gst_draft_backup');
+        localStorage.removeItem('gorentls_kyc_payout_draft_backup');
+      }
       setSubmittedSuccess(true);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Submission failed';
@@ -236,7 +270,7 @@ export default function KycReviewStepPage() {
         {/* Header */}
         <div className="mb-6">
           <div className="flex items-center gap-2 text-xs font-bold text-brand-primary uppercase tracking-wider mb-1">
-            <span>Step 3 of 3</span>
+            <span>Step 4 of 4</span>
             <span>•</span>
             <span>Final Verification</span>
           </div>
@@ -262,7 +296,7 @@ export default function KycReviewStepPage() {
               </div>
             </div>
             <Button asChild variant="outline" size="sm" className="rounded-full text-xs shrink-0 border-amber-300">
-              <Link href={missingStepMessage.link}>Go to Step {missingStepMessage.step}</Link>
+              <Link href={missingStepMessage.link}>Go to Step {missingStepMessage.step}: {missingStepMessage.label}</Link>
             </Button>
           </div>
         )}

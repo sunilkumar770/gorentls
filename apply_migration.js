@@ -1,6 +1,19 @@
 const fs = require('fs');
 const path = require('path');
-const { Client } = require('./gorentals-frontend/node_modules/pg');
+let Client;
+try {
+  Client = require('pg').Client;
+} catch {
+  try {
+    Client = require('./gorentals-frontend/node_modules/pg').Client;
+  } catch {
+    console.error('Error: "pg" module is required to run direct Node PostgreSQL migrations.');
+    console.error('To install: npm install pg --no-save');
+    console.error('Alternatively, use Supabase CLI: npx supabase db push');
+    console.error('Or paste the migration into the Supabase Dashboard SQL Editor: https://supabase.com/dashboard/project/snxcehmbwdqrsyxjhene/sql');
+    process.exit(1);
+  }
+}
 
 const dbConfig = {
   user: process.env.SUPABASE_DB_USER || 'postgres.snxcehmbwdqrsyxjhene',

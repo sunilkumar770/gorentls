@@ -522,6 +522,22 @@ export default function OwnerKYCPage() {
         // non-blocking
       }
 
+      // Reconcile with local backups for GST and Payout if cloud draft is missing them
+      if (typeof window !== 'undefined') {
+        if (!existingStepData.gst) {
+          const localGst = localStorage.getItem('gorentls_kyc_gst_draft_backup');
+          if (localGst) {
+            try { existingStepData.gst = JSON.parse(localGst); } catch {}
+          }
+        }
+        if (!existingStepData.payout) {
+          const localPayout = localStorage.getItem('gorentls_kyc_payout_draft_backup');
+          if (localPayout) {
+            try { existingStepData.payout = JSON.parse(localPayout); } catch {}
+          }
+        }
+      }
+
       // 3. Persist to server draft API
       const saveRes = await fetch('/api/owner/kyc/draft', {
         method: 'POST',
@@ -614,7 +630,7 @@ export default function OwnerKYCPage() {
                 )}
               </div>
               <p className="text-text-secondary text-sm mt-1 leading-relaxed">
-                Step 0 of 3: Provide your rental store details, verified Google Maps physical location, and Aadhaar document.
+                Step 1 of 4: Provide your rental store details, verified Google Maps physical location, and Aadhaar document.
               </p>
             </div>
           </div>

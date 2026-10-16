@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS public.payout_methods (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
     type TEXT NOT NULL DEFAULT 'upi' CHECK (type IN ('upi')),
-    upi_id TEXT NOT NULL CHECK (upi_id ~ '^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$'),
+    upi_id TEXT NOT NULL CHECK (upi_id ~ '^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$'),
     is_primary BOOLEAN NOT NULL DEFAULT TRUE,
     holder_name TEXT,
     verified_at TIMESTAMPTZ,
@@ -83,6 +83,28 @@ CREATE TABLE IF NOT EXISTS public.payout_methods (
 
 CREATE INDEX IF NOT EXISTS idx_payout_methods_user ON public.payout_methods(user_id);
 CREATE INDEX IF NOT EXISTS idx_payout_methods_upi ON public.payout_methods(upi_id);
+
+-- Ensure unique constraints exist even if tables were pre-created
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'uq_payout_methods_user'
+    ) THEN
+        ALTER TABLE public.payout_methods ADD CONSTRAINT uq_payout_methods_user UNIQUE (user_id);
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'uq_owner_tax_profile_user'
+    ) THEN
+        ALTER TABLE public.owner_tax_profile ADD CONSTRAINT uq_owner_tax_profile_user UNIQUE (user_id);
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'uq_kyc_drafts_user'
+    ) THEN
+        ALTER TABLE public.kyc_drafts ADD CONSTRAINT uq_kyc_drafts_user UNIQUE (user_id);
+    END IF;
+END $$;
 
 -- 4. Table: kyc_drafts (Step Progress & Resume)
 CREATE TABLE IF NOT EXISTS public.kyc_drafts (

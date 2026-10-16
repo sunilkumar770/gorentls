@@ -59,6 +59,22 @@ describe('Health & KYC Readiness Endpoints', () => {
       expect(json.missingTables).toContain('kyc_drafts');
       expect(json.missingTables).toContain('owner_tax_profile');
     });
+
+    it('returns degraded 503 when a database connectivity error occurs on table check', async () => {
+      mockFrom.mockReturnValue({
+        select: vi.fn().mockResolvedValue({
+          error: { code: 'PGRST000', message: 'connection refused' },
+        }),
+      });
+
+      const response = await getKycHealth();
+      const json = await response.json();
+
+      expect(response.status).toBe(503);
+      expect(json.status).toBe('degraded');
+      expect(json.allTablesReady).toBe(false);
+      expect(json.missingTables.length).toBe(5);
+    });
   });
 
   describe('GET /api/health', () => {

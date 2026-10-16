@@ -25,7 +25,7 @@ export const KYCStepper: React.FC<KYCStepperProps> = ({ currentStep, maxComplete
       {/* Mobile Top Indicator */}
       <div className="sm:hidden mb-2">
         <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
-          <span>{currentStep === 0 ? 'Store Verification' : `Step ${currentStep} of 3`}</span>
+          <span>Step {currentStep + 1} of 4</span>
           <span className="text-brand-primary font-bold">{currentStepInfo.title}</span>
         </div>
         <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
@@ -63,7 +63,7 @@ export const KYCStepper: React.FC<KYCStepperProps> = ({ currentStep, maxComplete
               </div>
               <div className="flex flex-col">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  {stepItem.step === 0 ? 'Start' : `Step ${stepItem.step}`}
+                  Step {stepItem.step + 1}
                 </span>
                 <span
                   className={`text-xs font-semibold whitespace-nowrap ${

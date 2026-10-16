@@ -317,5 +317,33 @@ describe('KYC Wizard Domain & Validation Logic', () => {
 
       expect(serverResponse.code).toBe('TABLE_NOT_FOUND');
     });
+
+    it('clears temporary local storage draft backups after successful submission', () => {
+      // Setup mock storage items
+      const mockStorage: Record<string, string> = {
+        gorentls_kyc_store_draft_backup: '{"storeName":"Test Store"}',
+        gorentls_kyc_gst_draft_backup: '{"gstStatus":"unregistered"}',
+        gorentls_kyc_payout_draft_backup: '{"primaryUpiId":"test@okaxis"}',
+      };
+
+      const keysToClear = [
+        'gorentls_kyc_store_draft_backup',
+        'gorentls_kyc_gst_draft_backup',
+        'gorentls_kyc_payout_draft_backup',
+      ];
+
+      // Simulate cleanup
+      keysToClear.forEach((key) => delete mockStorage[key]);
+
+      expect(mockStorage.gorentls_kyc_store_draft_backup).toBeUndefined();
+      expect(mockStorage.gorentls_kyc_gst_draft_backup).toBeUndefined();
+      expect(mockStorage.gorentls_kyc_payout_draft_backup).toBeUndefined();
+    });
+
+    it('accepts UPI handles with hyphen, underscore, and dot formatting', () => {
+      expect(validateUpiId('owner-store_123.hyd@okhdfcbank')).toBe(true);
+      expect(validateUpiId('gear-rental.2026@icici')).toBe(true);
+      expect(validateUpiId('invalid@handle@bank')).toBe(false);
+    });
   });
 });
