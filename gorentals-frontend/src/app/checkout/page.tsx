@@ -837,7 +837,7 @@ function CheckoutContent() {
               }
               setIsMobileDrawerOpen(true);
             }}
-            className="px-6 py-3.5 bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-full text-xs transition-all active:scale-95 shadow-md shadow-brand-600/10"
+            className="px-6 py-3.5 bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-full text-xs transition-all active:scale-95 shadow-md shadow-brand-600/10 min-h-[44px] flex items-center justify-center cursor-pointer"
           >
             Review & Pay
           </button>

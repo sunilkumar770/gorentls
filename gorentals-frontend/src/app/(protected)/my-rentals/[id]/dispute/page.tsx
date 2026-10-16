@@ -114,10 +114,10 @@ export default function DisputeSubmissionPage() {
 
   return (
     <div className="min-h-screen bg-background font-sans antialiased text-text-primary pb-10">
-      {/* Header */}
-      <header className="bg-surface-base/80 border-b border-border-subtle backdrop-blur-md px-4 py-4 sticky top-0 z-10 flex items-center gap-3 shadow-sm">
-        <button onClick={() => router.back()} className="p-1 rounded-full hover:bg-surface-subtle">
-          <ArrowLeft className="h-6 w-6" />
+      {/* Desktop Header (Mobile uses MobileTopBar from protected layout) */}
+      <div className="hidden md:flex bg-surface-base/80 border-b border-border-subtle backdrop-blur-md px-6 py-4 items-center gap-3 shadow-sm">
+        <button onClick={() => router.back()} className="p-2 rounded-full hover:bg-surface-subtle cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center">
+          <ArrowLeft className="h-5 w-5" />
         </button>
         <div>
           <h1 className="text-base font-bold">Raise Rental Dispute</h1>
@@ -125,9 +125,15 @@ export default function DisputeSubmissionPage() {
             Trust & Safety Protection
           </p>
         </div>
-      </header>
+      </div>
 
       <main className="max-w-md mx-auto px-4 mt-6">
+        {/* Mobile Trust Banner */}
+        <div className="md:hidden p-3.5 mb-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-200">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>Trust &amp; Safety: All disputes are escalated to human mediation within 24h.</span>
+        </div>
+
         <form onSubmit={handleSubmitDispute} className="space-y-6">
           {/* Booking Summary */}
           <div className="bg-surface-base border border-border-subtle rounded-2xl p-4 shadow-sm">

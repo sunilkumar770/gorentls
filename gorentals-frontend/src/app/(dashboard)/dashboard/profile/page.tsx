@@ -874,20 +874,20 @@ export default function ProfilePage() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200"
           onClick={(e) => {
             if (e.target === e.currentTarget && !isSwitchingRole) {
               setShowSwitchModal(false);
             }
           }}
         >
-          <div className="relative w-full max-w-lg rounded-3xl border border-border-subtle bg-surface-lowest dark:bg-slate-900 p-6 sm:p-8 shadow-2xl space-y-6 animate-in zoom-in-95 duration-200">
+          <div className="relative w-full max-w-lg my-auto max-h-[85vh] flex flex-col rounded-3xl border border-border-subtle bg-surface-lowest dark:bg-slate-900 shadow-2xl animate-in zoom-in-95 duration-200">
             {/* Close button */}
             {!isSwitchingRole && (
               <button
                 type="button"
                 onClick={() => setShowSwitchModal(false)}
-                className="absolute top-5 right-5 p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-subtle transition cursor-pointer"
+                className="absolute top-5 right-5 p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-subtle transition cursor-pointer z-10"
                 aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
@@ -895,137 +895,142 @@ export default function ProfilePage() {
             )}
 
             {/* Header */}
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-950/40 text-brand-primary flex items-center justify-center shrink-0 border border-brand-200/40 shadow-xs">
-                {targetRoleToSwitch === 'owner' ? <Store className="w-6 h-6" /> : <RefreshCw className="w-6 h-6" />}
-              </div>
-              <div>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/40 text-brand-primary text-xs font-bold uppercase tracking-wider mb-1">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {targetRoleToSwitch === 'owner' ? 'Account Elevation' : 'Workspace Transition'}
+            <div className="p-6 sm:p-8 pb-3 shrink-0">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-950/40 text-brand-primary flex items-center justify-center shrink-0 border border-brand-200/40 shadow-xs">
+                  {targetRoleToSwitch === 'owner' ? <Store className="w-6 h-6" /> : <RefreshCw className="w-6 h-6" />}
                 </div>
-                <h2 className="text-xl sm:text-2xl font-black text-text-primary">
-                  {targetRoleToSwitch === 'owner' ? 'Activate Store Owner Mode' : 'Switch to Renter Mode'}
-                </h2>
-                <p className="text-xs sm:text-sm text-text-secondary mt-1">
-                  {targetRoleToSwitch === 'owner'
-                    ? 'Transition your account from Renter to a verified Gear Lender & Store Operator.'
-                    : 'Transition your active session to search, browse, and rent gear from other store owners.'}
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/40 text-brand-primary text-xs font-bold uppercase tracking-wider mb-1">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {targetRoleToSwitch === 'owner' ? 'Account Elevation' : 'Workspace Transition'}
+                  </div>
+                  <h2 className="text-xl sm:text-2xl font-black text-text-primary">
+                    {targetRoleToSwitch === 'owner' ? 'Activate Store Owner Mode' : 'Switch to Renter Mode'}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-text-secondary mt-1">
+                    {targetRoleToSwitch === 'owner'
+                      ? 'Transition your account from Renter to a verified Gear Lender & Store Operator.'
+                      : 'Transition your active session to search, browse, and rent gear from other store owners.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto px-6 sm:px-8 space-y-4 pr-3">
+              {/* Wireframe Preview Cards */}
+              <div className="space-y-3 bg-surface-subtle/60 dark:bg-slate-800/40 p-4 rounded-2xl border border-border-subtle">
+                <p className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                  {targetRoleToSwitch === 'owner' ? 'What unlocks in Owner Mode:' : 'Your store data is safely preserved:'}
                 </p>
+                <div className="space-y-2.5 text-xs text-text-secondary">
+                  {targetRoleToSwitch === 'owner' ? (
+                    <>
+                      <div className="flex items-start gap-2.5">
+                        <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                        </div>
+                        <div>
+                          <strong className="text-text-primary">Owner Command Center:</strong> Access inventory analytics, booking approvals, and store configuration.
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2.5">
+                        <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                        </div>
+                        <div>
+                          <strong className="text-text-primary">List & Monetize Gear:</strong> Upload camera gear, vehicles, audio equipment, and set daily rates.
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2.5">
+                        <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                        </div>
+                        <div>
+                          <strong className="text-text-primary">Automated Escrow Payouts:</strong> Direct bank account or UPI payouts secured by Razorpay & GoRentls.
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-start gap-2.5">
+                        <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                        </div>
+                        <div>
+                          <strong className="text-text-primary">Store Listings Preserved:</strong> All your published and draft listings remain safely saved and untouched.
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2.5">
+                        <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                        </div>
+                        <div>
+                          <strong className="text-text-primary">KYC Progress Retained:</strong> Your identity and business verification progress is securely retained in our compliance database.
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2.5">
+                        <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                        </div>
+                        <div>
+                          <strong className="text-text-primary">Order & Payout History:</strong> All current and past booking orders, customer messages, and escrow records remain intact.
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
 
-            {/* Wireframe Preview Cards */}
-            <div className="space-y-3 bg-surface-subtle/60 dark:bg-slate-800/40 p-4 rounded-2xl border border-border-subtle">
-              <p className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                {targetRoleToSwitch === 'owner' ? 'What unlocks in Owner Mode:' : 'Your store data is safely preserved:'}
-              </p>
-              <div className="space-y-2.5 text-xs text-text-secondary">
-                {targetRoleToSwitch === 'owner' ? (
-                  <>
-                    <div className="flex items-start gap-2.5">
-                      <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
-                        <Check className="w-3 h-3 stroke-[3]" />
-                      </div>
-                      <div>
-                        <strong className="text-text-primary">Owner Command Center:</strong> Access inventory analytics, booking approvals, and store configuration.
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-2.5">
-                      <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
-                        <Check className="w-3 h-3 stroke-[3]" />
-                      </div>
-                      <div>
-                        <strong className="text-text-primary">List & Monetize Gear:</strong> Upload camera gear, vehicles, audio equipment, and set daily rates.
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-2.5">
-                      <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
-                        <Check className="w-3 h-3 stroke-[3]" />
-                      </div>
-                      <div>
-                        <strong className="text-text-primary">Automated Escrow Payouts:</strong> Direct bank account or UPI payouts secured by Razorpay & GoRentls.
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="flex items-start gap-2.5">
-                      <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
-                        <Check className="w-3 h-3 stroke-[3]" />
-                      </div>
-                      <div>
-                        <strong className="text-text-primary">Store Listings Preserved:</strong> All your published and draft listings remain safely saved and untouched.
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-2.5">
-                      <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
-                        <Check className="w-3 h-3 stroke-[3]" />
-                      </div>
-                      <div>
-                        <strong className="text-text-primary">KYC Progress Retained:</strong> Your identity and business verification progress is securely retained in our compliance database.
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-2.5">
-                      <div className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
-                        <Check className="w-3 h-3 stroke-[3]" />
-                      </div>
-                      <div>
-                        <strong className="text-text-primary">Order & Payout History:</strong> All current and past booking orders, customer messages, and escrow records remain intact.
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Target Destination Callout */}
-            <div className="p-3.5 rounded-2xl bg-brand-50/70 dark:bg-brand-950/30 border border-brand-200/50 text-xs text-brand-primary flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <ArrowRight className="w-4 h-4 shrink-0" />
-                <span>
-                  Destination after switch: <strong>{targetRoleToSwitch === 'owner' ? 'Owner Command Center (/dashboard)' : 'Renter Dashboard (/dashboard)'}</strong>
-                </span>
-              </div>
-            </div>
-
-            {/* Step-by-step progress when switching */}
-            {isSwitchingRole && (
-              <div className="p-4 rounded-2xl bg-surface-subtle dark:bg-slate-800 border border-border-subtle space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-brand-primary">
-                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              {/* Target Destination Callout */}
+              <div className="p-3.5 rounded-2xl bg-brand-50/70 dark:bg-brand-950/30 border border-brand-200/50 text-xs text-brand-primary flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <ArrowRight className="w-4 h-4 shrink-0" />
                   <span>
-                    {switchStep === 1 && `Step 1/3: Updating database permissions to ${targetRoleToSwitch.toUpperCase()}...`}
-                    {switchStep === 2 && 'Step 2/3: Synchronizing session credentials...'}
-                    {switchStep >= 3 && `Step 3/3: Redirecting to ${targetRoleToSwitch === 'owner' ? 'Owner Command Center' : 'Renter Dashboard'}...`}
+                    Destination after switch: <strong>{targetRoleToSwitch === 'owner' ? 'Owner Command Center (/dashboard)' : 'Renter Dashboard (/dashboard)'}</strong>
                   </span>
                 </div>
-                <div className="w-full bg-surface-lowest rounded-full h-1.5 overflow-hidden">
-                  <div
-                    className="bg-brand-primary h-full transition-all duration-300"
-                    style={{ width: `${(switchStep / 3) * 100}%` }}
-                  />
-                </div>
               </div>
-            )}
 
-            {/* Error display */}
-            {switchError && (
-              <div className="p-3.5 rounded-2xl bg-status-error-bg text-status-error-text border border-status-error-border text-xs flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <div>
-                  <strong className="font-bold">Switch Failed:</strong> {switchError}
+              {/* Step-by-step progress when switching */}
+              {isSwitchingRole && (
+                <div className="p-4 rounded-2xl bg-surface-subtle dark:bg-slate-800 border border-border-subtle space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-brand-primary">
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                    <span>
+                      {switchStep === 1 && `Step 1/3: Updating database permissions to ${targetRoleToSwitch.toUpperCase()}...`}
+                      {switchStep === 2 && 'Step 2/3: Synchronizing session credentials...'}
+                      {switchStep >= 3 && `Step 3/3: Redirecting to ${targetRoleToSwitch === 'owner' ? 'Owner Command Center' : 'Renter Dashboard'}...`}
+                    </span>
+                  </div>
+                  <div className="w-full bg-surface-lowest rounded-full h-1.5 overflow-hidden">
+                    <div
+                      className="bg-brand-primary h-full transition-all duration-300"
+                      style={{ width: `${(switchStep / 3) * 100}%` }}
+                    />
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Modal Actions */}
-            <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-3 pt-2">
+              {/* Error display */}
+              {switchError && (
+                <div className="p-3.5 rounded-2xl bg-status-error-bg text-status-error-text border border-status-error-border text-xs flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="font-bold">Switch Failed:</strong> {switchError}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Pinned Modal Actions */}
+            <div className="p-4 sm:p-6 border-t border-border-subtle shrink-0 flex flex-col-reverse sm:flex-row items-center justify-end gap-3 bg-surface-lowest dark:bg-slate-900 rounded-b-3xl">
               <button
                 type="button"
                 onClick={() => setShowSwitchModal(false)}
                 disabled={isSwitchingRole}
-                className="w-full sm:w-auto inline-flex h-11 items-center justify-center rounded-xl border border-border-default bg-surface-lowest px-5 text-sm font-semibold text-text-secondary transition hover:bg-surface-subtle disabled:opacity-50 cursor-pointer"
+                className="w-full sm:w-auto inline-flex h-11 items-center justify-center rounded-xl border border-border-default bg-surface-lowest px-5 text-sm font-semibold text-text-secondary transition hover:bg-surface-subtle disabled:opacity-50 cursor-pointer min-h-[44px]"
               >
                 Cancel
               </button>
@@ -1033,7 +1038,7 @@ export default function ProfilePage() {
                 type="button"
                 onClick={() => handleRoleSwitch(targetRoleToSwitch)}
                 disabled={isSwitchingRole}
-                className="w-full sm:w-auto inline-flex h-11 items-center justify-center rounded-xl bg-brand-primary px-6 text-sm font-bold text-white transition hover:bg-brand-hover disabled:opacity-50 shadow-sm gap-2 cursor-pointer"
+                className="w-full sm:w-auto inline-flex h-11 items-center justify-center rounded-xl bg-brand-primary px-6 text-sm font-bold text-white transition hover:bg-brand-hover disabled:opacity-50 shadow-sm gap-2 cursor-pointer min-h-[44px]"
               >
                 {isSwitchingRole ? (
                   <>

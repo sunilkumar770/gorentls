@@ -36,6 +36,7 @@ export interface VerifiedAddressFieldProps {
   value: Partial<VerifiedAddress>;
   onChange: (address: VerifiedAddress) => void;
   showAddressLine2?: boolean;
+  showBuildingDetails?: boolean;
   requirePostalCode?: boolean;
   addressLabel?: string;
   addressPlaceholder?: string;
@@ -51,6 +52,7 @@ export function VerifiedAddressField({
   value,
   onChange,
   showAddressLine2 = true,
+  showBuildingDetails = false,
   requirePostalCode = false,
   addressLabel = 'Street Address / Locality *',
   addressPlaceholder = 'Enter city, locality, landmark, or pincode manually...',
@@ -1057,57 +1059,70 @@ export function VerifiedAddressField({
 
       {/* ── TIER 2: UNIT & PROPERTY DETAILS (MUTABLE) ───────────────── */}
       <div className="p-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm space-y-4">
-        <div className="flex items-center gap-2 border-b border-[var(--border)] pb-3">
-          <Building className="w-4 h-4 text-[var(--brand)]" />
-          <h3 className="font-semibold text-sm text-[var(--text)] uppercase tracking-wider">
-            Unit & Building Details (Optional / Specifics)
-          </h3>
-        </div>
+        {showBuildingDetails && (
+          <>
+            <div className="flex items-center gap-2 border-b border-[var(--border)] pb-3">
+              <Building className="w-4 h-4 text-[var(--brand)]" />
+              <h3 className="font-semibold text-sm text-[var(--text)] uppercase tracking-wider">
+                Unit & Building Details (Optional / Specifics)
+              </h3>
+            </div>
 
-        <p className="text-xs text-[var(--text-muted)] -mt-1">
-          Add specific apartment, shop, or floor details. Editing unit details does not invalidate your verified location.
-        </p>
+            <p className="text-xs text-[var(--text-muted)] -mt-1">
+              Add specific apartment, shop, or floor details. Editing unit details does not invalidate your verified location.
+            </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[var(--text)]">Flat / Door / Shop / Floor No.</label>
-            <input
-              ref={unitNumberInputRef}
-              type="text"
-              value={unitNumber}
-              onFocus={() => { isUserTypingRef.current = true; }}
-              onBlur={() => { isUserTypingRef.current = false; }}
-              onChange={(e) => handleUnitDetailChange('unit', e.target.value)}
-              placeholder="e.g. Flat 402, 4th Floor"
-              disabled={disabled}
-              className="w-full h-11 px-4 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl text-sm text-[var(--text)] focus:ring-2 focus:ring-[var(--brand)]/20 focus:border-[var(--brand)] outline-none transition"
-            />
-          </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[var(--text)]">Flat / Door / Shop / Floor No.</label>
+                <input
+                  ref={unitNumberInputRef}
+                  type="text"
+                  value={unitNumber}
+                  onFocus={() => { isUserTypingRef.current = true; }}
+                  onBlur={() => { isUserTypingRef.current = false; }}
+                  onChange={(e) => handleUnitDetailChange('unit', e.target.value)}
+                  placeholder="e.g. Flat 402, 4th Floor"
+                  disabled={disabled}
+                  className="w-full h-11 px-4 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl text-sm text-[var(--text)] focus:ring-2 focus:ring-[var(--brand)]/20 focus:border-[var(--brand)] outline-none transition"
+                />
+              </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[var(--text)]">Building / Apartment / Complex Name</label>
-            <input
-              type="text"
-              value={buildingName}
-              onChange={(e) => handleUnitDetailChange('building', e.target.value)}
-              placeholder="e.g. Signature Towers"
-              disabled={disabled}
-              className="w-full h-11 px-4 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl text-sm text-[var(--text)] focus:ring-2 focus:ring-[var(--brand)]/20 focus:border-[var(--brand)] outline-none transition"
-            />
-          </div>
-        </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[var(--text)]">Building / Apartment / Complex Name</label>
+                <input
+                  type="text"
+                  value={buildingName}
+                  onChange={(e) => handleUnitDetailChange('building', e.target.value)}
+                  placeholder="e.g. Signature Towers"
+                  disabled={disabled}
+                  className="w-full h-11 px-4 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl text-sm text-[var(--text)] focus:ring-2 focus:ring-[var(--brand)]/20 focus:border-[var(--brand)] outline-none transition"
+                />
+              </div>
+            </div>
 
-        {showAddressLine2 && (
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[var(--text)]">Nearby Landmark</label>
-            <input
-              type="text"
-              value={landmark}
-              onChange={(e) => handleUnitDetailChange('landmark', e.target.value)}
-              placeholder="e.g. Opposite Metro Pillar 140, Behind HDFC Bank"
-              disabled={disabled}
-              className="w-full h-11 px-4 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl text-sm text-[var(--text)] focus:ring-2 focus:ring-[var(--brand)]/20 focus:border-[var(--brand)] outline-none transition"
-            />
+            {showAddressLine2 && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[var(--text)]">Nearby Landmark</label>
+                <input
+                  type="text"
+                  value={landmark}
+                  onChange={(e) => handleUnitDetailChange('landmark', e.target.value)}
+                  placeholder="e.g. Opposite Metro Pillar 140, Behind HDFC Bank"
+                  disabled={disabled}
+                  className="w-full h-11 px-4 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl text-sm text-[var(--text)] focus:ring-2 focus:ring-[var(--brand)]/20 focus:border-[var(--brand)] outline-none transition"
+                />
+              </div>
+            )}
+          </>
+        )}
+
+        {!showBuildingDetails && (
+          <div className="flex items-center gap-2 border-b border-[var(--border)] pb-3">
+            <MapPin className="w-4 h-4 text-[var(--brand)]" />
+            <h3 className="font-semibold text-sm text-[var(--text)] uppercase tracking-wider">
+              City, State & Pincode
+            </h3>
           </div>
         )}
 

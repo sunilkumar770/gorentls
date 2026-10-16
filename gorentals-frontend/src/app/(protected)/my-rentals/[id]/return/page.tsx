@@ -95,10 +95,10 @@ export default function ReturnProcessPage() {
 
   return (
     <div className="min-h-screen bg-background font-sans antialiased text-text-primary pb-10">
-      {/* Header */}
-      <header className="bg-surface-base/80 border-b border-border-subtle backdrop-blur-md px-4 py-4 sticky top-0 z-10 flex items-center gap-3 shadow-sm">
-        <button onClick={() => router.back()} className="p-1 rounded-full hover:bg-surface-subtle">
-          <ArrowLeft className="h-6 w-6" />
+      {/* Desktop Header (Mobile uses MobileTopBar from protected layout) */}
+      <div className="hidden md:flex bg-surface-base/80 border-b border-border-subtle backdrop-blur-md px-6 py-4 items-center gap-3 shadow-sm">
+        <button onClick={() => router.back()} className="p-2 rounded-full hover:bg-surface-subtle cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center">
+          <ArrowLeft className="h-5 w-5" />
         </button>
         <div>
           <h1 className="text-base font-bold">Process Return</h1>
@@ -106,9 +106,16 @@ export default function ReturnProcessPage() {
             Step {step} of 3
           </p>
         </div>
-      </header>
+      </div>
 
       <main className="max-w-md mx-auto px-4 mt-6">
+        {/* Mobile Step Badge */}
+        <div className="md:hidden flex items-center justify-between mb-4 px-1 text-xs font-bold text-text-secondary">
+          <span className="text-brand-primary uppercase tracking-wider">Gear Return Process</span>
+          <span className="px-2.5 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/40 text-brand-primary">
+            Step {step} of 3
+          </span>
+        </div>
         {/* Booking Card summary */}
         <div className="bg-surface-base border border-border-subtle rounded-2xl p-4 shadow-sm mb-6">
           <h2 className="text-sm font-bold text-text-secondary uppercase tracking-widest mb-1.5">

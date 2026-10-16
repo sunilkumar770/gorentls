@@ -22,6 +22,9 @@ export function MobileTopBar({ title: propTitle, showBack: propShowBack, rightAc
 
   // Dynamically resolve title if not passed
   const getPageTitleFromPath = (path: string) => {
+    if (path.includes('/dispute')) return 'Raise Dispute';
+    if (path.includes('/return')) return 'Process Return';
+    if (path.startsWith('/my-rentals')) return 'My Rentals';
     if (path.startsWith('/owner/listings')) return 'My Listings';
     if (path.startsWith('/owner/bookings')) return 'Bookings';
     if (path.startsWith('/owner/kyc')) return 'KYC Verification';
@@ -50,7 +53,9 @@ export function MobileTopBar({ title: propTitle, showBack: propShowBack, rightAc
     }
     
     // Fallback to safe parent routing
-    if (pathname.startsWith('/owner/')) {
+    if (pathname.startsWith('/my-rentals/')) {
+      router.push('/my-rentals');
+    } else if (pathname.startsWith('/owner/')) {
       router.push('/owner');
     } else if (pathname.startsWith('/dashboard/')) {
       router.push('/dashboard');

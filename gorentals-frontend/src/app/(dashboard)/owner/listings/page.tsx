@@ -594,8 +594,8 @@ export default function OwnerListingsPage() {
 
       {/* ── Modal: Archive / Turn Off Bookings ──────────────────────────────── */}
       {archiveModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-150">
+          <div className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle rounded-3xl max-w-md w-full my-auto max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-950 flex items-center justify-center text-amber-600 shrink-0">
                 <EyeOff className="w-5 h-5" />
@@ -647,8 +647,8 @@ export default function OwnerListingsPage() {
 
       {/* ── Modal: Confirm Delete Listing ───────────────────────────────────── */}
       {deleteModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-150">
+          <div className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle rounded-3xl max-w-md w-full my-auto max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div className="w-10 h-10 rounded-2xl bg-rose-100 dark:bg-rose-950 flex items-center justify-center text-rose-600 shrink-0">
                 <Trash2 className="w-5 h-5" />
@@ -700,8 +700,8 @@ export default function OwnerListingsPage() {
 
       {/* ── Modal: Blocked Delete (Future Bookings Exist) ────────────────────── */}
       {blockedDeleteModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-150">
+          <div className="bg-surface-lowest dark:bg-surface-subtle border border-border-subtle rounded-3xl max-w-md w-full my-auto max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-950 flex items-center justify-center text-amber-600 shrink-0">
                 <AlertTriangle className="w-5 h-5" />

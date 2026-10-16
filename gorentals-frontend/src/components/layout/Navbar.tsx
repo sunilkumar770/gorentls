@@ -155,22 +155,22 @@ export function Navbar() {
               <div className="flex md:hidden items-center gap-1">
                 {!isLoading && (
                   user ? (
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5">
                       <Link
                         href="/search"
-                        className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
                         aria-label="Search Rentals"
                       >
-                        <Search className="w-4.5 h-4.5" />
+                        <Search className="w-5 h-5" />
                       </Link>
                       <Link
                         href="/notifications"
-                        className="relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        className="relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
                         aria-label="Notifications"
                       >
-                        <Bell className="w-4.5 h-4.5" />
+                        <Bell className="w-5 h-5" />
                         {notificationUnread > 0 && (
-                          <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-rose-600 text-white text-xs font-bold rounded-full flex items-center justify-center">
+                          <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-rose-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
                             {notificationUnread > 9 ? '9+' : notificationUnread}
                           </span>
                         )}
@@ -178,12 +178,12 @@ export function Navbar() {
 
                       <Link
                         href="/dashboard/messages"
-                        className="relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        className="relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
                         aria-label="Messages"
                       >
-                        <MessageSquare className="w-4.5 h-4.5" />
+                        <MessageSquare className="w-5 h-5" />
                         {chatUnread > 0 && (
-                          <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-indigo-600 text-white text-xs font-bold rounded-full flex items-center justify-center">
+                          <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-indigo-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
                             {chatUnread > 9 ? '9+' : chatUnread}
                           </span>
                         )}
@@ -193,7 +193,7 @@ export function Navbar() {
                         <button
                           type="button"
                           onClick={() => setAccountMenuOpen(!accountMenuOpen)}
-                          className="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 shrink-0 ml-1 cursor-pointer"
+                          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 shrink-0 cursor-pointer active:scale-95"
                           aria-label={`User Account Menu: ${user.fullName || 'User'}`}
                           aria-haspopup="menu"
                           aria-expanded={accountMenuOpen}

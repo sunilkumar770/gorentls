@@ -833,8 +833,8 @@ export default function AdminKYCStoresPage() {
 
       {/* Video Call Scheduling Modal */}
       {showScheduleModal && selectedApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <form onSubmit={handleScheduleCall} className="bg-card border border-border rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+          <form onSubmit={handleScheduleCall} className="bg-card border border-border rounded-3xl shadow-2xl w-full max-w-md my-auto max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-200">
             <div className="p-6 border-b border-border flex items-center justify-between bg-sky-50/30 dark:bg-sky-950/10">
               <h3 className="text-md font-bold text-sky-800 dark:text-sky-400 flex items-center gap-2">
                 <Video className="w-5 h-5" /> Schedule Verification Call
@@ -875,7 +875,7 @@ export default function AdminKYCStoresPage() {
                 <Button 
                   type="button"
                   variant="ghost" 
-                  className="flex-1 rounded-full"
+                  className="flex-1 rounded-full min-h-[44px]"
                   onClick={() => setShowScheduleModal(false)}
                 >
                   Cancel
@@ -883,7 +883,7 @@ export default function AdminKYCStoresPage() {
                 <Button 
                   type="submit"
                   variant="primary" 
-                  className="flex-1 bg-sky-600 hover:bg-sky-700 text-white rounded-full"
+                  className="flex-1 bg-sky-600 hover:bg-sky-700 text-white rounded-full min-h-[44px]"
                   loading={scheduling}
                 >
                   Confirm & Schedule
@@ -896,8 +896,8 @@ export default function AdminKYCStoresPage() {
 
       {/* KYC Rejection Reason Modal */}
       {showRejectModal && selectedApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-card border border-border rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+          <div className="bg-card border border-border rounded-3xl shadow-2xl w-full max-w-md my-auto max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-200">
             <div className="p-6 border-b border-border flex items-center justify-between bg-red-50/30 dark:bg-red-950/10">
               <h3 className="text-md font-bold text-red-700 dark:text-red-400 flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5" /> Reject KYC Submission

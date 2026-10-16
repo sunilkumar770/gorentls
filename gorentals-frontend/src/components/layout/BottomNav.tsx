@@ -105,15 +105,42 @@ export function BottomNav({
         { href: "/dashboard/profile", label: "Profile", icon: User },
       ];
 
-  // Dedicated wizard flows with their own fixed mobile action bars:
-  // Suppress global BottomNav so it does not collide with or cover wizard navigation
+  // Dedicated wizard flows and chat rooms with their own fixed mobile action bars / inputs:
+  // 1. Suppress global BottomNav on KYC wizard routes
   const isKycWizard = pathname?.startsWith('/dashboard/kyc') || pathname?.startsWith('/owner/kyc');
-  if (isKycWizard) {
+  
+  // 2. Suppress inside active chat conversations
+  const isChatConversation = Boolean(pathname?.match(/^\/dashboard\/messages\/[^/]+(?:\/)?$/));
+
+  // 3. Dynamic keyboard focus listener on mobile viewports
+  const [isInputFocused, setIsInputFocused] = useState(false);
+  useEffect(() => {
+    const handleFocusIn = (e: FocusEvent) => {
+      if (typeof window !== 'undefined' && window.innerWidth >= 768) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        setIsInputFocused(true);
+      }
+    };
+    const handleFocusOut = () => {
+      if (typeof window !== 'undefined' && window.innerWidth >= 768) return;
+      setIsInputFocused(false);
+    };
+
+    window.addEventListener('focusin', handleFocusIn);
+    window.addEventListener('focusout', handleFocusOut);
+    return () => {
+      window.removeEventListener('focusin', handleFocusIn);
+      window.removeEventListener('focusout', handleFocusOut);
+    };
+  }, []);
+
+  if (isKycWizard || isChatConversation || isInputFocused) {
     return null;
   }
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border-subtle bg-surface-base/95 backdrop-blur-md md:hidden shadow-lg pb-safe">
+    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border-subtle bg-surface-base/95 backdrop-blur-md md:hidden shadow-lg pb-safe">
       <div className="flex h-16 items-center justify-around px-2">
         {navItems.map((item) => {
           const isActive =

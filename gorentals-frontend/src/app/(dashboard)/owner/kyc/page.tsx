@@ -84,7 +84,6 @@ export default function OwnerKYCPage() {
   const [storeEmail, setStoreEmail] = useState('');
   const [storeType, setStoreType] = useState('CAR_BIKE_STORE');
   const [addressLine1, setAddressLine1] = useState('');
-  const [addressLine2, setAddressLine2] = useState('');
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
   const [pincode, setPincode] = useState('');
@@ -93,7 +92,6 @@ export default function OwnerKYCPage() {
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [locality, setLocality] = useState('');
-  const [landmark, setLandmark] = useState('');
   const [mapUrl, setMapUrl] = useState('');
   const [addressSource, setAddressSource] = useState('manual');
   const [isAddressVerified, setIsAddressVerified] = useState(false);
@@ -125,7 +123,6 @@ export default function OwnerKYCPage() {
           setStoreEmail(data.store_email || '');
           setStoreType(data.store_type || 'CAR_BIKE_STORE');
           setAddressLine1(data.store_address_line1 || '');
-          setAddressLine2(data.store_address_line2 || '');
           setCity(data.store_city || '');
           setState(data.store_state || '');
           setPincode(data.store_pincode || '');
@@ -134,7 +131,6 @@ export default function OwnerKYCPage() {
           setLatitude(data.latitude !== undefined && data.latitude !== null ? Number(data.latitude) : null);
           setLongitude(data.longitude !== undefined && data.longitude !== null ? Number(data.longitude) : null);
           setLocality(data.locality || '');
-          setLandmark(data.landmark || '');
           setMapUrl(data.map_url || '');
           setAddressSource(data.address_source || 'manual');
           setIsAddressVerified(data.is_address_verified === true);
@@ -153,7 +149,6 @@ export default function OwnerKYCPage() {
                 setStoreEmail(savedStore.storeEmail || '');
                 setStoreType(savedStore.storeType || 'CAR_BIKE_STORE');
                 setAddressLine1(savedStore.storeAddressLine1 || '');
-                setAddressLine2(savedStore.storeAddressLine2 || '');
                 setCity(savedStore.storeCity || '');
                 setState(savedStore.storeState || '');
                 setPincode(savedStore.storePincode || '');
@@ -162,7 +157,6 @@ export default function OwnerKYCPage() {
                 setLatitude(savedStore.latitude !== undefined && savedStore.latitude !== null ? Number(savedStore.latitude) : null);
                 setLongitude(savedStore.longitude !== undefined && savedStore.longitude !== null ? Number(savedStore.longitude) : null);
                 setLocality(savedStore.locality || '');
-                setLandmark(savedStore.landmark || '');
                 setMapUrl(savedStore.mapUrl || '');
                 setAddressSource(savedStore.addressSource || 'manual');
                 setIsAddressVerified(savedStore.isAddressVerified === true);
@@ -337,7 +331,6 @@ export default function OwnerKYCPage() {
 
   const handleAddressChange = (addr: VerifiedAddress) => {
     setAddressLine1(addr.addressLine);
-    setAddressLine2(addr.addressLine2 || '');
     setCity(addr.city);
     setState(addr.state);
     setPincode(addr.postalCode);
@@ -346,7 +339,6 @@ export default function OwnerKYCPage() {
     setLatitude(addr.lat || null);
     setLongitude(addr.lng || null);
     setLocality(addr.locality);
-    setLandmark(addr.landmark || addr.addressLine2 || '');
     setMapUrl(addr.mapUrl || '');
     setAddressSource(addr.source);
     setIsAddressVerified(addr.isVerified);
@@ -403,7 +395,6 @@ export default function OwnerKYCPage() {
         storeEmail: storeEmail.trim(),
         storeType: storeType || 'CAR_BIKE_STORE',
         storeAddressLine1: addressLine1.trim(),
-        storeAddressLine2: addressLine2?.trim() || null,
         storeCity: city.trim(),
         storeState: state.trim(),
         storePincode: pincode.trim(),
@@ -412,7 +403,6 @@ export default function OwnerKYCPage() {
         latitude: latitude ?? null,
         longitude: longitude ?? null,
         locality: locality || null,
-        landmark: landmark || addressLine2 || null,
         mapUrl: mapUrl || null,
         addressSource: addressSource || 'manual',
         isAddressVerified: isAddressVerified,
@@ -692,7 +682,6 @@ export default function OwnerKYCPage() {
               <VerifiedAddressField
                 value={{
                   addressLine: addressLine1,
-                  addressLine2: addressLine2,
                   city: city,
                   state: state,
                   postalCode: pincode,
@@ -701,7 +690,6 @@ export default function OwnerKYCPage() {
                   lat: latitude || 0,
                   lng: longitude || 0,
                   locality: locality,
-                  landmark: landmark || addressLine2,
                   mapUrl: mapUrl,
                   source: (addressSource as any) || 'manual',
                   isVerified: isAddressVerified,
@@ -710,9 +698,10 @@ export default function OwnerKYCPage() {
                 requirePostalCode={true}
                 showDetectLocation={true}
                 alwaysShowDetect={true}
-                showAddressLine2={true}
-                addressLabel="Store Address Line 1 *"
-                addressPlaceholder="Building No, Street Name, Floor"
+                showAddressLine2={false}
+                showBuildingDetails={false}
+                addressLabel="Store Address / Locality *"
+                addressPlaceholder="Street name, locality, area, or pincode"
               />
             </Card>
 

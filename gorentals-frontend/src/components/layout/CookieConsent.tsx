@@ -29,7 +29,7 @@ export function CookieConsent() {
   if (!showBanner) return null;
 
   return (
-    <div className="fixed bottom-6 left-6 right-6 md:left-auto md:max-w-md bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-md border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-[0_16px_40px_rgba(0,0,0,0.4)] z-50 animate-in slide-in-from-bottom duration-300">
+    <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] md:bottom-6 left-4 right-4 md:left-auto md:max-w-md bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-md border border-slate-800 text-slate-100 rounded-3xl p-5 sm:p-6 shadow-[0_16px_40px_rgba(0,0,0,0.4)] z-40 animate-in slide-in-from-bottom duration-300">
       <div className="flex items-start gap-4">
         <div className="w-10 h-10 bg-indigo-500/10 text-indigo-400 rounded-xl flex items-center justify-center shrink-0 border border-indigo-500/20">
           <Shield className="w-5 h-5" />
@@ -39,7 +39,7 @@ export function CookieConsent() {
             <h3 className="font-extrabold text-sm tracking-tight text-white">Privacy &amp; Cookie Consent</h3>
             <button 
               onClick={handleRejectNonEssential}
-              className="text-slate-400 hover:text-white transition-colors p-1 hover:bg-slate-800 rounded-lg"
+              className="text-slate-400 hover:text-white transition-colors p-2 min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-800 rounded-xl cursor-pointer"
               aria-label="Close cookie consent"
             >
               <X className="w-4 h-4" />
@@ -51,13 +51,13 @@ export function CookieConsent() {
           <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
             <button
               onClick={handleAcceptAll}
-              className="flex-1 h-10 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition-all duration-200 active:scale-95 shadow-sm"
+              className="flex-1 h-11 min-h-[44px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition-all duration-200 active:scale-95 shadow-sm flex items-center justify-center cursor-pointer"
             >
               Accept All
             </button>
             <button
               onClick={handleRejectNonEssential}
-              className="flex-1 h-10 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl border border-slate-700 transition-all duration-200 active:scale-95"
+              className="flex-1 h-11 min-h-[44px] bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl border border-slate-700 transition-all duration-200 active:scale-95 flex items-center justify-center cursor-pointer"
             >
               Essential Only
             </button>

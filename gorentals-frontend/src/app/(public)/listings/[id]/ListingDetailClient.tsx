@@ -592,7 +592,7 @@ export default function ListingDetailClient({
             </div>
           </div>
         )}
-        <main className="grid grid-cols-1 lg:grid-cols-12 gap-y-8 lg:gap-x-12">
+        <main className="grid grid-cols-1 lg:grid-cols-12 gap-y-8 lg:gap-x-12 pb-28 lg:pb-0">
           
           {/* ── Left Column: Media & Listing details ─────────────────────────── */}
           <div className="lg:col-span-8 flex flex-col gap-8 md:gap-12">

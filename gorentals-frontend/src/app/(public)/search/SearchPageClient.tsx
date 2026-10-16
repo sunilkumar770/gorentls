@@ -995,25 +995,25 @@ function SearchPageContent() {
               <button
                 type="button"
                 onClick={() => setIsLocationModalOpen(true)}
-                className="flex-1 h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white flex items-center justify-between truncate"
+                className="flex-1 h-11 min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white flex items-center justify-between truncate active:scale-[0.98] transition-transform cursor-pointer"
               >
                 <span className="flex items-center gap-1.5 truncate">
-                  <MapPin className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <MapPin className="w-4 h-4 text-indigo-600 shrink-0" />
                   <span className="truncate">{locationPillLabel}</span>
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
               </button>
 
               <button
                 type="button"
                 onClick={handleDetectGps}
                 disabled={locationState.status === 'requesting'}
-                className="h-9 px-3 rounded-xl bg-indigo-600 text-white text-xs font-semibold flex items-center gap-1 shrink-0 shadow-xs"
+                className="h-11 min-h-[44px] px-4 rounded-xl bg-indigo-600 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 shadow-xs active:scale-[0.98] transition-transform cursor-pointer"
               >
                 {locationState.status === 'requesting' ? (
-                  <RotateCcw className="w-3.5 h-3.5 animate-spin" />
+                  <RotateCcw className="w-4 h-4 animate-spin" />
                 ) : (
-                  <Navigation className="w-3.5 h-3.5 fill-white" />
+                  <Navigation className="w-4 h-4 fill-white" />
                 )}
                 <span>GPS</span>
               </button>
@@ -1021,11 +1021,11 @@ function SearchPageContent() {
           </div>
 
           {/* CATEGORY CHIPS */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 pb-1">
             <button
               onClick={() => handleCategorySelect('')}
               className={cn(
-                'px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition border',
+                'px-4 py-2.5 min-h-[40px] rounded-full text-xs font-semibold whitespace-nowrap transition border active:scale-95 flex items-center justify-center cursor-pointer',
                 category === ''
                   ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'
@@ -1040,7 +1040,7 @@ function SearchPageContent() {
                   key={c.value}
                   onClick={() => handleCategorySelect(isActive ? '' : c.value)}
                   className={cn(
-                    'px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 border',
+                    'px-4 py-2.5 min-h-[40px] rounded-full text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 border active:scale-95 cursor-pointer',
                     isActive
                       ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300'

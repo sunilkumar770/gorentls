@@ -166,6 +166,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <CookieConsent />
               <Toaster
                 position="top-center"
+                containerStyle={{ zIndex: 60 }}
                 toastOptions={{
                   style: { background: '#1e293b', color: '#f1f5f9', border: '1px solid #334155' },
                   success: { iconTheme: { primary: '#10b981', secondary: '#f1f5f9' } },

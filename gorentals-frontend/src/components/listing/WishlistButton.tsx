@@ -47,15 +47,20 @@ export function WishlistButton({
       onClick={handleClick}
       aria-label={saved ? 'Remove from favorites' : 'Save to favorites'}
       className={cn(
-        `${btnSize} rounded-full flex items-center justify-center
-         transition-all duration-200 active:scale-90 shadow-sm`,
-        saved
-          ? 'bg-red-500 text-white hover:bg-red-600'
-          : 'bg-card/90 text-gray-400 hover:text-red-400 hover:bg-card backdrop-blur-sm',
+        "min-w-[44px] min-h-[44px] flex items-center justify-center p-1 rounded-full transition-transform duration-200 active:scale-90 cursor-pointer",
         className,
       )}
     >
-      <Heart className={cn(iconSize, saved && 'fill-current')} />
+      <div
+        className={cn(
+          `${btnSize} rounded-full flex items-center justify-center shadow-sm transition-colors duration-200`,
+          saved
+            ? 'bg-red-500 text-white hover:bg-red-600'
+            : 'bg-card/90 text-gray-400 hover:text-red-400 hover:bg-card backdrop-blur-sm'
+        )}
+      >
+        <Heart className={cn(iconSize, saved && 'fill-current')} />
+      </div>
     </button>
   );
 }
