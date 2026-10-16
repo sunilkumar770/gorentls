@@ -84,28 +84,6 @@ CREATE TABLE IF NOT EXISTS public.payout_methods (
 CREATE INDEX IF NOT EXISTS idx_payout_methods_user ON public.payout_methods(user_id);
 CREATE INDEX IF NOT EXISTS idx_payout_methods_upi ON public.payout_methods(upi_id);
 
--- Ensure unique constraints exist even if tables were pre-created
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint WHERE conname = 'uq_payout_methods_user'
-    ) THEN
-        ALTER TABLE public.payout_methods ADD CONSTRAINT uq_payout_methods_user UNIQUE (user_id);
-    END IF;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint WHERE conname = 'uq_owner_tax_profile_user'
-    ) THEN
-        ALTER TABLE public.owner_tax_profile ADD CONSTRAINT uq_owner_tax_profile_user UNIQUE (user_id);
-    END IF;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint WHERE conname = 'uq_kyc_drafts_user'
-    ) THEN
-        ALTER TABLE public.kyc_drafts ADD CONSTRAINT uq_kyc_drafts_user UNIQUE (user_id);
-    END IF;
-END $$;
-
 -- 4. Table: kyc_drafts (Step Progress & Resume)
 CREATE TABLE IF NOT EXISTS public.kyc_drafts (
     user_id UUID PRIMARY KEY REFERENCES public.users(id) ON DELETE CASCADE,
@@ -114,6 +92,28 @@ CREATE TABLE IF NOT EXISTS public.kyc_drafts (
     updated_at TIMESTAMPTZ DEFAULT NOW(),
     CONSTRAINT uq_kyc_drafts_user UNIQUE (user_id)
 );
+
+-- Ensure unique constraints exist even if tables were pre-created without named constraints
+DO $$
+BEGIN
+    IF to_regclass('public.payout_methods') IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'uq_payout_methods_user'
+    ) THEN
+        ALTER TABLE public.payout_methods ADD CONSTRAINT uq_payout_methods_user UNIQUE (user_id);
+    END IF;
+
+    IF to_regclass('public.owner_tax_profile') IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'uq_owner_tax_profile_user'
+    ) THEN
+        ALTER TABLE public.owner_tax_profile ADD CONSTRAINT uq_owner_tax_profile_user UNIQUE (user_id);
+    END IF;
+
+    IF to_regclass('public.kyc_drafts') IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'uq_kyc_drafts_user'
+    ) THEN
+        ALTER TABLE public.kyc_drafts ADD CONSTRAINT uq_kyc_drafts_user UNIQUE (user_id);
+    END IF;
+END $$;
 
 -- 5. Enable Row Level Security (RLS)
 ALTER TABLE public.owner_tax_profile ENABLE ROW LEVEL SECURITY;
@@ -180,3 +180,6 @@ GRANT ALL ON public.owner_tax_profile TO service_role;
 GRANT SELECT, INSERT ON public.kyc_declarations TO authenticated;
 GRANT ALL ON public.kyc_declarations TO service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.payout_methods TO authenticated, service_role;
+
+-- 8. PostgREST Schema Cache Invalidation
+NOTIFY pgrst, 'reload schema';
