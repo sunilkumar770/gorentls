@@ -1,7 +1,7 @@
 /** @vitest-environment node */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { verifyCronSecret } from '@/lib/cronAuth';
-import { validateBankAccountInput } from '@/app/api/owner/setup-fund-account/route';
+import { validateBankAccountInput } from '@/lib/bankingValidation';
 import { 
   formatISTDate, 
   getTodayIST, 

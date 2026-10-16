@@ -22,12 +22,15 @@ interface PendingApplication {
   kyc_status: string;
   pan_number: string | null;
   gst_number: string | null;
+  gst_status: string | null;
+  tax_collection: string | null;
   aadhaar_last4: string | null;
   created_at: string;
   full_name: string;
   email: string;
   account_number: string | null;
   ifsc: string | null;
+  upi_id: string | null;
 }
 
 export default function AdminKYCReviewPage() {
@@ -77,7 +80,7 @@ export default function AdminKYCReviewPage() {
 
       if (userErr) throw userErr;
 
-      // 3. Fetch payout accounts
+      // 3. Fetch payout accounts and UPI payout methods
       const { data: payoutAccounts, error: payoutErr } = await supabase
         .from('owner_payout_accounts')
         .select('owner_id, account_number, ifsc')
@@ -85,22 +88,37 @@ export default function AdminKYCReviewPage() {
 
       if (payoutErr) throw payoutErr;
 
+      const { data: upiMethods } = await supabase
+        .from('payout_methods')
+        .select('user_id, upi_id')
+        .in('user_id', userIds);
+
+      const { data: taxProfiles } = await supabase
+        .from('owner_tax_profile')
+        .select('user_id, gst_status, gstin, tax_collection')
+        .in('user_id', userIds);
+
       // 4. Map together
       const mapped: PendingApplication[] = profiles.map(profile => {
         const u = users?.find(item => item.id === profile.user_id);
         const pa = payoutAccounts?.find(item => item.owner_id === profile.user_id);
+        const upi = upiMethods?.find(item => item.user_id === profile.user_id);
+        const tax = taxProfiles?.find(item => item.user_id === profile.user_id);
 
         return {
           user_id: profile.user_id,
           kyc_status: profile.kyc_status,
           pan_number: profile.pan_number,
-          gst_number: profile.gst_number,
+          gst_number: tax?.gstin || profile.gst_number,
+          gst_status: tax?.gst_status || (profile.gst_number ? 'registered' : null),
+          tax_collection: tax?.tax_collection || null,
           aadhaar_last4: profile.aadhaar_last4,
           created_at: profile.created_at,
           full_name: u?.full_name || 'Unknown Owner',
           email: u?.email || 'N/A',
           account_number: pa?.account_number || null,
-          ifsc: pa?.ifsc || null
+          ifsc: pa?.ifsc || null,
+          upi_id: upi?.upi_id || null,
         };
       });
 
@@ -249,8 +267,8 @@ export default function AdminKYCReviewPage() {
                     <th className="px-6 py-4">Owner Name & Email</th>
                     <th className="px-6 py-4">PAN Details</th>
                     <th className="px-6 py-4">Aadhaar (Last 4)</th>
-                    <th className="px-6 py-4">GSTIN</th>
-                    <th className="px-6 py-4">Linked Bank Details</th>
+                    <th className="px-6 py-4">GST Declaration</th>
+                    <th className="px-6 py-4">Payout Method</th>
                     <th className="px-6 py-4">Submitted At</th>
                     <th className="px-6 py-4 text-center">Actions</th>
                   </tr>
@@ -271,11 +289,32 @@ export default function AdminKYCReviewPage() {
                       <td className="px-6 py-4 text-gray-300">
                         {app.aadhaar_last4 ? `•••• •••• ${app.aadhaar_last4}` : 'N/A'}
                       </td>
-                      <td className="px-6 py-4 text-xs font-mono text-gray-400 uppercase">
-                        {app.gst_number || <span className="text-gray-600 italic">Not provided</span>}
+                      <td className="px-6 py-4 text-xs">
+                        {app.gst_status === 'unregistered' ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-medium text-[11px]">
+                            Unregistered (Exempt)
+                          </span>
+                        ) : app.gst_number ? (
+                          <div>
+                            <div className="font-mono text-xs uppercase text-gray-200">{app.gst_number}</div>
+                            {app.tax_collection && (
+                              <div className="text-[10px] text-gray-500 capitalize">
+                                {app.tax_collection.replace('_', ' ')}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-gray-500 italic">Not provided</span>
+                        )}
                       </td>
                       <td className="px-6 py-4">
-                        {app.account_number ? (
+                        {app.upi_id ? (
+                          <div>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-brand-primary/10 text-brand-primary font-mono text-xs font-semibold">
+                              UPI: {app.upi_id}
+                            </span>
+                          </div>
+                        ) : app.account_number ? (
                           <div>
                             <div className="font-semibold text-white font-mono text-xs">A/C: {app.account_number}</div>
                             <div className="text-xs text-gray-500 font-mono mt-0.5">IFSC: {app.ifsc}</div>
@@ -291,7 +330,7 @@ export default function AdminKYCReviewPage() {
                         <div className="flex items-center justify-center gap-2">
                           <Button
                             size="sm"
-                            disabled={processingId !== null || !app.account_number}
+                            disabled={processingId !== null || (!app.account_number && !app.upi_id)}
                             onClick={() => handleApprove(app.user_id)}
                             className="bg-emerald-650 hover:bg-emerald-600 disabled:bg-gray-800 text-white rounded-lg flex items-center gap-1.5"
                           >

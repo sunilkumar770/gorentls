@@ -15,7 +15,7 @@ function getSupabaseAdmin() {
 
 export async function DELETE(
   req: NextRequest,
-  context: { params: Promise<{ id: string }> | { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
     const owner = await requireOwner(req);

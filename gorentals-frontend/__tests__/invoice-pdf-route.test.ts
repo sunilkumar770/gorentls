@@ -137,7 +137,7 @@ describe('Server-Side PDF Generator & Route Handler Suite', () => {
       currentAuthenticatedUser = null;
 
       const req = new NextRequest('https://www.gorentls.com/api/invoices/BK-CINEMA-9901/pdf');
-      const response = await invoicePdfRouteHandler(req, { params: { id: 'BK-CINEMA-9901' } });
+      const response = await invoicePdfRouteHandler(req, { params: Promise.resolve({ id: 'BK-CINEMA-9901' }) });
 
       expect(response.status).toBe(401);
       const data = await response.json();
@@ -149,7 +149,7 @@ describe('Server-Side PDF Generator & Route Handler Suite', () => {
       mockBookingRecord = null;
 
       const req = new NextRequest('https://www.gorentls.com/api/invoices/BK-NONEXISTENT/pdf');
-      const response = await invoicePdfRouteHandler(req, { params: { id: 'BK-NONEXISTENT' } });
+      const response = await invoicePdfRouteHandler(req, { params: Promise.resolve({ id: 'BK-NONEXISTENT' }) });
 
       expect(response.status).toBe(404);
       const data = await response.json();
@@ -166,7 +166,7 @@ describe('Server-Side PDF Generator & Route Handler Suite', () => {
       mockBookingRecord = sampleBooking;
 
       const req = new NextRequest('https://www.gorentls.com/api/invoices/BK-CINEMA-9901/pdf');
-      const response = await invoicePdfRouteHandler(req, { params: { id: 'BK-CINEMA-9901' } });
+      const response = await invoicePdfRouteHandler(req, { params: Promise.resolve({ id: 'BK-CINEMA-9901' }) });
 
       expect(response.status).toBe(403);
       const data = await response.json();
@@ -182,7 +182,7 @@ describe('Server-Side PDF Generator & Route Handler Suite', () => {
       mockBookingRecord = sampleBooking;
 
       const req = new NextRequest('https://www.gorentls.com/api/invoices/BK-CINEMA-9901/pdf');
-      const response = await invoicePdfRouteHandler(req, { params: { id: 'BK-CINEMA-9901' } });
+      const response = await invoicePdfRouteHandler(req, { params: Promise.resolve({ id: 'BK-CINEMA-9901' }) });
 
       expect(response.status).toBe(200);
       expect(response.headers.get('Content-Type')).toBe('application/pdf');
@@ -206,7 +206,7 @@ describe('Server-Side PDF Generator & Route Handler Suite', () => {
       mockBookingRecord = sampleBooking;
 
       const req = new NextRequest('https://www.gorentls.com/api/invoices/BK-CINEMA-9901/pdf');
-      const response = await invoicePdfRouteHandler(req, { params: { id: 'BK-CINEMA-9901' } });
+      const response = await invoicePdfRouteHandler(req, { params: Promise.resolve({ id: 'BK-CINEMA-9901' }) });
 
       expect(response.status).toBe(200);
       expect(response.headers.get('Content-Type')).toBe('application/pdf');
@@ -224,7 +224,7 @@ describe('Server-Side PDF Generator & Route Handler Suite', () => {
       mockBookingRecord = sampleBooking;
 
       const req = new NextRequest('https://www.gorentls.com/api/invoices/BK-CINEMA-9901/pdf');
-      const response = await invoicePdfRouteHandler(req, { params: { id: 'BK-CINEMA-9901' } });
+      const response = await invoicePdfRouteHandler(req, { params: Promise.resolve({ id: 'BK-CINEMA-9901' }) });
 
       expect(response.status).toBe(200);
       expect(response.headers.get('Content-Type')).toBe('application/pdf');

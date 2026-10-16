@@ -41,15 +41,27 @@ export async function POST(req: Request) {
       return new NextResponse(JSON.stringify({ error: 'Owner user credentials not found' }), { status: 404 });
     }
 
-    const { data: payoutAccount, error: payoutErr } = await supabaseAdmin
-      .from('owner_payout_accounts')
+    // 2. Fetch payout method: check modern payout_methods (UPI) first, fallback to legacy owner_payout_accounts
+    const { data: upiPayout } = await supabaseAdmin
+      .from('payout_methods')
       .select('*')
-      .eq('owner_id', userId)
-      .single();
+      .eq('user_id', userId)
+      .eq('is_primary', true)
+      .maybeSingle();
 
-    if (payoutErr || !payoutAccount) {
-      console.error(`[kyc-approve] Failed to fetch payout account for owner ${userId}:`, payoutErr);
-      return new NextResponse(JSON.stringify({ error: 'Owner payout account not found' }), { status: 404 });
+    let legacyPayoutAccount: any = null;
+    if (!upiPayout) {
+      const { data: payoutAccount, error: payoutErr } = await supabaseAdmin
+        .from('owner_payout_accounts')
+        .select('*')
+        .eq('owner_id', userId)
+        .maybeSingle();
+
+      if (payoutErr || !payoutAccount) {
+        console.error(`[kyc-approve] No payout method (UPI or bank) found for owner ${userId}`);
+        return new NextResponse(JSON.stringify({ error: 'Owner payout method not found' }), { status: 404 });
+      }
+      legacyPayoutAccount = payoutAccount;
     }
 
     const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
@@ -97,22 +109,32 @@ export async function POST(req: Request) {
         contactId = contactData.id;
       }
 
-      // 4. Create RazorpayX Fund Account
+      // 4. Create RazorpayX Fund Account (VPA / UPI or Bank Account)
+      const fundAccountPayload = upiPayout
+        ? {
+            contact_id: contactId,
+            account_type: 'vpa',
+            vpa: {
+              address: upiPayout.upi_id
+            }
+          }
+        : {
+            contact_id: contactId,
+            account_type: 'bank_account',
+            bank_account: {
+              name: userData.full_name,
+              ifsc: legacyPayoutAccount.ifsc,
+              account_number: legacyPayoutAccount.account_number
+            }
+          };
+
       const fundResponse = await fetch('https://api.razorpay.com/v1/fund_accounts', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Basic ' + Buffer.from(`${razorpayKeyId}:${razorpayKeySecret}`).toString('base64')
         },
-        body: JSON.stringify({
-          contact_id: contactId,
-          account_type: 'bank_account',
-          bank_account: {
-            name: userData.full_name,
-            ifsc: payoutAccount.ifsc,
-            account_number: payoutAccount.account_number
-          }
-        })
+        body: JSON.stringify(fundAccountPayload)
       });
 
       if (!fundResponse.ok) {
@@ -140,19 +162,34 @@ export async function POST(req: Request) {
       return new NextResponse(JSON.stringify({ error: 'DB write failure on user_profiles update' }), { status: 500 });
     }
 
-    const { error: updatePayoutErr } = await supabaseAdmin
-      .from('owner_payout_accounts')
-      .update({
-        fund_account_id: fundAccountId,
-        status: 'VERIFIED',
-        verified_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      })
-      .eq('owner_id', userId);
+    if (upiPayout) {
+      const { error: updateUpiErr } = await supabaseAdmin
+        .from('payout_methods')
+        .update({
+          razorpay_fund_account_id: fundAccountId,
+          verified_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', upiPayout.id);
 
-    if (updatePayoutErr) {
-      console.error(`[CRITICAL_ALERT] kyc-approve DB write failed for owner_payout_accounts update for ${userId}:`, updatePayoutErr);
-      return new NextResponse(JSON.stringify({ error: 'DB write failure on owner_payout_accounts update' }), { status: 500 });
+      if (updateUpiErr) {
+        console.warn(`[kyc-approve] payout_methods update note for ${userId}:`, updateUpiErr);
+      }
+    } else if (legacyPayoutAccount) {
+      const { error: updatePayoutErr } = await supabaseAdmin
+        .from('owner_payout_accounts')
+        .update({
+          fund_account_id: fundAccountId,
+          status: 'VERIFIED',
+          verified_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .eq('owner_id', userId);
+
+      if (updatePayoutErr) {
+        console.error(`[CRITICAL_ALERT] kyc-approve DB write failed for owner_payout_accounts update for ${userId}:`, updatePayoutErr);
+        return new NextResponse(JSON.stringify({ error: 'DB write failure on owner_payout_accounts update' }), { status: 500 });
+      }
     }
 
     return NextResponse.json({ success: true, contact_id: contactId, fund_account_id: fundAccountId });

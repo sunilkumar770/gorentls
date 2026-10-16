@@ -1,12 +1,7 @@
 // src/app/(dashboard)/owner/onboarding/page.tsx
-import { Metadata } from 'next';
-import { ComplianceWizard } from '../compliance/ComplianceWizard';
-
-export const metadata: Metadata = {
-  title: 'Owner Onboarding | GoRentls',
-  description: 'Owner compliance onboarding wizard for equipment rental owners.',
-};
+// Redirect legacy onboarding page to unified KYC wizard
+import { redirect } from 'next/navigation';
 
 export default function OwnerOnboardingPage() {
-  return <ComplianceWizard />;
+  redirect('/dashboard/kyc');
 }

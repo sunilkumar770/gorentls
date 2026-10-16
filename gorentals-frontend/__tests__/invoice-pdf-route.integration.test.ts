@@ -72,7 +72,7 @@ describe('Invoice PDF Route Integration Suite — Real Supabase & Vector Engine'
 
   it('returns 401 when no session cookie or token is present', async () => {
     const req = new NextRequest(`http://localhost/api/invoices/${TEST_BOOKING_ID}/pdf`);
-    const res = await GET(req, { params: { id: TEST_BOOKING_ID } });
+    const res = await GET(req, { params: Promise.resolve({ id: TEST_BOOKING_ID }) });
 
     expect(res.status).toBe(401);
     const data = await res.json();

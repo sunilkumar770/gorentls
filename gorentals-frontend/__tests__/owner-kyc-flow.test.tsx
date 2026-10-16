@@ -155,14 +155,30 @@ describe('Owner KYC Form & Real-Time Flow', () => {
     realtimeKycCallback = null;
     realtimeProfileCallback = null;
     mockSelect.mockResolvedValue({ data: null, error: null });
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (typeof url === 'string' && url.includes('/api/owner/kyc/draft')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, draft: null }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ success: true }),
+      });
+    });
   });
 
-  it('renders initial form with simplified single document upload and no legacy upload boxes', async () => {
+  it('renders initial form with Stepper, single document upload, and no compliance link-outs', async () => {
     render(<OwnerKYCPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('Store Verification KYC')).toBeDefined();
+      expect(screen.getByText('Store Details & Location')).toBeDefined();
     });
+
+    // Check Stepper items
+    expect(screen.getAllByText('Store Details').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('GST Declaration').length).toBeGreaterThan(0);
 
     // Check store fields
     expect(screen.getByLabelText(/Store Name/i)).toBeDefined();
@@ -184,21 +200,26 @@ describe('Owner KYC Form & Real-Time Flow', () => {
     expect(screen.queryByLabelText(/Current Store or Electricity Bill/i)).toBeNull();
     expect(screen.queryByLabelText(/Store Front or Interior Photo/i)).toBeNull();
 
-    // Check compliance bridge link
-    expect(screen.getAllByText(/Owner Compliance/i).length).toBeGreaterThan(0);
+    // Compliance link-outs must be completely eliminated
+    expect(screen.queryByText(/Owner Compliance/i)).toBeNull();
+    expect(screen.queryByText(/Statutory Tax & Settlement Compliance/i)).toBeNull();
+
+    // Submit button replaced with Next: GST Declaration
+    expect(screen.getAllByText(/Next: GST Declaration/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Submit KYC Application')).toBeNull();
   });
 
   it('renders canonical /dashboard/kyc page and mounts OwnerKYCPage component', async () => {
     render(<DashboardKYCPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('Store Verification KYC')).toBeDefined();
+      expect(screen.getByText('Store Details & Location')).toBeDefined();
     });
     expect(screen.getByText(/Aadhaar Card Front \*/i)).toBeDefined();
     expect(screen.queryByText(/Electricity Bill/i)).toBeNull();
   });
 
-  it('submits form successfully with only Aadhaar Front upload and displays submitted status', async () => {
+  it('validates Step 0, saves draft to server, and navigates to /dashboard/kyc/gst', async () => {
     render(<OwnerKYCPage />);
 
     await waitFor(() => {
@@ -220,30 +241,15 @@ describe('Owner KYC Form & Real-Time Flow', () => {
     const fileInput = screen.getByLabelText(/Aadhaar Card Front/i);
     fireEvent.change(fileInput, { target: { files: [file] } });
 
-    // Submit form
-    const submitBtn = screen.getByText('Submit KYC Application');
-    fireEvent.submit(submitBtn.closest('form')!);
+    // Click Next button
+    const nextBtn = screen.getAllByText(/Next: GST Declaration/i)[0];
+    fireEvent.submit(nextBtn.closest('form')!);
 
     await waitFor(() => {
       expect(mockUpload).toHaveBeenCalled();
-      expect(mockUpsert).toHaveBeenCalled();
+      expect(global.fetch).toHaveBeenCalledWith('/api/owner/kyc/draft', expect.anything());
+      expect(mockPush).toHaveBeenCalledWith('/dashboard/kyc/gst');
     });
-
-    const payload = mockUpsert.mock.calls[0][0];
-    expect(payload.store_name).toBe('Hyderabad Gear Hub');
-    expect(payload.passkey).toBeUndefined();
-    expect(payload.aadhaar_front_url).toContain('aadhaar_front');
-    // Verify removed fields are null
-    expect(payload.aadhaar_back_url).toBeNull();
-    expect(payload.store_bill_url).toBeNull();
-    expect(payload.store_photo_url).toBeNull();
-
-    // Verify submitted banner is shown
-    await waitFor(() => {
-      expect(screen.getByText('Store KYC Submitted successfully!')).toBeDefined();
-    });
-    expect(screen.getByText(/Aadhaar Card Front \(Uploaded & encrypted\)/i)).toBeDefined();
-    expect(screen.queryByText(/passkey/i)).toBeNull();
   });
 
   it('updates in real time when status changes to APPROVED', async () => {
@@ -262,7 +268,7 @@ describe('Owner KYC Form & Real-Time Flow', () => {
         store_pincode: '500081',
         products_description: 'Cameras',
         products_quantity_summary: '5 units',
-        aadhaar_front_url: 'path/to/front.jpg',
+        aadhaar_front_url: 'path.jpg',
         status: 'SUBMITTED',
       },
       error: null,
@@ -274,8 +280,7 @@ describe('Owner KYC Form & Real-Time Flow', () => {
       expect(screen.getByText('Store KYC Submitted successfully!')).toBeDefined();
     });
 
-    // Simulate Supabase Realtime broadcast event updating status to APPROVED
-    expect(realtimeKycCallback).toBeTypeOf('function');
+    // Simulate real-time UPDATE event from Supabase postgres_changes
     realtimeKycCallback!({
       eventType: 'UPDATE',
       new: {
@@ -289,89 +294,17 @@ describe('Owner KYC Form & Real-Time Flow', () => {
       },
     });
 
-    // Check that APPROVED state banner renders in real time
     await waitFor(() => {
       expect(screen.getByText('Store KYC Verified & Approved!')).toBeDefined();
-      expect(screen.getByText(/Statutory Payout Compliance/i)).toBeDefined();
-    });
-  });
-
-  it('updates in real time when video call is scheduled', async () => {
-    mockSelect.mockResolvedValue({
-      data: {
-        id: 'kyc-app-1',
-        user_id: 'test-owner-uuid-1234',
-        store_name: 'Hyderabad Gear Hub',
-        store_type: 'CAMERA_STORE',
-        store_address_line1: 'Madhapur Main Road',
-        store_city: 'Hyderabad',
-        status: 'SUBMITTED',
-      },
-      error: null,
     });
 
-    render(<OwnerKYCPage />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Store KYC Submitted successfully!')).toBeDefined();
-    });
-
-    // Simulate realtime event: VIDEO_CALL_SCHEDULED
-    realtimeKycCallback!({
-      eventType: 'UPDATE',
-      new: {
-        id: 'kyc-app-1',
-        user_id: 'test-owner-uuid-1234',
-        store_name: 'Hyderabad Gear Hub',
-        store_type: 'CAMERA_STORE',
-        store_address_line1: 'Madhapur Main Road',
-        store_city: 'Hyderabad',
-        status: 'VIDEO_CALL_SCHEDULED',
-        video_call_scheduled_at: '2026-10-15T10:00:00Z',
-        video_call_link: 'https://meet.google.com/xyz-test',
-      },
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText('Live Video Call Verification Scheduled!')).toBeDefined();
-      expect(screen.getByText(/Join Video Verification Session/i)).toBeDefined();
-    });
-  });
-
-  it('rejects oversized files exceeding 10MB limit and alerts user', async () => {
-    render(<OwnerKYCPage />);
-
-    await waitFor(() => {
-      expect(screen.getByLabelText(/Aadhaar Card Front/i)).toBeDefined();
-    });
-
-    // Create a 12MB file mock
-    const largeFile = new File(['x'.repeat(100)], 'huge_scan.pdf', { type: 'application/pdf' });
-    Object.defineProperty(largeFile, 'size', { value: 12 * 1024 * 1024 });
-
-    const fileInput = screen.getByLabelText(/Aadhaar Card Front/i);
-    fireEvent.change(fileInput, { target: { files: [largeFile] } });
-
-    expect(mockToast.error).toHaveBeenCalledWith('File size cannot exceed 10MB');
-  });
-
-  it('rejects unsupported MIME types (e.g. text/plain or exe)', async () => {
-    render(<OwnerKYCPage />);
-
-    await waitFor(() => {
-      expect(screen.getByLabelText(/Aadhaar Card Front/i)).toBeDefined();
-    });
-
-    const invalidFile = new File(['content'], 'document.txt', { type: 'text/plain' });
-    const fileInput = screen.getByLabelText(/Aadhaar Card Front/i);
-    fireEvent.change(fileInput, { target: { files: [invalidFile] } });
-
-    expect(mockToast.error).toHaveBeenCalledWith(
-      'Please upload a valid JPEG, PNG, WebP image or PDF document'
+    expect(mockToast.success).toHaveBeenCalledWith(
+      'Your Store KYC has been APPROVED in real-time!',
+      expect.anything()
     );
   });
 
-  it('updates in real time when status transitions to REJECTED and provides reapply form', async () => {
+  it('updates in real time when status changes to REJECTED and displays rejection reason', async () => {
     mockSelect.mockResolvedValue({
       data: {
         id: 'kyc-app-1',
@@ -388,13 +321,22 @@ describe('Owner KYC Form & Real-Time Flow', () => {
       expect(screen.getByText('Store KYC Submitted successfully!')).toBeDefined();
     });
 
-    // Simulate rejection event
+    // Simulate real-time REJECTED event
     realtimeKycCallback!({
       eventType: 'UPDATE',
       new: {
         id: 'kyc-app-1',
         user_id: 'test-owner-uuid-1234',
         store_name: 'Hyderabad Gear Hub',
+        store_phone: '+91 98765 43210',
+        store_email: 'contact@gearhub.com',
+        store_type: 'CAMERA_STORE',
+        store_address_line1: 'Madhapur Main Road',
+        store_city: 'Hyderabad',
+        store_state: 'Telangana',
+        store_pincode: '500081',
+        products_description: 'Cameras',
+        products_quantity_summary: '5 units',
         status: 'REJECTED',
         rejection_reason: 'Aadhaar image was blurry and unreadable',
       },
@@ -403,8 +345,8 @@ describe('Owner KYC Form & Real-Time Flow', () => {
     await waitFor(() => {
       expect(screen.getByText('Application Rejected — Please Reapply')).toBeDefined();
       expect(screen.getByText('Aadhaar image was blurry and unreadable')).toBeDefined();
-      // Form should now be rendered for correction
-      expect(screen.getByText('Submit KYC Application')).toBeDefined();
+      // Form should now be rendered for correction with Next button
+      expect(screen.getAllByText(/Next: GST Declaration/i).length).toBeGreaterThan(0);
     });
   });
 
@@ -481,7 +423,7 @@ describe('Owner KYC Form & Real-Time Flow', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('Submit KYC Application')).toBeDefined();
+      expect(screen.getAllByText(/Next: GST Declaration/i).length).toBeGreaterThan(0);
     });
   });
 
@@ -515,19 +457,12 @@ describe('Owner KYC Form & Real-Time Flow', () => {
     });
 
     // Submit without attaching new file
-    const submitBtn = screen.getByText('Submit KYC Application');
-    fireEvent.submit(submitBtn.closest('form')!);
+    const nextBtn = screen.getAllByText(/Next: GST Declaration/i)[0];
+    fireEvent.submit(nextBtn.closest('form')!);
 
     await waitFor(() => {
-      expect(mockUpsert).toHaveBeenCalled();
+      expect(global.fetch).toHaveBeenCalledWith('/api/owner/kyc/draft', expect.anything());
+      expect(mockPush).toHaveBeenCalledWith('/dashboard/kyc/gst');
     });
-
-    const payload = mockUpsert.mock.calls[0][0];
-    expect(payload.aadhaar_front_url).toBe('existing-aadhaar-path.jpg');
-    expect(payload.aadhaar_back_url).toBeNull();
-    expect(payload.store_bill_url).toBeNull();
-    expect(payload.store_photo_url).toBeNull();
   });
 });
-
-

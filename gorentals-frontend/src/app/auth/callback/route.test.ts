@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getSafeRedirectPath } from './route';
+import { getSafeRedirectPath } from '@/lib/safeRedirect';
 
 describe('OAuth Callback Redirect Safety Tests', () => {
   it('should redirect to /dashboard for empty or null next parameter', () => {

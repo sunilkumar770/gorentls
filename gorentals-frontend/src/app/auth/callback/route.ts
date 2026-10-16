@@ -2,14 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
-
-export function getSafeRedirectPath(next: string | null): string {
-  if (!next) return '/dashboard';
-  // Must start with '/' but NOT with '//' (protocol-relative URL = external redirect)
-  // Must not contain ':' before first '/' (catches http:// etc.)
-  const isRelative = next.startsWith('/') && !next.startsWith('//') && !next.includes(':');
-  return isRelative ? next : '/dashboard';
-}
+import { getSafeRedirectPath } from '@/lib/safeRedirect'
 
 function getAdminAuthClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!

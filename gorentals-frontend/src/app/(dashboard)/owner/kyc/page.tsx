@@ -20,6 +20,8 @@ import Link from 'next/link';
 import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField';
 import { validateVerifiedAddress } from '@/lib/addressValidation';
 import type { VerifiedAddress } from '@/types';
+import { KYCStepper } from '@/components/kyc/KYCStepper';
+import type { StoreDetailsData } from '@/lib/kyc/types';
 
 const STORE_TYPES = [
   { value: 'CAR_BIKE_STORE', label: 'Car & Bike Rental Store' },
@@ -138,6 +140,39 @@ export default function OwnerKYCPage() {
           setIsAddressVerified(data.is_address_verified === true);
           setProductsDescription(data.products_description || '');
           setProductsQuantitySummary(data.products_quantity_summary || '');
+        } else if (!data && isSubscribed) {
+          // Fallback: check server-side wizard draft
+          try {
+            const draftRes = await fetch('/api/owner/kyc/draft');
+            if (draftRes.ok) {
+              const draftJson = await draftRes.json();
+              const savedStore = draftJson?.draft?.stepData?.store;
+              if (savedStore && isSubscribed) {
+                setStoreName(savedStore.storeName || '');
+                setStorePhone(savedStore.storePhone || '');
+                setStoreEmail(savedStore.storeEmail || '');
+                setStoreType(savedStore.storeType || 'CAR_BIKE_STORE');
+                setAddressLine1(savedStore.storeAddressLine1 || '');
+                setAddressLine2(savedStore.storeAddressLine2 || '');
+                setCity(savedStore.storeCity || '');
+                setState(savedStore.storeState || '');
+                setPincode(savedStore.storePincode || '');
+                setFormattedAddress(savedStore.formattedAddress || '');
+                setPlaceId(savedStore.placeId || '');
+                setLatitude(savedStore.latitude !== undefined && savedStore.latitude !== null ? Number(savedStore.latitude) : null);
+                setLongitude(savedStore.longitude !== undefined && savedStore.longitude !== null ? Number(savedStore.longitude) : null);
+                setLocality(savedStore.locality || '');
+                setLandmark(savedStore.landmark || '');
+                setMapUrl(savedStore.mapUrl || '');
+                setAddressSource(savedStore.addressSource || 'manual');
+                setIsAddressVerified(savedStore.isAddressVerified === true);
+                setProductsDescription(savedStore.productsDescription || '');
+                setProductsQuantitySummary(savedStore.productsQuantitySummary || '');
+              }
+            }
+          } catch {
+            // Non-blocking draft restore
+          }
         }
       } catch (err) {
         console.error('Error fetching KYC applications:', err);
@@ -353,7 +388,7 @@ export default function OwnerKYCPage() {
     }
 
     setSubmitting(true);
-    const toastId = toast.loading('Uploading document & submitting KYC application...');
+    const toastId = toast.loading('Saving store details...');
 
     try {
       let aadhaarFrontUrl = existingKyc?.aadhaar_front_url || null;
@@ -362,58 +397,60 @@ export default function OwnerKYCPage() {
         aadhaarFrontUrl = await uploadDoc(aadhaarFront, 'aadhaar_front');
       }
 
-      // Explicitly nullify removed document fields to purge any legacy records
-      const payload = {
-        user_id: user.id,
-        store_name: storeName,
-        store_phone: storePhone,
-        store_email: storeEmail,
-        store_type: storeType,
-        store_address_line1: addressLine1,
-        store_address_line2: addressLine2 || null,
-        store_city: city,
-        store_state: state,
-        store_pincode: pincode,
-        formatted_address: formattedAddress || null,
-        place_id: placeId || null,
+      const storePayload: StoreDetailsData = {
+        storeName: storeName.trim(),
+        storePhone: storePhone.trim(),
+        storeEmail: storeEmail.trim(),
+        storeType: storeType || 'CAR_BIKE_STORE',
+        storeAddressLine1: addressLine1.trim(),
+        storeAddressLine2: addressLine2?.trim() || null,
+        storeCity: city.trim(),
+        storeState: state.trim(),
+        storePincode: pincode.trim(),
+        formattedAddress: formattedAddress?.trim() || null,
+        placeId: placeId || null,
         latitude: latitude ?? null,
         longitude: longitude ?? null,
         locality: locality || null,
         landmark: landmark || addressLine2 || null,
-        map_url: mapUrl || null,
-        address_source: addressSource || 'manual',
-        is_address_verified: isAddressVerified,
-        address_verified_at: isAddressVerified ? new Date().toISOString() : null,
-        products_description: productsDescription,
-        products_quantity_summary: productsQuantitySummary,
-        aadhaar_front_url: aadhaarFrontUrl,
-        aadhaar_back_url: null,
-        store_bill_url: null,
-        store_photo_url: null,
-        status: 'SUBMITTED',
-        updated_at: new Date().toISOString()
+        mapUrl: mapUrl || null,
+        addressSource: addressSource || 'manual',
+        isAddressVerified: isAddressVerified,
+        productsDescription: productsDescription.trim(),
+        productsQuantitySummary: productsQuantitySummary.trim(),
+        aadhaarFrontUrl: aadhaarFrontUrl,
       };
 
-      const { data, error } = await supabase
-        .from('owner_kyc_applications')
-        .upsert(payload, { onConflict: 'user_id' })
-        .select()
-        .single();
-
-      if (error) throw error;
-      
-      // Update local profile status (safely guarded against SEC-03 trigger rejection)
+      // Merge and save to server-side draft
+      let existingStepData: any = {};
       try {
-        await supabase
-          .from('user_profiles')
-          .update({ kyc_status: 'SUBMITTED' })
-          .eq('user_id', user.id);
+        const draftRes = await fetch('/api/owner/kyc/draft');
+        if (draftRes.ok) {
+          const draftJson = await draftRes.json();
+          existingStepData = draftJson?.draft?.stepData || {};
+        }
       } catch {
-        // Profile kyc_status is protected by SEC-03 trigger and synced on admin review
+        // non-blocking
       }
 
-      setExistingKyc(data);
-      toast.success('KYC application submitted successfully!', { id: toastId });
+      const saveRes = await fetch('/api/owner/kyc/draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentStep: 0,
+          stepData: {
+            ...existingStepData,
+            store: storePayload,
+          },
+        }),
+      });
+
+      if (!saveRes.ok) {
+        throw new Error('Failed to save store draft.');
+      }
+
+      toast.success('Store details saved. Proceeding to GST Declaration...', { id: toastId });
+      router.push('/dashboard/kyc/gst');
     } catch (err: unknown) {
       console.error(err);
       const errMsg = err instanceof Error ? err.message : 'Submission failed. Please try again.';
@@ -427,6 +464,9 @@ export default function OwnerKYCPage() {
 
   return (
     <PageContainer>
+      {/* 4-Step KYC Progress Stepper */}
+      <KYCStepper currentStep={0} maxCompletedStep={existingKyc?.status === 'APPROVED' ? 3 : 0} />
+
       <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-normal pb-16">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-5">
@@ -437,7 +477,7 @@ export default function OwnerKYCPage() {
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-2xl sm:text-3xl font-display font-black text-text-primary tracking-tight">
-                  Store Verification KYC
+                  Store Details & Location
                 </h1>
                 {realtimeConnected && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold">
@@ -447,16 +487,11 @@ export default function OwnerKYCPage() {
                 )}
               </div>
               <p className="text-text-secondary text-sm mt-1 leading-relaxed">
-                Complete store verification to unlock active listings, verified badges, and automated rental payouts.
+                Step 0 of 3: Provide your rental store details, verified Google Maps physical location, and Aadhaar document.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto">
-            <Button asChild variant="outline" size="sm" className="rounded-full text-xs font-semibold border-brand-primary/30 text-brand-primary">
-              <Link href="/owner/compliance">
-                Owner Compliance <ArrowRight className="w-3.5 h-3.5 ml-1 inline" />
-              </Link>
-            </Button>
             <Building2 className="w-9 h-9 text-brand-primary hidden sm:block shrink-0" />
           </div>
         </div>
@@ -503,11 +538,6 @@ export default function OwnerKYCPage() {
               </Button>
               <Button asChild variant="outline" className="rounded-full px-6 border-brand-primary/30 text-brand-primary">
                 <Link href="/dashboard/listings">Manage Listings</Link>
-              </Button>
-              <Button asChild variant="outline" className="rounded-full px-6 border-emerald-500/30 text-emerald-700 dark:text-emerald-400">
-                <Link href="/owner/compliance">
-                  Statutory Payout Compliance <ArrowRight className="w-3.5 h-3.5 ml-1 inline" />
-                </Link>
               </Button>
             </div>
           </Card>
@@ -579,16 +609,6 @@ export default function OwnerKYCPage() {
               <ul className="text-xs text-text-secondary space-y-2 font-sans list-disc list-inside">
                 <li>Aadhaar Card Front (Uploaded & encrypted)</li>
               </ul>
-            </div>
-
-            <div className="mt-4 p-4 border border-brand-200/50 dark:border-brand-900/30 rounded-2xl bg-brand-50/20 text-left w-full max-w-md">
-              <p className="text-xs text-text-secondary leading-relaxed">
-                <strong>Next Step:</strong> While your store verification is being processed, complete your{' '}
-                <Link href="/owner/compliance" className="text-brand-primary font-bold hover:underline">
-                  Owner Statutory Compliance →
-                </Link>{' '}
-                (PAN, GSTIN, Bank Settlement) to enable instant automated escrow payouts.
-              </p>
             </div>
             
             <Button asChild variant="outline" className="rounded-full mt-4 px-6 border-brand-primary/20 text-brand-primary">
@@ -766,32 +786,40 @@ export default function OwnerKYCPage() {
               </div>
             </Card>
 
-            {/* Owner Compliance Bridge Banner */}
-            <div className="p-5 rounded-2xl border border-brand-200/50 dark:border-brand-900/30 bg-gradient-to-r from-brand-50/50 to-transparent dark:from-brand-950/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-brand-primary" />
-                  <span className="text-xs font-bold text-text-primary uppercase tracking-wider">Statutory Tax & Settlement Compliance</span>
-                </div>
-                <p className="text-xs text-text-secondary max-w-xl leading-relaxed font-sans">
-                  Configure your PAN, GSTIN registration, and Bank Settlement Account for automated payouts in Owner Compliance.
-                </p>
+            {/* Actions (Desktop & Mobile Sticky Action Bar) */}
+            <div className="pt-4">
+              {/* Desktop Action Bar */}
+              <div className="hidden sm:flex gap-4 items-center justify-end">
+                <Button asChild variant="outline" className="rounded-full px-6">
+                  <Link href="/owner">Cancel</Link>
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  loading={submitting}
+                  className="rounded-full px-8 bg-brand-primary text-white shadow-md font-semibold active:scale-95 duration-100 flex items-center gap-2"
+                >
+                  <span>Next: GST Declaration</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
               </div>
-              <Button asChild variant="outline" size="sm" className="rounded-full text-xs font-semibold border-brand-primary/30 text-brand-primary shrink-0 min-h-[40px]">
-                <Link href="/owner/compliance">
-                  Owner Compliance <ArrowRight className="w-3.5 h-3.5 ml-1 inline" />
-                </Link>
-              </Button>
-            </div>
 
-            {/* Actions */}
-            <div className="flex gap-4 items-center justify-end">
-              <Button asChild variant="outline" className="rounded-full px-6">
-                <Link href="/owner/listings">Cancel</Link>
-              </Button>
-              <Button type="submit" variant="primary" loading={submitting} className="rounded-full px-8 bg-brand-primary text-white shadow-md font-semibold active:scale-95 duration-100">
-                Submit KYC Application
-              </Button>
+              {/* Mobile Sticky Bottom Action Bar */}
+              <div className="sm:hidden fixed bottom-0 left-0 right-0 p-4 bg-background/95 backdrop-blur border-t border-border z-30 flex items-center justify-between gap-3 shadow-lg">
+                <Button asChild variant="outline" size="sm" className="rounded-full px-4 text-xs">
+                  <Link href="/owner">Cancel</Link>
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  loading={submitting}
+                  className="rounded-full px-5 text-xs font-bold bg-brand-primary text-white shadow-md flex items-center gap-1.5"
+                >
+                  <span>Next: GST Declaration</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </div>
             </div>
           </form>
         )}

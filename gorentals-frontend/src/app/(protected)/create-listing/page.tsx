@@ -460,7 +460,7 @@ export default function CreateListingWizard() {
                 Owner compliance review pending. You can create and save full gear listings as drafts; they can be activated once compliance verification completes.
               </p>
             </div>
-            <Link href="/owner/compliance" className="text-sm text-amber-700 dark:text-amber-400 underline font-bold whitespace-nowrap mt-2 sm:mt-0">
+            <Link href="/dashboard/kyc" className="text-sm text-amber-700 dark:text-amber-400 underline font-bold whitespace-nowrap mt-2 sm:mt-0">
               Verify Account →
             </Link>
           </div>
