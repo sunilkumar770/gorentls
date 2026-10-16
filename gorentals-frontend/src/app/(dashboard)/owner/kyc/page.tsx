@@ -634,7 +634,7 @@ export default function OwnerKYCPage() {
 
         {/* KYC Filling Form */}
         {showForm && (
-          <form onSubmit={handleSubmit} className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <form onSubmit={handleSubmit} className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-28 sm:pb-0">
             {/* Store Information */}
             <Card className="p-6 md:p-8 space-y-6 shadow-card rounded-3xl">
               <div className="flex items-center gap-3 border-b border-border pb-4">
@@ -805,8 +805,8 @@ export default function OwnerKYCPage() {
               </div>
 
               {/* Mobile Sticky Bottom Action Bar */}
-              <div className="sm:hidden fixed bottom-0 left-0 right-0 p-4 bg-background/95 backdrop-blur border-t border-border z-30 flex items-center justify-between gap-3 shadow-lg">
-                <Button asChild variant="outline" size="sm" className="rounded-full px-4 text-xs">
+              <div className="sm:hidden fixed bottom-0 left-0 right-0 p-4 pb-safe bg-surface-base/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-border-subtle z-50 flex items-center justify-between gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+                <Button asChild variant="outline" size="sm" className="rounded-full px-5 min-h-[44px] text-xs font-semibold">
                   <Link href="/owner">Cancel</Link>
                 </Button>
                 <Button
@@ -814,7 +814,7 @@ export default function OwnerKYCPage() {
                   variant="primary"
                   size="sm"
                   loading={submitting}
-                  className="rounded-full px-5 text-xs font-bold bg-brand-primary text-white shadow-md flex items-center gap-1.5"
+                  className="rounded-full px-6 min-h-[44px] text-xs font-bold bg-brand-primary text-white shadow-md flex items-center gap-1.5"
                 >
                   <span>Next: GST Declaration</span>
                   <ArrowRight className="w-3.5 h-3.5" />

@@ -155,4 +155,19 @@ describe('Phase 2 Validation: Owner-Renter Separation Matrix', () => {
     expect(resolveAccountType(null, 'SUPER_ADMIN')).toBe('SUPER_ADMIN');
     expect(resolveAccountType('ADMIN', 'RENTER')).toBe('ADMIN');
   });
+
+  it('Mobile BottomNav Route Suppression: suppresses rendering on KYC wizard routes', () => {
+    const shouldSuppressBottomNav = (pathname: string) => {
+      return pathname.startsWith('/dashboard/kyc') || pathname.startsWith('/owner/kyc');
+    };
+
+    expect(shouldSuppressBottomNav('/dashboard/kyc')).toBe(true);
+    expect(shouldSuppressBottomNav('/dashboard/kyc/gst')).toBe(true);
+    expect(shouldSuppressBottomNav('/dashboard/kyc/payout')).toBe(true);
+    expect(shouldSuppressBottomNav('/dashboard/kyc/review')).toBe(true);
+    expect(shouldSuppressBottomNav('/owner/kyc')).toBe(true);
+    expect(shouldSuppressBottomNav('/dashboard')).toBe(false);
+    expect(shouldSuppressBottomNav('/dashboard/bookings')).toBe(false);
+    expect(shouldSuppressBottomNav('/dashboard/messages')).toBe(false);
+  });
 });

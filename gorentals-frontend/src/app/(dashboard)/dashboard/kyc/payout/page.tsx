@@ -201,7 +201,7 @@ export default function KycPayoutStepPage() {
           </div>
         )}
 
-        <form onSubmit={handleNext} className="space-y-6">
+        <form onSubmit={handleNext} className="space-y-6 pb-28 sm:pb-0">
           {/* Main UPI Card */}
           <Card className="p-6 sm:p-8 space-y-6">
             <div>
@@ -310,8 +310,8 @@ export default function KycPayoutStepPage() {
           </div>
 
           {/* Sticky Mobile Action Bar */}
-          <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between shadow-lg">
-            <Button asChild variant="outline" size="sm" className="rounded-full px-4 text-xs">
+          <div className="sm:hidden fixed bottom-0 left-0 right-0 z-50 p-3.5 pb-safe bg-surface-base/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-border-subtle flex items-center justify-between gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+            <Button asChild variant="outline" size="sm" className="rounded-full px-5 min-h-[44px] text-xs font-semibold">
               <Link href="/dashboard/kyc/gst">
                 <ArrowLeft className="w-3.5 h-3.5 mr-1 inline" /> Back
               </Link>
@@ -322,9 +322,10 @@ export default function KycPayoutStepPage() {
               size="sm"
               loading={saving}
               disabled={isNextDisabled}
-              className="rounded-full px-6 bg-brand-primary text-white shadow font-semibold text-xs flex items-center gap-1.5"
+              className="rounded-full px-6 min-h-[44px] bg-brand-primary text-white shadow-md font-bold text-xs flex items-center gap-1.5"
             >
-              Next: Review <ArrowRight className="w-3.5 h-3.5 ml-1 inline" />
+              <span>Next: Review & Submit</span>
+              <ArrowRight className="w-3.5 h-3.5 ml-0.5 inline" />
             </Button>
           </div>
         </form>

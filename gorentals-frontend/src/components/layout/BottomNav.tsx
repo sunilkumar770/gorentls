@@ -105,6 +105,13 @@ export function BottomNav({
         { href: "/dashboard/profile", label: "Profile", icon: User },
       ];
 
+  // Dedicated wizard flows with their own fixed mobile action bars:
+  // Suppress global BottomNav so it does not collide with or cover wizard navigation
+  const isKycWizard = pathname?.startsWith('/dashboard/kyc') || pathname?.startsWith('/owner/kyc');
+  if (isKycWizard) {
+    return null;
+  }
+
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border-subtle bg-surface-base/95 backdrop-blur-md md:hidden shadow-lg pb-safe">
       <div className="flex h-16 items-center justify-around px-2">
