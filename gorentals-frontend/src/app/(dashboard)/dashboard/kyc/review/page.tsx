@@ -49,13 +49,40 @@ export default function KycReviewStepPage() {
         setError(null);
         setMissingStepMessage(null);
 
-        const res = await fetch('/api/owner/kyc/draft', { cache: 'no-store' });
-        if (!res.ok) throw new Error('Failed to load KYC draft application.');
+        let stepData: any = {};
+        try {
+          const res = await fetch('/api/owner/kyc/draft', { cache: 'no-store' });
+          if (res.ok) {
+            const json = await res.json();
+            stepData = json?.draft?.stepData || {};
+          }
+        } catch {
+          // non-blocking cloud load
+        }
 
-        const json = await res.json();
-        const stepData = json?.draft?.stepData;
+        // Reconstruct or merge from local backups
+        if (typeof window !== 'undefined') {
+          if (!stepData.store) {
+            const localStore = localStorage.getItem('gorentls_kyc_store_draft_backup');
+            if (localStore) {
+              try { stepData.store = JSON.parse(localStore); } catch {}
+            }
+          }
+          if (!stepData.gst) {
+            const localGst = localStorage.getItem('gorentls_kyc_gst_draft_backup');
+            if (localGst) {
+              try { stepData.gst = JSON.parse(localGst); } catch {}
+            }
+          }
+          if (!stepData.payout) {
+            const localPayout = localStorage.getItem('gorentls_kyc_payout_draft_backup');
+            if (localPayout) {
+              try { stepData.payout = JSON.parse(localPayout); } catch {}
+            }
+          }
+        }
 
-        if (!stepData) {
+        if (!stepData.store && !stepData.gst && !stepData.payout) {
           setMissingStepMessage({
             step: 0,
             link: '/dashboard/kyc',

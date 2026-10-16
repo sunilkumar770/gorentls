@@ -9,6 +9,7 @@ export const revalidate = 0;
 /**
  * GET /api/owner/kyc/draft
  * Retrieves current KYC wizard draft state for authenticated user.
+ * Gracefully degrades if database table is not yet migrated.
  */
 export async function GET() {
   try {
@@ -25,8 +26,27 @@ export async function GET() {
       .maybeSingle();
 
     if (error) {
-      console.error('[GET /api/owner/kyc/draft] Error fetching draft:', error);
-      return NextResponse.json({ success: false, error: 'Failed to fetch draft' }, { status: 500 });
+      console.error('[GET /api/owner/kyc/draft] Error fetching draft:', {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
+
+      // Resilience: If table does not exist in schema (PGRST205 or 42P01), return 200 with draft: null and degraded: true
+      if (error.code === 'PGRST205' || error.code === '42P01') {
+        return NextResponse.json({
+          success: true,
+          draft: null,
+          degraded: true,
+          code: 'TABLE_NOT_FOUND',
+        });
+      }
+
+      return NextResponse.json(
+        { success: false, error: 'Failed to fetch draft', code: error.code || 'FETCH_FAILED' },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({
@@ -41,13 +61,15 @@ export async function GET() {
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Internal server error';
-    return NextResponse.json({ success: false, error: msg }, { status: 500 });
+    console.error('[GET /api/owner/kyc/draft] Uncaught exception:', err);
+    return NextResponse.json({ success: false, error: msg, code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }
 
 /**
  * POST /api/owner/kyc/draft
  * Saves current step index and partial data to kyc_drafts.
+ * Returns distinct error codes (e.g. TABLE_NOT_FOUND) when schema migration is pending.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -75,13 +97,30 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error) {
-      console.error('[POST /api/owner/kyc/draft] Upsert error:', error);
-      return NextResponse.json({ success: false, error: 'Failed to persist draft' }, { status: 500 });
+      console.error('[POST /api/owner/kyc/draft] Upsert error:', {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
+
+      const isTableMissing = error.code === 'PGRST205' || error.code === '42P01';
+      return NextResponse.json(
+        {
+          success: false,
+          error: isTableMissing
+            ? 'KYC draft storage table is not yet provisioned in the database schema.'
+            : 'Failed to persist draft',
+          code: isTableMissing ? 'TABLE_NOT_FOUND' : error.code || 'PERSIST_FAILED',
+        },
+        { status: isTableMissing ? 503 : 500 }
+      );
     }
 
     return NextResponse.json({ success: true, draft: data });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Internal server error';
-    return NextResponse.json({ success: false, error: msg }, { status: 500 });
+    console.error('[POST /api/owner/kyc/draft] Uncaught exception:', err);
+    return NextResponse.json({ success: false, error: msg, code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

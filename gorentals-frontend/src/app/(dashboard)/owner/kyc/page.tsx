@@ -8,7 +8,8 @@ import {
   Sparkles, FileUp, Loader2, 
   CheckCircle2, ArrowLeft, ShieldAlert,
   AlertCircle, ShieldCheck,
-  Video, Calendar, ArrowRight, ExternalLink
+  Video, Calendar, ArrowRight, ExternalLink,
+  Save, RefreshCw
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
@@ -22,6 +23,9 @@ import { validateVerifiedAddress } from '@/lib/addressValidation';
 import type { VerifiedAddress } from '@/types';
 import { KYCStepper } from '@/components/kyc/KYCStepper';
 import type { StoreDetailsData } from '@/lib/kyc/types';
+import { cn } from '@/lib/utils';
+
+const LOCAL_STORE_DRAFT_KEY = 'gorentls_kyc_store_draft_backup';
 
 const STORE_TYPES = [
   { value: 'CAR_BIKE_STORE', label: 'Car & Bike Rental Store' },
@@ -74,9 +78,14 @@ export default function OwnerKYCPage() {
   const router = useRouter();
   
   const [submitting, setSubmitting] = useState(false);
+  const [savingDraftOnly, setSavingDraftOnly] = useState(false);
   const [existingKyc, setExistingKyc] = useState<StoreKYCApplication | null>(null);
   const [loading, setLoading] = useState(true);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
+
+  // Draft Sync & Backup State
+  const [draftSyncStatus, setDraftSyncStatus] = useState<'idle' | 'saved_cloud' | 'saved_local' | 'error'>('idle');
+  const [draftSyncMessage, setDraftSyncMessage] = useState<string | null>(null);
 
   // Form State
   const [storeName, setStoreName] = useState('');
@@ -101,6 +110,28 @@ export default function OwnerKYCPage() {
   // File State - Simplified to only Aadhaar Front
   const [aadhaarFront, setAadhaarFront] = useState<File | null>(null);
 
+  // Helper to populate form fields from a store payload
+  const populateStoreFields = (store: Partial<StoreDetailsData>) => {
+    if (store.storeName !== undefined) setStoreName(store.storeName);
+    if (store.storePhone !== undefined) setStorePhone(store.storePhone);
+    if (store.storeEmail !== undefined) setStoreEmail(store.storeEmail);
+    if (store.storeType !== undefined) setStoreType(store.storeType);
+    if (store.storeAddressLine1 !== undefined) setAddressLine1(store.storeAddressLine1);
+    if (store.storeCity !== undefined) setCity(store.storeCity);
+    if (store.storeState !== undefined) setState(store.storeState);
+    if (store.storePincode !== undefined) setPincode(store.storePincode);
+    if (store.formattedAddress !== undefined) setFormattedAddress(store.formattedAddress || '');
+    if (store.placeId !== undefined) setPlaceId(store.placeId || '');
+    if (store.latitude !== undefined && store.latitude !== null) setLatitude(Number(store.latitude));
+    if (store.longitude !== undefined && store.longitude !== null) setLongitude(Number(store.longitude));
+    if (store.locality !== undefined) setLocality(store.locality || '');
+    if (store.mapUrl !== undefined) setMapUrl(store.mapUrl || '');
+    if (store.addressSource !== undefined) setAddressSource(store.addressSource || 'manual');
+    if (store.isAddressVerified !== undefined) setIsAddressVerified(store.isAddressVerified === true);
+    if (store.productsDescription !== undefined) setProductsDescription(store.productsDescription);
+    if (store.productsQuantitySummary !== undefined) setProductsQuantitySummary(store.productsQuantitySummary);
+  };
+
   // Fetch Existing KYC & Subscribe to Realtime Updates
   useEffect(() => {
     if (!user) return;
@@ -117,7 +148,6 @@ export default function OwnerKYCPage() {
         if (error) throw error;
         if (data && isSubscribed) {
           setExistingKyc(data);
-          // Populate form fields
           setStoreName(data.store_name || '');
           setStorePhone(data.store_phone || '');
           setStoreEmail(data.store_email || '');
@@ -138,34 +168,37 @@ export default function OwnerKYCPage() {
           setProductsQuantitySummary(data.products_quantity_summary || '');
         } else if (!data && isSubscribed) {
           // Fallback: check server-side wizard draft
+          let serverDraftLoaded = false;
           try {
             const draftRes = await fetch('/api/owner/kyc/draft');
             if (draftRes.ok) {
               const draftJson = await draftRes.json();
               const savedStore = draftJson?.draft?.stepData?.store;
               if (savedStore && isSubscribed) {
-                setStoreName(savedStore.storeName || '');
-                setStorePhone(savedStore.storePhone || '');
-                setStoreEmail(savedStore.storeEmail || '');
-                setStoreType(savedStore.storeType || 'CAR_BIKE_STORE');
-                setAddressLine1(savedStore.storeAddressLine1 || '');
-                setCity(savedStore.storeCity || '');
-                setState(savedStore.storeState || '');
-                setPincode(savedStore.storePincode || '');
-                setFormattedAddress(savedStore.formattedAddress || '');
-                setPlaceId(savedStore.placeId || '');
-                setLatitude(savedStore.latitude !== undefined && savedStore.latitude !== null ? Number(savedStore.latitude) : null);
-                setLongitude(savedStore.longitude !== undefined && savedStore.longitude !== null ? Number(savedStore.longitude) : null);
-                setLocality(savedStore.locality || '');
-                setMapUrl(savedStore.mapUrl || '');
-                setAddressSource(savedStore.addressSource || 'manual');
-                setIsAddressVerified(savedStore.isAddressVerified === true);
-                setProductsDescription(savedStore.productsDescription || '');
-                setProductsQuantitySummary(savedStore.productsQuantitySummary || '');
+                populateStoreFields(savedStore);
+                serverDraftLoaded = true;
+                setDraftSyncStatus('saved_cloud');
               }
             }
           } catch {
-            // Non-blocking draft restore
+            // Non-blocking server draft check
+          }
+
+          // Fallback to local storage draft backup if server had no data
+          if (!serverDraftLoaded && typeof window !== 'undefined') {
+            try {
+              const localBackup = localStorage.getItem(LOCAL_STORE_DRAFT_KEY);
+              if (localBackup && isSubscribed) {
+                const parsed = JSON.parse(localBackup);
+                if (parsed && parsed.storeName) {
+                  populateStoreFields(parsed);
+                  setDraftSyncStatus('saved_local');
+                  toast('Restored unsaved draft from your browser storage', { icon: '💾' });
+                }
+              }
+            } catch (err) {
+              console.warn('Failed to restore local draft backup:', err);
+            }
           }
         }
       } catch (err) {
@@ -176,7 +209,6 @@ export default function OwnerKYCPage() {
     };
     fetchKyc();
 
-    // Visibility-change and interval-based real-time fallback synchronization
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && isSubscribed) {
         fetchKyc();
@@ -190,7 +222,6 @@ export default function OwnerKYCPage() {
       }
     }, 15000);
 
-    // Supabase Realtime channel for owner_kyc_applications
     const kycChannel = supabase
       .channel(`realtime:owner_kyc_${user.id}`)
       .on(
@@ -234,7 +265,6 @@ export default function OwnerKYCPage() {
         }
       });
 
-    // Supabase Realtime channel for user_profiles to sync profile status
     const profileChannel = supabase
       .channel(`realtime:owner_profile_${user.id}`)
       .on(
@@ -294,7 +324,6 @@ export default function OwnerKYCPage() {
       return;
     }
 
-    // Zero-byte file protection
     if (file.size === 0) {
       toast.error('Uploaded file is empty. Please select a valid document.');
       e.target.value = '';
@@ -302,7 +331,6 @@ export default function OwnerKYCPage() {
       return;
     }
 
-    // Size limit: 10MB
     const MAX_SIZE = 10 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
       toast.error('File size cannot exceed 10MB');
@@ -311,7 +339,6 @@ export default function OwnerKYCPage() {
       return;
     }
 
-    // MIME type & extension dual validation
     const allowedMime = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
     const validExts = ['.jpg', '.jpeg', '.png', '.webp', '.pdf'];
     const fileExt = '.' + (file.name.split('.').pop()?.toLowerCase() || '');
@@ -344,18 +371,51 @@ export default function OwnerKYCPage() {
     setIsAddressVerified(addr.isVerified);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!user?.id) {
-      return toast.error('You must be logged in to submit KYC');
+  // Helper to scroll smoothly to the first failing element
+  const scrollToField = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const focusable = el.matches('input, textarea, select') ? el : el.querySelector('input, textarea, select');
+      if (focusable && typeof (focusable as HTMLElement).focus === 'function') {
+        (focusable as HTMLElement).focus();
+      }
+    }
+  };
+
+  // Custom JS Form Validation
+  const validateForm = (): boolean => {
+    if (!storeName.trim()) {
+      toast.error('Store Name is required');
+      scrollToField('kyc-store-name');
+      return false;
     }
 
-    // Strict Validations
-    if (!storeName.trim()) return toast.error('Store Name is required');
-    if (!storePhone.trim()) return toast.error('Store Phone is required');
-    if (!storeEmail.trim()) return toast.error('Store Email is required');
-    
+    if (!storePhone.trim()) {
+      toast.error('Store Contact Number is required');
+      scrollToField('kyc-store-phone');
+      return false;
+    }
+
+    const cleanedPhone = storePhone.replace(/\D/g, '');
+    if (cleanedPhone.length < 10) {
+      toast.error('Please enter a valid 10-digit phone number');
+      scrollToField('kyc-store-phone');
+      return false;
+    }
+
+    if (!storeEmail.trim()) {
+      toast.error('Store Email is required');
+      scrollToField('kyc-store-email');
+      return false;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(storeEmail.trim())) {
+      toast.error('Please enter a valid email address');
+      scrollToField('kyc-store-email');
+      return false;
+    }
+
     // Validate Physical Store Address
     const addressValidation = validateVerifiedAddress({
       addressLine: addressLine1,
@@ -368,19 +428,49 @@ export default function OwnerKYCPage() {
     }, { requirePostalCode: true, requireVerification: true });
 
     if (!addressValidation.isValid) {
-      return toast.error(addressValidation.error || 'Please verify your store physical address on Google Maps');
+      toast.error(addressValidation.error || 'Please verify your store physical address on Google Maps');
+      scrollToField('kyc-address-card');
+      return false;
     }
 
-    if (!productsDescription.trim()) return toast.error('Description of items is required');
-    if (!productsQuantitySummary.trim()) return toast.error('Quantity summary is required');
+    if (!productsDescription.trim()) {
+      toast.error('Description of items is required');
+      scrollToField('kyc-products-desc');
+      return false;
+    }
+
+    if (!productsQuantitySummary.trim()) {
+      toast.error('Quantity summary is required');
+      scrollToField('kyc-units-summary');
+      return false;
+    }
 
     // Aadhaar checks (front only)
     if (!existingKyc?.aadhaar_front_url && !aadhaarFront) {
-      return toast.error('Please upload your Aadhaar Card Front file');
+      toast.error('Please upload your Aadhaar Card Front document');
+      scrollToField('aadhaar-front');
+      return false;
     }
 
-    setSubmitting(true);
-    const toastId = toast.loading('Saving store details...');
+    return true;
+  };
+
+  // Unified Draft & Submission Handler
+  const handleSaveOrProceed = async (proceedToNext: boolean) => {
+    if (!user?.id) {
+      return toast.error('You must be logged in to submit KYC');
+    }
+
+    // When advancing to next step, execute full validation
+    if (proceedToNext) {
+      const isValid = validateForm();
+      if (!isValid) return;
+      setSubmitting(true);
+    } else {
+      setSavingDraftOnly(true);
+    }
+
+    const toastId = toast.loading(proceedToNext ? 'Saving store details...' : 'Saving draft...');
 
     try {
       let aadhaarFrontUrl = existingKyc?.aadhaar_front_url || null;
@@ -411,7 +501,16 @@ export default function OwnerKYCPage() {
         aadhaarFrontUrl: aadhaarFrontUrl,
       };
 
-      // Merge and save to server-side draft
+      // 1. Immediately backup to local storage
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem(LOCAL_STORE_DRAFT_KEY, JSON.stringify(storePayload));
+        } catch (e) {
+          console.warn('localStorage backup failed:', e);
+        }
+      }
+
+      // 2. Fetch existing cloud draft to merge
       let existingStepData: any = {};
       try {
         const draftRes = await fetch('/api/owner/kyc/draft');
@@ -423,6 +522,7 @@ export default function OwnerKYCPage() {
         // non-blocking
       }
 
+      // 3. Persist to server draft API
       const saveRes = await fetch('/api/owner/kyc/draft', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -435,19 +535,56 @@ export default function OwnerKYCPage() {
         }),
       });
 
-      if (!saveRes.ok) {
-        throw new Error('Failed to save store draft.');
-      }
+      if (saveRes.ok) {
+        setDraftSyncStatus('saved_cloud');
+        setDraftSyncMessage(null);
 
-      toast.success('Store details saved. Proceeding to GST Declaration...', { id: toastId });
-      router.push('/dashboard/kyc/gst');
+        if (proceedToNext) {
+          toast.success('Store details saved. Proceeding to GST Declaration...', { id: toastId });
+          router.push('/dashboard/kyc/gst');
+        } else {
+          toast.success('Draft saved to cloud!', { id: toastId });
+        }
+      } else {
+        const errJson = await saveRes.json().catch(() => ({}));
+        const isTablePending = errJson?.code === 'TABLE_NOT_FOUND' || saveRes.status === 503;
+        
+        setDraftSyncStatus('saved_local');
+        setDraftSyncMessage(
+          isTablePending
+            ? 'Database draft table provisioning is in progress. Your details are safely backed up on this device.'
+            : 'Could not connect to cloud draft storage. Your details are saved locally.'
+        );
+
+        if (proceedToNext) {
+          // Graceful continuity: Local draft is saved, proceed without trapping user
+          toast.success('Store details saved locally. Proceeding to GST Declaration...', { id: toastId });
+          router.push('/dashboard/kyc/gst');
+        } else {
+          toast('Draft saved locally on this device.', { id: toastId, icon: '💾' });
+        }
+      }
     } catch (err: unknown) {
-      console.error(err);
-      const errMsg = err instanceof Error ? err.message : 'Submission failed. Please try again.';
-      toast.error(errMsg, { id: toastId });
+      console.error('Draft/submission error:', err);
+      // Fallback: Ensure data is saved in local storage
+      setDraftSyncStatus('saved_local');
+      setDraftSyncMessage('Network error occurred. Your draft is preserved on this device.');
+      
+      if (proceedToNext) {
+        toast.success('Store details preserved locally. Proceeding...', { id: toastId });
+        router.push('/dashboard/kyc/gst');
+      } else {
+        toast.error('Cloud save failed, but your draft is preserved locally.', { id: toastId });
+      }
     } finally {
       setSubmitting(false);
+      setSavingDraftOnly(false);
     }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    handleSaveOrProceed(true);
   };
 
   const showForm = !existingKyc || existingKyc.status === 'REJECTED';
@@ -499,27 +636,6 @@ export default function OwnerKYCPage() {
               <p className="mt-3 text-text-secondary max-w-lg leading-relaxed text-sm font-sans mx-auto">
                 Your store details, physical address, and documents have been verified. Your gear listings are active and discoverable to customers across your service areas.
               </p>
-            </div>
-
-            <div className="mt-4 border border-border-subtle bg-surface-lowest rounded-2xl p-5 text-left w-full max-w-md space-y-2.5">
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-text-secondary">Verified Store:</span>
-                <span className="font-bold text-text-primary">{existingKyc.store_name}</span>
-              </div>
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-text-secondary">Store Type:</span>
-                <span className="font-bold text-text-primary">{existingKyc.store_type.replace(/_/g, ' ')}</span>
-              </div>
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-text-secondary">Physical Address:</span>
-                <span className="font-bold text-text-primary truncate max-w-[220px]">{existingKyc.formatted_address || existingKyc.store_city}</span>
-              </div>
-              <div className="flex justify-between items-center text-xs pt-1 border-t border-border-subtle">
-                <span className="text-text-secondary">Status:</span>
-                <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider text-[11px]">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Verified Store
-                </span>
-              </div>
             </div>
 
             <div className="flex flex-wrap gap-3 justify-center mt-4">
@@ -580,7 +696,7 @@ export default function OwnerKYCPage() {
           </Card>
         )}
 
-        {/* State Banner: SUBMITTED (Matches exact test contract) */}
+        {/* State Banner: SUBMITTED */}
         {existingKyc && existingKyc.status === 'SUBMITTED' && (
           <Card className="p-8 border-2 border-brand-200/50 bg-brand-50/5 text-center flex flex-col items-center justify-center gap-4 shadow-md rounded-3xl animate-in zoom-in-95 duration-500">
             <CheckCircle2 className="w-16 h-16 text-brand-primary animate-pulse" />
@@ -622,9 +738,31 @@ export default function OwnerKYCPage() {
           </div>
         )}
 
-        {/* KYC Filling Form */}
+        {/* KYC Filling Form (with noValidate for custom JS validation & smooth error scrolling) */}
         {showForm && (
-          <form onSubmit={handleSubmit} className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-28 sm:pb-0">
+          <form noValidate onSubmit={handleSubmit} className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-28 sm:pb-0">
+            
+            {/* Local Draft Backup / Pending Sync Banner */}
+            {draftSyncStatus === 'saved_local' && (
+              <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-amber-900 dark:text-amber-200 text-xs shadow-sm">
+                <div className="flex items-center gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>{draftSyncMessage || 'Draft is preserved on this device. Cloud sync pending.'}</span>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleSaveOrProceed(false)}
+                  disabled={savingDraftOnly}
+                  className="rounded-full text-xs font-semibold shrink-0 border-amber-400/50 hover:bg-amber-100/50"
+                >
+                  <RefreshCw className={cn("w-3.5 h-3.5 mr-1.5", savingDraftOnly && "animate-spin")} />
+                  Retry Cloud Sync
+                </Button>
+              </div>
+            )}
+
             {/* Store Information */}
             <Card className="p-6 md:p-8 space-y-6 shadow-card rounded-3xl">
               <div className="flex items-center gap-3 border-b border-border pb-4">
@@ -635,18 +773,28 @@ export default function OwnerKYCPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div className="space-y-1.5">
                   <label htmlFor="kyc-store-name" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Name *</label>
-                  <input id="kyc-store-name" type="text" required value={storeName} onChange={(e) => setStoreName(e.target.value)}
+                  <input 
+                    id="kyc-store-name" 
+                    type="text" 
+                    value={storeName} 
+                    onChange={(e) => setStoreName(e.target.value)}
                     className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
-                    placeholder="e.g. Hyderabad Premium Wheels" />
+                    placeholder="e.g. Hyderabad Premium Wheels" 
+                  />
                 </div>
 
                 <div className="space-y-1.5">
                   <label htmlFor="kyc-store-phone" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Contact Number *</label>
                   <div className="relative">
                     <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-faint" />
-                    <input id="kyc-store-phone" type="tel" required value={storePhone} onChange={(e) => setStorePhone(e.target.value)}
+                    <input 
+                      id="kyc-store-phone" 
+                      type="tel" 
+                      value={storePhone} 
+                      onChange={(e) => setStorePhone(e.target.value)}
                       className="w-full h-11 pl-10 pr-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
-                      placeholder="e.g. +91 98765 43210" />
+                      placeholder="e.g. +91 98765 43210" 
+                    />
                   </div>
                 </div>
 
@@ -654,16 +802,25 @@ export default function OwnerKYCPage() {
                   <label htmlFor="kyc-store-email" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Email Address *</label>
                   <div className="relative">
                     <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-faint" />
-                    <input id="kyc-store-email" type="email" required value={storeEmail} onChange={(e) => setStoreEmail(e.target.value)}
+                    <input 
+                      id="kyc-store-email" 
+                      type="email" 
+                      value={storeEmail} 
+                      onChange={(e) => setStoreEmail(e.target.value)}
                       className="w-full h-11 pl-10 pr-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
-                      placeholder="e.g. sales@yourstore.com" />
+                      placeholder="e.g. rentals@hyderabadwheels.com" 
+                    />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
                   <label htmlFor="kyc-store-type" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Store Rental Type *</label>
-                  <select id="kyc-store-type" value={storeType} onChange={(e) => setStoreType(e.target.value)}
-                    className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary cursor-pointer">
+                  <select 
+                    id="kyc-store-type" 
+                    value={storeType} 
+                    onChange={(e) => setStoreType(e.target.value)}
+                    className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary cursor-pointer"
+                  >
                     {STORE_TYPES.map(type => (
                       <option key={type.value} value={type.value}>{type.label}</option>
                     ))}
@@ -672,8 +829,8 @@ export default function OwnerKYCPage() {
               </div>
             </Card>
 
-            {/* Store Address */}
-            <Card className="p-6 md:p-8 space-y-6 shadow-card rounded-3xl">
+            {/* Store Address Card */}
+            <Card id="kyc-address-card" className="p-6 md:p-8 space-y-6 shadow-card rounded-3xl">
               <div className="flex items-center gap-3 border-b border-border pb-4">
                 <MapPin className="w-5 h-5 text-brand-primary" />
                 <Typography variant="h4" className="text-text-primary font-bold">Store Physical Address</Typography>
@@ -715,16 +872,26 @@ export default function OwnerKYCPage() {
               <div className="space-y-6">
                 <div className="space-y-1.5">
                   <label htmlFor="kyc-products-desc" className="text-xs font-bold text-text-secondary uppercase tracking-wider">What items do you rent out? *</label>
-                  <textarea id="kyc-products-desc" required rows={4} value={productsDescription} onChange={(e) => setProductsDescription(e.target.value)}
+                  <textarea 
+                    id="kyc-products-desc" 
+                    rows={4} 
+                    value={productsDescription} 
+                    onChange={(e) => setProductsDescription(e.target.value)}
                     className="w-full p-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary resize-none"
-                    placeholder="Briefly describe the categories and specifications of your catalog..." />
+                    placeholder="Briefly describe the categories and specifications of your catalog..." 
+                  />
                 </div>
 
                 <div className="space-y-1.5">
                   <label htmlFor="kyc-units-summary" className="text-xs font-bold text-text-secondary uppercase tracking-wider">Total Units Summary *</label>
-                  <input id="kyc-units-summary" type="text" required value={productsQuantitySummary} onChange={(e) => setProductsQuantitySummary(e.target.value)}
+                  <input 
+                    id="kyc-units-summary" 
+                    type="text" 
+                    value={productsQuantitySummary} 
+                    onChange={(e) => setProductsQuantitySummary(e.target.value)}
                     className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
-                    placeholder="e.g. Cars: 5, Bikes: 10 or Total Units: 25" />
+                    placeholder="e.g. Total Units: 25 (DSLRs: 10, Lenses: 15)" 
+                  />
                 </div>
               </div>
             </Card>
@@ -737,7 +904,6 @@ export default function OwnerKYCPage() {
               </div>
 
               <div className="max-w-md mx-auto w-full">
-                {/* Aadhaar Front */}
                 <div className="border border-dashed border-border rounded-2xl p-6 flex flex-col gap-3 justify-center items-center text-center bg-surface-lowest">
                   <FileUp className="w-8 h-8 text-brand-primary opacity-60" />
                   <div>
@@ -763,7 +929,6 @@ export default function OwnerKYCPage() {
                     id="aadhaar-front"
                     aria-label="Aadhaar Card Front"
                     type="file"
-                    required={!existingKyc?.aadhaar_front_url}
                     accept="image/jpeg,image/png,image/webp,application/pdf"
                     onChange={handleAadhaarChange}
                     className="text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-primary file:cursor-pointer hover:file:bg-brand-100 cursor-pointer"
@@ -783,6 +948,16 @@ export default function OwnerKYCPage() {
                   <Link href="/owner">Cancel</Link>
                 </Button>
                 <Button
+                  type="button"
+                  variant="outline"
+                  disabled={submitting || savingDraftOnly}
+                  onClick={() => handleSaveOrProceed(false)}
+                  className="rounded-full px-6 border-border font-semibold flex items-center gap-2"
+                >
+                  {savingDraftOnly ? <Loader2 className="w-4 h-4 animate-spin text-brand-primary" /> : <Save className="w-4 h-4 text-text-secondary" />}
+                  <span>Save Draft</span>
+                </Button>
+                <Button
                   type="submit"
                   variant="primary"
                   loading={submitting}
@@ -794,20 +969,33 @@ export default function OwnerKYCPage() {
               </div>
 
               {/* Mobile Sticky Bottom Action Bar */}
-              <div className="sm:hidden fixed bottom-0 left-0 right-0 p-4 pb-safe bg-surface-base/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-border-subtle z-50 flex items-center justify-between gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
-                <Button asChild variant="outline" size="sm" className="rounded-full px-5 min-h-[44px] text-xs font-semibold">
+              <div className="sm:hidden fixed bottom-0 left-0 right-0 p-3 pb-safe bg-surface-base/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-border-subtle z-50 flex items-center justify-between gap-2 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+                <Button asChild variant="outline" size="sm" className="rounded-full px-3 min-h-[44px] text-xs font-semibold">
                   <Link href="/owner">Cancel</Link>
                 </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  loading={submitting}
-                  className="rounded-full px-6 min-h-[44px] text-xs font-bold bg-brand-primary text-white shadow-md flex items-center gap-1.5"
-                >
-                  <span>Next: GST Declaration</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={submitting || savingDraftOnly}
+                    onClick={() => handleSaveOrProceed(false)}
+                    className="rounded-full px-3.5 min-h-[44px] text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    {savingDraftOnly ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                    <span>Draft</span>
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    loading={submitting}
+                    className="rounded-full px-4 min-h-[44px] text-xs font-bold bg-brand-primary text-white shadow-md flex items-center gap-1.5"
+                  >
+                    <span>Next: GST</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
               </div>
             </div>
           </form>

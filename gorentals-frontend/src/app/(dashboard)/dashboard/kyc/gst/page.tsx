@@ -56,6 +56,7 @@ export default function KycGstStepPage() {
     async function loadDraft() {
       try {
         setLoading(true);
+        let loaded = false;
         const res = await fetch('/api/owner/kyc/draft', { cache: 'no-store' });
         if (res.ok) {
           const json = await res.json();
@@ -70,6 +71,25 @@ export default function KycGstStepPage() {
             if (saved.signedName) setSignedName(saved.signedName);
             if (saved.verifiedTradeName) setVerifiedTradeName(saved.verifiedTradeName);
             if (saved.verifiedState) setVerifiedState(saved.verifiedState);
+            loaded = true;
+          }
+        }
+
+        if (!loaded && typeof window !== 'undefined') {
+          const local = localStorage.getItem('gorentls_kyc_gst_draft_backup');
+          if (local) {
+            try {
+              const saved: Partial<GstStepData> = JSON.parse(local);
+              if (saved.gstStatus) setGstStatus(saved.gstStatus);
+              if (saved.gstin) setGstin(saved.gstin);
+              if (saved.taxCollection) setTaxCollection(saved.taxCollection);
+              if (saved.nonCollectionReason) setNonCollectionReason(saved.nonCollectionReason);
+              if (saved.nonCollectionNote) setNonCollectionNote(saved.nonCollectionNote);
+              if (saved.declarationAccepted) setDeclarationAccepted(saved.declarationAccepted);
+              if (saved.signedName) setSignedName(saved.signedName);
+              if (saved.verifiedTradeName) setVerifiedTradeName(saved.verifiedTradeName);
+              if (saved.verifiedState) setVerifiedState(saved.verifiedState);
+            } catch {}
           }
         }
       } catch (e) {
@@ -177,16 +197,29 @@ export default function KycGstStepPage() {
 
     try {
       setSaving(true);
-      // Fetch existing draft to merge
-      const draftRes = await fetch('/api/owner/kyc/draft');
-      const draftJson = await draftRes.json();
-      const existingData = draftJson?.draft?.stepData || {};
+      // 1. Immediately backup to local storage
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('gorentls_kyc_gst_draft_backup', JSON.stringify(stepPayload));
+        } catch {}
+      }
+
+      // 2. Fetch existing cloud draft to merge
+      let existingData = {};
+      try {
+        const draftRes = await fetch('/api/owner/kyc/draft');
+        if (draftRes.ok) {
+          const draftJson = await draftRes.json();
+          existingData = draftJson?.draft?.stepData || {};
+        }
+      } catch {}
 
       const updatedDraft = {
         ...existingData,
         gst: stepPayload,
       };
 
+      // 3. Persist to server
       const saveRes = await fetch('/api/owner/kyc/draft', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -197,15 +230,18 @@ export default function KycGstStepPage() {
       });
 
       if (!saveRes.ok) {
-        throw new Error('Failed to save draft progress.');
+        // Non-blocking fallback: Local draft preserved
+        toast.success('GST Declaration preserved on this device. Proceeding to Payout Setup...');
+        router.push('/dashboard/kyc/payout');
+        return;
       }
 
       toast.success('GST Declaration saved.');
       router.push('/dashboard/kyc/payout');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Save error';
-      setFormError(msg);
-      toast.error(msg);
+    } catch {
+      // Non-blocking fallback: Local draft preserved
+      toast.success('GST Declaration preserved on this device. Proceeding to Payout Setup...');
+      router.push('/dashboard/kyc/payout');
     } finally {
       setSaving(false);
     }

@@ -49,6 +49,7 @@ export default function KycPayoutStepPage() {
     async function loadDraft() {
       try {
         setLoading(true);
+        let loaded = false;
         const res = await fetch('/api/owner/kyc/draft', { cache: 'no-store' });
         if (res.ok) {
           const json = await res.json();
@@ -58,6 +59,20 @@ export default function KycPayoutStepPage() {
             if (saved.backupUpiId) setBackupUpiId(saved.backupUpiId);
             if (saved.declarationAccepted) setDeclarationAccepted(saved.declarationAccepted);
             if (saved.holderName) setHolderName(saved.holderName);
+            loaded = true;
+          }
+        }
+
+        if (!loaded && typeof window !== 'undefined') {
+          const local = localStorage.getItem('gorentls_kyc_payout_draft_backup');
+          if (local) {
+            try {
+              const saved: Partial<PayoutStepData> = JSON.parse(local);
+              if (saved.primaryUpiId) setPrimaryUpiId(saved.primaryUpiId);
+              if (saved.backupUpiId) setBackupUpiId(saved.backupUpiId);
+              if (saved.declarationAccepted) setDeclarationAccepted(saved.declarationAccepted);
+              if (saved.holderName) setHolderName(saved.holderName);
+            } catch {}
           }
         }
       } catch (e) {
@@ -117,16 +132,29 @@ export default function KycPayoutStepPage() {
 
     try {
       setSaving(true);
-      // Merge with existing draft
-      const draftRes = await fetch('/api/owner/kyc/draft');
-      const draftJson = await draftRes.json();
-      const existingData = draftJson?.draft?.stepData || {};
+      // 1. Local backup first
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('gorentls_kyc_payout_draft_backup', JSON.stringify(stepPayload));
+        } catch {}
+      }
+
+      // 2. Fetch existing cloud draft to merge
+      let existingData = {};
+      try {
+        const draftRes = await fetch('/api/owner/kyc/draft');
+        if (draftRes.ok) {
+          const draftJson = await draftRes.json();
+          existingData = draftJson?.draft?.stepData || {};
+        }
+      } catch {}
 
       const updatedDraft = {
         ...existingData,
         payout: stepPayload,
       };
 
+      // 3. Persist to server
       const saveRes = await fetch('/api/owner/kyc/draft', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -137,15 +165,18 @@ export default function KycPayoutStepPage() {
       });
 
       if (!saveRes.ok) {
-        throw new Error('Failed to save payout draft progress.');
+        // Non-blocking fallback: Local draft preserved
+        toast.success('Payout details preserved on this device. Proceeding to Review...');
+        router.push('/dashboard/kyc/review');
+        return;
       }
 
       toast.success('Payout details saved.');
       router.push('/dashboard/kyc/review');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Save error';
-      setFormError(msg);
-      toast.error(msg);
+    } catch {
+      // Non-blocking fallback: Local draft preserved
+      toast.success('Payout details preserved on this device. Proceeding to Review...');
+      router.push('/dashboard/kyc/review');
     } finally {
       setSaving(false);
     }

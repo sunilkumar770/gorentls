@@ -1,10 +1,23 @@
 -- ==============================================================================
 -- Migration: Owner KYC Wizard Redesign & UPI Settlement Architecture
 -- Version: 20261016140000
--- Description: Supports guided 3-step KYC wizard, GST registration declarations,
+-- Description: Supports guided 4-step KYC wizard, GST registration declarations,
 --              pure UPI settlement (zero bank documents), append-only signed
 --              declarations, and draft state persistence.
 -- ==============================================================================
+
+-- 0. Ensure private schema and enforce_append_only function exist
+CREATE SCHEMA IF NOT EXISTS private;
+
+CREATE OR REPLACE FUNCTION private.enforce_append_only()
+RETURNS TRIGGER AS $$
+BEGIN
+    RAISE EXCEPTION 'Table % is strictly append-only. UPDATE and DELETE operations are forbidden.', TG_TABLE_NAME;
+END;
+$$ LANGUAGE plpgsql;
+
+REVOKE ALL ON FUNCTION private.enforce_append_only() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.enforce_append_only() TO authenticated, service_role;
 
 -- 1. Table: owner_tax_profile
 CREATE TABLE IF NOT EXISTS public.owner_tax_profile (
@@ -21,10 +34,11 @@ CREATE TABLE IF NOT EXISTS public.owner_tax_profile (
     non_collection_reason TEXT,
     non_collection_note TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT uq_owner_tax_profile_user UNIQUE (user_id)
 );
 
--- Index on gst_status for fast admin filtering
+-- Index on gst_status and tax_collection for fast filtering
 CREATE INDEX IF NOT EXISTS idx_owner_tax_profile_gst_status ON public.owner_tax_profile(gst_status);
 CREATE INDEX IF NOT EXISTS idx_owner_tax_profile_tax_collection ON public.owner_tax_profile(tax_collection);
 
@@ -46,20 +60,11 @@ CREATE TABLE IF NOT EXISTS public.kyc_declarations (
 CREATE INDEX IF NOT EXISTS idx_kyc_declarations_user ON public.kyc_declarations(user_id);
 CREATE INDEX IF NOT EXISTS idx_kyc_declarations_key ON public.kyc_declarations(declaration_key);
 
--- Enforce strict append-only trigger on kyc_declarations if private.enforce_append_only exists
-DO $$
-BEGIN
-    IF EXISTS (
-        SELECT 1 FROM pg_proc p 
-        JOIN pg_namespace n ON p.pronamespace = n.oid 
-        WHERE n.nspname = 'private' AND p.proname = 'enforce_append_only'
-    ) THEN
-        DROP TRIGGER IF EXISTS trg_kyc_declarations_append_only ON public.kyc_declarations;
-        CREATE TRIGGER trg_kyc_declarations_append_only
-            BEFORE UPDATE OR DELETE ON public.kyc_declarations
-            FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
-    END IF;
-END $$;
+-- Enforce strict append-only trigger on kyc_declarations
+DROP TRIGGER IF EXISTS trg_kyc_declarations_append_only ON public.kyc_declarations;
+CREATE TRIGGER trg_kyc_declarations_append_only
+    BEFORE UPDATE OR DELETE ON public.kyc_declarations
+    FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 
 -- 3. Table: payout_methods (UPI First)
 CREATE TABLE IF NOT EXISTS public.payout_methods (
@@ -84,7 +89,8 @@ CREATE TABLE IF NOT EXISTS public.kyc_drafts (
     user_id UUID PRIMARY KEY REFERENCES public.users(id) ON DELETE CASCADE,
     current_step INT NOT NULL DEFAULT 0 CHECK (current_step BETWEEN 0 AND 3),
     step_data JSONB NOT NULL DEFAULT '{}'::jsonb,
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT uq_kyc_drafts_user UNIQUE (user_id)
 );
 
 -- 5. Enable Row Level Security (RLS)
@@ -94,12 +100,17 @@ ALTER TABLE public.payout_methods ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.kyc_drafts ENABLE ROW LEVEL SECURITY;
 
 -- 6. RLS Policies
--- kyc_drafts: Owners can read and update their own draft
+-- kyc_drafts: Owners can read and update their own draft; service role has full access
 DROP POLICY IF EXISTS "Users can manage own kyc_drafts" ON public.kyc_drafts;
 CREATE POLICY "Users can manage own kyc_drafts" 
     ON public.kyc_drafts FOR ALL TO authenticated 
     USING (auth.uid() = user_id) 
     WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Service role manages kyc_drafts" ON public.kyc_drafts;
+CREATE POLICY "Service role manages kyc_drafts" 
+    ON public.kyc_drafts FOR ALL TO service_role 
+    USING (true) WITH CHECK (true);
 
 -- owner_tax_profile: Owners can read own profile; service_role can manage
 DROP POLICY IF EXISTS "Users can view own tax profile" ON public.owner_tax_profile;
@@ -128,7 +139,7 @@ CREATE POLICY "Service role manages kyc_declarations"
     ON public.kyc_declarations FOR ALL TO service_role 
     USING (true) WITH CHECK (true);
 
--- payout_methods: Owners can manage own payout methods
+-- payout_methods: Owners can manage own payout methods; service role has full access
 DROP POLICY IF EXISTS "Users can manage own payout methods" ON public.payout_methods;
 CREATE POLICY "Users can manage own payout methods" 
     ON public.payout_methods FOR ALL TO authenticated 

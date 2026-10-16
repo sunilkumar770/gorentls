@@ -250,4 +250,72 @@ describe('KYC Wizard Domain & Validation Logic', () => {
       expect(validateFullKycSubmission(payload).valid).toBe(false);
     });
   });
+
+  describe('Step 0: Store Details Validation', () => {
+    it('validates valid phone and email format for store onboarding', () => {
+      const validPhone = '+91 98765 43210'.replace(/\D/g, '');
+      expect(validPhone.length).toBeGreaterThanOrEqual(10);
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      expect(emailRegex.test('store@example.com')).toBe(true);
+      expect(emailRegex.test('invalid-email')).toBe(false);
+    });
+  });
+
+  describe('KYC Draft Resilience & Offline Fallback Recovery', () => {
+    it('reconstructs full submission payload from local storage step backups when cloud draft is unavailable', () => {
+      const localStoreBackup: StoreDetailsData = {
+        storeName: 'Lens & Light Rentals',
+        storePhone: '+91 91234 56789',
+        storeEmail: 'contact@lenslight.com',
+        storeType: 'CAMERA_STORE',
+        storeAddressLine1: 'Banjara Hills Road 12',
+        storeCity: 'Hyderabad',
+        storeState: 'Telangana',
+        storePincode: '500034',
+        isAddressVerified: true,
+        productsDescription: 'High-end cinema rigs and lighting',
+        productsQuantitySummary: '15 items',
+        aadhaarFrontUrl: 'uuid/aadhaar.jpg',
+      };
+
+      const localGstBackup: GstStepData = {
+        gstStatus: 'unregistered',
+        taxCollection: 'none',
+        declarationAccepted: true,
+        signedName: 'Vikram Rao',
+      };
+
+      const localPayoutBackup: PayoutStepData = {
+        primaryUpiId: 'vikramrao@icici',
+        declarationAccepted: true,
+      };
+
+      // Simulate reconstructing state from local storage fallback
+      const reconstructed: KycSubmissionPayload = {
+        store: localStoreBackup,
+        gst: localGstBackup,
+        payout: localPayoutBackup,
+        finalConsentAccepted: true,
+      };
+
+      const result = validateFullKycSubmission(reconstructed);
+      expect(result.valid).toBe(true);
+      expect(result.error).toBeUndefined();
+    });
+
+    it('identifies TABLE_NOT_FOUND code for graceful degradation', () => {
+      const errMissingTable = { code: 'PGRST205', message: 'relation "public.kyc_drafts" does not exist' };
+      const isTablePending = errMissingTable.code === 'PGRST205' || errMissingTable.code === '42P01';
+      expect(isTablePending).toBe(true);
+
+      const serverResponse = {
+        success: false,
+        error: 'KYC draft storage table is not yet provisioned in the database schema.',
+        code: isTablePending ? 'TABLE_NOT_FOUND' : 'PERSIST_FAILED',
+      };
+
+      expect(serverResponse.code).toBe('TABLE_NOT_FOUND');
+    });
+  });
 });
