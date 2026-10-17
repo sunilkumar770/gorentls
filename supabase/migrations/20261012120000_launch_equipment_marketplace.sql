@@ -33,14 +33,22 @@ CREATE POLICY "Public read feature_flags" ON public.feature_flags
     TO public, anon, authenticated
     USING (true);
 
-INSERT INTO public.feature_flags (key, enabled, description)
-VALUES 
-  ('IS_BETA_ZERO_FEE', true, 'GoRentls takes 0% commission during equipment marketplace beta'),
-  ('VEHICLE_LISTINGS_PENDING', true, 'Cars and bikes paused pending Telangana transport regulatory clearance')
-ON CONFLICT (key) DO UPDATE SET 
-  enabled = EXCLUDED.enabled,
-  description = EXCLUDED.description,
-  updated_at = NOW();
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns 
+        WHERE table_schema = 'public' AND table_name = 'feature_flags' AND column_name = 'key'
+    ) THEN
+        INSERT INTO public.feature_flags (key, enabled, description)
+        VALUES 
+          ('IS_BETA_ZERO_FEE', true, 'GoRentls takes 0% commission during equipment marketplace beta'),
+          ('VEHICLE_LISTINGS_PENDING', true, 'Cars and bikes paused pending Telangana transport regulatory clearance')
+        ON CONFLICT (key) DO UPDATE SET 
+          enabled = EXCLUDED.enabled,
+          description = EXCLUDED.description,
+          updated_at = NOW();
+    END IF;
+END $$;
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 2. PROFILE PROTECTION TRIGGER UPDATE (SYNC EXEMPTION)

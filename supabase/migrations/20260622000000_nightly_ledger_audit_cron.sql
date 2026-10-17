@@ -58,7 +58,7 @@ BEGIN
         PERFORM cron.schedule(
             'nightly-ledger-audit',
             '30 17 * * *',
-            $$
+            $cron$
             INSERT INTO public.ledger_audit_alerts (booking_id, net_imbalance_paise, notes)
             SELECT 
                 booking_id, 
@@ -72,7 +72,7 @@ BEGIN
                    WHERE ledger_audit_alerts.booking_id = ledger_transactions.booking_id 
                      AND resolved_at IS NULL
                );
-            $$
+            $cron$
         );
     ELSE
         RAISE NOTICE 'pg_cron extension not found, skipping nightly-ledger-audit scheduling';

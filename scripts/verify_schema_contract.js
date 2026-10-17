@@ -45,27 +45,33 @@ loadEnvFile(path.resolve(process.cwd(), '.env'));
 const supabaseModulePath = path.resolve(__dirname, '../gorentals-frontend/node_modules/@supabase/supabase-js');
 const { createClient } = require(supabaseModulePath);
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
-
-let supabase = null;
-if (supabaseUrl && supabaseKey) {
-  supabase = createClient(supabaseUrl, supabaseKey);
-}
-
-// Parse CLI arguments (e.g. custom scan directory or test file or specific tables)
+// Parse CLI arguments (e.g. custom scan directory or test file or specific tables or remote url/key)
 const args = process.argv.slice(2);
 let targetDir = path.resolve(__dirname, '../gorentals-frontend/src');
 let filterTables = null;
+let cliUrl = null;
+let cliKey = null;
 
 for (const arg of args) {
   if (arg.startsWith('--table=')) {
     filterTables = new Set(arg.replace('--table=', '').split(',').map(s => s.trim()));
   } else if (arg.startsWith('--path=')) {
     targetDir = path.resolve(process.cwd(), arg.replace('--path=', '').trim());
+  } else if (arg.startsWith('--url=')) {
+    cliUrl = arg.replace('--url=', '').trim();
+  } else if (arg.startsWith('--key=')) {
+    cliKey = arg.replace('--key=', '').trim();
   } else if (!arg.startsWith('--')) {
     targetDir = path.resolve(process.cwd(), arg.trim());
   }
+}
+
+const supabaseUrl = cliUrl || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+const supabaseKey = cliKey || (cliUrl ? (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY) : (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY));
+
+let supabase = null;
+if (supabaseUrl && supabaseKey) {
+  supabase = createClient(supabaseUrl, supabaseKey);
 }
 
 /**

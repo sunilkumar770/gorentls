@@ -18,7 +18,34 @@ CREATE TABLE IF NOT EXISTS public.reviews (
     CONSTRAINT chk_reviewer_differ CHECK (reviewer_id <> reviewee_id)
 );
 
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'reviews' AND column_name = 'reviewee_id') THEN
+        ALTER TABLE public.reviews ADD COLUMN reviewee_id UUID REFERENCES public.users(id) ON DELETE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'reviews' AND column_name = 'review_text') THEN
+        ALTER TABLE public.reviews ADD COLUMN review_text TEXT;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'reviews' AND column_name = 'moderation_status') THEN
+        ALTER TABLE public.reviews ADD COLUMN moderation_status VARCHAR(20) NOT NULL DEFAULT 'APPROVED';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'reviews' AND column_name = 'moderated_by') THEN
+        ALTER TABLE public.reviews ADD COLUMN moderated_by UUID REFERENCES public.users(id) ON DELETE SET NULL;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'reviews' AND column_name = 'moderated_at') THEN
+        ALTER TABLE public.reviews ADD COLUMN moderated_at TIMESTAMPTZ;
+    END IF;
+END $$;
+
 -- 2. Create Trust Scores Table
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_views WHERE schemaname = 'public' AND viewname = 'trust_scores'
+    ) THEN
+        DROP VIEW IF EXISTS public.trust_scores CASCADE;
+    END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS public.trust_scores (
     user_id UUID PRIMARY KEY REFERENCES public.users(id) ON DELETE CASCADE,
     average_rating NUMERIC(3,2) DEFAULT NULL,

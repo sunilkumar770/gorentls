@@ -294,10 +294,6 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.create_booking_transaction(UUID, UUID, DATE, DATE, UUID) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_booking_transaction(UUID, UUID, DATE, DATE, UUID) TO service_role;
 
--- 10. Record migration in schema_migrations
-INSERT INTO supabase_migrations.schema_migrations (version) 
-VALUES ('20260910183000') 
-ON CONFLICT (version) DO NOTHING;
-
--- 11. Invalidate and reload PostgREST schema cache
+-- 10. Invalidate and reload PostgREST schema cache
 NOTIFY pgrst, 'reload schema';
+

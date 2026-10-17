@@ -142,35 +142,41 @@ LEFT JOIN owner_ratings or_sub ON or_sub.owner_id = u.id
 LEFT JOIN owner_bookings ob ON ob.owner_id = u.id;
 
 -- ── 5. Add Seed Reviews ──────────────────────────────────────────────────────
--- We'll delete existing reviews first if they conflict (to ensure idempotency)
-DELETE FROM public.reviews WHERE reviewer_id IN (
-    'b2879eea-6177-45b5-8275-e72566133fc9', 
-    '8d06d6b9-449f-42b6-b157-d201debe8792'
-);
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM public.listings WHERE id = '94476989-248b-4f84-8f5c-a00fad94215c') 
+       AND EXISTS (SELECT 1 FROM public.users WHERE id IN ('b2879eea-6177-45b5-8275-e72566133fc9', '8d06d6b9-449f-42b6-b157-d201debe8792')) THEN
+        DELETE FROM public.reviews WHERE reviewer_id IN (
+            'b2879eea-6177-45b5-8275-e72566133fc9', 
+            '8d06d6b9-449f-42b6-b157-d201debe8792'
+        );
 
-INSERT INTO public.reviews (listing_id, reviewer_id, booking_id, rating, comment, created_at)
-VALUES 
-(
-    '94476989-248b-4f84-8f5c-a00fad94215c', -- DSLR Camera Kit
-    '8d06d6b9-449f-42b6-b157-d201debe8792', -- Hanuman
-    'ae3764cf-084b-4993-88c9-0af1a68e3ea6', -- Booking id
-    5,
-    'Incredible camera! Very clean lens, prompt handover. Highly recommend Sunil as an owner in Hyderabad.',
-    NOW() - INTERVAL '5 days'
-),
-(
-    '7dae20ab-0425-4ef2-aab6-4113926681f0', -- Mountain Bike
-    'b2879eea-6177-45b5-8275-e72566133fc9', -- Harikrishna
-    NULL,
-    4,
-    'Great bike, gears shifted smoothly. Very responsive owner. Will rent again.',
-    NOW() - INTERVAL '12 days'
-),
-(
-    '94476989-248b-4f84-8f5c-a00fad94215c', -- DSLR Camera Kit
-    'b2879eea-6177-45b5-8275-e72566133fc9', -- Harikrishna
-    NULL,
-    5,
-    'Sunil was extremely helpful. Gave a quick tutorial on the camera before handover. Gear worked flawlessly.',
-    NOW() - INTERVAL '2 days'
-);
+        INSERT INTO public.reviews (listing_id, reviewer_id, booking_id, rating, comment, created_at)
+        VALUES 
+        (
+            '94476989-248b-4f84-8f5c-a00fad94215c', -- DSLR Camera Kit
+            '8d06d6b9-449f-42b6-b157-d201debe8792', -- Hanuman
+            NULL, -- Booking id
+            5,
+            'Incredible camera! Very clean lens, prompt handover. Highly recommend Sunil as an owner in Hyderabad.',
+            NOW() - INTERVAL '5 days'
+        ),
+        (
+            '7dae20ab-0425-4ef2-aab6-4113926681f0', -- Mountain Bike
+            'b2879eea-6177-45b5-8275-e72566133fc9', -- Harikrishna
+            NULL,
+            4,
+            'Great bike, gears shifted smoothly. Very responsive owner. Will rent again.',
+            NOW() - INTERVAL '12 days'
+        ),
+        (
+            '94476989-248b-4f84-8f5c-a00fad94215c', -- DSLR Camera Kit
+            'b2879eea-6177-45b5-8275-e72566133fc9', -- Harikrishna
+            NULL,
+            5,
+            'Sunil was extremely helpful. Gave a quick tutorial on the camera before handover. Gear worked flawlessly.',
+            NOW() - INTERVAL '2 days'
+        );
+    END IF;
+END $$;
+

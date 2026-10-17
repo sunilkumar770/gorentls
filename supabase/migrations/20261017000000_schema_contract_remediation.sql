@@ -513,15 +513,43 @@ DO $$ BEGIN
 END $$;
 
 -- 6.7 Store Public Ratings View
+DROP VIEW IF EXISTS public.store_public_ratings CASCADE;
 CREATE OR REPLACE VIEW public.store_public_ratings AS
 SELECT
     user_id,
     store_name,
+    store_type,
     google_rating,
-    google_review_count
+    google_review_count,
+    google_business_url
 FROM public.owner_kyc_applications
 WHERE status = 'APPROVED';
 GRANT SELECT ON public.store_public_ratings TO anon, authenticated, service_role;
+
+-- 6.8 User Profiles drift columns
+DO $$ BEGIN
+    IF to_regclass('public.user_profiles') IS NOT NULL THEN
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'user_profiles' AND column_name = 'kyc_rejection_reason') THEN
+            ALTER TABLE public.user_profiles ADD COLUMN kyc_rejection_reason TEXT;
+        END IF;
+    END IF;
+END $$;
+
+-- 6.9 Schema Columns View (for static contract and drift verification)
+CREATE OR REPLACE VIEW public.schema_columns AS
+SELECT 
+    c.relname::text AS table_name,
+    a.attname::text AS column_name,
+    t.typname::text AS data_type
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+JOIN pg_attribute a ON a.attrelid = c.oid
+JOIN pg_type t ON t.oid = a.atttypid
+WHERE n.nspname = 'public'
+  AND c.relkind IN ('r', 'v', 'm', 'p')
+  AND a.attnum > 0
+  AND NOT a.attisdropped;
+GRANT SELECT ON public.schema_columns TO anon, authenticated, service_role;
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 7. RELOAD POSTGREST CACHE
