@@ -18,6 +18,8 @@
   --color-brand-900: var(--color-brand-900);
 
   /* Surface */
+  --color-surface:         var(--surface);
+  --color-surface-hover:   var(--surface-hover);
   --color-surface-base:    var(--surface-base);
   --color-surface-subtle:  var(--surface-subtle);
   --color-surface-raised:  var(--surface-raised);
@@ -155,6 +157,14 @@
   letter-spacing: 0.02em;
 }
 
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
 @layer base {
   @keyframes fadeInUp {
     from { opacity: 0; transform: translateY(16px); }
@@ -187,6 +197,14 @@
   /* iOS safe area support */
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
   }
 
   /* Mobile sticky action bar spacing */

@@ -11,6 +11,7 @@ import type { Listing } from '@/types';
 import { formatCurrency } from '@/lib/utils';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PRICING_CONFIG, calcRentalQuote } from '@/lib/pricing';
+import { toast } from 'react-hot-toast';
 
 const SHIPPING_OPTIONS = [
   { id: 'standard', name: 'Self Pickup', time: 'Pickup from store', price: 0 },
@@ -105,6 +106,17 @@ function BookContent() {
   const total = (quote ? quote.total : (subtotal + serviceFee + securityDeposit)) + shippingPrice;
   const advanceDue = (quote ? quote.advanceDue : (Math.round((subtotal + serviceFee) * 0.3) + securityDeposit)) + shippingPrice;
 
+  const handleProceedToCheckout = (e: React.MouseEvent) => {
+    if (days === 0) {
+      e.preventDefault();
+      toast.error('Please select rental start and end dates to continue');
+      const dateSection = document.getElementById('rental-dates-section');
+      if (dateSection) {
+        dateSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  };
+
   const thumbnail = listing.listing_images?.[0]?.image_url || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400&q=80';
 
   return (
@@ -150,7 +162,7 @@ function BookContent() {
             </div>
 
             {/* Date Selection */}
-            <div className="bg-surface-lowest rounded-[2rem] p-6 md:p-8 space-y-6 shadow-md border border-border-subtle/50">
+            <div id="rental-dates-section" className="bg-surface-lowest rounded-[2rem] p-6 md:p-8 space-y-6 shadow-md border border-border-subtle/50">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-brand-selected rounded-xl flex items-center justify-center text-brand-600 shadow-sm border border-brand-selected-border/20">
                   <Calendar className="w-5 h-5" />
@@ -275,7 +287,8 @@ function BookContent() {
                       </div>
                       <Link 
                         href={`/checkout?item=${id}&start=${startDate}&end=${endDate}`} 
-                        className={`h-14 px-6 bg-white text-brand-primary hover:bg-brand-selected rounded-full font-black text-sm transition-all flex items-center justify-center gap-2 shadow-xl shadow-brand-900/20 ${days === 0 ? 'opacity-50 pointer-events-none grayscale' : 'active:scale-95'}`}
+                        onClick={handleProceedToCheckout}
+                        className={`h-14 px-6 bg-white text-brand-primary hover:bg-brand-selected rounded-full font-black text-sm transition-all flex items-center justify-center gap-2 shadow-xl shadow-brand-900/20 ${days === 0 ? 'opacity-70 grayscale cursor-pointer' : 'active:scale-95'}`}
                       >
                         <span>Book Now</span>
                         <Zap className="w-4 h-4 fill-brand-primary text-brand-primary" />
@@ -310,7 +323,8 @@ function BookContent() {
           </div>
           <Link 
             href={`/checkout?item=${id}&start=${startDate}&end=${endDate}`} 
-            className={`h-12 px-6 bg-brand-primary text-white hover:bg-brand-hover rounded-full font-bold text-xs transition-all flex items-center gap-2 shadow-lg shadow-brand-500/20 active:scale-95 ${days === 0 ? 'opacity-50 pointer-events-none grayscale' : ''}`}
+            onClick={handleProceedToCheckout}
+            className={`h-12 px-6 bg-brand-primary text-white hover:bg-brand-hover rounded-full font-bold text-xs transition-all flex items-center gap-2 shadow-lg shadow-brand-500/20 active:scale-95 ${days === 0 ? 'opacity-70 grayscale cursor-pointer' : ''}`}
           >
             <span>Confirm & Pay Deposit</span>
             <Zap className="w-4 h-4 fill-white" />

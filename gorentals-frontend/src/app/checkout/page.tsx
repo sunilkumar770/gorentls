@@ -790,6 +790,35 @@ function CheckoutContent() {
                         <span>{quoteError}</span>
                       </div>
                     )}
+
+                    {/* Desktop Primary Submission CTA Button */}
+                    <div className="pt-2">
+                      {activeMode === 'production_locked' ? (
+                        <button 
+                          disabled
+                          className="w-full h-14 bg-slate-200 text-slate-400 rounded-full font-black text-base cursor-not-allowed flex items-center justify-center gap-2 border border-slate-300"
+                        >
+                          <Lock className="w-4 h-4" />
+                          <span>Payments Disabled</span>
+                        </button>
+                      ) : activeMode === 'production_enabled' ? (
+                        <button 
+                          onClick={handleBookingSubmit}
+                          disabled={isSubmitting}
+                          className="w-full h-14 bg-brand-primary hover:bg-brand-hover disabled:bg-brand-subtle text-white rounded-full font-black text-base transition-all flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
+                        >
+                          {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Lock className="w-4 h-4" /> <span>Pay {formatCurrency(totalToday)} Now 🔒</span></>}
+                        </button>
+                      ) : (
+                        <button 
+                          onClick={handleBookingSubmit}
+                          disabled={isSubmitting}
+                          className="w-full h-14 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-200 text-slate-950 rounded-full font-black text-base transition-all flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
+                        >
+                          {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <span>🧪 Pay {formatCurrency(totalToday)} (Test Mode) 🔒</span>}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -819,7 +848,7 @@ function CheckoutContent() {
       </PageContainer>
 
       {!isInputFocused && !quoteError && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-surface-lowest/95 backdrop-blur-md border-t border-border-subtle/80 p-4 pb-safe shadow-[0_-8px_30px_rgba(11,28,48,0.08)] flex items-center justify-between animate-in slide-in-from-bottom duration-200">
+        <div className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-surface-lowest/95 backdrop-blur-md border-t border-border-subtle/80 p-4 pb-safe shadow-[0_-8px_30px_rgba(11,28,48,0.08)] flex items-center justify-between animate-in slide-in-from-bottom duration-200">
           <div>
             <p className="text-[9px] font-black text-text-muted uppercase tracking-wider">Due Today</p>
             <p className="text-xl font-black text-brand-primary font-sans">{formatCurrency(totalToday)}</p>

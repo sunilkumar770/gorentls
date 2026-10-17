@@ -66,7 +66,7 @@ export const metadata: Metadata = {
 export const viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
+  viewportFit: "cover" as const,
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
@@ -166,7 +166,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <CookieConsent />
               <Toaster
                 position="top-center"
-                containerStyle={{ zIndex: 60 }}
+                containerStyle={{ zIndex: 400 }}
                 toastOptions={{
                   style: { background: '#1e293b', color: '#f1f5f9', border: '1px solid #334155' },
                   success: { iconTheme: { primary: '#10b981', secondary: '#f1f5f9' } },

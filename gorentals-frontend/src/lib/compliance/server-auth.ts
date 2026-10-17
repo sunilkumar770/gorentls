@@ -339,25 +339,25 @@ export async function resolveAuthenticatedAdmin(
       }
     }
 
-    // Fallback: check profiles / user_profiles table if users table didn't yield admin
+    // Fallback: check admin_users table if users table didn't yield admin
     if (!isAdmin) {
       try {
-        const { data: dbProfile } = await adminClient
-          .from('profiles')
+        const { data: dbAdmin } = await adminClient
+          .from('admin_users')
           .select('role')
-          .eq('id', userId)
+          .eq('user_id', userId)
           .maybeSingle();
 
         if (
-          dbProfile?.role &&
-          (dbProfile.role.toUpperCase() === 'ADMIN' ||
-            dbProfile.role.toUpperCase() === 'SUPER_ADMIN')
+          dbAdmin?.role &&
+          (dbAdmin.role.toUpperCase() === 'ADMIN' ||
+            dbAdmin.role.toUpperCase() === 'SUPER_ADMIN')
         ) {
           isAdmin = true;
-          userRole = dbProfile.role.toUpperCase();
+          userRole = dbAdmin.role.toUpperCase();
         }
       } catch {
-        // Table may not exist; ignore
+        // Table check non-fatal
       }
     }
   } catch (dbErr) {

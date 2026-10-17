@@ -117,10 +117,10 @@ export async function signIn(
     if (authError) throw authError;
     if (!authData.user) throw new Error('No user found');
 
-    // Fetch user details from public.users table
+    // Fetch user details from public.users table (explicit columns to avoid leaking password_hash)
     const { data: userData, error: userError } = await supabase
       .from('users')
-      .select('*')
+      .select('id, email, full_name, phone, user_type, is_active, created_at, updated_at')
       .eq('id', authData.user.id)
       .single();
     if (userError) throw userError;
@@ -251,7 +251,7 @@ export const authService = {
 
     const { data, error } = await supabase
       .from('users')
-      .select('*, user_profiles(*)')
+      .select('id, email, full_name, phone, user_type, is_active, created_at, updated_at, user_profiles(*)')
       .eq('id', userId)
       .single();
     if (error) throw error;

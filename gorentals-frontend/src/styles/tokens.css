@@ -17,6 +17,8 @@
   --color-brand-900: #0f0069; /* on-primary-fixed */
 
   /* === SEMANTIC SURFACE TOKENS === */
+  --surface:            var(--surface-base);
+  --surface-hover:      var(--surface-raised);
   --surface-base:       #f8f9ff; /* surface / background */
   --surface-subtle:     #eff4ff; /* surface-container-low */
   --surface-raised:     #e5eeff; /* surface-container */
@@ -121,6 +123,8 @@
 .dark {
   color-scheme: dark;
 
+  --surface:            var(--surface-base);
+  --surface-hover:      var(--surface-raised);
   --surface-base:       #0f172a; /* background */
   --surface-subtle:     #1e293b; /* surface-dark */
   --surface-raised:     #334155;

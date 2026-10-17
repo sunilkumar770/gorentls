@@ -90,7 +90,7 @@ function CustomDayButton(props: DayButtonProps & { blockedRanges: BlockedRange[]
         disabled={isBlocked || disabled}
         aria-label={`${format(date, 'PPPP')}${tooltip ? `. ${tooltip}` : ''}`}
         className={`
-          w-10 h-10 md:w-11 md:h-11 flex items-center justify-center text-sm rounded-xl transition-all relative
+          w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-sm rounded-xl transition-all relative
           ${getDayStyles()}
           ${isBlocked ? 'pointer-events-auto' : ''}
           ${modifiers.range_middle ? 'rounded-none' : ''}

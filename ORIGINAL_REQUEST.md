@@ -288,3 +288,35 @@ Ensure complete discovery, crawl parity, and user education:
 - [ ] npm run build compiles all routes without errors.
 - [ ] Ponytail review confirms minimal, stdlib/native-first implementation with no unnecessary abstractions or bloated dependencies.
 
+
+## 2026-10-16T18:20:00Z
+
+Comprehensive full-stack codebase audit and auto-remediation across the entire GoRentls repository (`gorentals-frontend` and backend migrations) to detect, test, and resolve SQL execution hazards, schema contract mismatches, mobile UI stacking collisions, silent form validation traps, architectural debt, and test coverage gaps.
+
+Working directory: c:\Users\sunil\Downloads\gorentls
+Integrity mode: development
+
+## Requirements
+
+### R1. Database Migrations & Schema Contract Integrity
+Audit all SQL migration files in `supabase/migrations/` and all database client calls across `gorentals-frontend/src/` for table declaration ordering, idempotent constraint handling (`to_regclass`), RLS policies, and strict sync between TypeScript interfaces, Zod schemas, and PostgreSQL tables.
+
+### R2. Frontend UI/UX, Stacking & Mobile Viewport Audit
+Audit all routes, multi-step wizards, modals, sheets, and bottom bars for `z-index` stacking context collisions, mobile viewport safe-area padding (`env(safe-area-inset-bottom)`), WCAG 2.1 AA touch-target compliance (min 44x44px), virtual keyboard interference, and sticky CTA clearance.
+
+### R3. Form Progression & Silent Failure Remediation
+Audit all form submission handlers and Zod validation boundaries across client and server routes (especially onboarding, checkout, KYC, and listings) to ensure that partial state, undefined values, or validation errors trigger explicit user feedback (error toasts/banners) and smooth scrolling to the first invalid field, with zero silent button freezes.
+
+### R4. Test-Driven Verification (TDD) & Build Health
+For any issue identified, write automated tests reproducing the issue before applying minimal, clean fixes. Verify that all unit, integration, and E2E tests pass, and confirm that the Next.js production build (`npx next build --webpack`) compiles cleanly with 0 TypeScript and ESLint errors.
+
+## Acceptance Criteria
+
+### Audit & Security
+- [ ] Comprehensive diagnostic audit report generated covering schema integrity, UI stacking contexts, form validation resilience, and architectural patterns.
+- [ ] Zero exposed credentials, unmasked PII, or insecure queries.
+
+### Quality & Execution
+- [ ] All new and existing automated tests in `gorentals-frontend/__tests__/` pass cleanly.
+- [ ] Next.js production build completes with 0 errors across all 85+ routes.
+- [ ] No regressions in mobile layout or database schema contracts.

@@ -425,6 +425,7 @@ export default function ListingDetailClient({
     }
 
     if (!selectedRange?.from || !selectedRange?.to) {
+      toast.error('Please select rental start and end dates to proceed');
       const isDesktop = window.innerWidth >= 1024;
       const targetId = isDesktop ? 'booking-calendar' : 'booking-calendar-mobile';
       const cal = document.getElementById(targetId);

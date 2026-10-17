@@ -45,8 +45,8 @@ export default async function CheckoutPaymentPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen bg-subtle pb-24 dark:bg-slate-950">
-      {/* Navigation Header */}
-      <div className="bg-card/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 sticky top-0 z-40 bg-white dark:bg-slate-900/85">
+      {/* Navigation Header (Desktop only; mobile uses CheckoutLayout MobileTopBar) */}
+      <div className="hidden md:block bg-card/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 sticky top-0 z-40 bg-white dark:bg-slate-900/85">
         <div className="max-w-3xl mx-auto px-4 h-20 flex items-center">
           <Link href="/my-rentals" className="flex items-center gap-2 text-muted-foreground hover:text-indigo-600 transition-colors group font-bold text-xs uppercase tracking-widest">
             <ChevronLeft className="w-5 h-5 group-hover:-translate-x-0.5 transition-transform" />

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Loader2, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Turnstile } from '@/components/ui/Turnstile';
+import { toast } from 'react-hot-toast';
 
 export default function ContactForm() {
   const [name, setName] = useState('');
@@ -19,7 +20,11 @@ export default function ContactForm() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name || !email || !message) return;
+    if (!name || !email || !message) {
+      toast.error('Please fill in all required fields');
+      setStatus('error');
+      return;
+    }
 
     setStatus('loading');
 
@@ -27,6 +32,7 @@ export default function ContactForm() {
     // If Turnstile is configured, require token.
     // If unconfigured in production, safely bypass turnstile verification.
     if (hasTurnstileKey && !turnstileToken) {
+      toast.error('Please complete security verification');
       setStatus('error');
       return;
     }

@@ -877,7 +877,7 @@ export function VerifiedAddressField({
 
                 {/* Floating Autocomplete Predictions Dropdown */}
                 {showSuggestions && suggestions.length > 0 && (
-                  <div className="absolute left-0 right-0 top-full mt-1 bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-[var(--border)] animate-in fade-in zoom-in-95 duration-150">
+                  <div className="absolute left-0 right-0 top-full mt-1 bg-surface-raised bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-[var(--border)] animate-in fade-in zoom-in-95 duration-150">
                     {suggestions.map((item) => (
                       <button
                         key={item.place_id}
@@ -937,7 +937,7 @@ export function VerifiedAddressField({
                   <button
                     type="button"
                     onClick={() => setShowPermissionGuide(false)}
-                    className="text-[var(--text-muted)] hover:text-[var(--text)] text-xs font-bold px-1"
+                    className="text-[var(--text-muted)] hover:text-[var(--text)] text-xs font-bold min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2"
                     aria-label="Dismiss guide"
                   >
                     ✕
@@ -958,7 +958,7 @@ export function VerifiedAddressField({
                     type="button"
                     onClick={handleDetectLocation}
                     disabled={isLoading}
-                    className="h-8 px-3.5 rounded-lg bg-brand-500 hover:bg-brand-600 active:scale-98 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm"
+                    className="min-h-[44px] px-3.5 rounded-lg bg-brand-500 hover:bg-brand-600 active:scale-98 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm"
                   >
                     {isLoading ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
@@ -970,7 +970,7 @@ export function VerifiedAddressField({
                   <button
                     type="button"
                     onClick={() => setShowPermissionGuide(false)}
-                    className="h-8 px-3 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] text-xs text-[var(--text)] font-semibold hover:bg-[var(--surface-hover)] transition"
+                    className="min-h-[44px] px-3 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] text-xs text-[var(--text)] font-semibold hover:bg-[var(--surface-hover)] transition flex items-center"
                   >
                     Search Manually Instead
                   </button>
@@ -983,7 +983,7 @@ export function VerifiedAddressField({
               <button
                 type="button"
                 onClick={() => setShowUrlField(!showUrlField)}
-                className="text-[var(--brand)] hover:underline flex items-center gap-1 font-medium"
+                className="text-[var(--brand)] hover:underline flex items-center gap-1 font-medium min-h-[44px] py-2"
               >
                 <LinkIcon className="w-3.5 h-3.5" />
                 {showUrlField ? 'Hide Google Maps Link input' : 'Paste Google Maps link / share link'}
@@ -993,7 +993,7 @@ export function VerifiedAddressField({
                 <button
                   type="button"
                   onClick={() => setIsChangingBase(false)}
-                  className="text-xs text-[var(--text-muted)] hover:text-[var(--text)] underline"
+                  className="text-xs text-[var(--text-muted)] hover:text-[var(--text)] underline min-h-[44px] py-2 flex items-center"
                 >
                   Cancel Change
                 </button>

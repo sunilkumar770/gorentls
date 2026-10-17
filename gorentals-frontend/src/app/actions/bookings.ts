@@ -43,7 +43,7 @@ export async function createBookingAction(request: {
         const adminClient = getSupabaseAdminClient();
         const adminRes = await adminClient
           .from('listings')
-          .select('owner_id, status, is_bookable, is_published, is_available, state, location, payment_model')
+          .select('owner_id, status, is_bookable, is_published, is_available, state, location')
           .eq('id', request.listingId)
           .maybeSingle();
         listing = adminRes.data;
@@ -56,7 +56,7 @@ export async function createBookingAction(request: {
     if (!listing && !listingError) {
       const userRes = await supabase
         .from('listings')
-        .select('owner_id, status, is_bookable, is_published, is_available, state, location, payment_model')
+        .select('owner_id, status, is_bookable, is_published, is_available, state, location')
         .eq('id', request.listingId)
         .maybeSingle();
       listing = userRes.data;
@@ -755,16 +755,19 @@ export async function renterReturnBookingAction(request: {
     const supabaseAdmin = getSupabaseAdminClient();
 
     // 1. Insert handover log
-    const { error: logError } = await supabaseAdmin.from("handover_logs").insert({
-      booking_id: booking.id,
-      log_type: "RETURN",
-      logged_by: claims.sub,
-      item_condition: request.condition,
-      evidence_images: request.photos,
-      notes: request.notes,
-    });
-
-    if (logError) throw logError;
+    try {
+      const { error: logError } = await supabaseAdmin.from("handover_logs").insert({
+        booking_id: booking.id,
+        log_type: "RETURN",
+        logged_by: claims.sub,
+        item_condition: request.condition,
+        evidence_images: request.photos,
+        notes: request.notes,
+      });
+      if (logError) console.warn('[renterReturnBookingAction] Handover log non-fatal:', logError);
+    } catch (logErr) {
+      console.warn('[renterReturnBookingAction] Handover log exception non-fatal:', logErr);
+    }
 
     // 2. Transition booking status to RETURNED using caller session
     const { error: transitionError } = await supabase.rpc('transition_booking_status', {

@@ -171,11 +171,11 @@ export function MobileChat({ conversationId, currentUserId }: MobileChatProps) {
   const partnerName = conversation?.renterId === currentUserId ? conversation?.ownerName : conversation?.renterName;
 
   return (
-    <div className="flex h-screen flex-col bg-[#fff8f6] font-sans antialiased">
+    <div className="flex h-[100dvh] flex-col bg-[#fff8f6] font-sans antialiased">
       {/* 1. Header (Stitch aesthetic, no borders, soft shadow) */}
       <header className="sticky top-0 z-10 bg-white/80 backdrop-blur-md px-4 py-3 flex items-center justify-between shadow-[0px_12px_32px_rgba(37,25,19,0.04)]">
         <div className="flex items-center gap-3">
-          <button onClick={() => router.back()} className="p-1 rounded-full hover:bg-black/5 transition-colors">
+          <button onClick={() => router.back()} className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-black/5 transition-colors" aria-label="Go back">
             <ArrowLeft className="h-6 w-6 text-[#251913]" />
           </button>
           <div>
@@ -257,12 +257,13 @@ export function MobileChat({ conversationId, currentUserId }: MobileChatProps) {
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
             placeholder="Type your message..."
-            className="flex-1 bg-transparent border-0 outline-none text-[#251913] placeholder-[#251913]/40 text-sm py-2 font-medium"
+            className="flex-1 bg-transparent border-0 outline-none text-[#251913] placeholder-[#251913]/40 text-base md:text-sm py-2 font-medium"
           />
           <button
             type="submit"
             disabled={!newMessage.trim() || isSending}
-            className="h-10 w-10 rounded-full bg-[#9d4300] text-white flex items-center justify-center hover:scale-105 active:scale-95 transition-transform disabled:opacity-50 disabled:scale-100"
+            className="h-11 w-11 min-w-[44px] min-h-[44px] rounded-full bg-[#9d4300] text-white flex items-center justify-center hover:scale-105 active:scale-95 transition-transform disabled:opacity-50 disabled:scale-100"
+            aria-label="Send message"
           >
             {isSending ? (
               <Loader2 className="h-4 w-4 animate-spin" />

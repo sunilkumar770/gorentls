@@ -45,7 +45,7 @@ export async function GET() {
     // 3. Compute cumulative gross payouts for this owner in current FY
     const { data: payouts, error: payoutError } = await admin
       .from('payouts')
-      .select('amount, net_amount, status, created_at')
+      .select('gross_amount, net_amount, status, created_at')
       .eq('owner_id', user.id)
       .in('status', ['COMPLETED', 'PROCESSED', 'PAID', 'PENDING', 'PROCESSING'])
       .gte('created_at', fyStartDate.toISOString())
@@ -55,7 +55,7 @@ export async function GET() {
       console.warn('[turnover] Error querying payouts:', payoutError);
     }
 
-    const totalTurnover = (payouts || []).reduce((acc, p) => acc + Number(p.amount || p.net_amount || 0), 0);
+    const totalTurnover = (payouts || []).reduce((acc, p) => acc + Number((p as any).gross_amount || (p as any).net_amount || 0), 0);
     const threshold = Number(process.env.GST_THRESHOLD_INR || 2000000); // Default Rs 20 Lakh
     const warningThreshold = threshold * 0.8; // 80% (Rs 16 Lakh)
 

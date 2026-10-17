@@ -128,7 +128,7 @@ export function Navbar() {
     <>
       <nav
         className={cn(
-          'fixed top-0 left-0 right-0 z-[100] transition-all duration-250',
+          'fixed top-0 left-0 right-0 z-[200] transition-all duration-250',
           scrolled
             ? 'py-2 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md shadow-xs border-b border-slate-200/80 dark:border-slate-800'
             : 'py-2.5 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800'
@@ -478,7 +478,7 @@ export function Navbar() {
       {/* ── Amazon-Style Left Side Panel Drawer (Navigation + Theme) ───────── */}
       {navDrawerOpen && (
         <div
-          className="fixed inset-0 z-[130] flex bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[300] flex bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setNavDrawerOpen(false)}
           role="dialog"
           aria-modal="true"

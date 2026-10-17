@@ -1,60 +1,43 @@
-# Project: GoRentls Availability Command Center Redesign
+# Project: GoRentls Full-Stack Codebase Audit & Auto-Remediation
 
 ## Architecture
-The Availability Command Center redesign transforms the passive date picker into an active, high-trust inventory operations hub:
-- **Presentation & Ergonomics Layer (`src/components/availability/`)**:
-  - `AvailabilityManager`: Master coordinator handling data loading, listing selection, sync status machine, and layout responsiveness.
-  - `InventorySwitcher`: Card-based listing carousel with thumbnails, status tags (Live, Draft, Paused), item count, and active checkmark indicators.
-  - `AvailabilityHeader` & `SyncStatusIndicator`: Operational header voicing real-time sync state (`Synced`, `Syncing...`, `Sync failed`, `Conflict detected`).
-  - `CalendarGrid`: 11 visual states rendering engine with always-visible legend, 2-tap range selection, 64px desktop / 44px mobile touch targets, and keyboard navigation.
-  - `ActionPanel`: Contextual drawer (desktop 60/40 sticky side panel, mobile draggable Radix bottom sheet) with date summary, conflict warning banner, reason picker, and optimistic mutation triggers.
-  - `BlockedPeriodsList`: Chronological management list distinguishing `MANUAL` blocks (with actionable unblock button) from `BOOKING` reservations (with locked indicator).
-- **Service & Server Action Layer (`src/app/actions/availability.ts`, `src/services/availability.ts`)**:
-  - `getAvailabilityAction`: Dual-cookie resolution (`gorentals_token` / `token`), JWT verification, RBAC check (`owner_id === claims.sub`), and deduplicated query of `blocked_dates` and `bookings`.
-  - `blockDatesAction`: Validates ownership, checks conflict against bookings and existing blocks, safely encodes custom reasons/notes into `reason VARCHAR(50)`, enforces GiST exclusion safety, and revalidates paths (`/listings/[id]`, `/owner/listings/[id]/edit`, `/owner`, `/owner/listings`).
-  - `unblockDatesAction`: Validates ownership, rejects customer booking unblocks with `PERMISSION_DENIED`, removes manual block, and revalidates paths.
-- **Verification & Test Layer (`__tests__/`, `src/components/availability/__tests__/`)**:
-  - Tier 1: Component & Action Unit Tests (`InventorySwitcher`, `CalendarGrid`, `ActionPanel`, `BlockedPeriodsList`, `AvailabilityManager`).
-  - Tier 2: Boundary & Corner Cases (`availability-boundaries.test.ts`).
-  - Tier 3: Conflict Prevention & Rollback (`availability-conflict-rollback.test.ts`).
-  - Tier 4: Real-World Workflows (`availability-command-center-e2e.test.tsx`).
+GoRentls is a full-stack peer-to-peer equipment and vehicle rental platform composed of:
+1. **Backend Database & Migrations (`supabase/migrations/`)**: PostgreSQL schema, Row Level Security (RLS) policies, database triggers, security definer functions, and migration replay sequencing.
+2. **Frontend Application (`gorentals-frontend/`)**: Next.js 14 App Router, TypeScript, Tailwind CSS v4, Radix UI primitives, Lucide icons, React Hook Form, and Zod validation boundaries.
+3. **Data Layer & Services (`gorentals-frontend/src/`)**: Supabase client (`src/lib/supabase/`), server actions (`src/app/actions/`), API route handlers (`src/app/api/`), and domain services (`src/services/`).
+4. **Verification & Testing Harness (`gorentals-frontend/__tests__/`)**: Vitest unit/integration test suite (938+ tests), Playwright/E2E configs, and Next.js Webpack production build.
 
 ---
 
 ## Feature Inventory
+Every feature and defect identified during the Survey Phase is inventoried below with its assigned milestone.
 
-| # | Feature | Description | Milestone | Source |
-|---|---------|-------------|-----------|--------|
-| 1 | Card-Based Gear Switcher | Horizontal card carousel displaying thumbnail, title, status (`Live`, `Draft`, `Paused`), item count, next booking | M2 | ORIGINAL_REQUEST R1 |
-| 2 | Active Selection Indicator | Distinct active card indicator (bold border, accent background, checkmark) | M2 | ORIGINAL_REQUEST R1 |
-| 3 | Zero-Inventory Empty State | Empty state card with "Add Your First Item" CTA when owner has 0 listings | M2 | ORIGINAL_REQUEST R1 |
-| 4 | Operations Header & Sync Pill | Section header with real-time sync status (`Synced`, `Syncing...`, `Sync failed`, `Conflict detected`) | M2 | ORIGINAL_REQUEST R1, R5 |
-| 5 | Always-Visible Calendar Legend | Accessible persistent legend matching all rendered date cell styles | M2 | ORIGINAL_REQUEST R2 |
-| 6 | 11 Visual Date States | Formal state encoding for Available, Today, Start, Middle, End, Single, Booking Reserved (🔒), Manually Blocked (−), Past, Hover Preview, Conflicted | M2 | ORIGINAL_REQUEST R2 |
-| 7 | Two-Tap Range Selection | Deterministic 2-tap range engine with double-tap deselect and bounds validation | M2 | ORIGINAL_REQUEST R2 |
-| 8 | Month Navigation & Keyboard Traversal | Month pagination controls preserving active selections; arrow key navigation | M2 | ORIGINAL_REQUEST R2, R6 |
-| 9 | Touch Target Compliance | Touch target sizing: 64px on desktop, minimum 44px on mobile viewports | M2 | ORIGINAL_REQUEST R2, R6 |
-| 10 | Contextual Action Panel | Desktop sticky 60/40 side panel and mobile draggable bottom sheet | M2 | ORIGINAL_REQUEST R3, R6 |
-| 11 | Date Range Summary | Header display showing active listing, selected dates, and calculated total days | M2 | ORIGINAL_REQUEST R3 |
-| 12 | Preemptive Conflict Guard | Client overlap detection flagging conflicts with renter bookings and disabling submit | M2 | ORIGINAL_REQUEST R3 |
-| 13 | Reason Selector & Custom Note | Reason picker (Maintenance, Personal use, Temporarily unavailable, Custom) with note | M2 | ORIGINAL_REQUEST R3 |
-| 14 | Optimistic Blocking & Rollback | Optimistic local block insertion with rollback and toast error on network failure | M2 | ORIGINAL_REQUEST R3, R5 |
-| 15 | Blocked Periods Segregated List | Chronological list distinguishing `MANUAL` blocks from `BOOKING` reservations | M2 | ORIGINAL_REQUEST R4 |
-| 16 | Actionable Unblocking | "Unblock" button on manual blocks with optimistic removal and rollback | M2 | ORIGINAL_REQUEST R4, R5 |
-| 17 | Locked Booking Protection | Booking reservations display 🔒 "Locked" label and prevent unblocking | M2 | ORIGINAL_REQUEST R4 |
-| 18 | Blocked Periods Empty State | Friendly illustration when 0 dates are blocked | M2 | ORIGINAL_REQUEST R4 |
-| 19 | Extend `blockDatesAction` | Support optional `reason` and `note` safely encoded in `VARCHAR(50)` | M1 | ORIGINAL_REQUEST R3, R5 |
-| 20 | Server Pre-Insert Overlap & GiST Handling | Server checks `blocked_dates` overlaps and catches Postgres `23P01` exclusion errors | M1 | ORIGINAL_REQUEST R3, R5 |
-| 21 | Booking Deduplication in Query | Deduplicate confirmed bookings present in both `blocked_dates` and `bookings` | M1 | Backend Explorer O4 |
-| 22 | Path Revalidation for `/owner/listings` | Add `/owner/listings` to revalidation in `blockDatesAction` and `unblockDatesAction` | M1 | ORIGINAL_REQUEST R5 |
-| 23 | Metrics API Inventory Enrichment | Select `images` and `is_available` in `/api/owner/metrics` | M1 | Backend Explorer O6 |
-| 24 | Client Service Alignment | Forward `reason` and `note` in `src/services/availability.ts` | M1 | Backend Explorer |
-| 25 | Legacy Wrapper & Dashboard Integration | Re-export from `CalendarManager.tsx` and integrate on `/owner` and `/owner/listings/[id]/edit` | M2 | Frontend Explorer |
-| 26 | Tier 1 Component Unit Tests | 5 test suites for Switcher, Grid, ActionPanel, BlockedList, Manager | M3 | Spec Miner QA |
-| 27 | Tier 2 Boundary & Corner Tests | Boundary test suite for min/max days, leap years, month crossing, 0 listings | M3 | Spec Miner QA |
-| 28 | Tier 3 Conflict & Rollback Tests | Conflict collision matrix, optimistic rollback, dual-cookie resolution tests | M3 | Spec Miner QA |
-| 29 | Tier 4 Real-World E2E Scenarios | Multi-persona end-to-end workflows and mobile bottom-sheet ergonomics | M3 | Spec Miner QA |
-| 30 | Quality Gates Verification | Clean `vitest`, `tsc --noEmit`, and `npm run build` across all 75 routes | M3 | ORIGINAL_REQUEST Gates |
+| # | Feature / Hazard | Description | Milestone | Source |
+|---|------------------|-------------|-----------|--------|
+| 1 | Idempotent Replay on `trust_scores` | Fix view vs table collision between `20260603120000` and `20260603120001` via `DROP VIEW IF EXISTS public.trust_scores CASCADE;` | M1 | survey (explorer_1) |
+| 2 | Check Constraint on `bookings_status_check` | Add `'RETURNED'` to `bookings_status_check` in migration to allow renter returns without unhandled SQL exceptions | M1 | survey (explorer_1) |
+| 3 | Relation Creation for `handover_logs` | Create missing PostgreSQL table `handover_logs` with proper RLS policies, indexes, and foreign keys | M1 | survey (explorer_1) |
+| 4 | Fix Non-Existent Column in `createBookingAction` | Remove `payment_model` from `.select()` query on `listings` in `src/app/actions/bookings.ts` | M1 | survey (explorer_1) |
+| 5 | Fix Column in Owner KYC Turnover Calculation | Update `src/app/api/owner/kyc/turnover/route.ts` to query `gross_amount` instead of `amount` on `payouts` | M1 | survey (explorer_1) |
+| 6 | Align Reviews Schema Contract | Correct mismatched columns (`owner_id`, `comment`, `dispute_reason`) and status values in `src/services/reviews.ts` | M1 | survey (explorer_1) |
+| 7 | Secure Search Path on DB Functions | Add explicit `SET search_path = public, pg_temp;` on all `SECURITY DEFINER` functions in migrations | M1 | survey (explorer_1) |
+| 8 | Prevent Sensitive Data Leakage in Auth Service | Remove `.select('*')` on `users` table in `src/services/auth.ts` to prevent transmitting `password_hash` to browser client | M1 | survey (explorer_1) |
+| 9 | Resolve Schema Drift | Apply missing columns (`recovery_sent_at`, `invoice_url`, `tax_amount`) and verify sync via `verify_schema_contract.js` | M1 | survey (explorer_1) |
+| 10 | Root Viewport Safe Area Support | Add `viewportFit: "cover"` to `viewport` export in `src/app/layout.tsx` for iOS Safari notch/home indicator compatibility | M2 | survey (explorer_2) |
+| 11 | Define Safe Area Utility Classes | Declare `@utility pb-safe` and `@utility pt-safe` in `src/app/globals.css` using `env(safe-area-inset-*)` | M2 | survey (explorer_2) |
+| 12 | Standardize Stacking Context & Z-Index Tokens | Map `--z-modal: 300`, `--z-sticky: 200`, `--z-toast: 400` in globals/tokens; adjust `Navbar` to `z-[200]`, modals/sheets to `z-[300]`, and `Toaster` to `zIndex: 400` | M2 | survey (explorer_2) |
+| 13 | Resolve In-Page Sticky Header Collisions | Fix `/search` sticky filter top offset below fixed `Navbar`, and eliminate duplicate sticky headers in `checkout/[id]/page.tsx` | M2 | survey (explorer_2) |
+| 14 | Fix Address Autocomplete Menu Clipping & Background | Make `overflow-hidden` optional on `Card.tsx`; define `--surface` and `--surface-hover` tokens so autocomplete dropdowns render opaque | M2 | survey (explorer_2) |
+| 15 | WCAG 2.1 AA Touch Target Compliance | Standardize all interactive buttons, chips, calendar cells, theme toggles, and modal close buttons to minimum 44x44px touch targets | M2 | survey (explorer_2) |
+| 16 | Prevent Keyboard Auto-Zoom & Viewport Glitches | Ensure input font sizes are at least 16px (`text-base md:text-sm`); update `MobileChat.tsx` to `h-[100dvh]`; expand `BottomNav.tsx` focus listeners | M2 | survey (explorer_2) |
+| 17 | Desktop Checkout Submission CTA | Add primary submission button to Desktop Invoice Summary column in `src/app/checkout/page.tsx` | M3 | survey (explorer_3) |
+| 18 | Interactive Feedback on `/book/page.tsx` | Remove silent `pointer-events-none` on booking CTAs; show informative toast/alert when dates are unselected | M3 | survey (explorer_3) |
+| 19 | Error Toast Feedback on `/listings/[id]` | Display error toast notification when user attempts to book without selecting start/end dates | M3 | survey (explorer_3) |
+| 20 | KYC Review Validation Transparency | Explain required statutory consent when submit button is disabled; add smooth scroll to consent checkbox | M3 | survey (explorer_3) |
+| 21 | Smooth Scrolling on Validation Errors in Forms | Implement automatic smooth scrolling to the first invalid field in `owner/listings/[id]/edit` and `dashboard/profile` | M3 | survey (explorer_3) |
+| 22 | Eliminate Silent Returns in Dispute & Contact Forms | Replace silent early `return;` statements with error toasts in `my-rentals/[id]/dispute` and `contact/ContactForm.tsx` | M3 | survey (explorer_3) |
+| 23 | Comprehensive Automated E2E Regression Suite | Author automated Vitest suites covering R1-R4 remediation in `gorentals-frontend/__tests__/remediation/` | M4 | survey (explorer_3) |
+| 24 | Zero Error Next.js Webpack Production Build | Validate that `npx next build --webpack` compiles with 0 TypeScript errors, 0 ESLint errors, across all 85+ routes | M4 | survey (explorer_3) |
 
 ---
 
@@ -62,80 +45,55 @@ The Availability Command Center redesign transforms the passive date picker into
 
 | # | Name | Scope | Dependencies | Status |
 |---|------|-------|-------------|--------|
-| **M1** | Backend Server Actions, Conflict Engine & Data Enrichment | Features #19, #20, #21, #22, #23, #24 | None | DONE |
-| **M2** | Frontend Availability Command Center Components & Visual State | Features #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17, #18, #25 | M1 | DONE |
-| **M3** | Comprehensive 4-Tier Test Suite, Verification Gates & Quality Audits | Features #26, #27, #28, #29, #30 | M1, M2 | DONE |
+| M1 | Database Migrations & Schema Contract Remediation | Items 1-9: SQL migrations, `handover_logs` DDL, `bookings_status_check`, column corrections in bookings/payouts/reviews, secure search paths, auth leak prevention | none | DONE |
+| M2 | Frontend UI Stacking & Viewport Polish | Items 10-16: `viewportFit`, `pb-safe`, z-index hierarchy, sticky headers, `Card` overflow clipping, 44x44px touch targets, mobile keyboard handling | none | DONE |
+| M3 | Form Progression & Silent Failure Elimination | Items 17-22: Desktop checkout CTA, interactive feedback on booking buttons, error toasts, KYC review feedback, smooth scroll on form error, dispute/contact forms | M1, M2 | DONE |
+| M4 | E2E Testing Track, Regression Hardening & Production Build Health | Items 23-24: TDD automated test suites in `__tests__/remediation/`, 100% pass of existing 938 tests, clean Next.js Webpack build across 85+ routes | M1, M2, M3 | DONE |
 
 ---
 
 ## Interface Contracts
 
-### Server Action: `blockDatesAction`
-```typescript
-export async function blockDatesAction(
-  listingId: string,
-  startDate: string,
-  endDate: string,
-  reason?: string,
-  note?: string
-): Promise<AvailabilityActionResponse<{ id: string }>>
-```
-- **Error codes**: `SESSION_EXPIRED`, `PERMISSION_DENIED`, `LISTING_NOT_FOUND`, `INVALID_DATE_RANGE`, `AVAILABILITY_UPDATE_FAILED`
-- **Side effects**: Inserts into `public.blocked_dates`, revalidates `/listings/${listingId}`, `/owner/listings/${listingId}/edit`, `/owner`, and `/owner/listings`.
+### Database ↔ Backend Services & Server Actions
+- Relation `handover_logs`:
+  ```sql
+  CREATE TABLE IF NOT EXISTS public.handover_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    booking_id UUID NOT NULL REFERENCES public.bookings(id) ON DELETE CASCADE,
+    log_type TEXT NOT NULL CHECK (log_type IN ('PICKUP', 'RETURN')),
+    logged_by UUID NOT NULL REFERENCES auth.users(id),
+    item_condition TEXT,
+    evidence_images TEXT[] DEFAULT '{}',
+    notes TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+  ALTER TABLE public.handover_logs ENABLE ROW LEVEL SECURITY;
+  ```
+- `bookings.status`: Must include `'RETURNED'` in `bookings_status_check`.
+- `listings`: Does NOT have column `payment_model`. Client queries must only request valid columns (`owner_id, status, is_bookable, is_published, is_available, state, location`).
+- `payouts`: Queries must request `gross_amount, net_amount, status, created_at` (never `amount`).
+- `reviews`: Queries must match `booking_id, reviewer_id, rating, review_text, created_at`.
 
-### Server Action: `unblockDatesAction`
-```typescript
-export async function unblockDatesAction(
-  listingId: string,
-  blockId: string
-): Promise<AvailabilityActionResponse<void>>
-```
-- **Guards**: Rejects if `blockId.startsWith('booking-')` or if corresponding record has `reason === 'BOOKING'`.
-- **Side effects**: Deletes from `public.blocked_dates`, revalidates paths.
-
-### Server Action: `getAvailabilityAction`
-```typescript
-export interface BlockedRange {
-  id: string;
-  startDate: string;
-  endDate: string;
-  reason: 'BOOKING' | 'MANUAL';
-  reasonLabel?: string;
-}
-export async function getAvailabilityAction(
-  listingId: string
-): Promise<AvailabilityActionResponse<{ blockedRanges: BlockedRange[]; nextBookingDate?: string | null }>>
-```
-
-### Component: `AvailabilityManager`
-```typescript
-export interface AvailabilityManagerProps {
-  initialListingId?: string;
-  listings?: ListingSummary[];
-  className?: string;
-}
-```
+### Frontend Layout & Stacking Contracts
+- `globals.css`:
+  - `@utility pb-safe { padding-bottom: env(safe-area-inset-bottom); }`
+  - `@utility pt-safe { padding-top: env(safe-area-inset-top); }`
+- Z-Index Scale:
+  - Base / Content: `z-0` to `z-30`
+  - Sticky Headers / In-page Bars: `z-[40]` (or `z-sticky: 200` mapped)
+  - Public Fixed Navbar: `z-[200]`
+  - Modal Backdrops / Sheets / Drawers: `z-[300]` (must be > Navbar)
+  - Toast Notifications: `z-[400]` (must be highest on screen)
+- Touch Targets:
+  - All interactive buttons, chips, icons must have `min-h-[44px] min-w-[44px]` (or accessible touch target wrapper).
 
 ---
 
 ## Code Layout
 
-- **Backend / Actions**: `gorentals-frontend/src/app/actions/availability.ts`, `gorentals-frontend/src/services/availability.ts`, `gorentals-frontend/src/app/api/owner/metrics/route.ts`
-- **Frontend Components**: `gorentals-frontend/src/components/availability/`
-  - `AvailabilityManager.tsx`
-  - `InventorySwitcher.tsx`
-  - `AvailabilityHeader.tsx`
-  - `SyncStatusIndicator.tsx`
-  - `CalendarGrid.tsx`
-  - `ActionPanel.tsx`
-  - `BlockedPeriodsList.tsx`
-  - `types.ts`
-  - `index.ts`
-- **Backward Compatibility**: `gorentals-frontend/src/components/listing/CalendarManager.tsx`
-- **Page Integrations**: `gorentals-frontend/src/app/(dashboard)/owner/components/OwnerDashboardContent.tsx`, `gorentals-frontend/src/app/(dashboard)/owner/listings/[id]/edit/page.tsx`
-- **Testing Suites**:
-  - `gorentals-frontend/src/components/availability/__tests__/` (Component Unit Tests)
-  - `gorentals-frontend/__tests__/tier1-feature-coverage/`
-  - `gorentals-frontend/__tests__/tier2-boundary-corner-cases/`
-  - `gorentals-frontend/__tests__/tier3-cross-feature-combinations/`
-  - `gorentals-frontend/__tests__/tier4-real-world-scenarios/`
+- `supabase/migrations/`: Database schema definitions, idempotent migrations, DDL, RLS policies.
+- `gorentals-frontend/src/app/`: Next.js 14 App Router routes and pages.
+- `gorentals-frontend/src/components/`: Reusable React components (UI primitives, layout, booking, forms).
+- `gorentals-frontend/src/services/`: Client-side data services (auth, reviews, bookings).
+- `gorentals-frontend/src/styles/`: Global CSS and design tokens.
+- `gorentals-frontend/__tests__/`: Vitest test suites. New audit and regression suites located in `__tests__/remediation/`.

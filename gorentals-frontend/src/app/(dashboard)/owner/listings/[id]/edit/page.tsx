@@ -177,29 +177,41 @@ export default function EditListingPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title.trim()) { toast.error('Title is required'); return; }
+    if (!form.title.trim()) {
+      toast.error('Title is required');
+      document.getElementById('title')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
 
     const isCar = form.category?.toLowerCase() === 'cars' || form.category?.toLowerCase() === 'car';
     if (isCar) {
       if (!form.offersSelfDrive && !form.offersWithDriver) {
         toast.error('Please enable at least one driving option (Self Drive or With Driver).');
+        document.getElementById('driving-options-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
       if (form.offersSelfDrive && (!form.selfDrivePricePerDay || form.selfDrivePricePerDay <= 0)) {
         toast.error('Self drive daily rate must be greater than ₹0');
+        document.getElementById('self-drive-price')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
       if (form.offersWithDriver && (!form.withDriverPricePerDay || form.withDriverPricePerDay <= 0)) {
         toast.error('With driver daily rate must be greater than ₹0');
+        document.getElementById('with-driver-price')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
     } else {
-      if (form.pricePerDay <= 0) { toast.error('Price must be greater than ₹0'); return; }
+      if (form.pricePerDay <= 0) {
+        toast.error('Price must be greater than ₹0');
+        document.getElementById('pricePerDay')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
     }
 
     const depositAmount = Number(form.securityDeposit) || 0;
     if (form.category?.toLowerCase() === 'cameras' && depositAmount <= 0) {
       toast.error('Camera listings require a security deposit greater than ₹0 when damage protection is active.');
+      document.getElementById('securityDeposit')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 
@@ -215,6 +227,7 @@ export default function EditListingPage() {
 
     if (!validation.isValid) {
       toast.error(validation.error || 'Please select a verified pickup location from map or suggestions');
+      document.getElementById('verified-address-field')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 
@@ -425,7 +438,7 @@ export default function EditListingPage() {
           </Typography>
 
           {form.category?.toLowerCase() === 'cars' || form.category?.toLowerCase() === 'car' ? (
-            <div className="space-y-6">
+            <div id="driving-options-section" className="space-y-6">
               <DrivingOptionsSection
                 initialData={{
                   offersSelfDrive: form.offersSelfDrive,
@@ -507,7 +520,7 @@ export default function EditListingPage() {
         </Card>
 
         {/* Location */}
-        <Card className="p-6 space-y-6">
+        <Card id="verified-address-field" className="p-6 space-y-6">
           <Typography variant="h4" className="text-foreground border-b border-border pb-3">
             Pickup Location
           </Typography>

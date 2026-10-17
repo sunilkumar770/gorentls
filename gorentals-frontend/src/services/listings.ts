@@ -157,20 +157,36 @@ function mapListingResponse(data: any): Listing {
 }
 
 export async function fetchLiveReviewStats(listingIds: string[]): Promise<Record<string, { count: number; total: number }>> {
-  const { data: reviewStats } = await supabase
-    .from('reviews')
-    .select('listing_id, rating')
-    .in('listing_id', listingIds)
-    .eq('moderation_status', 'APPROVED');
+  if (!listingIds || listingIds.length === 0) return {};
 
-  const statsMap: Record<string, { count: number; total: number }> = {};
-  for (const row of reviewStats || []) {
-    if (!row.listing_id) continue;
-    if (!statsMap[row.listing_id]) statsMap[row.listing_id] = { count: 0, total: 0 };
-    statsMap[row.listing_id].count += 1;
-    statsMap[row.listing_id].total += Number(row.rating) || 0;
+  try {
+    const statsMap: Record<string, { count: number; total: number }> = {};
+
+    // Safe review query: queries reviews linked via bookings!inner(listing_id)
+    // Ensures reliable stats whether or not listing_id has been migrated directly onto reviews
+    const { data: reviewStats, error } = await supabase
+      .from('reviews')
+      .select('rating, bookings!inner(listing_id)')
+      .in('bookings.listing_id', listingIds)
+      .eq('moderation_status', 'APPROVED');
+
+    if (error) {
+      console.warn('[fetchLiveReviewStats] Handled review stats query warning:', error.message || error);
+      return statsMap;
+    }
+
+    for (const row of (reviewStats as any[]) || []) {
+      const lid = row.bookings?.listing_id || (row as any).listing_id;
+      if (!lid) continue;
+      if (!statsMap[lid]) statsMap[lid] = { count: 0, total: 0 };
+      statsMap[lid].count += 1;
+      statsMap[lid].total += Number(row.rating) || 0;
+    }
+    return statsMap;
+  } catch (err) {
+    console.warn('[fetchLiveReviewStats] Non-fatal exception in fetchLiveReviewStats:', err);
+    return {};
   }
-  return statsMap;
 }
 
 export async function getListings(filters: SearchFilters = {}): Promise<Listing[]> {

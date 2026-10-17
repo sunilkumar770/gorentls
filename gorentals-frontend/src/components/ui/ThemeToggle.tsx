@@ -13,7 +13,7 @@ export function ThemeToggle() {
   useEffect(() => setMounted(true), [])
 
   if (!mounted) return (
-    <div className="w-[108px] h-9 rounded-full bg-surface-subtle animate-pulse" />
+    <div className="w-[140px] h-12 rounded-full bg-surface-subtle animate-pulse" />
   )
 
   return (
@@ -21,7 +21,7 @@ export function ThemeToggle() {
       <button
         onClick={() => setTheme('light')}
         className={cn(
-          "relative p-1.5 rounded-full transition-all duration-300 group",
+          "relative min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center rounded-full transition-all duration-300 group",
           theme === 'light' 
             ? "bg-surface-base text-amber-500 shadow-sm border border-border-subtle/50" 
             : "text-text-muted hover:text-text-primary"
@@ -37,7 +37,7 @@ export function ThemeToggle() {
       <button
         onClick={() => setTheme('system')}
         className={cn(
-          "relative p-1.5 rounded-full transition-all duration-300 group mx-0.5",
+          "relative min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center rounded-full transition-all duration-300 group mx-0.5",
           theme === 'system' 
             ? "bg-surface-base text-brand-primary shadow-sm border border-border-subtle/50" 
             : "text-text-muted hover:text-text-primary"
@@ -50,7 +50,7 @@ export function ThemeToggle() {
       <button
         onClick={() => setTheme('dark')}
         className={cn(
-          "relative p-1.5 rounded-full transition-all duration-300 group",
+          "relative min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center rounded-full transition-all duration-300 group",
           theme === 'dark' 
             ? "bg-surface-base text-brand-primary shadow-sm border border-border-subtle/50" 
             : "text-text-muted hover:text-text-primary"

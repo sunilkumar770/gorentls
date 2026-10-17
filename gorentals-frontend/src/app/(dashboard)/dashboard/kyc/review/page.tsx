@@ -159,6 +159,12 @@ export default function KycReviewStepPage() {
     if (!draft) return;
     setError(null);
 
+    if (!finalConsentAccepted) {
+      toast.error('Please accept the statutory declaration checkbox to submit');
+      document.getElementById('statutory-consent')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
     const payload: KycSubmissionPayload = {
       store: draft.store,
       gst: draft.gst,
@@ -443,7 +449,7 @@ export default function KycReviewStepPage() {
           </Card>
 
           {/* Final Consent Checkbox */}
-          <Card className="p-6 sm:p-8">
+          <Card id="statutory-consent" className="p-6 sm:p-8">
             <label className="flex items-start gap-3 cursor-pointer">
               <input
                 id="final-consent-checkbox"
@@ -469,7 +475,7 @@ export default function KycReviewStepPage() {
               type="submit"
               variant="primary"
               loading={submitting}
-              disabled={submitting || !finalConsentAccepted || !!missingStepMessage}
+              disabled={submitting || !!missingStepMessage}
               className="rounded-full px-10 py-3 bg-brand-primary text-white shadow-lg font-bold text-sm flex items-center gap-2 active:scale-95 duration-100"
             >
               Submit KYC Application <CheckCircle2 className="w-4 h-4 ml-1" />
@@ -488,7 +494,7 @@ export default function KycReviewStepPage() {
               variant="primary"
               size="sm"
               loading={submitting}
-              disabled={submitting || !finalConsentAccepted || !!missingStepMessage}
+              disabled={submitting || !!missingStepMessage}
               className="rounded-full px-6 min-h-[44px] bg-brand-primary text-white shadow-md font-bold text-xs flex items-center gap-1.5"
             >
               <span>Submit KYC</span>

@@ -7,6 +7,7 @@ interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: CardVariant
   padding?: 'none' | 'sm' | 'md' | 'lg'
   interactive?: boolean
+  overflowHidden?: boolean
 }
 
 const VARIANT_STYLES: Record<CardVariant, string> = {
@@ -27,6 +28,7 @@ export function Card({
   variant = 'default',
   padding = 'md',
   interactive = false,
+  overflowHidden = false,
   className,
   children,
   ...props
@@ -34,7 +36,8 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-xl overflow-hidden',
+        'rounded-xl',
+        overflowHidden && 'overflow-hidden',
         VARIANT_STYLES[variant],
         PADDING_STYLES[padding],
         interactive && 'cursor-pointer hover:shadow-md hover:border-brand-300 dark:hover:border-brand-700 transition-all duration-normal hover:-translate-y-0.5',

@@ -118,10 +118,7 @@ export async function submitCompletedBookingReview(
       booking_id: bookingId,
       reviewer_id: user.id,
       reviewee_id: ownerId,
-      owner_id: ownerId,
-      listing_id: listingId,
       rating,
-      comment: comment || '',
       review_text: comment || '',
       moderation_status: 'APPROVED'
     })
@@ -140,7 +137,7 @@ export async function submitCompletedBookingReview(
     revieweeId: ownerId,
     revieweeName: 'Store Owner',
     rating: review.rating,
-    reviewText: review.comment || review.review_text || '',
+    reviewText: review.review_text || review.comment || '',
     moderationStatus: review.moderation_status,
     createdAt: review.created_at,
   };
@@ -158,9 +155,7 @@ export async function disputeReview(reviewId: string, disputeReason: string): Pr
   const { error } = await supabase
     .from('reviews')
     .update({
-      moderation_status: 'DISPUTED',
-      dispute_reason: disputeReason,
-      disputed_at: new Date().toISOString()
+      moderation_status: 'PENDING_REVIEW'
     })
     .eq('id', reviewId);
 
@@ -181,7 +176,7 @@ export async function getOwnerRenterRatingSummary(ownerId: string): Promise<Real
     const { data: platformReviews, error: reviewsError } = await supabase
       .from('reviews')
       .select('rating')
-      .or(`owner_id.eq.${ownerId},reviewee_id.eq.${ownerId}`)
+      .eq('reviewee_id', ownerId)
       .eq('moderation_status', 'APPROVED');
 
     const platformReviewCount = platformReviews?.length || 0;

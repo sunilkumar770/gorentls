@@ -118,7 +118,7 @@ export function BottomNav({
     const handleFocusIn = (e: FocusEvent) => {
       if (typeof window !== 'undefined' && window.innerWidth >= 768) return;
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
         setIsInputFocused(true);
       }
     };

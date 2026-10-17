@@ -424,7 +424,7 @@ function LocationSelectorModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-150">
       <div className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-5 border border-slate-200 dark:border-slate-800 max-h-[85vh] overflow-y-auto">
         {/* Modal Header */}
         <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
@@ -903,7 +903,7 @@ function SearchPageContent() {
   return (
     <main className="min-h-screen bg-slate-50/60 dark:bg-slate-950 pb-20">
       {/* ── TOP HEADER / NAVIGATION BAR ───────────────────────────────── */}
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200/80 dark:border-slate-800 shadow-xs transition-all">
+      <header className="sticky top-16 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200/80 dark:border-slate-800 shadow-xs transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3">
           {/* DESKTOP ROW */}
           <div className="hidden md:flex items-center gap-3">
@@ -1025,7 +1025,7 @@ function SearchPageContent() {
             <button
               onClick={() => handleCategorySelect('')}
               className={cn(
-                'px-4 py-2.5 min-h-[40px] rounded-full text-xs font-semibold whitespace-nowrap transition border active:scale-95 flex items-center justify-center cursor-pointer',
+                'px-4 py-2.5 min-h-[44px] rounded-full text-xs font-semibold whitespace-nowrap transition border active:scale-95 flex items-center justify-center cursor-pointer',
                 category === ''
                   ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'
@@ -1040,7 +1040,7 @@ function SearchPageContent() {
                   key={c.value}
                   onClick={() => handleCategorySelect(isActive ? '' : c.value)}
                   className={cn(
-                    'px-4 py-2.5 min-h-[40px] rounded-full text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 border active:scale-95 cursor-pointer',
+                    'px-4 py-2.5 min-h-[44px] rounded-full text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 border active:scale-95 cursor-pointer',
                     isActive
                       ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300'

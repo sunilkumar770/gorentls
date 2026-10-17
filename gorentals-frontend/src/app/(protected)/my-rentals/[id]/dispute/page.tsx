@@ -9,6 +9,7 @@ import { ArrowLeft, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { openDisputeAction } from "@/app/actions/escrow";
+import { toast } from "react-hot-toast";
 
 export default function DisputeSubmissionPage() {
   const router = useRouter();
@@ -43,7 +44,14 @@ export default function DisputeSubmissionPage() {
 
   const handleSubmitDispute = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!booking || !description.trim()) return;
+    if (!booking) return;
+
+    if (!description.trim()) {
+      toast.error("Please describe the dispute reason");
+      document.getElementById("dispute-description")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -55,10 +63,11 @@ export default function DisputeSubmissionPage() {
         evidenceUrls: photos,
       });
 
+      toast.success("Dispute raised successfully");
       setIsSuccess(true);
     } catch (err: any) {
       console.error("[DisputeSubmissionPage] Failed to raise dispute:", err);
-      alert(err.message || "Failed to submit dispute claim. Please try again.");
+      toast.error(err.message || "Failed to submit dispute claim. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -184,6 +193,7 @@ export default function DisputeSubmissionPage() {
               Explain the issue
             </label>
             <textarea
+              id="dispute-description"
               required
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -212,7 +222,7 @@ export default function DisputeSubmissionPage() {
           <div className="pt-2">
             <button
               type="submit"
-              disabled={isSubmitting || !description.trim()}
+              disabled={isSubmitting}
               className="w-full py-4 bg-brand-600 hover:bg-brand-700 text-text-inverse rounded-2xl font-bold shadow-md shadow-brand-600/10 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:scale-100"
             >
               {isSubmitting ? (
