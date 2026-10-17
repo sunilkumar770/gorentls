@@ -13,7 +13,14 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 1. IDEMPOTENT TRUST SCORES VIEW / TABLE COLLISION REMEDIATION
 -- ─────────────────────────────────────────────────────────────────────────────
-DROP VIEW IF EXISTS public.trust_scores CASCADE;
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_views WHERE schemaname = 'public' AND viewname = 'trust_scores'
+    ) THEN
+        DROP VIEW IF EXISTS public.trust_scores CASCADE;
+    END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.trust_scores (
     user_id UUID PRIMARY KEY REFERENCES public.users(id) ON DELETE CASCADE,
