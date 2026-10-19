@@ -45,7 +45,7 @@ UPDATE public.listings
 SET 
     is_published = FALSE,
     is_available = FALSE,
-    status = 'ARCHIVED',
+    status = 'archived',
     specifications = jsonb_set(
         COALESCE(specifications, '{}'::jsonb),
         '{regulatory_pause_reason}',
@@ -53,6 +53,6 @@ SET
     ),
     updated_at = NOW()
 WHERE LOWER(TRIM(COALESCE(category, ''))) IN ('cars', 'car', 'bikes', 'bike', 'vehicles', 'motorcycles', 'motorcycle')
-  AND (is_published = TRUE OR is_available = TRUE OR status IS DISTINCT FROM 'ARCHIVED');
+  AND (is_published = TRUE OR is_available = TRUE OR LOWER(status) != 'archived');
 
 COMMIT;

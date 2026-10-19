@@ -29,6 +29,9 @@ END $$;
 DROP POLICY IF EXISTS "Renters can create bookings" ON public.bookings;
 DROP POLICY IF EXISTS "Participants can update bookings" ON public.bookings;
 DROP POLICY IF EXISTS block_client_direct_writes_bookings ON public.bookings;
+DROP POLICY IF EXISTS no_client_direct_insert_bookings ON public.bookings;
+DROP POLICY IF EXISTS no_client_direct_update_bookings ON public.bookings;
+DROP POLICY IF EXISTS no_client_direct_delete_bookings ON public.bookings;
 
 -- Block direct INSERT, UPDATE, and DELETE writes from authenticated client sessions.
 -- Legitimate writes proceed exclusively via service_role client in Server Actions
