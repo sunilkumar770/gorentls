@@ -35,6 +35,7 @@ export const KYC_BANNER_COPY = {
     ariaLabel: 'KYC not started alert banner',
   },
   draft: {
+    title: 'KYC step 1 of 3 saved',
     titlePrefix: 'KYC step ',
     titleSuffix: ' of 3 saved',
     description: 'Your progress is securely saved. Complete the remaining steps to submit your store for rapid review.',
@@ -243,3 +244,16 @@ export const LISTING_PUBLISH_GATE_COPY = {
   verifiedNotice: 'Your owner compliance profile is approved. Publishing will make this gear live on GoRentls immediately.',
   unverifiedNotice: 'Your owner compliance review is pending. You can save your gear configuration as a draft, which can be published once your documents are approved.',
 } as const;
+
+
+export function resolveKycBannerTitle(
+  state: keyof typeof KYC_BANNER_COPY,
+  draftStep: 1 | 2 | 3 = 1
+): string {
+  const entry = KYC_BANNER_COPY[state];
+  if ('titlePrefix' in entry && 'titleSuffix' in entry) {
+    const clampedStep = Math.min(3, Math.max(1, draftStep));
+    return `${entry.titlePrefix}${clampedStep}${entry.titleSuffix}`;
+  }
+  return entry.title;
+}

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CheckSquare, UploadCloud, ShieldAlert, Award } from 'lucide-react';
+import { CheckSquare, UploadCloud, ShieldAlert, Award, ArrowRight } from 'lucide-react';
 
 export const metadata = {
   title: 'Owner Verification Checklist',
@@ -10,23 +10,23 @@ export const metadata = {
 const DOCUMENTS = [
   {
     title: 'Government Identity Proof',
-    desc: 'Individual owners must upload a clean, legible scan of their Aadhaar Card (front) or PAN Card. This name must match your bank account name exactly.',
+    desc: 'Individual store owners submit their verified PAN Card. The PAN holder name must match your settlement bank account name exactly. In accordance with the DPDP Act 2023, raw Aadhaar numbers or unmasked scans are strictly never requested or stored.',
   },
   {
-    title: 'Business Registration (If Applicable)',
-    desc: 'If listing under a company or commercial shop name, you must upload your GST registration certificate or Udyam registration details.',
+    title: 'Business Registration & Tax Status',
+    desc: 'For corporate, LLP, or registered partnership stores, enter your 15-character GSTIN. Unregistered micro-stores are fully supported with statutory turnover self-declarations.',
   },
   {
-    title: 'Bank Settlement & Address Verification',
-    desc: 'Cancel cheque or bank passbook print displaying your name, account number, and IFSC code for direct payouts. Store physical address is verified securely via Google Maps location.',
+    title: 'Bank Settlement & Operating Licence',
+    desc: 'Bank account number and IFSC code for direct payouts. Commercial vehicle fleet operators also provide their valid Rent-a-Cab or Rent-a-Motor Cycle licence.',
   },
 ];
 
 const STEPS = [
   { title: '1. Register Owner Account', desc: 'Choose "List Equipment" during signup or switch roles in your profile.' },
-  { title: '2. Upload KYC Docs', desc: 'Go to Owner Dashboard > Verify Store (KYC) to securely submit your store details and Aadhaar Card (front).' },
-  { title: '3. Fast Staff Audit', desc: 'Our trust team reviews your store and conducts a brief video verification call with our trust and safety team.' },
-  { title: '4. Start Deploying Assets', desc: 'Once approved, list your bikes, cameras, cars, or event gear immediately and configure payouts in Owner Compliance!' },
+  { title: '2. Complete Store Onboarding', desc: 'Securely submit your store profile, PAN, settlement bank, and DPDP privacy consents.' },
+  { title: '3. Compliance Verification', desc: 'Our trust and compliance desk reviews your submission within 24–48 hours.' },
+  { title: '4. Build Catalog & Go Live', desc: 'Add equipment to your catalog in draft mode. Listings automatically go live once store verification completes!' },
 ];
 
 export default function OwnerVerificationPage() {
@@ -39,9 +39,17 @@ export default function OwnerVerificationPage() {
           <h1 className="text-4xl md:text-5xl font-display font-bold tracking-tight text-[var(--text)] leading-tight mb-4">
             Owner <span className="text-[var(--primary)]">Verification</span>
           </h1>
-          <p className="text-[var(--text-muted)] text-base font-medium max-w-lg mx-auto">
+          <p className="text-[var(--text-muted)] text-base font-medium max-w-lg mx-auto mb-6">
             Get verified, build renter trust, and begin earning on GoRentls safely.
           </p>
+          <div>
+            <Link
+              href="/dashboard/kyc"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-[var(--r-md)] bg-[var(--primary)] text-white font-semibold text-sm hover:opacity-90 transition-opacity shadow-sm"
+            >
+              Start Store Verification Now <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
         </div>
 
         {/* Verification Levels Explainer */}
@@ -52,7 +60,7 @@ export default function OwnerVerificationPage() {
           <div className="space-y-2">
             <h2 className="text-xl font-display font-bold text-[var(--text)]">Why Get Verified?</h2>
             <p className="text-[var(--text-muted)] text-sm leading-relaxed">
-              Renters selectively choose verified profiles to avoid disputes. Verified owners receive a <strong>Verified Owner</strong> badge, get priority placement in local search results, enjoy 100% earnings retention with 0% platform commissions on every booking, and qualify for instant automated payouts.
+              Renters selectively choose verified profiles to avoid disputes. Verified owners receive a <strong>Verified Owner</strong> badge, get priority placement in local search results, enjoy 100% earnings retention with 0% platform commissions on every booking, and qualify for automated direct payouts.
             </p>
           </div>
         </div>
@@ -98,7 +106,7 @@ export default function OwnerVerificationPage() {
           <div className="space-y-1">
             <h4 className="text-sm font-bold text-amber-800 dark:text-amber-400">Sensitive Information Security</h4>
             <p className="text-amber-700 dark:text-amber-500/80 text-xs leading-relaxed">
-              We encrypt all uploaded document files at rest. Documents are reviewed manually by trained verification operators and are never shared with renters or public third parties.
+              We encrypt all uploaded documents at rest in private storage buckets. In full compliance with DPDP regulations, raw Aadhaar numbers are never collected, and documents are only reviewed by authorised compliance personnel.
             </p>
           </div>
         </div>

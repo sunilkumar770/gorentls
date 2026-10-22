@@ -16,7 +16,11 @@ describe('Owner Dashboard KYC Lifecycle & State Transitions (E2E Integration)', 
     expect(kycState.submittedAt).toBeNull();
 
     // Verify copy mapping
-    expect(KYC_BANNER_COPY[kycState.state].title).toBe('Complete Store KYC Verification');
+    const bannerCopy = KYC_BANNER_COPY[kycState.state];
+    const expectedTitle = 'titlePrefix' in bannerCopy
+      ? `${bannerCopy.titlePrefix}${kycState.currentStep ?? 1}${bannerCopy.titleSuffix}`
+      : bannerCopy.title;
+    expect(expectedTitle).toBe('Complete Store KYC Verification');
     expect(CHECKLIST_COPY.items.kyc.ctaLabels.todo).toBe('Verify KYC');
     expect(INSTANT_BOOKING_COPY.stateDescriptions.not_started).toContain('Complete store verification');
   });
@@ -138,5 +142,24 @@ describe('Owner Dashboard KYC Lifecycle & State Transitions (E2E Integration)', 
 
     expect(run1).toEqual(run2);
     expect(run2).toEqual(run3);
+  });
+
+  it('Transition 7: Store Onboarding Profile KYC_SUBMITTED integrates seamlessly into Dashboard KYC state', () => {
+    const rawData = {
+      app: null,
+      draft: null,
+      payoutMethod: null,
+      profileKycStatus: 'PENDING',
+      storeProfile: {
+        onboarding_status: 'KYC_SUBMITTED',
+        created_at: '2026-10-22T10:15:00.000Z',
+        updated_at: '2026-10-22T10:15:00.000Z',
+      },
+    };
+
+    const kycState = resolveOwnerKycStateFromData(rawData);
+    expect(kycState.state).toBe('submitted');
+    expect(kycState.submittedAt).toBe('2026-10-22T10:15:00.000Z');
+    expect(kycState.currentStep).toBe(3);
   });
 });

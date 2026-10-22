@@ -1,63 +1,135 @@
-// Fallback: RAZORPAY_KEY_ID → NEXT_PUBLIC_RAZORPAY_KEY_ID
-if (!process.env.RAZORPAY_KEY_ID && process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID) {
-  process.env.RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+// File: gorentals-frontend/src/lib/validateEnv.ts
+
+export type EnvValidationContext =
+  | 'layout'
+  | 'public-ssr'
+  | 'auth-middleware'
+  | 'api-admin'
+  | 'payment-webhook'
+  | 'payout-engine'
+  | 'reconciliation'
+  | 'refund-retry'
+  | 'cron';
+
+export interface ValidateEnvOptions {
+  /**
+   * Defaults to FALSE for 'layout' and 'public-ssr' so the root HTML shell
+   * never throws an unhandled exception, and TRUE for backend/worker contexts.
+   */
+  throwOnMissing?: boolean;
+  envSource?: Record<string, string | undefined>;
 }
 
-const CRITICAL_VARS = [
+export interface EnvValidationResult {
+  ok: boolean;
+  context: EnvValidationContext | string;
+  missing: string[];
+  skipped: boolean;
+}
+
+const CONTEXT_REQUIRED_VARS: Record<EnvValidationContext, readonly string[]> = {
+  'layout': [
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+  ],
+  'public-ssr': [
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+  ],
+  'auth-middleware': [
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+  ],
+  'api-admin': [
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+  ],
+  'payment-webhook': [
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'RAZORPAY_WEBHOOK_SECRET',
+  ],
+  'payout-engine': [
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'CRON_SECRET',
+  ],
+  'reconciliation': [
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'CRON_SECRET',
+  ],
+  'refund-retry': [
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'CRON_SECRET',
+  ],
+  'cron': [
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'CRON_SECRET',
+  ],
+};
+
+const ALL_PRODUCTION_VARS = [
   'NEXT_PUBLIC_SUPABASE_URL',
+  'NEXT_PUBLIC_SUPABASE_ANON_KEY',
   'SUPABASE_SERVICE_ROLE_KEY',
   'SUPABASE_JWT_SECRET',
   'CRON_SECRET',
-];
+] as const;
 
-const SOFT_VARS = [
-  'RAZORPAY_KEY_ID',
-  'RAZORPAY_KEY_SECRET',
-  'RAZORPAY_WEBHOOK_SECRET',
-  'RAZORPAY_X_ACCOUNT_NUMBER',
-  'TURNSTILE_SECRET_KEY',
-  'RESEND_API_KEY',
-  'NEXT_PUBLIC_GOOGLE_MAPS_API_KEY',
-  'GOOGLE_MAPS_SERVER_API_KEY',
-];
+export function validateEnv(
+  context: EnvValidationContext | string,
+  options: ValidateEnvOptions = {}
+): EnvValidationResult {
+  const env = options.envSource ?? process.env;
+  const isNonBlockingContext = context === 'layout' || context === 'public-ssr';
+  const shouldThrow = options.throwOnMissing ?? !isNonBlockingContext;
 
-const OPTIONAL_WARN = [
-  'SLACK_WEBHOOK_URL',
-  'PAGERDUTY_INTEGRATION_KEY',
-  'RAZORPAY_WEBHOOK_SECRET_PRIMARY',
-  'RAZORPAY_WEBHOOK_SECRET_SECONDARY',
-  'TWILIO_ACCOUNT_SID',
-  'TWILIO_AUTH_TOKEN',
-  'TWILIO_FROM_PHONE',
-];
-
-export function validateEnv(context: string): void {
-  if (process.env.SKIP_ENV_VALIDATION === 'true' || process.env.NEXT_PHASE === 'phase-production-build') {
-    return;
+  // Razorpay key fallback check if present
+  if (!env.RAZORPAY_KEY_ID && env.NEXT_PUBLIC_RAZORPAY_KEY_ID) {
+    (env as Record<string, string | undefined>).RAZORPAY_KEY_ID = env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
   }
 
-  // Fallback check
-  if (!process.env.RAZORPAY_KEY_ID && process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID) {
-    process.env.RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-  }
-
-  // Crash on truly critical vars
-  const missingCritical = CRITICAL_VARS.filter(k => !process.env[k]);
-  if (missingCritical.length > 0) {
-    const msg = `[${context}] CRITICAL: Missing core env vars: ${missingCritical.join(', ')}`;
-    console.error(msg);
-    throw new Error(msg);
-  }
-
-  // Warn (don't crash) for soft vars
-  const missingSoft = SOFT_VARS.filter(k => !process.env[k]);
-  if (missingSoft.length > 0) {
-    console.warn(`[${context}] WARNING: Missing optional vars (features degraded): ${missingSoft.join(', ')}`);
-  }
-
-  OPTIONAL_WARN.forEach(k => {
-    if (!process.env[k]) {
-      console.warn(`[${context}] WARNING: Optional env var ${k} not set`);
+  if (env.SKIP_ENV_VALIDATION === 'true' || env.NEXT_PHASE === 'phase-production-build') {
+    const missingAtBuild = ALL_PRODUCTION_VARS.filter((k) => !env[k] || env[k]?.trim() === '');
+    if (missingAtBuild.length > 0) {
+      console.warn(
+        `[${context}] BUILD-PHASE NOTICE: Vars not present during build (verify in Vercel Runtime): ${missingAtBuild.join(', ')}`
+      );
     }
-  });
+    return {
+      ok: true,
+      context,
+      missing: missingAtBuild,
+      skipped: true,
+    };
+  }
+
+  const requiredVars = (CONTEXT_REQUIRED_VARS as Record<string, readonly string[]>)[context] ?? CONTEXT_REQUIRED_VARS['api-admin'];
+  const missing = requiredVars.filter((k) => !env[k] || env[k]?.trim() === '');
+
+  if (missing.length > 0) {
+    const msg = `[${context}] CRITICAL: Missing required env vars for context '${context}': ${missing.join(', ')}`;
+    if (shouldThrow) {
+      console.error(msg);
+      throw new Error(msg);
+    } else {
+      console.warn(`${msg} — Degrading gracefully without crashing RootLayout SSR.`);
+      return {
+        ok: false,
+        context,
+        missing,
+        skipped: false,
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    context,
+    missing: [],
+    skipped: false,
+  };
 }

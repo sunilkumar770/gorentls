@@ -77,9 +77,38 @@ import { ComplianceGateService } from '@/services/compliance';
 import { validateEnv } from '@/lib/validateEnv';
 import { headers } from 'next/headers';
 
+export type ComplianceActiveMode = 'STANDARD' | 'BETA_SAFE' | 'DISCOVERY_ONLY' | 'MAINTENANCE' | string;
+
+export async function getSafeActiveComplianceMode(
+  fetcher?: () => Promise<any>,
+  timeoutMs = 2500
+): Promise<any> {
+  const envCheck = validateEnv('layout', { throwOnMissing: false });
+  if (!envCheck.ok) {
+    return 'DISCOVERY_ONLY';
+  }
+  if (!fetcher) {
+    return 'STANDARD';
+  }
+  try {
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    const timeoutPromise = new Promise<any>((resolve) => {
+      timeoutHandle = setTimeout(() => {
+        console.warn(`[layout] ComplianceGateService timed out after ${timeoutMs}ms; using safe fallback mode.`);
+        resolve('STANDARD');
+      }, timeoutMs);
+    });
+    const result = await Promise.race([fetcher(), timeoutPromise]);
+    if (timeoutHandle) clearTimeout(timeoutHandle);
+    return result || 'STANDARD';
+  } catch (err) {
+    console.error('[layout] ComplianceGateService.getActiveMode() failed; falling back safely:', err);
+    return 'STANDARD';
+  }
+}
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  validateEnv('layout');
-  const activeMode = await ComplianceGateService.getActiveMode();
+  const activeMode = await getSafeActiveComplianceMode(() => ComplianceGateService.getActiveMode());
   const headersList = await headers();
   const nonce = headersList.get('x-nonce') || '';
 

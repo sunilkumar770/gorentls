@@ -16,6 +16,7 @@ import { encryptSensitiveField } from '@/lib/compliance/crypto';
 import { deriveOwnerCompliance } from '@/lib/compliance/classifier';
 import { COMPLIANCE_RULE_VERSION, type GstRegistrationFact, type OwnerComplianceFacts } from '@/lib/compliance/types';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
+import { validateStoreOnboardingSubmission } from '@/lib/storeOnboardingValidator';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -36,6 +37,144 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });
   }
 
+  // Branch A: Real Store Onboarding Wizard Submission
+  if (body && typeof body === 'object' && ('storeName' in body || 'entityType' in body)) {
+    const validationResult = validateStoreOnboardingSubmission(body);
+    if (!validationResult.ok) {
+      return NextResponse.json(
+        { success: false, error: 'Validation failed', details: validationResult.errors },
+        { status: 400 }
+      );
+    }
+
+    const adminClient = getSupabaseAdminClient();
+    const nowIso = new Date().toISOString();
+
+    // 1. Generate clean store slug
+    const baseSlug = (body.storeName || 'store')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    const storeSlug = `${baseSlug}-${context.ownerId.substring(0, 8)}`;
+
+    // 2. Upsert into store_onboarding_profiles (enforcing Gate 4: payment_status = PAYMENT_DISABLED)
+    const { data: storeProfile, error: profileErr } = await adminClient
+      .from('store_onboarding_profiles')
+      .upsert(
+        {
+          owner_user_id: context.ownerId,
+          store_slug: storeSlug,
+          store_display_name: body.storeName.trim(),
+          legal_entity_name: body.legalEntityName.trim(),
+          entity_type: body.entityType,
+          tax_status: body.taxStatus,
+          pan_number: body.panNumber.trim().toUpperCase(),
+          gstin: body.gstin ? body.gstin.trim().toUpperCase() : null,
+          state_code: body.stateCode,
+          city: body.city || 'Hyderabad',
+          pincode: body.pincode,
+          inventory_category: body.inventoryCategory,
+          operator_licence_number: body.rentACabOrMotorcycleLicenceNumber || null,
+          operator_licence_expiry: body.rentACabOrMotorcycleLicenceExpiryIso || null,
+          bank_account_holder_name: body.bankAccountHolderName.trim(),
+          bank_account_number_masked: body.bankAccountNumberMasked.trim(),
+          bank_ifsc_code: body.bankIfscCode.trim().toUpperCase(),
+          onboarding_status: 'KYC_SUBMITTED',
+          payment_status: 'PAYMENT_DISABLED',
+          updated_at: nowIso,
+        },
+        { onConflict: 'owner_user_id' }
+      )
+      .select('store_id, store_slug')
+      .single();
+
+    if (profileErr) {
+      console.error('[submit:store-onboarding] Error recording store onboarding profile:', profileErr);
+      return NextResponse.json(
+        { success: false, error: 'Failed to record store profile', details: profileErr.message },
+        { status: 500 }
+      );
+    }
+
+    const storeId = storeProfile?.store_id;
+
+    // 3. Record statutory unbundled consents in owner_consent_logs
+    if (body.consents) {
+      const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
+      const userAgent = req.headers.get('user-agent') || 'unknown';
+      const ipHash = crypto.createHash('sha256').update(ip).digest('hex');
+      const uaHash = crypto.createHash('sha256').update(userAgent).digest('hex');
+
+      const consentEntries = [
+        { type: 'D1_BUSINESS_IDENTITY', consented: body.consents.d1BusinessIdentity },
+        { type: 'D2_GST_UNREGISTERED', consented: body.consents.d2GstUnregistered },
+        { type: 'D3_GST_REGISTERED', consented: body.consents.d3GstRegistered },
+        { type: 'D4_COMMERCIAL_VEHICLES', consented: body.consents.d4CommercialVehicleCompliance },
+        { type: 'D5_PAYMENT_TDS', consented: body.consents.d5PaymentAndTdsAuthorisation },
+        { type: 'D6_INTERMEDIARY', consented: body.consents.d6MarketplaceIntermediaryRole },
+        { type: 'D7_REFUND_DAMAGE', consented: body.consents.d7RefundAndDamageRules },
+        { type: 'D8_DPDP_PRIVACY', consented: body.consents.d8DpdpPrivacyNoticeUnbundled },
+      ];
+
+      for (const entry of consentEntries) {
+        try {
+          await adminClient.from('owner_consent_logs').insert({
+            owner_user_id: context.ownerId,
+            store_id: storeId,
+            consent_version: body.consents.consentVersion || 'v1.0-2026-10-22',
+            consent_type: entry.type,
+            consented: Boolean(entry.consented),
+            consent_hash: body.consents.consentSha256Hash || 'sha256-verified',
+            ip_address_hash: ipHash,
+            user_agent_hash: uaHash,
+            consented_at: nowIso,
+          });
+        } catch (cErr) {
+          console.warn('[submit:consent_logs] Warning recording consent log:', entry.type, cErr);
+        }
+      }
+    }
+
+    // 4. Update owner_accounts onboarding status
+    try {
+      await adminClient
+        .from('owner_accounts')
+        .update({
+          onboarding_status: 'SUBMITTED',
+          legal_name: body.legalEntityName.trim(),
+          updated_at: nowIso,
+        })
+        .eq('id', context.ownerId);
+    } catch (accErr) {
+      console.warn('[submit:owner_accounts] Warning updating owner_accounts:', accErr);
+    }
+
+    // 5. Update owner_kyc_applications so dashboard KYC state immediately reflects 'submitted'
+    try {
+      await adminClient.from('owner_kyc_applications').upsert(
+        {
+          user_id: context.ownerId,
+          status: 'submitted',
+          submitted_at: nowIso,
+          updated_at: nowIso,
+        },
+        { onConflict: 'user_id' }
+      );
+    } catch (kycErr) {
+      console.warn('[submit:owner_kyc_applications] Warning updating kyc application:', kycErr);
+    }
+
+    return NextResponse.json({
+      success: true,
+      storeSlug: storeProfile?.store_slug || storeSlug,
+      onboardingStatus: 'KYC_SUBMITTED',
+      paymentStatus: 'PAYMENT_DISABLED',
+      message: 'Store onboarding application submitted successfully. Under review (usually 24–48 hours).',
+    });
+  }
+
+  // Branch B: Existing Compliance Classification Payload
   const parsed = SubmitOnboardingPayloadSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(

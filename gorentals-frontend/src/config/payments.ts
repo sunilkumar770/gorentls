@@ -13,6 +13,15 @@ export const PAYMENTS_CONFIG = {
 
   // Production environment flag (defaults to false)
   PRODUCTION_ENABLED: process.env.PRODUCTION_ENABLED === 'true',
+
+  // Vehicle payments engine enabled (defaults to false / fail-closed pending Gate 0 statutory sign-offs)
+  VEHICLE_PAYMENTS_ENABLED: process.env.VEHICLE_PAYMENTS_ENABLED === 'true',
+
+  // Automated sub-merchant settlement payout release enabled (defaults to false / fail-closed)
+  SETTLEMENT_PAYOUT_ENABLED: process.env.SETTLEMENT_PAYOUT_ENABLED === 'true',
+
+  // Global emergency payments kill switch (defaults to false)
+  PAYMENTS_KILL_SWITCH: process.env.PAYMENTS_KILL_SWITCH === 'true',
 } as const;
 
 /**
@@ -24,6 +33,9 @@ export function getSafePaymentConfig() {
     isPaymentsEnabled: PAYMENTS_CONFIG.PAYMENTS_ENABLED,
     isSandboxMode: PAYMENTS_CONFIG.SANDBOX_MODE,
     isProductionEnabled: PAYMENTS_CONFIG.PRODUCTION_ENABLED,
+    isVehiclePaymentsEnabled: PAYMENTS_CONFIG.VEHICLE_PAYMENTS_ENABLED,
+    isSettlementPayoutEnabled: PAYMENTS_CONFIG.SETTLEMENT_PAYOUT_ENABLED,
+    isPaymentsKillSwitchActive: PAYMENTS_CONFIG.PAYMENTS_KILL_SWITCH,
     modeLabel: PAYMENTS_CONFIG.PAYMENTS_ENABLED
       ? (PAYMENTS_CONFIG.PRODUCTION_ENABLED ? 'Production Enabled' : 'Restricted Beta')
       : 'Sandbox Mode',

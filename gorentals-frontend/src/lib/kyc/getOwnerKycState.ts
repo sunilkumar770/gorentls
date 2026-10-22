@@ -31,6 +31,11 @@ export interface RawKycSourceData {
     upi_id?: string | null;
   } | null;
   profileKycStatus?: string | null;
+  storeProfile?: {
+    onboarding_status?: string | null;
+    created_at?: string | null;
+    updated_at?: string | null;
+  } | null;
 }
 
 /**
@@ -38,29 +43,35 @@ export interface RawKycSourceData {
  * Tested extensively against all edge cases.
  */
 export function resolveOwnerKycStateFromData(data: RawKycSourceData): OwnerKycStateResult {
-  const { app, draft, payoutMethod, profileKycStatus } = data;
+  const { app, draft, payoutMethod, profileKycStatus, storeProfile } = data;
 
   const hasUpi = Boolean(payoutMethod?.upi_id && payoutMethod.upi_id.trim().length > 0);
   const payoutUpiId = payoutMethod?.upi_id?.trim() || null;
 
   // 1. Check if application has an authoritative review or submission status
   const rawStatus = (app?.status || '').toUpperCase().trim();
+  const storeStatus = (storeProfile?.onboarding_status || '').toUpperCase().trim();
 
   let state: KycLifecycleState = 'not_started';
   let adminNote: string | null = null;
-  const submittedAt: string | null = app?.submitted_at || app?.created_at || null;
+  const submittedAt: string | null =
+    app?.submitted_at || app?.created_at || storeProfile?.created_at || null;
   const reviewedAt: string | null = app?.reviewed_at || null;
   let currentStep = draft?.current_step ?? 0;
 
-  if (rawStatus === 'APPROVED' || (profileKycStatus || '').toUpperCase() === 'APPROVED') {
+  if (rawStatus === 'APPROVED' || (profileKycStatus || '').toUpperCase() === 'APPROVED' || storeStatus === 'APPROVED') {
     state = 'approved';
-  } else if (rawStatus === 'REJECTED') {
+  } else if (rawStatus === 'REJECTED' || storeStatus === 'REJECTED') {
     state = 'rejected';
     adminNote = app?.rejection_reason || app?.admin_notes || null;
-  } else if (rawStatus === 'CHANGES_REQUESTED') {
+  } else if (rawStatus === 'CHANGES_REQUESTED' || storeStatus === 'CHANGES_REQUESTED') {
     state = 'changes_requested';
     adminNote = app?.admin_notes || app?.rejection_reason || null;
-  } else if (rawStatus === 'SUBMITTED' || rawStatus === 'VIDEO_CALL_SCHEDULED') {
+  } else if (
+    rawStatus === 'SUBMITTED' ||
+    rawStatus === 'VIDEO_CALL_SCHEDULED' ||
+    storeStatus === 'KYC_SUBMITTED'
+  ) {
     state = 'submitted';
     // ensure current step reflects completion
     currentStep = 3;
@@ -101,7 +112,7 @@ export async function getOwnerKycState(userId: string): Promise<OwnerKycStateRes
   try {
     const admin = getSupabaseAdminClient();
 
-    const [appRes, draftRes, payoutRes, profileRes] = await Promise.all([
+    const [appRes, draftRes, payoutRes, profileRes, storeRes] = await Promise.all([
       admin
         .from('owner_kyc_applications')
         .select('status, submitted_at, created_at, reviewed_at, admin_notes, rejection_reason')
@@ -123,6 +134,13 @@ export async function getOwnerKycState(userId: string): Promise<OwnerKycStateRes
         .select('kyc_status')
         .eq('user_id', userId)
         .maybeSingle(),
+      admin
+        .from('store_onboarding_profiles')
+        .select('onboarding_status, created_at, updated_at')
+        .eq('owner_user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
     ]);
 
     return resolveOwnerKycStateFromData({
@@ -130,6 +148,7 @@ export async function getOwnerKycState(userId: string): Promise<OwnerKycStateRes
       draft: draftRes.data,
       payoutMethod: payoutRes.data,
       profileKycStatus: profileRes.data?.kyc_status,
+      storeProfile: storeRes.data,
     });
   } catch (error) {
     console.error(`[getOwnerKycState] Error resolving state for user ${userId}:`, error);
