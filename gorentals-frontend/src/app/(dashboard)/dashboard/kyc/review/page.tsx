@@ -192,13 +192,13 @@ export default function KycReviewStepPage() {
         throw new Error(result.error || 'Submission failed. Please try again.');
       }
 
-      toast.success('KYC Application Submitted Successfully!');
+      toast.success('KYC Application Submitted Successfully! Review in progress.');
       if (typeof window !== 'undefined') {
         localStorage.removeItem('gorentls_kyc_store_draft_backup');
         localStorage.removeItem('gorentls_kyc_gst_draft_backup');
         localStorage.removeItem('gorentls_kyc_payout_draft_backup');
       }
-      setSubmittedSuccess(true);
+      router.push('/dashboard?kyc_submitted=true');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Submission failed';
       setError(msg);

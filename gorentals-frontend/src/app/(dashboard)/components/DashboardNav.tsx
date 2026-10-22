@@ -12,6 +12,7 @@ import { Typography } from '@/components/ui/Typography'
 import { cn } from '@/lib/utils'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useChat } from '@/context/ChatContext'
+import { useNotifications } from '@/hooks/useNotifications'
 import { buildViewer } from '@/lib/roleResolver'
 import {
   Home,
@@ -19,6 +20,7 @@ import {
   MessageSquare,
   User,
   Shield,
+  Bell,
 } from 'lucide-react'
 
 
@@ -48,6 +50,8 @@ export function DashboardNav({
   const { user: clientUser, logout } = useAuth()
   const { totalUnread: chatUnread } = useChat()
   const totalUnread = unreadMessages ?? chatUnread
+  const { unreadCount: hookUnreadCount } = useNotifications(user?.id || clientUser?.id)
+  const notificationUnread = unreadNotifications ?? hookUnreadCount
   
   // Server-verified data wins as authoritative default over stale clientUser
   const activeUser = useMemo(() => ({
@@ -133,6 +137,20 @@ export function DashboardNav({
 
           {/* User section */}
           <div className="flex items-center gap-3">
+            {/* Notifications Bell */}
+            <Link
+              href="/notifications"
+              className="relative p-2 text-text-secondary hover:text-brand-500 hover:bg-surface-subtle rounded-full transition-colors flex items-center justify-center min-h-[40px] min-w-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              aria-label="Notifications"
+            >
+              <Bell className="w-5 h-5" />
+              {notificationUnread > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-surface-base">
+                  {notificationUnread > 9 ? '9+' : notificationUnread}
+                </span>
+              )}
+            </Link>
+
             <div className="hidden sm:block">
               <ThemeToggle />
             </div>

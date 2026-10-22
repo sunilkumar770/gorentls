@@ -1,21 +1,28 @@
+// src/app/(dashboard)/components/AutoApproveToggle.tsx
 'use client'
 
 import { useState, useEffect, useTransition } from 'react'
 import { Card } from '@/components/ui/Card'
 import { Typography } from '@/components/ui/Typography'
 import { toast } from 'react-hot-toast'
-import { Sparkles, Shield, Clock, Loader2 } from 'lucide-react'
+import { Sparkles, Shield, Clock, Loader2, Lock, AlertTriangle } from 'lucide-react'
 import { updateAutoApproveAction } from '@/app/actions/settings'
 import Link from 'next/link'
 import { Button } from '@/components/ui/Button'
+import type { KycLifecycleState } from '@/constants/kyc-dashboard'
 
 interface AutoApproveToggleProps {
   initialState: boolean
   userId: string
   isVerified?: boolean
+  kycState?: KycLifecycleState
 }
 
-export function AutoApproveToggle({ initialState, isVerified = true }: AutoApproveToggleProps) {
+export function AutoApproveToggle({
+  initialState,
+  isVerified = true,
+  kycState = isVerified ? 'approved' : 'not_started',
+}: AutoApproveToggleProps) {
   const [enabled, setEnabled] = useState<boolean>(initialState)
   const [isPending, startTransition] = useTransition()
 
@@ -27,7 +34,15 @@ export function AutoApproveToggle({ initialState, isVerified = true }: AutoAppro
     if (isPending) return
 
     if (!isVerified) {
-      toast.error('Complete store verification (KYC) to unlock Instant Booking Approval.')
+      if (kycState === 'submitted') {
+        toast('Available after your KYC is approved. Review in progress.', {
+          icon: '⏳',
+        })
+      } else if (kycState === 'changes_requested') {
+        toast.error('Available after your updated KYC is approved. Revisions requested.')
+      } else {
+        toast.error('Complete store verification (KYC) to unlock Instant Booking Approval.')
+      }
       return
     }
 
@@ -57,6 +72,23 @@ export function AutoApproveToggle({ initialState, isVerified = true }: AutoAppro
     })
   }
 
+  // Resolve state-specific description
+  const getDescription = () => {
+    if (isVerified || kycState === 'approved') {
+      return 'Automate your rental pipeline. Let renters book instantly when your gear is available, or manually verify each inquiry to match your schedule.'
+    }
+    if (kycState === 'submitted') {
+      return 'Available after your KYC is approved. Review in progress.'
+    }
+    if (kycState === 'changes_requested') {
+      return 'Available after your updated KYC is approved. Revisions requested.'
+    }
+    if (kycState === 'draft') {
+      return 'Available after your KYC is approved. Complete your saved draft.'
+    }
+    return 'Complete store verification to activate instant booking.'
+  }
+
   return (
     <Card className="overflow-hidden border-none shadow-xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white relative p-6 md:p-8">
       {/* Decorative backdrop gradients */}
@@ -74,23 +106,42 @@ export function AutoApproveToggle({ initialState, isVerified = true }: AutoAppro
             </span>
           </div>
 
-          <Typography variant="h3" className="text-white font-extrabold tracking-tight animate-in slide-in-from-left duration-500">
-            Instant booking
-          </Typography>
+          <div className="flex items-center gap-2.5">
+            <Typography variant="h3" className="text-white font-extrabold tracking-tight animate-in slide-in-from-left duration-500">
+              Instant booking
+            </Typography>
+            {!isVerified && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                <Lock className="w-3 h-3" aria-hidden="true" /> Locked
+              </span>
+            )}
+          </div>
 
           <Typography variant="body-sm" className="text-slate-300 leading-relaxed font-medium">
-            {!isVerified 
-              ? 'Complete store verification to activate instant booking.' 
-              : 'Automate your rental pipeline. Let renters book instantly when your gear is available, or manually verify each inquiry to match your schedule.'}
+            {getDescription()}
           </Typography>
 
           {!isVerified && (
             <div className="pt-2">
-              <Button asChild variant="primary" size="sm" className="rounded-full bg-indigo-600 hover:bg-indigo-500 text-white min-h-[44px]">
-                <Link href="/dashboard/kyc">
-                  <Shield className="w-4 h-4 mr-2" /> Complete verification
-                </Link>
-              </Button>
+              {kycState === 'submitted' ? (
+                <Button asChild variant="primary" size="sm" className="rounded-full bg-indigo-600 hover:bg-indigo-500 text-white min-h-[44px]">
+                  <Link href="/dashboard/kyc/review">
+                    <Clock className="w-4 h-4 mr-2" /> View submission
+                  </Link>
+                </Button>
+              ) : kycState === 'changes_requested' ? (
+                <Button asChild variant="primary" size="sm" className="rounded-full bg-amber-600 hover:bg-amber-500 text-white min-h-[44px]">
+                  <Link href="/dashboard/kyc">
+                    <AlertTriangle className="w-4 h-4 mr-2" /> Fix and resubmit
+                  </Link>
+                </Button>
+              ) : (
+                <Button asChild variant="primary" size="sm" className="rounded-full bg-indigo-600 hover:bg-indigo-500 text-white min-h-[44px]">
+                  <Link href="/dashboard/kyc">
+                    <Shield className="w-4 h-4 mr-2" /> Complete verification
+                  </Link>
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -116,6 +167,8 @@ export function AutoApproveToggle({ initialState, isVerified = true }: AutoAppro
             >
               {isPending ? (
                 <Loader2 className="w-4 h-4 text-indigo-600 animate-spin" />
+              ) : !isVerified ? (
+                <Lock className="w-3.5 h-3.5 text-slate-500" />
               ) : (
                 <span className={`w-2.5 h-2.5 rounded-full ${enabled ? 'bg-emerald-500' : 'bg-slate-400'}`} />
               )}
@@ -146,12 +199,12 @@ export function AutoApproveToggle({ initialState, isVerified = true }: AutoAppro
         <button
           type="button"
           onClick={() => !enabled && handleToggleStateMutation()}
-          disabled={isPending}
+          disabled={isPending || !isVerified}
           className={`flex gap-4 p-4 rounded-xl text-left transition-all duration-300 ${
             enabled 
               ? 'bg-white/5 border border-emerald-500/30 shadow-md shadow-emerald-500/5 scale-[1.02]' 
-              : 'hover:bg-white/5 border border-transparent cursor-pointer'
-          } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400`}
+              : 'hover:bg-white/5 border border-transparent'
+          } ${!isVerified ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400`}
         >
           <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
             enabled ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-800 text-slate-400'
@@ -171,12 +224,12 @@ export function AutoApproveToggle({ initialState, isVerified = true }: AutoAppro
         <button
           type="button"
           onClick={() => enabled && handleToggleStateMutation()}
-          disabled={isPending}
+          disabled={isPending || !isVerified}
           className={`flex gap-4 p-4 rounded-xl text-left transition-all duration-300 ${
             !enabled 
               ? 'bg-white/5 border border-indigo-500/30 shadow-md shadow-indigo-500/5 scale-[1.02]' 
-              : 'hover:bg-white/5 border border-transparent cursor-pointer'
-          } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400`}
+              : 'hover:bg-white/5 border border-transparent'
+          } ${!isVerified ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400`}
         >
           <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
             !enabled ? 'bg-indigo-500/20 text-indigo-400' : 'bg-slate-800 text-slate-400'

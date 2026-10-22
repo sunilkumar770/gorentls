@@ -5,6 +5,7 @@ import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import { validateFullKycSubmission } from '@/lib/kyc/validation';
 import { DECLARATIONS, GST_DECL_VERSION, hashDeclarationText } from '@/lib/kyc/declarations';
 import type { KycSubmissionPayload } from '@/lib/kyc/types';
+import { dispatchKycEventNotification } from '@/lib/kyc/notifications';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -187,6 +188,7 @@ export async function POST(req: NextRequest) {
           products_quantity_summary: store.productsQuantitySummary.trim(),
           aadhaar_front_url: store.aadhaarFrontUrl || null,
           status: 'SUBMITTED',
+          submitted_at: nowIso,
           updated_at: nowIso,
         },
         { onConflict: 'user_id' }
@@ -214,6 +216,14 @@ export async function POST(req: NextRequest) {
       .from('kyc_drafts')
       .update({ current_step: 3, updated_at: nowIso })
       .eq('user_id', user.id);
+
+    // 8. Dispatch notification & email to owner
+    await dispatchKycEventNotification({
+      userId: user.id,
+      event: 'SUBMITTED',
+      storeName: store.storeName.trim(),
+      ownerEmail: user.email || store.storeEmail.trim(),
+    });
 
     return NextResponse.json({
       success: true,

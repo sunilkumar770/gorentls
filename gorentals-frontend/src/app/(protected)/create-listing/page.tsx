@@ -7,7 +7,7 @@ import { compressImage } from "@/lib/image-compressor";
 import {
   Camera, ImagePlus, MapPin, CheckCircle2,
   Package, Tag, ArrowRight, ArrowLeft, AlertCircle,
-  ShieldCheck, AlertTriangle, FileText, Lock, Sparkles, Sliders
+  ShieldCheck, AlertTriangle, FileText, Lock, Sparkles, Sliders, Clock
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { VerifiedAddressField } from "@/components/maps/VerifiedAddressField";
@@ -142,26 +142,46 @@ const TOTAL = STEPS.length;
 interface ListingPublishGuardProps {
   isVerified: boolean;
   isSubmitting: boolean;
+  kycStatus?: string;
   onSaveDraftAction: () => Promise<void>;
   onPublishLiveAction: () => Promise<void>;
 }
 
-function ListingPublishGuard({ isVerified, isSubmitting, onSaveDraftAction, onPublishLiveAction }: ListingPublishGuardProps) {
+function ListingPublishGuard({ isVerified, isSubmitting, kycStatus, onSaveDraftAction, onPublishLiveAction }: ListingPublishGuardProps) {
+  const isKycInReview = !isVerified && (kycStatus === 'SUBMITTED' || kycStatus === 'PENDING');
+
   return (
     <div className="bg-surface-lowest border border-border-subtle/50 rounded-[2rem] p-6 md:p-8 shadow-sm space-y-6 max-w-3xl mx-auto">
       <div className="flex flex-col sm:flex-row items-start gap-4 pb-4 border-b border-border-subtle/40">
         <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border shadow-sm ${
           isVerified 
             ? 'bg-status-success-bg border-status-success-border/30 text-status-success-text' 
+            : isKycInReview
+            ? 'bg-indigo-50 dark:bg-indigo-950/30 border-indigo-500/30 text-indigo-700 dark:text-indigo-300'
             : 'bg-status-warn-bg border-status-warning-border/30 text-status-warn-text'
         }`}>
-          {isVerified ? <ShieldCheck className="w-6 h-6" /> : <AlertTriangle className="w-6 h-6" />}
+          {isVerified ? (
+            <ShieldCheck className="w-6 h-6" />
+          ) : isKycInReview ? (
+            <Clock className="w-6 h-6 animate-pulse" />
+          ) : (
+            <AlertTriangle className="w-6 h-6" />
+          )}
         </div>
         <div className="space-y-1">
-          <h3 className="text-lg font-black text-text-primary tracking-tight">Marketplace Publication Gate</h3>
+          <div className="flex items-center gap-2">
+            <h3 className="text-lg font-black text-text-primary tracking-tight">Marketplace Publication Gate</h3>
+            {isKycInReview && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-300/40">
+                Goes live after verification
+              </span>
+            )}
+          </div>
           <p className="text-xs font-medium text-text-secondary leading-relaxed">
             {isVerified 
               ? 'Your owner compliance profile is approved. Publishing will make this gear live on GoRentls immediately.' 
+              : isKycInReview
+              ? 'Your store KYC is currently under review. You can create gear listings now — they will be saved securely as drafts and go live automatically once verification is approved.'
               : 'Your owner compliance review is pending. You can save your gear configuration as a draft, which can be published once your documents are approved.'}
           </p>
         </div>
@@ -184,7 +204,7 @@ function ListingPublishGuard({ isVerified, isSubmitting, onSaveDraftAction, onPu
           disabled={isSubmitting}
           className="h-12 rounded-full font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 active:scale-[0.98] bg-brand-primary text-white hover:bg-brand-hover shadow-lg shadow-brand-500/10 disabled:opacity-50"
         >
-          <span>Publish Gear Live</span>
+          <span>{isKycInReview ? 'Submit (Goes Live After Verification)' : 'Publish Gear Live'}</span>
           <ArrowRight className="w-4 h-4 shrink-0" />
         </button>
       </div>
@@ -898,6 +918,7 @@ export default function CreateListingWizard() {
               <div className="mt-8 pt-6 border-t border-[var(--border)]">
                 <ListingPublishGuard
                   isVerified={isKycApproved}
+                  kycStatus={user?.kycStatus}
                   isSubmitting={loading}
                   onSaveDraftAction={() => handleSubmit(true)}
                   onPublishLiveAction={() => handleSubmit(false)}

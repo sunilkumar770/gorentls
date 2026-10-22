@@ -240,7 +240,7 @@ function MetricDisplayCard({
         </div>
       ) : (
         <div className="flex items-center gap-1 mt-2 text-xs border-t border-border-subtle/20 pt-2">
-          <span className="text-text-tertiary text-xs font-medium">No change data yet</span>
+          <span className="text-text-tertiary text-xs font-medium">Data appears after your first booking</span>
         </div>
       )}
     </>
