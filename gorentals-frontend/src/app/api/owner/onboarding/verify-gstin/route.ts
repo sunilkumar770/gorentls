@@ -5,7 +5,7 @@
 // Appends snapshot to owner_verification_results.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { resolveAuthenticatedOwner } from '@/lib/compliance/server-auth';
+import { resolveAuthenticatedOwner, enforceOnboardingRateLimit } from '@/lib/compliance/server-auth';
 import { VerifyGstinPayloadSchema } from '@/lib/compliance/schemas';
 import { getGstVerificationProvider } from '@/lib/compliance/providers/gst';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
@@ -20,6 +20,10 @@ export async function POST(req: NextRequest) {
   if (!context) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
+
+  // Enforce route-specific rate limit on GSTIN verification
+  const gstinRateLimit = await enforceOnboardingRateLimit(req, context.userId);
+  if (gstinRateLimit) return gstinRateLimit;
 
   // 2. Parse and validate payload
   let body: any;
@@ -67,6 +71,7 @@ export async function POST(req: NextRequest) {
         verification_type: 'GSTIN',
         provider: providerResult.provider,
         reference_id: providerResult.referenceId,
+        status: providerResult.status,
         provider_snapshot: {
           ...(providerResult.rawResponse || {}),
           gstin,

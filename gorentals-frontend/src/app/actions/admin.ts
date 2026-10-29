@@ -38,7 +38,7 @@ async function assertAdmin() {
 
 export async function verifyUserKYCAction(userId: string) {
   try {
-    await assertAdmin();
+    const adminProfile = await assertAdmin();
 
     const supabaseAdmin = getSupabaseAdminClient();
 
@@ -63,6 +63,21 @@ export async function verifyUserKYCAction(userId: string) {
       .eq('user_id', userId);
 
     if (profileErr) throw profileErr;
+
+    // 2b. Reconcile store_onboarding_profiles to APPROVED
+    try {
+      await supabaseAdmin
+        .from('store_onboarding_profiles')
+        .update({
+          onboarding_status: 'APPROVED',
+          reviewed_at: new Date().toISOString(),
+          reviewed_by: adminProfile.id,
+          updated_at: new Date().toISOString()
+        })
+        .eq('owner_user_id', userId);
+    } catch (storeErr) {
+      console.warn('[adminActions] Warning updating store_onboarding_profiles:', storeErr);
+    }
 
     // 3. Reconcile users.user_type to OWNER so approved store operators are locked into Owner Command Center
     await supabaseAdmin
@@ -95,7 +110,7 @@ export async function verifyUserKYCAction(userId: string) {
 
 export async function rejectUserKYCAction(userId: string, reason: string) {
   try {
-    await assertAdmin();
+    const adminProfile = await assertAdmin();
 
     const supabaseAdmin = getSupabaseAdminClient();
 
@@ -124,6 +139,22 @@ export async function rejectUserKYCAction(userId: string, reason: string) {
 
     if (profileErr) throw profileErr;
 
+    // 2b. Reconcile store_onboarding_profiles to REJECTED
+    try {
+      await supabaseAdmin
+        .from('store_onboarding_profiles')
+        .update({
+          onboarding_status: 'REJECTED',
+          rejection_reason: reason,
+          reviewed_at: new Date().toISOString(),
+          reviewed_by: adminProfile.id,
+          updated_at: new Date().toISOString()
+        })
+        .eq('owner_user_id', userId);
+    } catch (storeErr) {
+      console.warn('[adminActions] Warning updating store_onboarding_profiles:', storeErr);
+    }
+
     // 3. If no store application was updated (renter user), insert notification manually
     if (!kycData || kycData.length === 0) {
       const { error: notifErr } = await supabaseAdmin
@@ -143,6 +174,80 @@ export async function rejectUserKYCAction(userId: string, reason: string) {
   } catch (err: any) {
     console.error(`[adminActions] rejectUserKYC failed for ${userId}:`, err.message || err);
     return { error: err.message || 'Rejection failed.' };
+  }
+}
+
+export async function requestChangesKYCAction(storeId: string, adminNotes: string) {
+  try {
+    const adminProfile = await assertAdmin();
+    const supabaseAdmin = getSupabaseAdminClient();
+
+    // 1. Fetch store profile by store_id or owner_user_id
+    const { data: store, error: fetchErr } = await supabaseAdmin
+      .from('store_onboarding_profiles')
+      .select('store_id, owner_user_id')
+      .or(`store_id.eq.${storeId},owner_user_id.eq.${storeId}`)
+      .maybeSingle();
+
+    if (fetchErr || !store) {
+      throw new Error(`Store onboarding profile not found for identifier: ${storeId}`);
+    }
+
+    const resolvedStoreId = store.store_id;
+    const ownerUserId = store.owner_user_id;
+
+    // 2. Update store_onboarding_profiles
+    const { error: storeErr } = await supabaseAdmin
+      .from('store_onboarding_profiles')
+      .update({
+        onboarding_status: 'CHANGES_REQUESTED',
+        admin_notes: adminNotes,
+        rejection_reason: adminNotes,
+        reviewed_at: new Date().toISOString(),
+        reviewed_by: adminProfile.id,
+        updated_at: new Date().toISOString()
+      })
+      .eq('store_id', resolvedStoreId);
+
+    if (storeErr) throw storeErr;
+
+    // 3. Sync to owner_kyc_applications if present
+    await supabaseAdmin
+      .from('owner_kyc_applications')
+      .update({
+        status: 'CHANGES_REQUESTED',
+        rejection_reason: adminNotes,
+        updated_at: new Date().toISOString()
+      })
+      .eq('user_id', ownerUserId);
+
+    // 4. Sync to user_profiles
+    await supabaseAdmin
+      .from('user_profiles')
+      .update({
+        kyc_status: 'CHANGES_REQUESTED',
+        kyc_rejection_reason: adminNotes,
+        updated_at: new Date().toISOString()
+      })
+      .eq('user_id', ownerUserId);
+
+    // 5. Send notification to owner
+    await supabaseAdmin
+      .from('notifications')
+      .insert({
+        user_id: ownerUserId,
+        title: 'Action Required: KYC Changes Requested',
+        message: `Our compliance team requested changes to your store onboarding application: "${adminNotes}". Please update your details and resubmit.`,
+        type: 'KYC_UPDATE',
+        is_read: false
+      });
+
+    revalidatePath('/admin');
+    revalidatePath('/owner/verification');
+    return { success: true };
+  } catch (err: any) {
+    console.error(`[adminActions] requestChangesKYCAction failed for ${storeId}:`, err.message || err);
+    return { error: err.message || 'Failed to request changes.' };
   }
 }
 
@@ -1045,7 +1150,92 @@ async function ledgerImbalancesResPromiseFallback(supabaseAdmin: any): Promise<n
 
     return imbalanceCount;
   } catch (err) {
-    return 0;
+    console.error('[ledgerImbalancesResPromiseFallback] Error auditing ledger imbalances:', err);
+    throw err;
+  }
+}
+
+/**
+ * Audits ledger transactions for a booking or across the platform.
+ * Enforces financial balance invariant (credits == debits).
+ * Fails closed with { error: \'Ledger Imbalance Detected\' } if credits != debits.
+ */
+export async function auditLedgerAction(bookingId?: string) {
+  try {
+    await assertAdmin();
+    const supabaseAdmin = getSupabaseAdminClient();
+
+    let query = supabaseAdmin
+      .from('ledger_transactions')
+      .select('booking_id, direction, amount');
+
+    if (bookingId) {
+      query = query.eq('booking_id', bookingId);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      console.error('[auditLedgerAction] Database query error:', error);
+      return { error: error.message || 'Failed to query ledger transactions' };
+    }
+
+    if (!data || data.length === 0) {
+      return { success: true, balanced: true, totalCredits: 0, totalDebits: 0, imbalanceCount: 0 };
+    }
+
+    let totalCredits = 0;
+    let totalDebits = 0;
+    const balances: Record<string, { debits: number; credits: number }> = {};
+
+    data.forEach((tx: any) => {
+      const amt = Number(tx.amount) || 0;
+      const bId = tx.booking_id || 'unassigned';
+      if (!balances[bId]) {
+        balances[bId] = { debits: 0, credits: 0 };
+      }
+      if (tx.direction === 'DEBIT') {
+        balances[bId].debits += amt;
+        totalDebits += amt;
+      } else {
+        balances[bId].credits += amt;
+        totalCredits += amt;
+      }
+    });
+
+    let hasImbalance = false;
+    let imbalanceCount = 0;
+
+    if (Math.abs(totalCredits - totalDebits) > 0.001) {
+      hasImbalance = true;
+    }
+
+    Object.values(balances).forEach(b => {
+      if (Math.abs(b.credits - b.debits) > 0.001) {
+        imbalanceCount++;
+        hasImbalance = true;
+      }
+    });
+
+    if (hasImbalance) {
+      console.error('[auditLedgerAction] Fail closed: Ledger imbalance detected. Credits=' + totalCredits + ', Debits=' + totalDebits);
+      return {
+        error: 'Ledger Imbalance Detected',
+        imbalanceCount,
+        totalCredits,
+        totalDebits
+      };
+    }
+
+    return {
+      success: true,
+      balanced: true,
+      totalCredits,
+      totalDebits,
+      imbalanceCount: 0
+    };
+  } catch (err: any) {
+    console.error('[auditLedgerAction] Unexpected failure:', err);
+    return { error: err.message || 'Ledger audit failure' };
   }
 }
 
@@ -1090,6 +1280,21 @@ export async function approveKYCAction(userId: string) {
 
     if (profileErr) throw profileErr;
 
+    // Reconcile store_onboarding_profiles to APPROVED
+    try {
+      await supabaseAdmin
+        .from('store_onboarding_profiles')
+        .update({
+          onboarding_status: 'APPROVED',
+          reviewed_at: new Date().toISOString(),
+          reviewed_by: (await assertAdmin()).id,
+          updated_at: new Date().toISOString()
+        })
+        .eq('owner_user_id', userId);
+    } catch (storeErr) {
+      console.warn('[adminActions] Warning updating store_onboarding_profiles:', storeErr);
+    }
+
     // Update user_type to OWNER on users table
     const { error: userErr } = await supabaseAdmin
       .from('users')
@@ -1125,6 +1330,22 @@ export async function rejectKYCAction(userId: string, reason: string) {
       .eq('user_id', userId);
 
     if (profileErr) throw profileErr;
+
+    // Reconcile store_onboarding_profiles to REJECTED
+    try {
+      await supabaseAdmin
+        .from('store_onboarding_profiles')
+        .update({
+          onboarding_status: 'REJECTED',
+          rejection_reason: reason,
+          reviewed_at: new Date().toISOString(),
+          reviewed_by: (await assertAdmin()).id,
+          updated_at: new Date().toISOString()
+        })
+        .eq('owner_user_id', userId);
+    } catch (storeErr) {
+      console.warn('[adminActions] Warning updating store_onboarding_profiles:', storeErr);
+    }
 
     // Reset user_type to RENTER on users table
     const { error: userErr } = await supabaseAdmin

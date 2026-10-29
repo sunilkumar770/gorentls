@@ -12,6 +12,9 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
+import { generateTestJWT } from '../helpers/mockHarness';
+
+const TEST_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
 
 // Handlers & Gates under test
 import { GET as getQueueHandler } from '@/app/api/admin/compliance/queue/route';
@@ -469,12 +472,23 @@ function createRequest(
   } = {}
 ): NextRequest {
   const { method = 'GET', headers = {}, body } = options;
+  const initHeaders: Record<string, string> = {
+    'content-type': 'application/json',
+    ...headers,
+  };
+
+  if (initHeaders['x-user-id'] && !initHeaders['authorization'] && !initHeaders['Authorization']) {
+    const role = (initHeaders['x-user-role'] || 'RENTER').replace(/^ROLE_/, '').toUpperCase();
+    const token = generateTestJWT(
+      { sub: initHeaders['x-user-id'], role, userType: role as any, email: 'admin@example.com' },
+      TEST_SECRET
+    );
+    initHeaders['Authorization'] = 'Bearer ' + token;
+  }
+
   const init: any = {
     method,
-    headers: {
-      'content-type': 'application/json',
-      ...headers,
-    },
+    headers: initHeaders,
   };
   if (body) {
     init.body = JSON.stringify(body);
@@ -486,6 +500,8 @@ describe('Admin Compliance Review & Gates Suite', () => {
   beforeEach(() => {
     resetStore();
     vi.clearAllMocks();
+    process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
+    process.env.COMPLIANCE_ENCRYPTION_KEY = 'test_compliance_encryption_key_32bytes_min_length_value!';
     process.env.OWNER_COMPLIANCE_ONBOARDING = 'true';
     delete process.env.FEATURE_OWNER_COMPLIANCE_ONBOARDING;
     delete process.env.FEATURE_PLATFORM_COLLECTION;

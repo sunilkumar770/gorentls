@@ -96,7 +96,7 @@ export async function POST(req: Request) {
 
     const vehicleRecord = {
       vehicleId: listing.id,
-      vehicleStatus: (listing.is_published ? 'APPROVED' : 'APPROVED') as any,
+      vehicleStatus: (listing.is_published ? 'APPROVED' : 'DRAFT') as any,
       plateStyle: specs.plate_style || 'BLACK_WITH_YELLOW_COMMERCIAL',
       commercialInsuranceActive: specs.commercial_insurance_active !== false,
       hasHireOrRewardExclusion: specs.has_hire_reward_exclusion === true,
@@ -109,7 +109,7 @@ export async function POST(req: Request) {
 
     const listingRecord = {
       listingId: listing.id,
-      listingStatus: (listing.is_published ? 'PUBLISHED' : 'PUBLISHED') as any,
+      listingStatus: (listing.is_published ? 'PUBLISHED' : 'DRAFT') as any,
       collectionModel: specs.collection_model || 'PA_ESCROW_ROUTE',
     };
 

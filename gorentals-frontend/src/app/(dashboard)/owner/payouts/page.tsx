@@ -5,7 +5,7 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { Typography } from '@/components/ui/Typography';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Landmark, ArrowRight, ShieldCheck, Wallet, Loader2, ExternalLink, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Landmark, ArrowRight, ShieldCheck, Wallet, Loader2, ExternalLink, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
@@ -16,11 +16,10 @@ export const maxDuration = 15;
 
 interface PayoutAccount {
   id: string;
-  user_id: string;
-  razorpayx_fund_account_id: string | null;
-  bank_account_number: string | null;
-  bank_ifsc: string | null;
-  bank_beneficiary_name: string | null;
+  owner_id: string;
+  fund_account_id: string | null;
+  bank_account_number_masked: string | null;
+  ifsc: string | null;
   status: string;
   created_at: string;
 }
@@ -32,6 +31,10 @@ export default function PayoutsPage() {
   const [escrowHeld, setEscrowHeld] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [linking, setLinking] = useState(false);
+  const [showModal, setShowModal] = useState(false);
+  const [accountHolderName, setAccountHolderName] = useState('');
+  const [bankAccountNumber, setBankAccountNumber] = useState('');
+  const [ifscCode, setIfscCode] = useState('');
 
   useEffect(() => {
     if (!user?.id) return;
@@ -39,37 +42,50 @@ export default function PayoutsPage() {
     async function loadPayoutData() {
       setLoading(true);
       try {
-        // Fetch payout account
+        // Fetch payout account by canonical owner_id
         const { data: account } = await supabase
           .from('owner_payout_accounts')
-          .select('*')
-          .eq('user_id', user!.id)
+          .select('id, owner_id, fund_account_id, bank_account_number_masked, ifsc, status, created_at')
+          .eq('owner_id', user!.id)
           .maybeSingle();
         
-        setPayoutAccount(account);
+        setPayoutAccount(account as any);
 
-        // Fetch ledger balances from completed bookings
-        const { data: completedBookings } = await supabase
-          .from('bookings')
-          .select('total_amount, security_deposit')
-          .eq('owner_id', user!.id)
-          .eq('status', 'COMPLETED');
+        // Fetch owner's listing IDs to query bookings correctly
+        const { data: listings } = await supabase
+          .from('listings')
+          .select('id')
+          .eq('owner_id', user!.id);
 
-        const { data: escrowBookings } = await supabase
-          .from('bookings')
-          .select('total_amount, security_deposit')
-          .eq('owner_id', user!.id)
-          .in('status', ['CONFIRMED', 'IN_USE']);
+        const listingIds = (listings || []).map((l: any) => l.id);
 
-        const totalEarned = (completedBookings || []).reduce(
-          (sum, b) => sum + (Number(b.total_amount) || 0), 0
-        );
-        const totalEscrow = (escrowBookings || []).reduce(
-          (sum, b) => sum + (Number(b.total_amount) || 0) + (Number(b.security_deposit) || 0), 0
-        );
+        if (listingIds.length > 0) {
+          // Fetch ledger balances from completed bookings
+          const { data: completedBookings } = await supabase
+            .from('bookings')
+            .select('total_amount, security_deposit')
+            .in('listing_id', listingIds)
+            .eq('status', 'COMPLETED');
 
-        setLedgerBalance(totalEarned);
-        setEscrowHeld(totalEscrow);
+          const { data: escrowBookings } = await supabase
+            .from('bookings')
+            .select('total_amount, security_deposit')
+            .in('listing_id', listingIds)
+            .in('status', ['CONFIRMED', 'IN_USE']);
+
+          const totalEarned = (completedBookings || []).reduce(
+            (sum, b) => sum + (Number(b.total_amount) || 0), 0
+          );
+          const totalEscrow = (escrowBookings || []).reduce(
+            (sum, b) => sum + (Number(b.total_amount) || 0) + (Number(b.security_deposit) || 0), 0
+          );
+
+          setLedgerBalance(totalEarned);
+          setEscrowHeld(totalEscrow);
+        } else {
+          setLedgerBalance(0);
+          setEscrowHeld(0);
+        }
       } catch (err) {
         console.error('[Payouts] Failed to load data:', err);
       } finally {
@@ -80,14 +96,24 @@ export default function PayoutsPage() {
     loadPayoutData();
   }, [user?.id]);
 
-  const handleLinkBankAccount = async () => {
+  const handleSubmitBankDetails = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!user?.id) return;
+    if (!bankAccountNumber.trim() || !ifscCode.trim() || !accountHolderName.trim()) {
+      toast.error('All bank account fields are required');
+      return;
+    }
+
     setLinking(true);
     try {
       const res = await fetch('/api/owner/setup-fund-account', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: user.id }),
+        body: JSON.stringify({
+          account_holder_name: accountHolderName.trim(),
+          bank_account_number: bankAccountNumber.trim(),
+          ifsc_code: ifscCode.trim().toUpperCase(),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -95,13 +121,15 @@ export default function PayoutsPage() {
         return;
       }
       toast.success('Bank account linked successfully!');
+      setShowModal(false);
+      
       // Reload account data
       const { data: account } = await supabase
         .from('owner_payout_accounts')
-        .select('*')
-        .eq('user_id', user.id)
+        .select('id, owner_id, fund_account_id, bank_account_number_masked, ifsc, status, created_at')
+        .eq('owner_id', user.id)
         .maybeSingle();
-      setPayoutAccount(account);
+      setPayoutAccount(account as any);
     } catch (err) {
       toast.error('Failed to connect to bank setup service');
     } finally {
@@ -109,10 +137,8 @@ export default function PayoutsPage() {
     }
   };
 
-  const isLinked = payoutAccount?.razorpayx_fund_account_id;
-  const maskedAccount = payoutAccount?.bank_account_number
-    ? `••••${payoutAccount.bank_account_number.slice(-4)}`
-    : null;
+  const isLinked = Boolean(payoutAccount?.fund_account_id);
+  const maskedAccount = payoutAccount?.bank_account_number_masked || null;
 
   return (
     <PageContainer className="py-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-normal">
@@ -167,9 +193,8 @@ export default function PayoutsPage() {
             <div className="space-y-1">
               <Typography variant="h4" className="font-bold text-text-primary">Bank Account Linked</Typography>
               <p className="text-sm text-text-secondary">
-                {payoutAccount?.bank_beneficiary_name && <span className="font-medium text-text-primary">{payoutAccount.bank_beneficiary_name}</span>}
-                {maskedAccount && <span className="ml-2">Account {maskedAccount}</span>}
-                {payoutAccount?.bank_ifsc && <span className="ml-2">IFSC: {payoutAccount.bank_ifsc}</span>}
+                {maskedAccount && <span>Account: <strong className="text-text-primary font-mono">{maskedAccount}</strong></span>}
+                {payoutAccount?.ifsc && <span className="ml-3">IFSC: <strong className="text-text-primary font-mono">{payoutAccount.ifsc}</strong></span>}
               </p>
               <p className="text-xs text-emerald-600 font-medium">Payouts will be auto-settled to this account</p>
             </div>
@@ -187,23 +212,116 @@ export default function PayoutsPage() {
                 Connect your bank account via RazorpayX to receive automatic payouts when rentals are completed. Your KYC details will be used for verification.
               </Typography>
             </div>
-            <Button
-              onClick={handleLinkBankAccount}
-              disabled={linking}
-              className="rounded-full font-bold px-8 min-h-[44px]"
-            >
-              {linking ? (
-                <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Linking...</>
-              ) : (
-                <><ExternalLink className="w-4 h-4 mr-2" /> Link Bank Account via RazorpayX</>
-              )}
-            </Button>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
+              <Button
+                onClick={() => setShowModal(true)}
+                disabled={linking}
+                className="rounded-full font-bold px-8 min-h-[44px]"
+              >
+                <ExternalLink className="w-4 h-4 mr-2" /> Enter Bank Account Details
+              </Button>
+              <Button asChild variant="outline" className="rounded-full font-bold px-6 min-h-[44px]">
+                <Link href="/owner/verification">
+                  Complete Verification Flow <ArrowRight className="w-4 h-4 ml-1.5" />
+                </Link>
+              </Button>
+            </div>
             <p className="text-xs text-text-muted flex items-center justify-center gap-1">
-              <AlertCircle className="w-3 h-3" /> Requires completed KYC verification
+              <AlertCircle className="w-3 h-3" /> Requires approved KYC verification
             </p>
           </div>
         )}
       </Card>
+
+      {/* Bank Account Linking Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="bg-surface-lowest dark:bg-surface-default border border-border-subtle rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl relative space-y-6">
+            <button
+              onClick={() => setShowModal(false)}
+              className="absolute top-6 right-6 text-text-muted hover:text-text-primary p-1 rounded-full transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div>
+              <Typography variant="h3" className="font-bold text-text-primary">
+                Link Payout Bank Account
+              </Typography>
+              <p className="text-xs text-text-secondary mt-1">
+                Account number will be masked and vaulted. Never stored in plaintext.
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmitBankDetails} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-text-secondary uppercase mb-1">
+                  Account Holder Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={accountHolderName}
+                  onChange={(e) => setAccountHolderName(e.target.value)}
+                  placeholder="e.g. Ramesh Kumar"
+                  className="w-full px-4 py-2.5 rounded-xl border border-border-subtle bg-surface-subtle text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-text-secondary uppercase mb-1">
+                  Bank Account Number
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={bankAccountNumber}
+                  onChange={(e) => setBankAccountNumber(e.target.value)}
+                  placeholder="9-18 digits"
+                  className="w-full px-4 py-2.5 rounded-xl border border-border-subtle bg-surface-subtle text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-text-secondary uppercase mb-1">
+                  IFSC Code
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={ifscCode}
+                  onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. HDFC0001234"
+                  maxLength={11}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border-subtle bg-surface-subtle text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary font-mono uppercase"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowModal(false)}
+                  className="w-1/2 rounded-full font-bold"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={linking}
+                  className="w-1/2 rounded-full font-bold"
+                >
+                  {linking ? (
+                    <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Saving...</>
+                  ) : (
+                    'Save Account'
+                  )}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <Button asChild variant="outline" className="rounded-full font-bold">
         <Link href="/owner">

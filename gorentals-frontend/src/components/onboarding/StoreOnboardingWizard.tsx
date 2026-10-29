@@ -26,11 +26,17 @@ import {
 
 export interface StoreOnboardingWizardProps {
   initialUserId?: string;
+  initialData?: Partial<StoreOnboardingInput>;
+  adminNotes?: string | null;
+  onboardingStatus?: string | null;
   onSuccess?: (storeSlug: string) => void;
 }
 
 export function StoreOnboardingWizard({
   initialUserId,
+  initialData,
+  adminNotes,
+  onboardingStatus,
   onSuccess,
 }: StoreOnboardingWizardProps) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -40,24 +46,24 @@ export function StoreOnboardingWizard({
   const [isComplete, setIsComplete] = useState<boolean>(false);
 
   // Form State
-  const [formData, setFormData] = useState<StoreOnboardingInput>({
-    storeName: '',
-    legalEntityName: '',
-    entityType: 'INDIVIDUAL',
-    taxStatus: 'GST_UNREGISTERED_DECLARED',
-    panNumber: '',
-    gstin: '',
-    stateCode: '36', // Telangana default
-    city: 'Hyderabad',
-    pincode: '500081',
-    inventoryCategory: 'GENERAL_GEAR_ONLY',
-    rentACabOrMotorcycleLicenceNumber: '',
-    rentACabOrMotorcycleLicenceExpiryIso: '',
-    bankAccountHolderName: '',
-    bankAccountNumberMasked: '',
-    bankIfscCode: '',
+  const [formData, setFormData] = useState<StoreOnboardingInput>(() => ({
+    storeName: initialData?.storeName || '',
+    legalEntityName: initialData?.legalEntityName || '',
+    entityType: initialData?.entityType || 'INDIVIDUAL',
+    taxStatus: initialData?.taxStatus || 'GST_UNREGISTERED_DECLARED',
+    panNumber: initialData?.panNumber || '',
+    gstin: initialData?.gstin || '',
+    stateCode: initialData?.stateCode || '36',
+    city: initialData?.city || 'Hyderabad',
+    pincode: initialData?.pincode || '500081',
+    inventoryCategory: initialData?.inventoryCategory || 'GENERAL_GEAR_ONLY',
+    rentACabOrMotorcycleLicenceNumber: initialData?.rentACabOrMotorcycleLicenceNumber || '',
+    rentACabOrMotorcycleLicenceExpiryIso: initialData?.rentACabOrMotorcycleLicenceExpiryIso || '',
+    bankAccountHolderName: initialData?.bankAccountHolderName || '',
+    bankAccountNumberMasked: initialData?.bankAccountNumberMasked || '',
+    bankIfscCode: initialData?.bankIfscCode || '',
     rawAadhaarNumberProvided: false,
-    consents: {
+    consents: initialData?.consents || {
       d1BusinessIdentity: true,
       d2GstUnregistered: true,
       d3GstRegistered: false,
@@ -69,7 +75,7 @@ export function StoreOnboardingWizard({
       consentVersion: 'v1.0-2026-10-22',
       consentSha256Hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
     },
-  });
+  }));
 
   const updateField = <K extends keyof StoreOnboardingInput>(
     field: K,
@@ -272,6 +278,21 @@ export function StoreOnboardingWizard({
 
   return (
     <div className="max-w-3xl mx-auto bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-10 shadow-2xl space-y-8">
+      {/* Changes Requested Banner */}
+      {(onboardingStatus === 'CHANGES_REQUESTED' || adminNotes) && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-amber-400" />
+            <div>
+              <h4 className="font-bold text-sm text-white">Compliance Action Required: Changes Requested</h4>
+              <p className="text-xs mt-1 text-slate-300">
+                {adminNotes || 'Our compliance reviewer requested updates to your onboarding details. Please review your information below, make the necessary corrections, and re-submit your application.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Wizard Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-6">
         <div>

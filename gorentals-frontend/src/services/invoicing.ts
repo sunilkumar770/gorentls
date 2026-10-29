@@ -13,8 +13,7 @@ export async function generateAndUploadInvoice(bookingId: string): Promise<strin
         owner:users (
           id,
           email,
-          full_name,
-          gstin
+          full_name
         )
       ),
       renter:users (
@@ -34,7 +33,32 @@ export async function generateAndUploadInvoice(bookingId: string): Promise<strin
   const dateStr = new Date(booking.created_at).toLocaleDateString('en-IN');
   const renterName = (booking.renter as any)?.full_name || (booking.renter as any)?.email || 'Valued Renter';
   const ownerName = (booking.listing as any)?.owner?.full_name || (booking.listing as any)?.owner?.email || 'Registered Owner';
-  const ownerGSTIN = (booking.listing as any)?.owner?.gstin || 'Not Provided';
+  
+  // Resolve owner GSTIN safely from store_onboarding_profiles or user_profiles
+  let ownerGSTIN = 'Not Provided';
+  const ownerId = (booking.listing as any)?.owner?.id;
+  if (ownerId) {
+    const { data: storeProfile } = await supabase
+      .from('store_onboarding_profiles')
+      .select('gstin')
+      .eq('owner_user_id', ownerId)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (storeProfile?.gstin) {
+      ownerGSTIN = storeProfile.gstin;
+    } else {
+      const { data: userProfile } = await supabase
+        .from('user_profiles')
+        .select('gst_number')
+        .eq('user_id', ownerId)
+        .maybeSingle();
+      if (userProfile?.gst_number) {
+        ownerGSTIN = userProfile.gst_number;
+      }
+    }
+  }
   
   const rentalAmount = Number(booking.rental_amount);
   const platformFee = Number(booking.platform_fee);
@@ -118,21 +142,25 @@ startxref
     throw uploadErr;
   }
 
-  // Get signed URL with long expiration (10 years)
+  // Generate ephemeral short-lived presigned URL (15 minutes / 900 seconds)
+  // Public durable storage URLs are never stored or leaked.
+  const INVOICE_SIGNED_URL_EXPIRY_SECONDS = 900; // 15 minutes (900 seconds)
   const { data: urlData, error: urlErr } = await supabase.storage
     .from('invoices')
-    .createSignedUrl(path, 60 * 60 * 24 * 365 * 10); // 10 years expiration
+    .createSignedUrl(path, INVOICE_SIGNED_URL_EXPIRY_SECONDS);
 
   if (urlErr || !urlData?.signedUrl) {
     console.error(`[Invoicing] Failed to get signed URL for invoice:`, urlErr);
     throw urlErr || new Error('Failed to generate signed URL');
   }
 
-  // 4. Update the booking record with invoice_url and tax_amount
+  // 4. Update the booking record with dynamic authenticated streaming endpoint (/api/invoices/[id]/pdf)
+  // and tax_amount so durable storage URLs are never stored in the database.
+  const dynamicStreamingUrl = `/api/invoices/${bookingId}/pdf`;
   const { error: updateErr } = await supabase
     .from('bookings')
     .update({
-      invoice_url: urlData.signedUrl,
+      invoice_url: dynamicStreamingUrl,
       tax_amount: taxAmount,
       updated_at: new Date().toISOString()
     })
@@ -144,5 +172,5 @@ startxref
   }
 
   console.info(`[Invoicing] Successfully generated and uploaded invoice for booking ${bookingId} -> ${invoiceNo}`);
-  return urlData.signedUrl;
+  return dynamicStreamingUrl;
 }

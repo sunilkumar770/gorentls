@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 import { createClient } from '@supabase/supabase-js';
 import { getRazorpayKeys } from '@/lib/razorpay';
 import { validateBankAccountInput } from '@/lib/bankingValidation';
+import { encryptSensitiveField } from '@/lib/compliance/crypto';
 
 export async function POST(req: NextRequest) {
   try {
@@ -26,7 +28,15 @@ export async function POST(req: NextRequest) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
-    // 2. Verify KYC is APPROVED before allowing fund account creation
+    // 2. Verify KYC is APPROVED across store and user profiles before allowing fund account creation
+    const { data: storeProfile } = await supabase
+      .from('store_onboarding_profiles')
+      .select('onboarding_status')
+      .eq('owner_user_id', userId)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
     const { data: kycApp } = await supabase
       .from('owner_kyc_applications')
       .select('status')
@@ -39,7 +49,10 @@ export async function POST(req: NextRequest) {
       .eq('user_id', userId)
       .maybeSingle();
 
-    const isApproved = kycApp?.status === 'APPROVED' || userProfile?.kyc_status === 'APPROVED';
+    const isApproved =
+      storeProfile?.onboarding_status === 'APPROVED' ||
+      kycApp?.status === 'APPROVED' ||
+      userProfile?.kyc_status === 'APPROVED';
 
     if (!isApproved) {
       return NextResponse.json(
@@ -134,13 +147,22 @@ export async function POST(req: NextRequest) {
       })
       .eq('user_id', userId);
 
-    // 6. Upsert into owner_payout_accounts
+    // 6. Upsert into owner_payout_accounts (masked account number and reversible ciphertext vaulting - no plaintext)
+    const maskedAccountNumber = `••••${cleanAccount.slice(-4)}`;
+    const vaultHashKey = process.env.VAULT_HASH_KEY || process.env.ENCRYPTION_KEY || 'default_vault_hash_key';
+    const accountNumberHash = crypto.createHmac('sha256', vaultHashKey).update(cleanAccount).digest('hex');
+    const encryptedAccount = encryptSensitiveField(cleanAccount);
+
     const { error: payoutErr } = await supabase
       .from('owner_payout_accounts')
       .upsert({
         owner_id: userId,
+        account_type: 'BANK',
         fund_account_id: fundAccountId,
-        account_number: cleanAccount,
+        account_number: null,
+        bank_account_number_masked: maskedAccountNumber,
+        account_number_hash: accountNumberHash,
+        account_number_ciphertext: encryptedAccount.ciphertext,
         ifsc: cleanIfsc,
         status: 'VERIFIED',
         verified_at: new Date().toISOString(),

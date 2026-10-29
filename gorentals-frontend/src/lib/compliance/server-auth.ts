@@ -111,15 +111,9 @@ export async function resolveAuthenticatedOwner(
     }
   }
 
-  // 4. Safe test/proxy fallback: header injected by verified upstream gateway
-  if (!userId) {
-    const headerUserId = req.headers.get('x-user-id');
-    if (headerUserId && /^[0-9a-fA-F-]{36}$/.test(headerUserId)) {
-      userId = headerUserId;
-      userEmail = req.headers.get('x-user-email') || undefined;
-    }
-  }
-
+  // 4. Strict Cryptographic Identity Enforcement
+  // Derive identity strictly from verified session/JWT.
+  // Never trust client-supplied or proxy x-user-id / x-user-role headers.
   if (!userId) {
     return {
       context: null,
@@ -245,6 +239,7 @@ export interface AuthenticatedAdminContext {
 /**
  * Resolves authenticated admin identity.
  * Validates session user, checks admin claims in JWT or database, and rejects non-admin callers with 401 or 403.
+ * Identity is derived strictly from cryptographically verified tokens/sessions.
  */
 export async function resolveAuthenticatedAdmin(
   req: NextRequest
@@ -284,12 +279,9 @@ export async function resolveAuthenticatedAdmin(
         userEmail = payload.email;
         const rawPayload = payload as any;
         userRole = (
-          rawPayload.role ||
-          rawPayload.userType ||
-          rawPayload.user_type ||
           rawPayload.app_metadata?.role ||
-          rawPayload.user_metadata?.role ||
-          ''
+          rawPayload.app_metadata?.user_type ||
+          (rawPayload.role && rawPayload.role !== 'authenticated' && rawPayload.role !== 'anon' ? rawPayload.role : '')
         )
           .replace(/^ROLE_/, '')
           .toUpperCase();
@@ -299,16 +291,9 @@ export async function resolveAuthenticatedAdmin(
     }
   }
 
-  // 4. Safe test/proxy fallback: header injected by verified upstream gateway
-  if (!userId) {
-    const headerUserId = req.headers.get('x-user-id');
-    if (headerUserId && /^[0-9a-fA-F-]{36}$/.test(headerUserId)) {
-      userId = headerUserId;
-      userEmail = req.headers.get('x-user-email') || undefined;
-      userRole = (req.headers.get('x-user-role') || '').replace(/^ROLE_/, '').toUpperCase();
-    }
-  }
-
+  // 4. Strict Cryptographic Identity Enforcement
+  // Derive identity strictly from verified session/JWT.
+  // Never trust client-supplied or proxy x-user-id / x-user-role headers.
   if (!userId) {
     return {
       context: null,
@@ -319,28 +304,33 @@ export async function resolveAuthenticatedAdmin(
     };
   }
 
-  // 5. Verify admin status via token role or database records
-  let isAdmin = userRole === 'ADMIN' || userRole === 'SUPER_ADMIN';
+  // 5. Verify admin status via verified database records or app_metadata
+  let isAdmin = false;
 
   const adminClient = getSupabaseAdminClient();
   try {
-    // Check users table
+    // Check users table (authoritative ground truth)
     const { data: dbUser } = await adminClient
       .from('users')
       .select('id, user_type, email')
       .eq('id', userId)
       .maybeSingle();
 
-    if (dbUser?.user_type) {
-      const dbRole = dbUser.user_type.replace(/^ROLE_/, '').toUpperCase();
-      if (dbRole === 'ADMIN' || dbRole === 'SUPER_ADMIN') {
-        isAdmin = true;
-        userRole = dbRole;
+    if (dbUser) {
+      if (dbUser.user_type) {
+        const dbRole = dbUser.user_type.replace(/^ROLE_/, '').toUpperCase();
+        if (dbRole === 'ADMIN' || dbRole === 'SUPER_ADMIN') {
+          isAdmin = true;
+          userRole = dbRole;
+        } else {
+          // Explicitly set to false if database confirms user is not an admin
+          isAdmin = false;
+        }
+      } else {
+        isAdmin = false;
       }
-    }
-
-    // Fallback: check admin_users table if users table didn't yield admin
-    if (!isAdmin) {
+    } else {
+      // Fallback: check admin_users table if user record not present in public.users
       try {
         const { data: dbAdmin } = await adminClient
           .from('admin_users')
@@ -358,6 +348,11 @@ export async function resolveAuthenticatedAdmin(
         }
       } catch {
         // Table check non-fatal
+      }
+
+      // Check server-verified app_metadata claim if DB record was absent
+      if (!isAdmin && (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN')) {
+        isAdmin = true;
       }
     }
   } catch (dbErr) {

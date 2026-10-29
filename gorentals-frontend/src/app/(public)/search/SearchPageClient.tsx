@@ -1339,7 +1339,7 @@ function SearchPageContent() {
                 </div>
                 <div className="flex flex-wrap gap-2.5 justify-center pt-2">
                   <Link
-                    href="/owner/kyc"
+                    href="/owner/verification"
                     className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition flex items-center gap-1.5 shadow-sm"
                   >
                     <span>Become a Rental Store Partner</span>

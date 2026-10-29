@@ -1,11 +1,34 @@
 // Supabase Edge Function: verify-turnstile
 import "@supabase/functions-js/edge-runtime.d.ts";
 
+function getAllowedOrigin(incomingOrigin: string | null): string {
+  const configuredAppUrl = Deno.env.get('APP_URL') || '';
+  const configuredVercelUrl = Deno.env.get('VERCEL_URL') ? `https://${Deno.env.get('VERCEL_URL')}` : '';
+  const allowed = [
+    configuredAppUrl,
+    configuredVercelUrl,
+    'https://www.gorentls.com',
+    'https://gorentls.com',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+  ].filter(Boolean);
+
+  if (incomingOrigin && allowed.includes(incomingOrigin)) {
+    return incomingOrigin;
+  }
+  return configuredAppUrl || 'https://www.gorentls.com';
+}
+
 Deno.serve(async (req) => {
-  // CORS Headers
+  const origin = req.headers.get('origin');
+  const allowedOrigin = getAllowedOrigin(origin);
+
+  // Restricted CORS Headers (never wildcard '*')
   const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Origin': allowedOrigin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
   };
 
   if (req.method === 'OPTIONS') {

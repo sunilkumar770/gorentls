@@ -76,7 +76,52 @@ export async function evaluateListingActivationGate(
   const stateCode = resolveListingStateCode(listingStateCode);
 
   try {
-    // 2. Fetch authoritative owner account record
+    // 2. Check store_onboarding_profiles (canonical store owner onboarding flow)
+    const { data: storeProfile } = await adminClient
+      .from('store_onboarding_profiles')
+      .select('*')
+      .eq('owner_user_id', ownerId)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (storeProfile) {
+      if (storeProfile.onboarding_status !== 'APPROVED') {
+        return {
+          allowed: false,
+          reason: `Store onboarding status is ${storeProfile.onboarding_status}; must be APPROVED to activate listings`,
+          details: { ownerId, onboardingStatus: storeProfile.onboarding_status },
+        };
+      }
+
+      const isGstRegistered =
+        storeProfile.tax_status === 'GST_REGULAR_ACTIVE' ||
+        storeProfile.tax_status === 'GST_COMPOSITION_ACTIVE';
+
+      if (isGstRegistered) {
+        if (!storeProfile.gstin) {
+          return {
+            allowed: false,
+            reason: 'Store is registered under GST but has no active verified GSTIN for listing state',
+            details: { ownerId, taxStatus: storeProfile.tax_status },
+          };
+        }
+        if (storeProfile.state_code !== stateCode) {
+          return {
+            allowed: false,
+            reason: `Owner is registered under GST but has no active verified GSTIN for listing state ${stateCode}`,
+            details: { ownerId, storeStateCode: storeProfile.state_code, listingStateCode: stateCode },
+          };
+        }
+      }
+
+      return {
+        allowed: true,
+        details: { storeId: storeProfile.store_id, storeSlug: storeProfile.store_slug },
+      };
+    }
+
+    // 3. Fallback: Fetch authoritative owner account record (legacy flow)
     const { data: owner, error: ownerErr } = await adminClient
       .from('owner_accounts')
       .select('*')
@@ -84,6 +129,20 @@ export async function evaluateListingActivationGate(
       .maybeSingle();
 
     if (ownerErr || !owner) {
+      // 4. Final check: verify user_profiles kyc_status
+      const { data: userProfile } = await adminClient
+        .from('user_profiles')
+        .select('kyc_status')
+        .eq('user_id', ownerId)
+        .maybeSingle();
+
+      if (userProfile?.kyc_status === 'APPROVED') {
+        return {
+          allowed: true,
+          details: { ownerId, userKycStatus: 'APPROVED' },
+        };
+      }
+
       return {
         allowed: false,
         reason: 'Authoritative owner account record not found',
@@ -434,3 +493,73 @@ export async function evaluateCheckoutGate(
 
   return { allowed: true };
 }
+
+export type BookingCtaMode =
+  | 'UNVERIFIED_HIDDEN'
+  | 'DRAFT_OR_VEHICLE_GATE_PENDING'
+  | 'FOUNDING_PARTNER_PRELAUNCH_HOLD'
+  | 'INSTANT_ESCROW_CHECKOUT';
+
+export interface CanonicalListingVisibility {
+  visibleInPublicCatalog: boolean;
+  isStoreKycApproved: boolean;
+  isBookableOnline: boolean;
+  bookingCtaMode: BookingCtaMode;
+}
+
+/**
+ * [P2-01] Resolves canonical store and listing eligibility and booking CTA mode.
+ * Replaces legacy user_profiles.kyc_status checks for marketplace listings.
+ */
+export function resolveCanonicalListingVisibilityAndCta(
+  storeProfile: any,
+  listing: any
+): CanonicalListingVisibility {
+  if (!storeProfile || (storeProfile.onboardingStatus !== 'APPROVED' && storeProfile.onboarding_status !== 'APPROVED')) {
+    return {
+      visibleInPublicCatalog: false,
+      isStoreKycApproved: false,
+      isBookableOnline: false,
+      bookingCtaMode: 'UNVERIFIED_HIDDEN',
+    };
+  }
+
+  const inventoryCategory = storeProfile.inventoryCategory || storeProfile.inventory_category;
+  const vehicleGateStatus = storeProfile.vehicleGateStatus || storeProfile.vehicle_gate_status;
+  const vehicleGateOk =
+    inventoryCategory === 'GENERAL_GEAR_ONLY' ||
+    vehicleGateStatus === 'APPROVED';
+
+  const isPublished = listing?.isPublished ?? listing?.is_published;
+  const listingGateStatus = storeProfile.listingGateStatus || storeProfile.listing_gate_status;
+
+  const visibleInPublicCatalog =
+    Boolean(isPublished) &&
+    listingGateStatus === 'PUBLISHED' &&
+    vehicleGateOk;
+
+  if (!visibleInPublicCatalog) {
+    return {
+      visibleInPublicCatalog: false,
+      isStoreKycApproved: true,
+      isBookableOnline: false,
+      bookingCtaMode: 'DRAFT_OR_VEHICLE_GATE_PENDING',
+    };
+  }
+
+  const paymentStatus = storeProfile.paymentStatus || storeProfile.payment_status;
+  const isBookableOnline = paymentStatus === 'PAYMENT_ENABLED';
+
+  return {
+    visibleInPublicCatalog: true,
+    isStoreKycApproved: true,
+    isBookableOnline,
+    bookingCtaMode: isBookableOnline ? 'INSTANT_ESCROW_CHECKOUT' : 'FOUNDING_PARTNER_PRELAUNCH_HOLD',
+  };
+}
+
+/**
+ * Public catalog visibility alias
+ */
+export const resolvePublicListingVisibility = resolveCanonicalListingVisibilityAndCta;
+

@@ -5,7 +5,7 @@
 // Records snapshot in owner_verification_results and creates unverified/verified owner_bank_accounts entry.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { resolveAuthenticatedOwner } from '@/lib/compliance/server-auth';
+import { resolveAuthenticatedOwner, enforceOnboardingRateLimit } from '@/lib/compliance/server-auth';
 import { VerifyBankPayloadSchema } from '@/lib/compliance/schemas';
 import { getBankVerificationProvider } from '@/lib/compliance/providers/bank';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
@@ -20,6 +20,10 @@ export async function POST(req: NextRequest) {
   if (!context) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
+
+  // Enforce route-specific rate limit on Bank verification
+  const bankRateLimit = await enforceOnboardingRateLimit(req, context.userId);
+  if (bankRateLimit) return bankRateLimit;
 
   // 2. Parse and validate payload
   let body: any;

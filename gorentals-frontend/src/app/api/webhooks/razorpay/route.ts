@@ -107,6 +107,31 @@ export async function POST(req: Request) {
           break;
         }
 
+        // ── Security Check: Verify order ID matches booking.razorpay_order_id (VULN-08) ──
+        const expectedOrderId = booking.razorpay_order_id || booking.payment_order_id;
+        if (expectedOrderId && rpOrderId !== expectedOrderId) {
+          console.error(`[webhook] Order ID mismatch: payment order_id ${rpOrderId} !== booking order_id ${expectedOrderId}`);
+          return NextResponse.json({ error: 'Order ID mismatch: Payment does not match booking order' }, { status: 400 });
+        }
+
+        // ── Security Check: Verify paid amount in paise is >= expected advance amount (VULN-08 & R3.4) ──
+        let expectedPaise = 0;
+        if (paymentKind === 'ADVANCE') {
+          expectedPaise = Math.round(Number(booking.advance_amount || 0) * 100);
+        } else if (paymentKind === 'FINAL') {
+          expectedPaise = Math.round(Number(booking.remaining_amount || 0) * 100);
+        } else if (paymentKind === 'SECURITY_DEPOSIT') {
+          expectedPaise = Math.round(Number(booking.security_deposit || 0) * 100);
+        } else {
+          expectedPaise = Math.round(Number(booking.advance_amount || booking.total_amount || 0) * 100);
+        }
+
+        const paidPaise = Number(paymentEntity.amount);
+        if (expectedPaise > 0 && paidPaise < expectedPaise) {
+          console.error(`[webhook] Underpayment detected: paid ${paidPaise} paise, expected at least ${expectedPaise} paise`);
+          return NextResponse.json({ error: 'Payment amount mismatch: Paid amount is less than expected advance amount' }, { status: 400 });
+        }
+
         // Atomic deduplication via processed_events table keyed on razorpay_payment_id (BUG-05)
         const { error: processedEventErr } = await supabase
           .from('processed_events')
@@ -147,11 +172,12 @@ export async function POST(req: Request) {
         let paymentStatus = 'PARTIALLY_PAID';
         let escrowStatus = 'ADVANCE_HELD';
 
-        const { data: ownerSettings } = await supabase
+        const listingOwnerId = booking.listing?.owner_id || (Array.isArray(booking.listing) ? booking.listing[0]?.owner_id : null);
+        const { data: ownerSettings } = listingOwnerId ? await supabase
           .from('user_settings')
           .select('auto_approve_bookings')
-          .eq('user_id', booking.listing.owner_id)
-          .maybeSingle();
+          .eq('user_id', listingOwnerId)
+          .maybeSingle() : { data: null };
 
         const autoApprove = ownerSettings ? ownerSettings.auto_approve_bookings : false;
 

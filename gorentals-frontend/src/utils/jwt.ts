@@ -67,8 +67,15 @@ export function parseToken(token: string): UserJWT | null {
 }
 
 export async function verifyTurnstileToken(token: string, ip: string = ''): Promise<boolean> {
+  if (!token) return false;
   const secretKey = process.env.TURNSTILE_SECRET_KEY;
+  const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production';
+
   if (!secretKey) {
+    if (isProd) {
+      console.error('[Turnstile] CRITICAL CONFIG ERROR: Turnstile secret key is missing in production — failing closed');
+      return false;
+    }
     console.log('[Turnstile] Secret key not configured. Bypassing check in development mode.');
     return true;
   }

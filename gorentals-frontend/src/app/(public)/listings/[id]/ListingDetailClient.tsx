@@ -39,6 +39,7 @@ import TrustBadge, { getOwnerTrustVariant } from '@/components/trust/TrustBadge'
 import OwnerTrustCard, { OwnerTrustData } from '@/components/OwnerTrustCard';
 import { trackEvent } from '@/lib/analytics';
 import { supabase } from '@/lib/supabase';
+import { resolveCanonicalListingVisibilityAndCta } from '@/lib/compliance/gates';
 import { getListingReviewsPaginated, Review, submitCompletedBookingReview, disputeReview, getOwnerRenterRatingSummary, RealOwnerRatingSummary } from '@/services/reviews';
 
 const CONDITION_COLORS: Record<string, string> = { 
@@ -249,6 +250,32 @@ export default function ListingDetailClient({
   const [blockedRanges, setBlockedRanges] = useState<BlockedRange[]>(initialBlockedRanges);
   const [isMobileCalendarVisible, setIsMobileCalendarVisible] = useState(false);
   const [ratingSummary, setRatingSummary] = useState<RealOwnerRatingSummary | null>(null);
+  const [canonicalCtaMode, setCanonicalCtaMode] = useState<string>('INSTANT_ESCROW_CHECKOUT');
+  const [isFoundingPartnerStore, setIsFoundingPartnerStore] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!listing.owner_id) return;
+    const fetchStoreEligibility = async () => {
+      try {
+        const { data: store } = await supabase
+          .from('v_public_store_directory')
+          .select('*')
+          .eq('owner_user_id', listing.owner_id)
+          .maybeSingle();
+
+        if (store) {
+          const visibility = resolveCanonicalListingVisibilityAndCta(store, listing);
+          setCanonicalCtaMode(visibility.bookingCtaMode);
+          if (store.onboarding_status === 'APPROVED') {
+            setIsFoundingPartnerStore(true);
+          }
+        }
+      } catch (err) {
+        console.warn('[ListingDetailClient] Store directory resolution warning:', err);
+      }
+    };
+    fetchStoreEligibility();
+  }, [listing.owner_id, listing]);
 
   useEffect(() => {
     if (listing.owner_id) {
@@ -1377,6 +1404,12 @@ export default function ListingDetailClient({
                 )}
 
                 <div className="flex justify-center items-center gap-4 mt-2 pt-4 border-t border-border-subtle/40 text-xs font-bold text-text-muted uppercase tracking-wider">
+                  {isFoundingPartnerStore && (
+                    <div className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-bold">
+                      <ShieldCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                      <span>Verified Founding Store</span>
+                    </div>
+                  )}
                   <div className="flex items-center gap-1">
                     <ShieldCheck className="w-4 h-4 text-trust-gold" />
                     <span>KYC Verified</span>
@@ -1413,6 +1446,16 @@ export default function ListingDetailClient({
                   className="flex-1 h-12 bg-surface-subtle border border-border text-text-muted rounded-full font-bold text-xs cursor-not-allowed flex items-center justify-center px-2 text-center"
                 >
                   No longer available for new bookings
+                </button>
+              ) : canonicalCtaMode === 'FOUNDING_PARTNER_PRELAUNCH_HOLD' ? (
+                <button
+                  onClick={() => {
+                    toast.success('You will be notified as soon as online escrow booking opens for this founding store!');
+                  }}
+                  className="flex-1 h-12 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 px-3 text-center cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span>Verified Store — Online Escrow Opening Soon</span>
                 </button>
               ) : (
                 <button 

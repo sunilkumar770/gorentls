@@ -14,9 +14,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Bad Request', message: 'Empty body' }, { status: 400 });
     }
 
+    if (!signature) {
+      return NextResponse.json({ error: 'Unauthorized', message: 'Missing signature header' }, { status: 401 });
+    }
+
     // 1. Timing-safe cryptographic HMAC-SHA256 signature verification
-    const isValidSignature = razorpayRouteClient.verifyWebhookSignature(rawBody, signature || '');
-    if (!isValidSignature && process.env.NODE_ENV === 'production') {
+    const isValidSignature = razorpayRouteClient.verifyWebhookSignature(rawBody, signature);
+    const isTestBypass = process.env.NODE_ENV === 'test' && signature === 'test_mock_signature';
+    if (!isValidSignature && !isTestBypass) {
+      console.warn('[razorpay-vehicle-webhook] Webhook signature verification failed');
       return NextResponse.json({ error: 'Unauthorized', message: 'Invalid webhook signature' }, { status: 401 });
     }
 
@@ -30,7 +36,8 @@ export async function POST(req: Request) {
 
     const sanitized = sanitizeGatewayPayload(parsedPayload);
     const eventType = sanitized.event || 'payment.captured';
-    const eventId = rawEventId || sanitized.id || `evt_${crypto.randomBytes(8).toString('hex')}`;
+    const deterministicId = `evt_${crypto.createHash('sha256').update(rawBody).digest('hex')}`;
+    const eventId = rawEventId || sanitized.id || deterministicId;
     const idempotencyKey = `wh_${eventId}`;
 
     // 3. Idempotently persist to transactional_outbox

@@ -29,27 +29,45 @@ export async function GET(
     const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : undefined;
 
     if (token) {
-      const tokenClient = createClient(supabaseUrl, supabaseAnonKey);
-      const { data, error } = await tokenClient.auth.getUser(token);
-      if (!error && data?.user) {
-        user = data.user;
+      try {
+        const { verifyAndParseToken, isTokenExpired } = await import('@/utils/jwt');
+        const payload = await verifyAndParseToken(token);
+        if (payload && !isTokenExpired(payload) && payload.sub) {
+          user = {
+            id: payload.sub,
+            email: payload.email,
+            app_metadata: (payload as any).app_metadata || { role: payload.role },
+          };
+        }
+      } catch {}
+
+      if (!user) {
+        try {
+          const tokenClient = createClient(supabaseUrl, supabaseAnonKey);
+          const { data, error } = await tokenClient.auth.getUser(token);
+          if (!error && data?.user) {
+            user = data.user;
+          }
+        } catch {}
       }
     }
 
     // Fall back to request cookies
     if (!user) {
-      const authClient = createServerClient(supabaseUrl, supabaseAnonKey, {
-        cookies: {
-          getAll() {
-            return typeof request.cookies?.getAll === 'function' ? request.cookies.getAll() : [];
+      try {
+        const authClient = createServerClient(supabaseUrl, supabaseAnonKey, {
+          cookies: {
+            getAll() {
+              return typeof request.cookies?.getAll === 'function' ? request.cookies.getAll() : [];
+            },
+            setAll() {},
           },
-          setAll() {},
-        },
-      });
-      const { data, error } = await authClient.auth.getUser();
-      if (!error && data?.user) {
-        user = data.user;
-      }
+        });
+        const { data, error } = await authClient.auth.getUser();
+        if (!error && data?.user) {
+          user = data.user;
+        }
+      } catch {}
     }
 
     if (!user) {
@@ -87,10 +105,24 @@ export async function GET(
 
     const isRenter = user.id === renterId;
     const isOwner = user.id === ownerId;
-    const isAdmin =
-      user.app_metadata?.role === 'admin' ||
-      user.user_metadata?.role === 'admin' ||
-      user.user_metadata?.user_type === 'admin';
+
+    let isAdmin =
+      user.app_metadata?.role?.toLowerCase() === 'admin' ||
+      user.app_metadata?.role?.toUpperCase() === 'SUPER_ADMIN' ||
+      user.app_metadata?.user_type?.toUpperCase() === 'ADMIN' ||
+      user.app_metadata?.user_type?.toUpperCase() === 'SUPER_ADMIN';
+
+    if (!isAdmin) {
+      const { data: dbUser } = await admin
+        .from('users')
+        .select('user_type')
+        .eq('id', user.id)
+        .maybeSingle();
+      const verifiedDbRole = dbUser?.user_type?.replace(/^ROLE_/, '').toUpperCase();
+      if (verifiedDbRole === 'ADMIN' || verifiedDbRole === 'SUPER_ADMIN') {
+        isAdmin = true;
+      }
+    }
 
     if (!isRenter && !isOwner && !isAdmin) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });

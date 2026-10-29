@@ -62,10 +62,14 @@ export async function baseMiddleware(request: NextRequest) {
   const rateLimitRoutes = [
     '/login',
     '/signup',
+    '/forgot-password',
+    '/reset-password',
     '/api/auth',
     '/api/payments',
     '/api/disputes',
     '/api/jobs',
+    '/api/owner/onboarding/verify-gstin',
+    '/api/owner/onboarding/verify-bank',
     '/contact',
     '/otp'
   ];
@@ -84,7 +88,9 @@ export async function baseMiddleware(request: NextRequest) {
     
     // Attempt token extraction cryptographically for user-specific rate limiting
     let tempUserId: string | undefined = undefined;
-    const token = request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value;
+    const authHeader = request.headers.get('authorization');
+  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+  const token = bearerToken || request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value;
     if (token) {
       try {
         const payload = await verifyAndParseToken(token);
@@ -137,19 +143,27 @@ export async function baseMiddleware(request: NextRequest) {
   request.headers.delete('x-user-id');
   request.headers.delete('x-user-role');
   request.headers.delete('x-user-email');
+  request.headers.delete('x-user-phone');
 
 
   // Create an initial response
   let response = NextResponse.next({
     request: {
-      headers: request.headers,
+      headers: new Headers(request.headers),
     },
   });
+
+  // Early exit for static files, public APIs, and auth callback to prevent unnecessary auth check overhead
+  const isOwnerApi = pathname.startsWith('/api/owner');
+  const isAdminApi = pathname.startsWith('/api/admin');
+  const isPaymentsApi = pathname.startsWith('/api/payments');
+  const isProtectedApi = isOwnerApi || isAdminApi || isPaymentsApi;
+  const isPublicApi = pathname.startsWith('/api') && !isProtectedApi;
 
   // Early exit for static files, APIs, and auth callback to prevent unnecessary auth check overhead (Vector A)
   const isStaticAsset =
     pathname.startsWith('/_next') ||
-    pathname.startsWith('/api') ||
+    isPublicApi ||
     pathname.startsWith('/auth/callback') ||
     pathname.includes('favicon.ico') ||
     /\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|otf|map|json)$/i.test(pathname);
@@ -175,7 +189,9 @@ export async function baseMiddleware(request: NextRequest) {
     (pathname === '/dashboard' && request.nextUrl.searchParams.get('mode') === 'renter');
 
   // 1. Check for gorentals_token cookie and verify cryptographically (prevents Supabase desync loops)
-  const token = request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value;
+  const authHeader = request.headers.get('authorization');
+  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+  const token = bearerToken || request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value;
   let userId: string | undefined = undefined;
   let role: string | undefined = undefined;
 
@@ -232,7 +248,7 @@ export async function baseMiddleware(request: NextRequest) {
             domain: request.nextUrl.hostname.endsWith('gorentls.com') ? 'gorentls.com' : undefined,
           });
           userId = supabaseUser.id;
-          const rawRole = (supabaseUser?.app_metadata?.user_type || supabaseUser?.app_metadata?.role || supabaseUser?.user_metadata?.user_type || supabaseUser?.user_metadata?.role || (supabaseUser?.role && supabaseUser.role !== 'authenticated' && supabaseUser.role !== 'anon' ? supabaseUser.role : 'RENTER')) as string;
+          const rawRole = (supabaseUser?.app_metadata?.user_type || supabaseUser?.app_metadata?.role || (supabaseUser?.role && supabaseUser.role !== 'authenticated' && supabaseUser.role !== 'anon' ? supabaseUser.role : 'RENTER')) as string;
           role = rawRole.replace(/^ROLE_/, '').toUpperCase();
         }
       } catch (sbErr) {
@@ -247,6 +263,25 @@ export async function baseMiddleware(request: NextRequest) {
       request.cookies.delete('gorentals_token');
       response.cookies.delete('gorentals_token');
     }
+  }
+
+  // 4a. Enforce API Protection for /api/owner/*, /api/admin/*, and /api/payments/*
+  if (isProtectedApi) {
+    if (!userId || !role) {
+      return NextResponse.json(
+        { error: 'Unauthorized: authentication required' },
+        { status: 401 }
+      );
+    }
+    if (isAdminApi && role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
+      return NextResponse.json(
+        { error: 'Forbidden: administrative privilege required' },
+        { status: 403 }
+      );
+    }
+    response.headers.set('x-user-id', userId);
+    response.headers.set('x-user-role', role);
+    return response;
   }
 
   // 4. Enforce Access Guards and Inject Headers
@@ -290,7 +325,7 @@ export async function baseMiddleware(request: NextRequest) {
             },
           });
           const { data: { user: sbUser } } = await supabase.auth.getUser();
-          const sbRole = (sbUser?.app_metadata?.user_type || sbUser?.app_metadata?.role || sbUser?.user_metadata?.user_type || sbUser?.user_metadata?.role || '').replace(/^ROLE_/, '').toUpperCase();
+          const sbRole = (sbUser?.app_metadata?.user_type || sbUser?.app_metadata?.role || '').replace(/^ROLE_/, '').toUpperCase();
           if (sbRole === 'ADMIN' || sbRole === 'SUPER_ADMIN') {
             role = sbRole;
             isAdmin = true;

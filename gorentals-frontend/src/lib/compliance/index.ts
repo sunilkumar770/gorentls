@@ -8,6 +8,8 @@ export * from './classifier';
 export * from './schemas';
 export * from './providers/gst';
 export * from './providers/bank';
+export * from './providers/pan';
+export * from './providers/aadhaar';
 export * from './featureFlags';
 export * from './gates';
 export * from './server-auth';

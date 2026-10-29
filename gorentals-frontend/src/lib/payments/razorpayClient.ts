@@ -110,9 +110,9 @@ export class RazorpayRouteClient implements PaymentAggregatorProvider {
       process.env.RAZORPAY_WEBHOOK_SECRET,
     ].filter((s): s is string => Boolean(s && s.length > 0));
 
-    // Fallback secret for local sandbox testing
+    // Fail closed: Webhook secret must be explicitly configured
     if (secrets.length === 0) {
-      secrets.push('sandbox_test_webhook_secret_key_123');
+      throw new Error('Razorpay webhook secret is not configured');
     }
 
     for (const secret of secrets) {

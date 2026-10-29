@@ -45,6 +45,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Not Found', message: 'Booking not found' }, { status: 404 });
     }
 
+    // 3b. Verify Handover OTP against booking record (VULN-05 & SEC-06)
+    if (!booking.handover_otp || String(booking.handover_otp).trim() !== String(handoverOtp).trim()) {
+      return NextResponse.json(
+        { error: 'Unauthorized', message: 'Invalid or unverified handover OTP' },
+        { status: 401 }
+      );
+    }
+
     // 4. Verify caller is store owner
     if (booking.store_id !== userClaims.sub && userClaims.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Forbidden', message: 'Only the vehicle owner can execute handover' }, { status: 403 });

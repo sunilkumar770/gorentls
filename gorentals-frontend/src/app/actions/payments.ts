@@ -176,6 +176,29 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
       return { error: 'Forbidden: You are not the renter for this booking.' };
     }
 
+    // ── Gating Check: Verify Razorpay order ID matches the booking's payment order (VULN-08) ──
+    if (!booking.razorpay_order_id || booking.razorpay_order_id !== data.razorpayOrderId) {
+      console.error(`[confirmPaymentAction] Payment order substitution detected: booking order ${booking.razorpay_order_id} !== provided ${data.razorpayOrderId}`);
+      throw new Error(`Payment order substitution detected: order ID ${data.razorpayOrderId} does not match booking payment order ${booking.razorpay_order_id}`);
+    }
+
+    // ── Atomic Deduplication: Record idempotency into processed_events table (VULN-08 & BUG-05) ──
+    const { error: processedEventErr } = await supabase
+      .from('processed_events')
+      .insert({
+        razorpay_payment_id: data.razorpayPaymentId,
+        booking_id: data.bookingId,
+        source: 'callback',
+      });
+
+    if (processedEventErr) {
+      if (processedEventErr.code === '23505') {
+        console.info(`[confirmPaymentAction] Payment ${data.razorpayPaymentId} already processed (deduped via processed_events).`);
+        return { success: true, message: 'Payment already processed' };
+      }
+      console.warn('[confirmPaymentAction] processed_events insert warning:', processedEventErr.message);
+    }
+
     // C. Determine booking status transitions based on payment kind
     let bookingStatus = 'PENDING';
     let paymentStatus = 'PARTIALLY_PAID';
@@ -273,6 +296,9 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
 
     return { success: true, data: rpcResult };
   } catch (err) {
+    if (err instanceof Error && err.message.includes('Payment order substitution detected')) {
+      throw err;
+    }
     console.error('[confirmPaymentAction] Unexpected error:', err);
     const errMsg = err instanceof Error ? err.message : 'Payment confirmation failed';
     return { error: errMsg };

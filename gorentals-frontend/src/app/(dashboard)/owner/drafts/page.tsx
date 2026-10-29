@@ -111,7 +111,7 @@ export default function OwnerDraftsPage() {
             <AlertCircle className="w-5 h-5 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
             <p className="text-sm font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
               You cannot publish these drafts until your KYC is approved. 
-              <Link href="/owner/kyc" className="ml-2 text-brand-primary dark:text-brand-400 hover:underline font-bold inline-flex items-center gap-0.5">
+              <Link href="/owner/verification" className="ml-2 text-brand-primary dark:text-brand-400 hover:underline font-bold inline-flex items-center gap-0.5">
                 Complete KYC now &rarr;
               </Link>
             </p>
