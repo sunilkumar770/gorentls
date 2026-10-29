@@ -4,6 +4,12 @@
 -- 2. public.payout_reconciliation_batches (idempotent payout locks & 3-way balance)
 -- 3. public.v_compliance_audit_store_register (scrubbed compliance audit view)
 
+-- Ensure requisite columns exist on store_onboarding_profiles before view creation
+ALTER TABLE public.store_onboarding_profiles
+  ADD COLUMN IF NOT EXISTS vehicle_gate_status TEXT NOT NULL DEFAULT 'NOT_APPLICABLE',
+  ADD COLUMN IF NOT EXISTS listing_gate_status TEXT NOT NULL DEFAULT 'DRAFT',
+  ADD COLUMN IF NOT EXISTS penny_drop_verified BOOLEAN NOT NULL DEFAULT false;
+
 -- 1. [P2-01] Public Store Directory View (Clean Public Safe Columns)
 CREATE OR REPLACE VIEW public.v_public_store_directory
 WITH (security_invoker = true) AS

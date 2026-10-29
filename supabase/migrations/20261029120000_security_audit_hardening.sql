@@ -42,8 +42,8 @@ BEGIN
     -- One-time backfill legacy plaintext rows into hashed/masked vault
     UPDATE public.user_profiles
     SET 
-      pan_ciphertext = COALESCE(pan_ciphertext, 'enc:v1:legacy:' || encode(digest(pan_number, 'sha256'), 'hex')),
-      pan_hash = COALESCE(pan_hash, encode(hmac(upper(trim(pan_number)), 'compliance_blind_index_salt', 'sha256'), 'hex')),
+      pan_ciphertext = COALESCE(pan_ciphertext, 'enc:v1:legacy:' || encode(sha256(pan_number::bytea), 'hex')),
+      pan_hash = COALESCE(pan_hash, encode(extensions.hmac(upper(trim(pan_number)), 'compliance_blind_index_salt', 'sha256'), 'hex')),
       pan_last4 = COALESCE(pan_last4, right(trim(pan_number), 4))
     WHERE pan_number IS NOT NULL AND (pan_ciphertext IS NULL OR pan_hash IS NULL OR pan_last4 IS NULL);
 
@@ -77,8 +77,8 @@ BEGIN
     -- One-time backfill legacy plaintext rows into hashed/masked vault
     UPDATE public.business_owners
     SET 
-      pan_ciphertext = COALESCE(pan_ciphertext, 'enc:v1:legacy:' || encode(digest(pan_number, 'sha256'), 'hex')),
-      pan_hash = COALESCE(pan_hash, encode(hmac(upper(trim(pan_number)), 'compliance_blind_index_salt', 'sha256'), 'hex')),
+      pan_ciphertext = COALESCE(pan_ciphertext, 'enc:v1:legacy:' || encode(sha256(pan_number::bytea), 'hex')),
+      pan_hash = COALESCE(pan_hash, encode(extensions.hmac(upper(trim(pan_number)), 'compliance_blind_index_salt', 'sha256'), 'hex')),
       pan_last4 = COALESCE(pan_last4, right(trim(pan_number), 4))
     WHERE pan_number IS NOT NULL AND (pan_ciphertext IS NULL OR pan_hash IS NULL OR pan_last4 IS NULL);
 

@@ -92,7 +92,7 @@ DO $$ BEGIN
   ) THEN
     UPDATE public.owner_payout_accounts
     SET bank_account_number_masked = COALESCE(bank_account_number_masked, CONCAT('••••', RIGHT(account_number, 4))),
-        account_number_hash = COALESCE(account_number_hash, encode(digest(account_number, 'sha256'), 'hex'))
+        account_number_hash = COALESCE(account_number_hash, encode(sha256(account_number::bytea), 'hex'))
     WHERE account_number IS NOT NULL AND (bank_account_number_masked IS NULL OR account_number_hash IS NULL);
 
     -- Make account_number nullable

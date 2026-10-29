@@ -40,8 +40,8 @@ BEGIN
     -- One-time backfill legacy plaintext rows into hashed/masked vault
     UPDATE public.store_onboarding_profiles
     SET 
-      pan_ciphertext = COALESCE(pan_ciphertext, 'enc:v1:legacy:' || encode(digest(pan_number, 'sha256'), 'hex')),
-      pan_hash = COALESCE(pan_hash, encode(hmac(upper(trim(pan_number)), 'compliance_blind_index_salt', 'sha256'), 'hex')),
+      pan_ciphertext = COALESCE(pan_ciphertext, 'enc:v1:legacy:' || encode(sha256(pan_number::bytea), 'hex')),
+      pan_hash = COALESCE(pan_hash, encode(extensions.hmac(upper(trim(pan_number)), 'compliance_blind_index_salt', 'sha256'), 'hex')),
       pan_last4 = COALESCE(pan_last4, right(trim(pan_number), 4))
     WHERE pan_number IS NOT NULL AND (pan_ciphertext IS NULL OR pan_hash IS NULL OR pan_last4 IS NULL);
 
@@ -96,8 +96,8 @@ BEGIN
     -- One-time backfill legacy plaintext rows into hashed/masked vault
     UPDATE public.owner_payout_accounts
     SET
-      account_number_ciphertext = COALESCE(account_number_ciphertext, 'enc:v1:legacy:' || encode(digest(account_number, 'sha256'), 'hex')),
-      account_number_hash = COALESCE(account_number_hash, encode(hmac(account_number, 'compliance_blind_index_salt', 'sha256'), 'hex')),
+      account_number_ciphertext = COALESCE(account_number_ciphertext, 'enc:v1:legacy:' || encode(sha256(account_number::bytea), 'hex')),
+      account_number_hash = COALESCE(account_number_hash, encode(extensions.hmac(account_number, 'compliance_blind_index_salt', 'sha256'), 'hex')),
       bank_account_number_masked = COALESCE(bank_account_number_masked, '••••' || right(account_number, 4))
     WHERE account_number IS NOT NULL AND (account_number_ciphertext IS NULL OR account_number_hash IS NULL);
 
@@ -293,7 +293,7 @@ DECLARE
   r RECORD;
 BEGIN
   -- Iterate through all SECURITY DEFINER functions in schema public and pin search_path
-  FOR r IN (
+  FOR r IN
     SELECT 
       n.nspname AS schema_name,
       p.proname AS func_name,
@@ -302,7 +302,7 @@ BEGIN
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public'
       AND p.prosecdef = true
-  ) LOOP
+  LOOP
     BEGIN
       EXECUTE format(
         'ALTER FUNCTION %I.%I(%s) SET search_path = public, pg_temp;',
@@ -333,6 +333,6 @@ BEGIN
     EXCEPTION WHEN OTHERS THEN
       -- Continue if function has specific parameter locks
       RAISE NOTICE 'Skipping function %: %', r.func_name, SQLERRM;
-    END LOOP;
+    END;
   END LOOP;
 END $$;
