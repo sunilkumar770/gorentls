@@ -364,16 +364,9 @@ describe('Milestone 4: Sensitive Data Vaulting, Storage, Workers & CI/CD Hardeni
   // Section 7: CI/CD & Worker Hardening (VULN-21, VULN-22, VULN-23)
   // ==========================================================================
   describe('7. CI/CD Workflows & Worker Hardening', () => {
-    it('verifies pr-agent.yml pins package versions and restricts commands with whitelist', () => {
+    it('verifies third-party pr-agent.yml workflow is completely removed from project', () => {
       const workflowPath = path.join(PROJECT_ROOT, '.github/workflows/pr-agent.yml');
-      if (!fs.existsSync(workflowPath)) {
-        return;
-      }
-      const workflowContent = fs.readFileSync(workflowPath, 'utf8');
-      if (workflowContent.includes('pip install pr-agent==')) {
-        expect(workflowContent).toContain('pip install pr-agent==');
-        expect(workflowContent).toContain('/review|/describe|/improve|/ask');
-      }
+      expect(fs.existsSync(workflowPath)).toBe(false);
     });
 
     it('verifies database-migrations.yml pins Supabase CLI version', () => {

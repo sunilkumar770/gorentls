@@ -463,17 +463,9 @@ describe('Milestone 4 Adversarial Stress Challenge (Challenger 2)', () => {
   // Vector 7: CI/CD Supply Chain & Edge Worker Integrity (VULN-21, 22, 23)
   // ==========================================================================
   describe('Vector 7: CI/CD Supply Chain & Worker Integrity (VULN-21, VULN-22, VULN-23)', () => {
-    it('verifies pr-agent.yml pins package versions and restricts commands', () => {
+    it('verifies third-party pr-agent.yml workflow is completely removed', () => {
       const workflowPath = path.join(PROJECT_ROOT, '.github/workflows/pr-agent.yml');
-      if (!fs.existsSync(workflowPath)) {
-        return;
-      }
-      const content = fs.readFileSync(workflowPath, 'utf8');
-      if (content.includes('pip install pr-agent==')) {
-        expect(content).toMatch(/pr-agent==[\d.]+/);
-        expect(content).toMatch(/litellm==[\d.]+/);
-        expect(content).toContain('/review|/describe|/improve|/ask');
-      }
+      expect(fs.existsSync(workflowPath)).toBe(false);
     });
 
     it('verifies database-migrations.yml pins Supabase CLI to fixed version', () => {
