@@ -125,7 +125,19 @@ export async function verifyAndParseToken(
   let alg = 'HS256';
   let kid: string | undefined;
   try {
-    const header = decodeProtectedHeader(token);
+    let header: any;
+    try {
+      const firstPart = token.split('.')[0];
+      if (firstPart) {
+        const decodedHeaderJson = typeof Buffer !== 'undefined'
+          ? Buffer.from(firstPart, 'base64url').toString('utf-8')
+          : atob(firstPart.replace(/-/g, '+').replace(/_/g, '/'));
+        header = JSON.parse(decodedHeaderJson);
+      }
+    } catch {}
+    if (!header) {
+      header = decodeProtectedHeader(token);
+    }
     if (header?.alg) {
       alg = header.alg;
     }
