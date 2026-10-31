@@ -1,15 +1,18 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter, Manrope } from 'next/font/google';
+import { headers } from 'next/headers';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/context/AuthContext';
 import { ChatProvider } from '@/context/ChatContext';
-import './globals.css';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { PwaRegister } from '@/components/providers/PwaRegister';
 import { AnalyticsTracker } from '@/components/providers/AnalyticsTracker';
 import { CookieConsent } from '@/components/layout/CookieConsent';
+import { ComplianceGateService } from '@/services/compliance';
+import { validateEnv } from '@/lib/validateEnv';
+import './globals.css';
 
-const inter   = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope' });
 
 export const metadata: Metadata = {
@@ -63,26 +66,29 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport = {
-  width: "device-width",
+export const viewport: Viewport = {
+  width: 'device-width',
   initialScale: 1,
-  viewportFit: "cover" as const,
+  viewportFit: 'cover',
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f172a' },
   ],
 };
 
-import { ComplianceGateService } from '@/services/compliance';
-import { validateEnv } from '@/lib/validateEnv';
-import { headers } from 'next/headers';
+export type ComplianceActiveMode =
+  | 'STANDARD'
+  | 'BETA_SAFE'
+  | 'DISCOVERY_ONLY'
+  | 'MAINTENANCE'
+  | 'sandbox'
+  | 'restricted_beta'
+  | string;
 
-export type ComplianceActiveMode = 'STANDARD' | 'BETA_SAFE' | 'DISCOVERY_ONLY' | 'MAINTENANCE' | string;
-
-export async function getSafeActiveComplianceMode(
-  fetcher?: () => Promise<any>,
+async function getSafeActiveComplianceMode(
+  fetcher?: () => Promise<string>,
   timeoutMs = 2500
-): Promise<any> {
+): Promise<ComplianceActiveMode> {
   const envCheck = validateEnv('layout', { throwOnMissing: false });
   if (!envCheck.ok) {
     return 'DISCOVERY_ONLY';
@@ -92,7 +98,7 @@ export async function getSafeActiveComplianceMode(
   }
   try {
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-    const timeoutPromise = new Promise<any>((resolve) => {
+    const timeoutPromise = new Promise<string>((resolve) => {
       timeoutHandle = setTimeout(() => {
         console.warn(`[layout] ComplianceGateService timed out after ${timeoutMs}ms; using safe fallback mode.`);
         resolve('STANDARD');

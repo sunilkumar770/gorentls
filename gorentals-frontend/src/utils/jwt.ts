@@ -1,5 +1,4 @@
-import { jwtDecode } from 'jwt-decode';
-import { jwtVerify, importJWK } from 'jose';
+import { jwtVerify, importJWK, decodeJwt, decodeProtectedHeader } from 'jose';
 
 export interface UserJWT {
   sub: string;      // userId or email
@@ -32,7 +31,7 @@ interface DecodedToken {
 
 export function parseToken(token: string): UserJWT | null {
   try {
-    const decoded = jwtDecode<DecodedToken>(token);
+    const decoded = decodeJwt<DecodedToken>(token);
     
     // Resolve user's actual application role/type ONLY from server-controlled metadata sources (never user_metadata)
     let resolvedRole = '';
@@ -126,7 +125,7 @@ export async function verifyAndParseToken(
   let alg = 'HS256';
   let kid: string | undefined;
   try {
-    const header = jwtDecode<{ alg?: string; kid?: string }>(token, { header: true });
+    const header = decodeProtectedHeader(token);
     if (header?.alg) {
       alg = header.alg;
     }
