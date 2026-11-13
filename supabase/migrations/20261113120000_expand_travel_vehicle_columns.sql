@@ -14,7 +14,7 @@ ALTER TABLE public.listings
     ADD COLUMN IF NOT EXISTS vehicle_subtype TEXT,
     ADD COLUMN IF NOT EXISTS seating_capacity INT,
     ADD COLUMN IF NOT EXISTS has_ac BOOLEAN DEFAULT true,
-    ADD COLUMN IF NOT EXISTS driver_option TEXT DEFAULT 'both',
+    ADD COLUMN IF NOT EXISTS driver_option TEXT,
     ADD COLUMN IF NOT EXISTS daily_km_limit INT,
     ADD COLUMN IF NOT EXISTS extra_km_rate NUMERIC(10, 2),
     ADD COLUMN IF NOT EXISTS fuel_type TEXT,
