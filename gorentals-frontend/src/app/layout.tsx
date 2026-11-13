@@ -135,7 +135,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               url: 'https://www.gorentls.com',
               logo: 'https://www.gorentls.com/logo.png',
               description:
-                "India's trusted peer-to-peer rental marketplace for cameras, bikes, cars, tools and more.",
+                "India's dedicated marketplace for travel agencies and tourists. Rent verified commercial cars, bikes, vans, tempo travellers, and buses.",
               foundingDate: '2026',
               areaServed: 'IN',
               address: {

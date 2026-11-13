@@ -16,7 +16,7 @@ import { supabase } from '@/lib/supabase'
 import { 
   CheckCircle2, 
   Circle, 
-  Camera, 
+  Car, 
   Package, 
   RefreshCw, 
   AlertCircle,
@@ -427,7 +427,7 @@ export default function OwnerListingsPage() {
                     />
                   ) : (
                     <div className="flex items-center justify-center h-full text-text-muted">
-                      <Camera className="w-10 h-10 opacity-30" />
+                      <Car className="w-10 h-10 opacity-30" />
                     </div>
                   )}
 

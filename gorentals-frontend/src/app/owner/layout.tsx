@@ -12,9 +12,9 @@ import { BottomNav } from '@/components/layout/BottomNav';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 
 export const metadata: Metadata = {
-  title: 'Become a Verified Owner | Rent Out Your Gear | GoRentls',
+  title: 'Partner Your Travel Fleet | Travel Agencies & Fleet Operators | GoRentls',
   description:
-    'Earn recurring income by renting out your unused electronics, cameras, vehicles, and equipment with 0% owner commission and full verified protection.',
+    'List commercial cars, bikes, vans, tempo travellers, and buses on GoRentls. Connect directly with travel agencies, corporate planners, and tourists with 0% owner commission.',
   alternates: {
     canonical: 'https://www.gorentls.com/owner',
   },
@@ -23,9 +23,9 @@ export const metadata: Metadata = {
     follow: true,
   },
   openGraph: {
-    title: 'Become a Verified Owner | Rent Out Your Gear | GoRentls',
+    title: 'Partner Your Travel Fleet | Travel Agencies & Fleet Operators | GoRentls',
     description:
-      'Earn recurring income by renting out your unused electronics, cameras, vehicles, and equipment with 0% owner commission and full verified protection.',
+      'List commercial cars, bikes, vans, tempo travellers, and buses on GoRentls. Connect directly with travel agencies, corporate planners, and tourists with 0% owner commission.',
     url: 'https://www.gorentls.com/owner',
     siteName: 'GoRentls',
     locale: 'en_IN',

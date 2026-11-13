@@ -13,7 +13,8 @@ import {
   ArrowLeft,
   Lock,
   Truck,
-  Camera,
+  Car,
+  Bus,
   Info,
 } from 'lucide-react';
 import {
@@ -374,7 +375,7 @@ export function StoreOnboardingWizard({
                 type="text"
                 value={formData.storeName}
                 onChange={(e) => updateField('storeName', e.target.value)}
-                placeholder="e.g. Hyderabad Camera Club"
+                placeholder="e.g. Hyderabad Tourist Fleet Services"
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
               />
               <span className="text-[11px] text-slate-500">Public store name displayed on listings.</span>
@@ -477,21 +478,21 @@ export function StoreOnboardingWizard({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
                 {
-                  id: 'GENERAL_GEAR_ONLY' as StoreInventoryCategory,
-                  label: 'General Equipment',
-                  desc: 'Cameras, AV, Laptops, Event Gear',
-                  icon: Camera,
+                  id: 'COMMERCIAL_VEHICLES' as StoreInventoryCategory,
+                  label: 'Cars & Motorbikes',
+                  desc: 'Self-drive and chauffeur-driven cars & bikes',
+                  icon: Car,
                 },
                 {
-                  id: 'COMMERCIAL_VEHICLES' as StoreInventoryCategory,
-                  label: 'Self-Drive Vehicles',
-                  desc: 'Cars, Bikes with Black/Yellow plates',
-                  icon: Truck,
+                  id: 'GENERAL_GEAR_ONLY' as StoreInventoryCategory,
+                  label: 'Vans & Tourist Coaches',
+                  desc: 'Vans, tempo travellers, mini buses, and buses',
+                  icon: Bus,
                 },
                 {
                   id: 'BOTH' as StoreInventoryCategory,
-                  label: 'Mixed Fleet',
-                  desc: 'Both Gear and Commercial Vehicles',
+                  label: 'Full Commercial Fleet',
+                  desc: 'Complete travel vehicle & passenger fleet',
                   icon: Building2,
                 },
               ].map((cat) => {

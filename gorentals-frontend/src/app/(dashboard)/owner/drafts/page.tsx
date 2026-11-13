@@ -9,7 +9,7 @@ import { Typography } from '@/components/ui/Typography'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Loader2, Rocket, Trash2, AlertCircle, FileText, Camera } from 'lucide-react'
+import { Loader2, Rocket, Trash2, AlertCircle, FileText, Car } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -143,7 +143,7 @@ export default function OwnerDraftsPage() {
                   />
                 ) : (
                   <div className="flex items-center justify-center h-full text-text-muted">
-                    <Camera className="w-10 h-10 opacity-30" />
+                    <Car className="w-10 h-10 opacity-30" />
                   </div>
                 )}
                 <div className="absolute top-3 right-3">

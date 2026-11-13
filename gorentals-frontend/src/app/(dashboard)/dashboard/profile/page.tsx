@@ -940,7 +940,7 @@ export default function ProfilePage() {
                           <Check className="w-3 h-3 stroke-[3]" />
                         </div>
                         <div>
-                          <strong className="text-text-primary">List & Monetize Gear:</strong> Upload camera gear, vehicles, audio equipment, and set daily rates.
+                          <strong className="text-text-primary">List & Monetize Travel Fleet:</strong> Upload commercial cars, bikes, vans, tempo travellers, and buses with customizable daily rates.
                         </div>
                       </div>
                       <div className="flex items-start gap-2.5">

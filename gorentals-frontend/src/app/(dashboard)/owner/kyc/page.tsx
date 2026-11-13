@@ -906,7 +906,7 @@ export default function OwnerKYCPage() {
                     value={productsQuantitySummary} 
                     onChange={(e) => setProductsQuantitySummary(e.target.value)}
                     className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
-                    placeholder="e.g. Total Units: 25 (DSLRs: 10, Lenses: 15)" 
+                    placeholder="e.g. Total Vehicles: 12 (Cars: 6, Tempo Travellers: 4, Buses: 2)" 
                   />
                 </div>
               </div>

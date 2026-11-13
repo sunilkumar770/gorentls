@@ -323,10 +323,10 @@ export default function OwnerProfilePage() {
                 onChange={(e) => setStoreType(e.target.value)}
                 className="w-full h-11 px-4 bg-surface border border-border rounded-xl text-sm text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition"
               >
-                <option value="CAR_BIKE_STORE">Car & Bike Rental Store</option>
-                <option value="CAMERA_STORE">Camera & Audio Rental Store</option>
-                <option value="EVENT_STORE">Parties & Events Store</option>
-                <option value="OTHER">General Rental Store</option>
+                <option value="TRAVEL_AGENCY">Travel Agency & Tour Operator</option>
+                <option value="FLEET_OPERATOR">Commercial Fleet Operator</option>
+                <option value="TOURIST_BUS_OPERATOR">Tourist Bus & Coach Operator</option>
+                <option value="BIKE_RENTALS">Self-Drive Bike Rental Agency</option>
               </select>
             </div>
           </div>
