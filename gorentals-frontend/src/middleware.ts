@@ -27,8 +27,61 @@ const RENTER_PATHS = [
 
 const ADMIN_PATHS = ['/admin'];
 
+const DECOMMISSIONED_CATEGORIES = new Set([
+  'cameras',
+  'camera',
+  'electronics',
+  'electronic',
+  'event-equipment',
+  'events',
+  'drones',
+  'drone',
+  'laptops',
+  'laptop',
+  'projectors',
+  'projector',
+  'audio',
+  'tents',
+  'camping',
+  'furniture',
+  'tools',
+  'gaming',
+  'vr'
+]);
+
 export async function baseMiddleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // 1. HTTP 410 Gone for decommissioned non-vehicle rental paths (/rent/cameras, etc.)
+  if (pathname.startsWith('/rent/')) {
+    const parts = pathname.split('/').filter(Boolean);
+    if (parts.length >= 2) {
+      const cat = parts[1].toLowerCase();
+      if (DECOMMISSIONED_CATEGORIES.has(cat)) {
+        return new NextResponse(
+          `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>410 Gone — Category Retired | GoRentls</title><meta name="robots" content="noindex, follow"><style>body{font-family:sans-serif;max-width:600px;margin:60px auto;padding:20px;color:#1e293b;line-height:1.6}h1{color:#0f172a;font-size:28px}a{color:#4f46e5;font-weight:bold;text-decoration:none}</style></head><body><h1>410 Gone</h1><p>The <strong>${cat}</strong> category has been permanently retired. GoRentls is now a dedicated travel-vehicle charter marketplace for cars, tempo travellers, tourist buses, and bikes.</p><p><a href="/search">Browse Travel Vehicles &rarr;</a></p></body></html>`,
+          {
+            status: 410,
+            statusText: 'Gone',
+            headers: {
+              'Content-Type': 'text/html; charset=utf-8',
+              'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+            },
+          }
+        );
+      }
+    }
+  }
+
+  // 2. Permanent 301 redirect for search queries targeting dead categories
+  if (pathname === '/search') {
+    const catParam = request.nextUrl.searchParams.get('category')?.toLowerCase();
+    if (catParam && DECOMMISSIONED_CATEGORIES.has(catParam)) {
+      const nextUrl = request.nextUrl.clone();
+      nextUrl.searchParams.set('category', 'cars');
+      return NextResponse.redirect(nextUrl, 301);
+    }
+  }
 
   // Global Financial Kill-Switch check
   if (request.method === 'POST' && pathname.startsWith('/api/payments')) {
@@ -481,6 +534,8 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/rent/:path*',
+    '/search',
     '/dashboard',
     '/dashboard/:path*',
     '/checkout',

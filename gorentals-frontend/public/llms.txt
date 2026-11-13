@@ -1,30 +1,36 @@
-# GoRentls — Peer-to-Peer Rental Marketplace for Tech, Vehicles & Equipment in India
+# GoRentls — Dedicated B2B2C Travel-Vehicle Charter Marketplace in India
 
-GoRentls (https://www.gorentls.com) is India's premier peer-to-peer (P2P) rental marketplace offering self-drive car rentals, superbike rentals, DSLR cameras, lenses, projectors, laptops, sound systems, and event equipment from verified local owners.
+GoRentls (https://www.gorentls.com) is India's dedicated commercial travel-vehicle charter marketplace connecting verified fleet operators, tour agencies, and commercial vehicle providers with tourists, corporates, and travel groups. Available in Hyderabad and across major travel circuits.
 
-## Core Marketplace Categories
-- **Vehicles:** Self-drive cars, superbikes, scooters, luxury cars
-- **Tech & Gear:** DSLR/mirrorless cameras, cine lenses, projectors, gaming laptops, audio systems
-- **Event & Party:** Lighting gear, DJ sound equipment, stage props, drones
-- **Home & Work:** Office laptops, workstations, home appliances
+## Core Travel-Vehicle Categories
+- **Cars (4-8 Seats):** Sedans, SUVs, and luxury passenger cars (self-drive with Rent-a-Cab license or with commercial driver).
+- **Bikes (1-2 Seats):** Cruiser motorcycles and city commuter two-wheelers for personal transit.
+- **Vans (9-11 Seats):** Multi-utility vans and passenger carriers for small family tours and airport transfers.
+- **Tempo Travellers (12-26 Seats):** 12-seater, 17-seater, and 26-seater luxury Maharaja tempo travellers with commercial drivers for pilgrimage and outstation tours.
+- **Mini Buses (27-35 Seats):** 28 to 35-seater AC coaches for group excursions and corporate tours.
+- **Tourist Buses (36-55 Seats):** 36 to 55-seater Volvo and BharatBenz luxury tourist coaches with All India Tourist Permits (AITP).
 
-## Primary Service Hubs in India
+## Service Hubs in India
 - Hyderabad (Headquarters & Active Hub)
-- Bangalore
+- Bengaluru
 - Mumbai
 - Chennai
 - Delhi NCR
 - Pune
 
-## Security & Escrow Safeguards
-- Automated KYC store owner verification
-- Escrow payment holds under Indian IT Act Section 79 safe harbor guidelines
-- Direct Razorpay payment gateway integration with 0% platform fee during launch phase
+## Operating & Settlement Architecture
+- Direct Agency Counter Settlement (15% online token advance via Razorpay; 85% balance settled directly with operator at counter/dispatch).
+- Rigorous regulatory compliance: commercial yellow plates, fitness certificates, All India Tourist Permits, and commercial driver verification.
+- 0% operator commission & ₹0 listing fees.
 
 ## Key Site Endpoints
 - Homepage: https://www.gorentls.com/
-- Search & Browse Gear: https://www.gorentls.com/search
-- Store Directory: https://www.gorentls.com/stores
+- Search & Browse Fleets: https://www.gorentls.com/search
+- Fleet Operator Hub & List Fleet: https://www.gorentls.com/owner
+- How It Works Guide: https://www.gorentls.com/how-it-works
+- Trust & Safety Center: https://www.gorentls.com/trust
+- Operator Directory: https://www.gorentls.com/stores
+- Pricing & Token Advance: https://www.gorentls.com/pricing
 - About GoRentls: https://www.gorentls.com/about
 - Help Center: https://www.gorentls.com/help
 - Terms of Service: https://www.gorentls.com/terms

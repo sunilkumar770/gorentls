@@ -17,32 +17,50 @@ const WHITELISTED_CATEGORIES: Record<
   cars: {
     label: 'Cars',
     dbCategory: 'cars',
-    desc: 'Rent high-quality self-drive hatchbacks, SUVs, and luxury sedans directly from verified local owners. Secure escrow payments and 100% refundable security deposits.',
-    keywords: ['self drive car rental', 'p2p car rental india', 'rent cars online']
+    desc: 'Rent high-quality commercial hatchbacks, sedans, and SUVs directly from verified fleet operators and agencies. Available self-drive and with commercial driver.',
+    keywords: ['car rental hyderabad', 'commercial car hire', 'outstation car rental', 'suv rental india']
   },
   bikes: {
     label: 'Bikes',
     dbCategory: 'bikes',
-    desc: 'Rent motorcycles, scooters, and commuters from local owners nearby. Secure deposits, verified vehicle papers, and flexible terms.',
-    keywords: ['bike rentals online', 'rent a scooter', 'p2p two wheeler rental']
+    desc: 'Rent verified motorcycles, cruisers, and scooters from local fleet operators. Rent-a-motorcycle licensed commercial bikes for city rides and road trips.',
+    keywords: ['bike rental hyderabad', 'rent a cruiser bike', 'two wheeler rental india']
   },
-  cameras: {
-    label: 'Cameras',
-    dbCategory: 'cameras',
-    desc: 'Rent professional DSLR, mirrorless cameras, prime/zoom lenses, gimbals, and studio lighting from local creators and filmmakers.',
-    keywords: ['camera rental near me', 'rent dslr lens', 'professional photography gear rental']
+  vans: {
+    label: 'Vans & Multi-Utility Vehicles',
+    dbCategory: 'vans',
+    desc: 'Charter 9-11 seater multi-utility passenger vans for family vacations and corporate team transit with verified commercial drivers.',
+    keywords: ['van rental hyderabad', '9 seater van hire', 'tempo van charter']
   },
-  electronics: {
-    label: 'Electronics',
-    dbCategory: 'electronics',
-    desc: 'Rent high-performance laptops, Apple MacBooks, desktop monitors, gaming consoles, and VR setups from verified local technology hosts.',
-    keywords: ['rent macbook online', 'laptop rental near me', 'rent playstation console']
+  'tempo-travellers': {
+    label: 'Tempo Travellers',
+    dbCategory: 'tempo_travellers',
+    desc: 'Charter 12 to 26 seater luxury Maharaja tempo travellers with AC, pushback seats, and verified commercial drivers for tourist pilgrimages and weddings.',
+    keywords: ['tempo traveller hire hyderabad', '12 seater tempo traveller', '17 seater tempo traveller', 'luxury tempo traveller']
   },
-  'event-equipment': {
-    label: 'Event Equipment',
-    dbCategory: 'event-equipment',
-    desc: 'Rent stage sound systems, JBL speakers, Stage lights, Trussing, and AV projectors directly from verified event providers.',
-    keywords: ['rent sound system', 'stage lighting rental', 'av projector rental online']
+  tempo_travellers: {
+    label: 'Tempo Travellers',
+    dbCategory: 'tempo_travellers',
+    desc: 'Charter 12 to 26 seater luxury Maharaja tempo travellers with AC, pushback seats, and verified commercial drivers for tourist pilgrimages and weddings.',
+    keywords: ['tempo traveller hire hyderabad', '12 seater tempo traveller', '17 seater tempo traveller', 'luxury tempo traveller']
+  },
+  'mini-buses': {
+    label: 'Mini Buses',
+    dbCategory: 'mini_buses',
+    desc: 'Hire 27 to 35 seater commercial mini buses for group excursions, corporate events, and regional travel tours across India.',
+    keywords: ['mini bus rental hyderabad', '28 seater bus hire', 'tourist mini bus charter']
+  },
+  mini_buses: {
+    label: 'Mini Buses',
+    dbCategory: 'mini_buses',
+    desc: 'Hire 27 to 35 seater commercial mini buses for group excursions, corporate events, and regional travel tours across India.',
+    keywords: ['mini bus rental hyderabad', '28 seater bus hire', 'tourist mini bus charter']
+  },
+  buses: {
+    label: 'Tourist Buses',
+    dbCategory: 'buses',
+    desc: 'Charter 36 to 55 seater luxury AC Volvo and BharatBenz tourist coaches with All India Tourist Permits (AITP) for major group travel.',
+    keywords: ['bus rental hyderabad', 'tourist bus booking', 'volvo bus charter', '50 seater bus rental']
   }
 };
 

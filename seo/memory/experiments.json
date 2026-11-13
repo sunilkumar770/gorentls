@@ -505,5 +505,317 @@
     "id": "exp_20260708_175813_949929",
     "started_at": "2026-07-08T17:58:13.949985",
     "status": "running"
+  },
+  {
+    "target": "/rent-van-in-hyderabad",
+    "keyword": "van rental hyderabad",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Van in Hyderabad | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141549_971669",
+    "started_at": "2026-11-13T14:15:49.971700",
+    "status": "running"
+  },
+  {
+    "target": "/rent-van-in-bangalore",
+    "keyword": "van rental bangalore",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Van in Bangalore | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141549_976257",
+    "started_at": "2026-11-13T14:15:49.976274",
+    "status": "running"
+  },
+  {
+    "target": "/rent-van-in-mumbai",
+    "keyword": "van rental mumbai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Van in Mumbai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141549_979857",
+    "started_at": "2026-11-13T14:15:49.979876",
+    "status": "running"
+  },
+  {
+    "target": "/rent-van-in-chennai",
+    "keyword": "van rental chennai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Van in Chennai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141549_984039",
+    "started_at": "2026-11-13T14:15:49.984058",
+    "status": "running"
+  },
+  {
+    "target": "/rent-van-in-delhi",
+    "keyword": "van rental delhi",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Van in Delhi | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141549_989159",
+    "started_at": "2026-11-13T14:15:49.989183",
+    "status": "running"
+  },
+  {
+    "target": "/rent-van-in-pune",
+    "keyword": "van rental pune",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Van in Pune | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141549_995344",
+    "started_at": "2026-11-13T14:15:49.995373",
+    "status": "running"
+  },
+  {
+    "target": "/rent-tempo-traveller-in-hyderabad",
+    "keyword": "tempo_traveller rental hyderabad",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Tempo Traveller in Hyderabad | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_001458",
+    "started_at": "2026-11-13T14:15:50.001480",
+    "status": "running"
+  },
+  {
+    "target": "/rent-tempo-traveller-in-bangalore",
+    "keyword": "tempo_traveller rental bangalore",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Tempo Traveller in Bangalore | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_006155",
+    "started_at": "2026-11-13T14:15:50.006175",
+    "status": "running"
+  },
+  {
+    "target": "/rent-tempo-traveller-in-mumbai",
+    "keyword": "tempo_traveller rental mumbai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Tempo Traveller in Mumbai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_010649",
+    "started_at": "2026-11-13T14:15:50.010670",
+    "status": "running"
+  },
+  {
+    "target": "/rent-tempo-traveller-in-chennai",
+    "keyword": "tempo_traveller rental chennai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Tempo Traveller in Chennai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_014645",
+    "started_at": "2026-11-13T14:15:50.014665",
+    "status": "running"
+  },
+  {
+    "target": "/rent-tempo-traveller-in-delhi",
+    "keyword": "tempo_traveller rental delhi",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Tempo Traveller in Delhi | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_018488",
+    "started_at": "2026-11-13T14:15:50.018506",
+    "status": "running"
+  },
+  {
+    "target": "/rent-tempo-traveller-in-pune",
+    "keyword": "tempo_traveller rental pune",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Tempo Traveller in Pune | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_021925",
+    "started_at": "2026-11-13T14:15:50.021970",
+    "status": "running"
+  },
+  {
+    "target": "/rent-mini-bus-in-hyderabad",
+    "keyword": "mini_bus rental hyderabad",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Mini Bus in Hyderabad | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_026584",
+    "started_at": "2026-11-13T14:15:50.026683",
+    "status": "running"
+  },
+  {
+    "target": "/rent-mini-bus-in-bangalore",
+    "keyword": "mini_bus rental bangalore",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Mini Bus in Bangalore | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_030747",
+    "started_at": "2026-11-13T14:15:50.030763",
+    "status": "running"
+  },
+  {
+    "target": "/rent-mini-bus-in-mumbai",
+    "keyword": "mini_bus rental mumbai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Mini Bus in Mumbai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_034863",
+    "started_at": "2026-11-13T14:15:50.034877",
+    "status": "running"
+  },
+  {
+    "target": "/rent-mini-bus-in-chennai",
+    "keyword": "mini_bus rental chennai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Mini Bus in Chennai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_039781",
+    "started_at": "2026-11-13T14:15:50.039801",
+    "status": "running"
+  },
+  {
+    "target": "/rent-mini-bus-in-delhi",
+    "keyword": "mini_bus rental delhi",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Mini Bus in Delhi | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_043467",
+    "started_at": "2026-11-13T14:15:50.043485",
+    "status": "running"
+  },
+  {
+    "target": "/rent-mini-bus-in-pune",
+    "keyword": "mini_bus rental pune",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Mini Bus in Pune | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_046981",
+    "started_at": "2026-11-13T14:15:50.047000",
+    "status": "running"
+  },
+  {
+    "target": "/rent-bus-in-hyderabad",
+    "keyword": "bus rental hyderabad",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Bus in Hyderabad | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_050307",
+    "started_at": "2026-11-13T14:15:50.050323",
+    "status": "running"
+  },
+  {
+    "target": "/rent-bus-in-bangalore",
+    "keyword": "bus rental bangalore",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Bus in Bangalore | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_054044",
+    "started_at": "2026-11-13T14:15:50.054062",
+    "status": "running"
+  },
+  {
+    "target": "/rent-bus-in-mumbai",
+    "keyword": "bus rental mumbai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Bus in Mumbai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_066587",
+    "started_at": "2026-11-13T14:15:50.066611",
+    "status": "running"
+  },
+  {
+    "target": "/rent-bus-in-chennai",
+    "keyword": "bus rental chennai",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Bus in Chennai | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_071648",
+    "started_at": "2026-11-13T14:15:50.071669",
+    "status": "running"
+  },
+  {
+    "target": "/rent-bus-in-delhi",
+    "keyword": "bus rental delhi",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Bus in Delhi | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_075821",
+    "started_at": "2026-11-13T14:15:50.075840",
+    "status": "running"
+  },
+  {
+    "target": "/rent-bus-in-pune",
+    "keyword": "bus rental pune",
+    "change_type": "new_pseo_page",
+    "title_pattern": "Rent Bus in Pune | GoRentls",
+    "before_metrics": {
+      "position": 0.0,
+      "ctr": 0.0
+    },
+    "id": "exp_20261113_141550_079481",
+    "started_at": "2026-11-13T14:15:50.079499",
+    "status": "running"
   }
 ]
