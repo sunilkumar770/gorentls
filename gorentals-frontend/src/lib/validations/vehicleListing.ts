@@ -26,7 +26,6 @@ export const PERMIT_TYPES = [
   'RENT_A_CAB',
   'RENT_A_MOTORCYCLE',
   'CONTRACT_CARRIAGE',
-  'STAGE_CARRIAGE',
   'NOT_APPLICABLE',
 ] as const;
 export type PermitType = (typeof PERMIT_TYPES)[number];
@@ -43,7 +42,7 @@ export const CATEGORY_SEATING_LIMITS = {
   vans: { min: 9, max: 11 },
   tempo_travellers: { min: 12, max: 26 },
   mini_buses: { min: 27, max: 35 },
-  buses: { min: 36, max: 55 },
+  buses: { min: 36, max: 60 },
 } as const;
 
 /**
@@ -72,7 +71,6 @@ export const vehicleListingSchema = z
       'RENT_A_CAB',
       'RENT_A_MOTORCYCLE',
       'CONTRACT_CARRIAGE',
-      'STAGE_CARRIAGE',
       'NOT_APPLICABLE',
     ]).default('NOT_APPLICABLE'),
     permit_expiry: z.string().datetime().nullable().optional(),
@@ -137,6 +135,27 @@ export const vehicleListingSchema = z
           code: z.ZodIssueCode.custom,
           path: ['permit_type'],
           message: 'Commercial two-wheeler rentals require RENT_A_MOTORCYCLE scheme permit',
+        });
+      }
+    }
+
+    // 4. Require commercial passenger transport permit for with-driver listings
+    if (
+      data.driver_option === 'with_driver' ||
+      data.category === 'tempo_travellers' ||
+      data.category === 'mini_buses' ||
+      data.category === 'buses'
+    ) {
+      const validWithDriverPermits = [
+        'ALL_INDIA_TOURIST_PERMIT',
+        'CONTRACT_CARRIAGE',
+        'STATE_PERMIT',
+      ];
+      if (!validWithDriverPermits.includes(data.permit_type)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['permit_type'],
+          message: `${data.category} with driver requires commercial passenger transport permit (AITP, Contract Carriage, or State Permit)`,
         });
       }
     }

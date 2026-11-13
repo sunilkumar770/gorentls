@@ -22,15 +22,15 @@ describe('Tier 2: Feature 3 Boundaries (/stores Corner & Edge Cases on Real Comp
 
     render(React.createElement(StoresPage));
 
-    const emptyHeadline = await screen.findByText('No verified stores yet in this area');
+    const emptyHeadline = await screen.findByText('No verified fleet operators yet in this area');
     expect(emptyHeadline).not.toBeNull();
 
     const emptyMessage = screen.getByText(
-      'No verified stores yet in this area — check back soon or browse all gear'
+      'No verified operators yet in this area — check back soon or browse all vehicles'
     );
     expect(emptyMessage).not.toBeNull();
 
-    const browseBtn = screen.getByRole('link', { name: /Browse All Gear/i });
+    const browseBtn = screen.getByRole('link', { name: /Browse All Vehicles/i });
     expect(browseBtn.getAttribute('href')).toBe('/search');
   });
 
@@ -42,7 +42,7 @@ describe('Tier 2: Feature 3 Boundaries (/stores Corner & Edge Cases on Real Comp
 
     render(React.createElement(StoresPage));
 
-    const errorHeading = await screen.findByText('Unable to Load Stores');
+    const errorHeading = await screen.findByText('Unable to Load Fleet Operators');
     expect(errorHeading).not.toBeNull();
 
     const errorMessage = screen.getByText('500 Internal Server Error: Database pool exhausted');
@@ -71,13 +71,13 @@ describe('Tier 2: Feature 3 Boundaries (/stores Corner & Edge Cases on Real Comp
 
     await screen.findByText('Safe Camera Hub');
 
-    const searchInput = screen.getByPlaceholderText(/Search by owner name or city/i);
+    const searchInput = screen.getByPlaceholderText(/Search by operator name or city/i);
     const attackString = "' OR 1=1; DROP TABLE stores; -- <script>alert(1)</script>";
 
     fireEvent.change(searchInput, { target: { value: attackString } });
 
     // No exception thrown, and empty state is rendered
-    await screen.findByText('No verified stores yet in this area');
+    await screen.findByText('No verified fleet operators yet in this area');
     expect(document.querySelector('script[src*="alert"]')).toBeNull();
   });
 
@@ -101,10 +101,10 @@ describe('Tier 2: Feature 3 Boundaries (/stores Corner & Edge Cases on Real Comp
     await screen.findByText('Hyderabad Bike Rentals');
 
     // Filter by typing an unserved city name into search input
-    const searchInput = screen.getByPlaceholderText(/Search by owner name or city/i);
+    const searchInput = screen.getByPlaceholderText(/Search by operator name or city/i);
     fireEvent.change(searchInput, { target: { value: 'Tirupati' } });
 
-    await screen.findByText('No verified stores yet in this area');
+    await screen.findByText('No verified fleet operators yet in this area');
     const clearBtn = screen.getByRole('button', { name: /Clear Filters/i });
     expect(clearBtn).not.toBeNull();
   });

@@ -47,7 +47,6 @@ export const PERMIT_TYPES = [
   { value: 'RENT_A_CAB', label: 'Rent-A-Cab Scheme License' },
   { value: 'RENT_A_MOTORCYCLE', label: 'Rent-A-Motorcycle Scheme License' },
   { value: 'CONTRACT_CARRIAGE', label: 'Contract Carriage Permit' },
-  { value: 'STAGE_CARRIAGE', label: 'Stage Carriage Permit' },
   { value: 'NOT_APPLICABLE', label: 'Not Applicable' },
 ] as const;
 

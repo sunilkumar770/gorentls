@@ -214,7 +214,9 @@ public class Listing {
     private LocalDateTime updatedAt;
 
     public boolean isCarCategory() {
-        return isVehicleCategory();
+        if (category == null) return false;
+        String cat = category.trim().toLowerCase();
+        return "car".equals(cat) || "cars".equals(cat);
     }
 
     public boolean isVehicleCategory() {

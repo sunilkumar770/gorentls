@@ -111,7 +111,7 @@ describe('Tier 1: Feature 7 (Header Avatar Initials & Mobile Menu Separation on 
     const howItWorksLink = screen.getByRole('link', { name: 'How It Works' });
     expect(howItWorksLink.getAttribute('href')).toBe('/how-it-works');
 
-    const listGearLink = screen.getByRole('link', { name: 'List Gear' });
+    const listGearLink = screen.getByRole('link', { name: /List Fleet|List Gear/i });
     expect(listGearLink.getAttribute('href')).toBe('/owner');
 
     const browseLink = screen.getByRole('link', { name: 'Browse' });

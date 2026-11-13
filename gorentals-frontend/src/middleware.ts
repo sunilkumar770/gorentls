@@ -78,7 +78,7 @@ export async function baseMiddleware(request: NextRequest) {
     const catParam = request.nextUrl.searchParams.get('category')?.toLowerCase();
     if (catParam && DECOMMISSIONED_CATEGORIES.has(catParam)) {
       const nextUrl = request.nextUrl.clone();
-      nextUrl.searchParams.set('category', 'cars');
+      nextUrl.searchParams.delete('category');
       return NextResponse.redirect(nextUrl, 301);
     }
   }

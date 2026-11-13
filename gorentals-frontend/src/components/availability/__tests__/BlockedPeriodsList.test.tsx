@@ -16,8 +16,8 @@ describe('Tier 1: BlockedPeriodsList Component Tests (Manual vs Booking Segregat
     },
     {
       id: 'block-1',
-      startDate: '2026-11-01',
-      endDate: '2026-11-05',
+      startDate: '2026-11-15',
+      endDate: '2026-11-19',
       reason: 'MANUAL',
       reasonLabel: 'Maintenance & Servicing',
     },
@@ -52,8 +52,8 @@ describe('Tier 1: BlockedPeriodsList Component Tests (Manual vs Booking Segregat
     const items = screen.getAllByRole('listitem');
     expect(items.length).toBe(3);
 
-    // Item 1: 2026-11-01 to 2026-11-05 (5 days)
-    expect(items[0].textContent).toContain('Nov 1, 2026 — Nov 5, 2026');
+    // Item 1: 2026-11-15 to 2026-11-19 (5 days)
+    expect(items[0].textContent).toContain('Nov 15, 2026 — Nov 19, 2026');
     expect(items[0].textContent).toContain('5 days');
     expect(items[0].textContent).toContain('Maintenance & Servicing');
 

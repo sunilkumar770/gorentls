@@ -18,8 +18,8 @@ if (-not (Test-Path $MiroFishPath)) {
 
 # 2. Check if MiroFish backend is responding
 try {
-    $response = Invoke-RestMethod -Uri "http://localhost:5001/api/graph/project/list" -Method Get -TimeoutSec 2 -ErrorAction Stop
-    Write-Host "[OK] MiroFish Backend is LIVE at http://localhost:5001" -ForegroundColor Green
+    $response = Invoke-RestMethod -Uri "http://127.0.0.1:5001/api/graph/project/list" -Method Get -TimeoutSec 3 -ErrorAction Stop
+    Write-Host "[OK] MiroFish Backend is LIVE at http://127.0.0.1:5001" -ForegroundColor Green
 } catch {
     Write-Host "[INFO] MiroFish Backend is not currently running." -ForegroundColor Yellow
     Write-Host "       Start it by opening a terminal and running:" -ForegroundColor Yellow

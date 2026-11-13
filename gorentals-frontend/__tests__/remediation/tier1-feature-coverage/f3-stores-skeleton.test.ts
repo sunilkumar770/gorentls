@@ -62,7 +62,7 @@ describe('Tier 1: Feature 3 (/stores Streaming Skeleton, Error Boundary & Empty 
     render(React.createElement(StoresPage));
 
     // Wait for error card to appear
-    const errorHeading = await screen.findByText('Unable to Load Stores');
+    const errorHeading = await screen.findByText('Unable to Load Fleet Operators');
     expect(errorHeading).not.toBeNull();
 
     const errorMessage = screen.getByText('Failed to load verified stores. Please check your connection.');
@@ -86,7 +86,7 @@ describe('Tier 1: Feature 3 (/stores Streaming Skeleton, Error Boundary & Empty 
     render(React.createElement(StoresPage));
 
     // Wait for error state
-    await screen.findByText('Unable to Load Stores');
+    await screen.findByText('Unable to Load Fleet Operators');
     expect(attempts).toBe(1);
 
     // Click retry button
@@ -94,7 +94,7 @@ describe('Tier 1: Feature 3 (/stores Streaming Skeleton, Error Boundary & Empty 
     fireEvent.click(retryBtn);
 
     // Wait for second fetch attempt to resolve to empty state
-    await screen.findByText('No verified stores yet in this area');
+    await screen.findByText('No verified fleet operators yet in this area');
     expect(attempts).toBe(2);
   });
 
@@ -105,19 +105,19 @@ describe('Tier 1: Feature 3 (/stores Streaming Skeleton, Error Boundary & Empty 
     render(React.createElement(StoresPage));
 
     // Wait for empty state to render
-    const headline = await screen.findByText('No verified stores yet in this area');
+    const headline = await screen.findByText('No verified fleet operators yet in this area');
     expect(headline).not.toBeNull();
 
     const subtext = screen.getByText(
-      'No verified stores yet in this area — check back soon or browse all gear'
+      'No verified operators yet in this area — check back soon or browse all vehicles'
     );
     expect(subtext).not.toBeNull();
 
     // Verify recovery CTAs
-    const browseLink = screen.getByRole('link', { name: /Browse All Gear/i });
+    const browseLink = screen.getByRole('link', { name: /Browse All Vehicles/i });
     expect(browseLink.getAttribute('href')).toBe('/search');
 
-    const openStoreLink = screen.getByRole('link', { name: /Open a Store/i });
+    const openStoreLink = screen.getByRole('link', { name: /List Your Fleet/i });
     expect(openStoreLink.getAttribute('href')).toBe('/owner');
   });
 
@@ -142,11 +142,11 @@ describe('Tier 1: Feature 3 (/stores Streaming Skeleton, Error Boundary & Empty 
     await screen.findByText('Hyderabadi Cine Gear');
 
     // Type a query that matches 0 stores
-    const searchInput = screen.getByPlaceholderText(/Search by owner name or city/i) as HTMLInputElement;
+    const searchInput = screen.getByPlaceholderText(/Search by operator name or city/i) as HTMLInputElement;
     fireEvent.change(searchInput, { target: { value: 'NonExistentStore12345' } });
 
     // Verify empty state is rendered with Clear Filters button
-    await screen.findByText('No verified stores yet in this area');
+    await screen.findByText('No verified fleet operators yet in this area');
     const clearFiltersBtn = screen.getByRole('button', { name: /Clear Filters/i });
     expect(clearFiltersBtn).not.toBeNull();
 

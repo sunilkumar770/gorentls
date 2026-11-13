@@ -186,8 +186,8 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
     const initialBlocks = [
       {
         id: 'block-manual-1',
-        startDate: '2026-11-01',
-        endDate: '2026-11-05',
+        startDate: '2026-11-15',
+        endDate: '2026-11-19',
         reason: 'MANUAL' as const,
         reasonLabel: 'Maintenance',
       },
@@ -395,7 +395,7 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
     // Even in error state, InventorySwitcher and header must stay rendered
     await waitFor(() => {
       expect(screen.getByText('Permission Denied')).toBeDefined();
-      expect(screen.getByRole('region', { name: /Gear inventory selector/i })).toBeDefined();
+      expect(screen.getByRole('region', { name: /Vehicle inventory selector/i })).toBeDefined();
       expect(screen.getByRole('button', { name: /Select DJI Ronin RS3 Pro/i })).toBeDefined();
     });
 

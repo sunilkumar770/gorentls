@@ -36,31 +36,31 @@ describe('Tier 2: Feature 6 Boundaries (Category Pill Icon Edge Cases on Real Se
 
   // F6-B1: Active Category State from URL Search Params
   it('F6-B1: should apply active style (bg-indigo-600 text-white) to category button matching URL param', () => {
-    mockSearchParams = new URLSearchParams('category=cameras');
+    mockSearchParams = new URLSearchParams('category=cars');
 
     render(<SearchPageClient />);
 
-    const cameraBtn = screen.getByRole('button', { name: /Cameras/i });
-    expect(cameraBtn.className).toContain('bg-indigo-600');
-    expect(cameraBtn.className).toContain('text-white');
+    const carBtn = screen.getByRole('button', { name: /Cars & SUVs/i });
+    expect(carBtn.className).toContain('bg-indigo-600');
+    expect(carBtn.className).toContain('text-white');
 
-    const bikesBtn = screen.getByRole('button', { name: /Bikes/i });
+    const bikesBtn = screen.getByRole('button', { name: /Bikes & Scooters/i });
     expect(bikesBtn.className).not.toContain('bg-indigo-600');
   });
 
   // F6-B2: Clicking Active Category Deselects Filter
   it('F6-B2: should deselect active category and clear URL param when clicking already selected category', () => {
-    mockSearchParams = new URLSearchParams('category=cameras');
+    mockSearchParams = new URLSearchParams('category=cars');
 
     render(<SearchPageClient />);
 
-    const cameraBtn = screen.getByRole('button', { name: /Cameras/i });
-    fireEvent.click(cameraBtn);
+    const carBtn = screen.getByRole('button', { name: /Cars & SUVs/i });
+    fireEvent.click(carBtn);
 
     // Clicking active category calls router.push without category
     expect(mockPush).toHaveBeenCalled();
     const pushArg = mockPush.mock.calls[0][0];
-    expect(pushArg).not.toContain('category=cameras');
+    expect(pushArg).not.toContain('category=cars');
   });
 
   // F6-B3: All Categories Button Reset Behavior
@@ -80,28 +80,28 @@ describe('Tier 2: Feature 6 Boundaries (Category Pill Icon Edge Cases on Real Se
   it('F6-B4: should handle rapid consecutive category button clicks without state desync', () => {
     render(<SearchPageClient />);
 
-    const carsBtn = screen.getByRole('button', { name: /Cars/i });
-    const bikesBtn = screen.getByRole('button', { name: /Bikes/i });
-    const eventsBtn = screen.getByRole('button', { name: /Parties & Events/i });
+    const carsBtn = screen.getByRole('button', { name: /Cars & SUVs/i });
+    const bikesBtn = screen.getByRole('button', { name: /Bikes & Scooters/i });
+    const tempoBtn = screen.getByRole('button', { name: /Tempo Travellers/i });
 
     fireEvent.click(carsBtn);
     fireEvent.click(bikesBtn);
-    fireEvent.click(eventsBtn);
+    fireEvent.click(tempoBtn);
 
     expect(mockPush).toHaveBeenCalledTimes(3);
     expect(mockPush.mock.calls[0][0]).toContain('category=cars');
     expect(mockPush.mock.calls[1][0]).toContain('category=bikes');
-    expect(mockPush.mock.calls[2][0]).toContain('category=events');
+    expect(mockPush.mock.calls[2][0]).toContain('category=tempo_travellers');
   });
 
   // F6-B5: Long Category Name Overflow Protection
-  it('F6-B5: should maintain whitespace-nowrap and shrink-0 on multi-word categories like Parties & Events', () => {
+  it('F6-B5: should maintain whitespace-nowrap and shrink-0 on multi-word categories like Tempo Travellers', () => {
     render(<SearchPageClient />);
 
-    const eventsBtn = screen.getByRole('button', { name: /Parties & Events/i });
-    expect(eventsBtn.className).toContain('whitespace-nowrap');
+    const tempoBtn = screen.getByRole('button', { name: /Tempo Travellers/i });
+    expect(tempoBtn.className).toContain('whitespace-nowrap');
 
-    const svg = eventsBtn.querySelector('svg');
+    const svg = tempoBtn.querySelector('svg');
     expect(svg?.classList.contains('shrink-0')).toBe(true);
   });
 });

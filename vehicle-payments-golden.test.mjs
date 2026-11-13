@@ -264,6 +264,115 @@ function evaluateCancellationRefund(bookingId, baseRentalPaise, totalRentalGstPa
   };
 }
 
+// --- With-Driver Commercial Transport Compliance & Tax Computation ---
+
+const SAC_CODES = {
+  SELF_DRIVE_RENTAL: '997311', // Rental of transport equipment without operator (18% GST)
+  PASSENGER_TRANSPORT_NO_ITC: '996412', // Passenger transport without ITC (5% GST)
+  PASSENGER_TRANSPORT_WITH_ITC: '996412', // Passenger transport with ITC (12% GST)
+};
+
+const WITH_DRIVER_PERMIT_TYPES = [
+  'ALL_INDIA_TOURIST_PERMIT',
+  'CONTRACT_CARRIAGE',
+  'STATE_PERMIT',
+];
+
+function verifyWithDriverPassengerEligibility(vehicle, listing) {
+  const failedRules = [];
+  const reasons = [];
+
+  // Case 1: Commercial passenger transport requires yellow plate with black lettering
+  if (vehicle.plateStyle !== 'YELLOW_WITH_BLACK_COMMERCIAL') {
+    failedRules.push('PLATE_STYLE_MUST_BE_YELLOW_BLACK');
+    reasons.push('With-driver commercial passenger transport requires YELLOW_WITH_BLACK_COMMERCIAL plate');
+  }
+
+  // Case 4: Heavy passenger group vehicles (> 8 seats) must be with_driver
+  const largeVehicleCategories = ['tempo_travellers', 'mini_buses', 'buses'];
+  const isLarge = largeVehicleCategories.includes(listing.category) || (listing.seatingCapacity && listing.seatingCapacity > 8);
+  if (isLarge && listing.driverOption !== 'with_driver') {
+    failedRules.push('MANDATORY_WITH_DRIVER_FOR_LARGE_VEHICLES');
+    reasons.push('Vehicles with seating capacity > 8 must be with_driver only');
+  }
+
+  // Case 3: Commercial passenger permit validation
+  if (!WITH_DRIVER_PERMIT_TYPES.includes(vehicle.permitType)) {
+    failedRules.push('INVALID_COMMERCIAL_PASSENGER_PERMIT');
+    reasons.push(`With-driver transport requires commercial passenger permit (AITP, CONTRACT_CARRIAGE, or STATE_PERMIT). Got: ${vehicle.permitType}`);
+  }
+
+  return {
+    allowed: failedRules.length === 0,
+    failedRules,
+    reasons,
+  };
+}
+
+function computePassengerTransportTaxAndLedger(store, booking) {
+  assertPositiveIntegerPaise(booking.baseRentalPaise, 'BASE_RENTAL');
+  assertNonNegativeIntegerPaise(booking.driverBataPaise || 0, 'DRIVER_BATA');
+  assertNonNegativeIntegerPaise(booking.refundableDepositPaise || 0, 'REFUNDABLE_DEPOSIT');
+
+  const sacCode = booking.sacCode || SAC_CODES.PASSENGER_TRANSPORT_NO_ITC;
+  const gstRateBps = booking.gstRateBps !== undefined ? booking.gstRateBps : 500; // Default 5% (500 bps)
+
+  const isIntraState = store.stateCode === booking.placeOfSupplyStateCode;
+  let cgstPaise = 0;
+  let sgstPaise = 0;
+  let igstPaise = 0;
+
+  if (store.taxStatus === 'GST_REGULAR_ACTIVE') {
+    if (isIntraState) {
+      const halfRate = gstRateBps / 2;
+      cgstPaise = roundHalfUpPaise(booking.baseRentalPaise * halfRate, 10000);
+      sgstPaise = roundHalfUpPaise(booking.baseRentalPaise * halfRate, 10000);
+    } else {
+      igstPaise = roundHalfUpPaise(booking.baseRentalPaise * gstRateBps, 10000);
+    }
+  }
+
+  const totalGstPaise = cgstPaise + sgstPaise + igstPaise;
+  const driverBataPaise = booking.driverBataPaise || 0;
+  const depositPaise = booking.refundableDepositPaise || 0;
+  const grossCustomerPaymentPaise = booking.baseRentalPaise + driverBataPaise + totalGstPaise + depositPaise;
+
+  const capturePostings = [
+    { accountCode: '1010_CASH_GATEWAY_ESCROW', direction: 'DEBIT', amountPaise: grossCustomerPaymentPaise },
+    { accountCode: '2010_STORE_RENTAL_PAYABLE', direction: 'CREDIT', amountPaise: booking.baseRentalPaise },
+  ];
+  if (driverBataPaise > 0) {
+    capturePostings.push({ accountCode: '2015_DRIVER_BATA_PAYABLE', direction: 'CREDIT', amountPaise: driverBataPaise });
+  }
+  if (totalGstPaise > 0) {
+    if (isIntraState) {
+      capturePostings.push(
+        { accountCode: '2021_CGST_OUTPUT_LIABILITY', direction: 'CREDIT', amountPaise: cgstPaise },
+        { accountCode: '2022_SGST_OUTPUT_LIABILITY', direction: 'CREDIT', amountPaise: sgstPaise }
+      );
+    } else {
+      capturePostings.push({ accountCode: '2023_IGST_OUTPUT_LIABILITY', direction: 'CREDIT', amountPaise: igstPaise });
+    }
+  }
+  if (depositPaise > 0) {
+    capturePostings.push({ accountCode: '2030_CUSTOMER_REFUNDABLE_DEPOSIT', direction: 'CREDIT', amountPaise: depositPaise });
+  }
+
+  assertBalancedPostings(capturePostings, 'JOURNAL_PASSENGER_CAPTURE');
+
+  return {
+    sacCode,
+    gstRateBps,
+    cgstPaise,
+    sgstPaise,
+    igstPaise,
+    totalGstPaise,
+    driverBataPaise,
+    grossCustomerPaymentPaise,
+    capturePostings,
+  };
+}
+
 // ==============================================================================
 // 8 GOLDEN TEST SUITES
 // ==============================================================================
@@ -838,6 +947,177 @@ describe('GoRentls Vehicle Payments Engine — Golden Verification Suites', () =
       const res = verifyFourGateBookingEligibility(validStore, validVehicle, prohibitedListing, '2026-11-04T00:00:00.000Z');
       assert.equal(res.allowed, false);
       assert.ok(res.failedGates.includes('COLLECTION_MODEL_PROHIBITED'));
+    });
+  });
+
+  // ----------------------------------------------------------------------------
+  // SUITE 10: With-Driver Passenger Transport Compliance, SAC 996412 & Driver Bata Invariants
+  // ----------------------------------------------------------------------------
+  describe('Suite 10: With-Driver Passenger Transport Compliance, SAC 996412 & Driver Bata Invariants', () => {
+    const validWithDriverVehicle = {
+      vehicleId: 'v-bus-1',
+      plateStyle: 'YELLOW_WITH_BLACK_COMMERCIAL',
+      permitType: 'ALL_INDIA_TOURIST_PERMIT',
+      commercialInsuranceActive: true,
+      hasHireOrRewardExclusion: false,
+    };
+
+    const validWithDriverListing = {
+      listingId: 'l-bus-1',
+      category: 'buses',
+      seatingCapacity: 45,
+      driverOption: 'with_driver',
+      listingStatus: 'PUBLISHED',
+      collectionModel: 'PA_ESCROW_ROUTE',
+    };
+
+    const store = {
+      storeId: 's1',
+      stateCode: '36', // Telangana
+      taxStatus: 'GST_REGULAR_ACTIVE',
+    };
+
+    it('10.1 Case 1: Commercial passenger transport requires yellow plate with black lettering', () => {
+      // Valid plate: YELLOW_WITH_BLACK_COMMERCIAL passes
+      const validRes = verifyWithDriverPassengerEligibility(validWithDriverVehicle, validWithDriverListing);
+      assert.equal(validRes.allowed, true);
+
+      // Self-drive plate BLACK_WITH_YELLOW_COMMERCIAL is rejected for passenger transport
+      const selfDrivePlate = { ...validWithDriverVehicle, plateStyle: 'BLACK_WITH_YELLOW_COMMERCIAL' };
+      const res1 = verifyWithDriverPassengerEligibility(selfDrivePlate, validWithDriverListing);
+      assert.equal(res1.allowed, false);
+      assert.ok(res1.failedRules.includes('PLATE_STYLE_MUST_BE_YELLOW_BLACK'));
+
+      // Private white plate is rejected
+      const privatePlate = { ...validWithDriverVehicle, plateStyle: 'WHITE_PRIVATE' };
+      const res2 = verifyWithDriverPassengerEligibility(privatePlate, validWithDriverListing);
+      assert.equal(res2.allowed, false);
+      assert.ok(res2.failedRules.includes('PLATE_STYLE_MUST_BE_YELLOW_BLACK'));
+    });
+
+    it('10.2 Case 2: Passenger transport GST calculation under SAC 996412 (5% or 12%) vs self-drive SAC 997311 (18%)', () => {
+      const baseRentalPaise = 1000000; // ₹10,000
+
+      // SAC 996412 without ITC: 5% GST (500 bps), intra-state split 2.5% CGST + 2.5% SGST
+      const bookingNoItc = {
+        baseRentalPaise,
+        sacCode: '996412',
+        gstRateBps: 500,
+        placeOfSupplyStateCode: '36', // Intra-state (Telangana)
+        driverBataPaise: 0,
+        refundableDepositPaise: 0,
+      };
+      const resNoItc = computePassengerTransportTaxAndLedger(store, bookingNoItc);
+      assert.equal(resNoItc.sacCode, '996412');
+      assert.equal(resNoItc.gstRateBps, 500);
+      assert.equal(resNoItc.cgstPaise, 25000); // ₹250 CGST
+      assert.equal(resNoItc.sgstPaise, 25000); // ₹250 SGST
+      assert.equal(resNoItc.igstPaise, 0);
+      assert.equal(resNoItc.totalGstPaise, 50000); // ₹500 total GST (5%)
+
+      // SAC 996412 with ITC: 12% GST (1200 bps), inter-state 12% IGST
+      const bookingWithItcInterState = {
+        baseRentalPaise,
+        sacCode: '996412',
+        gstRateBps: 1200,
+        placeOfSupplyStateCode: '29', // Inter-state (Karnataka)
+        driverBataPaise: 0,
+        refundableDepositPaise: 0,
+      };
+      const resWithItc = computePassengerTransportTaxAndLedger(store, bookingWithItcInterState);
+      assert.equal(resWithItc.cgstPaise, 0);
+      assert.equal(resWithItc.sgstPaise, 0);
+      assert.equal(resWithItc.igstPaise, 120000); // ₹1,200 IGST (12%)
+      assert.equal(resWithItc.totalGstPaise, 120000);
+
+      // Self-drive comparison under SAC 997311 (18% = 1800 bps)
+      const bookingSelfDrive = {
+        baseRentalPaise,
+        sacCode: '997311',
+        gstRateBps: 1800,
+        placeOfSupplyStateCode: '36',
+        driverBataPaise: 0,
+        refundableDepositPaise: 0,
+      };
+      const resSelfDrive = computePassengerTransportTaxAndLedger(store, bookingSelfDrive);
+      assert.equal(resSelfDrive.totalGstPaise, 180000); // ₹1,800 GST (18%)
+      assert.notEqual(resNoItc.totalGstPaise, resSelfDrive.totalGstPaise);
+    });
+
+    it('10.3 Case 3: Commercial passenger permit validation (AITP, CONTRACT_CARRIAGE, STATE_PERMIT)', () => {
+      // AITP, CONTRACT_CARRIAGE, STATE_PERMIT are valid
+      for (const permit of ['ALL_INDIA_TOURIST_PERMIT', 'CONTRACT_CARRIAGE', 'STATE_PERMIT']) {
+        const v = { ...validWithDriverVehicle, permitType: permit };
+        const res = verifyWithDriverPassengerEligibility(v, validWithDriverListing);
+        assert.equal(res.allowed, true, `Expected permit ${permit} to be accepted`);
+      }
+
+      // RENT_A_CAB, RENT_A_MOTORCYCLE, NOT_APPLICABLE are rejected for with-driver commercial passenger transport
+      for (const invalidPermit of ['RENT_A_CAB', 'RENT_A_MOTORCYCLE', 'NOT_APPLICABLE']) {
+        const v = { ...validWithDriverVehicle, permitType: invalidPermit };
+        const res = verifyWithDriverPassengerEligibility(v, validWithDriverListing);
+        assert.equal(res.allowed, false, `Expected permit ${invalidPermit} to be rejected`);
+        assert.ok(res.failedRules.includes('INVALID_COMMERCIAL_PASSENGER_PERMIT'));
+      }
+    });
+
+    it('10.4 Case 4: Mandatory with-driver rule for vehicles > 8 seats (tempo_travellers, mini_buses, buses)', () => {
+      for (const cat of ['tempo_travellers', 'mini_buses', 'buses']) {
+        const listingSelfDrive = { ...validWithDriverListing, category: cat, driverOption: 'self_drive' };
+        const res1 = verifyWithDriverPassengerEligibility(validWithDriverVehicle, listingSelfDrive);
+        assert.equal(res1.allowed, false);
+        assert.ok(res1.failedRules.includes('MANDATORY_WITH_DRIVER_FOR_LARGE_VEHICLES'));
+
+        const listingBoth = { ...validWithDriverListing, category: cat, driverOption: 'both' };
+        const res2 = verifyWithDriverPassengerEligibility(validWithDriverVehicle, listingBoth);
+        assert.equal(res2.allowed, false);
+        assert.ok(res2.failedRules.includes('MANDATORY_WITH_DRIVER_FOR_LARGE_VEHICLES'));
+
+        const listingWithDriver = { ...validWithDriverListing, category: cat, driverOption: 'with_driver' };
+        const res3 = verifyWithDriverPassengerEligibility(validWithDriverVehicle, listingWithDriver);
+        assert.equal(res3.allowed, true);
+      }
+    });
+
+    it('10.5 Case 5: Driver allowance / bata double-entry ledger balancing invariant (SUM(DEBIT) === SUM(CREDIT))', () => {
+      const baseRentalPaise = 2500000; // ₹25,000 tourist coach rental
+      const driverBataPaise = 150000;  // ₹1,500 driver allowance (bata)
+      const depositPaise = 500000;     // ₹5,000 security deposit
+
+      const booking = {
+        baseRentalPaise,
+        driverBataPaise,
+        refundableDepositPaise: depositPaise,
+        sacCode: '996412',
+        gstRateBps: 500, // 5% GST
+        placeOfSupplyStateCode: '36', // Telangana
+      };
+
+      const result = computePassengerTransportTaxAndLedger(store, booking);
+
+      // Verify calculation components
+      assert.equal(result.totalGstPaise, 125000); // 5% of ₹25,000 = ₹1,250
+      assert.equal(result.cgstPaise, 62500);
+      assert.equal(result.sgstPaise, 62500);
+      // Total Gross = Base (25,000) + Bata (1,500) + GST (1,250) + Deposit (5,000) = ₹32,750 = 3,275,000 paise
+      assert.equal(result.grossCustomerPaymentPaise, 3275000);
+
+      // Verify postings presence
+      const bataPosting = result.capturePostings.find(p => p.accountCode === '2015_DRIVER_BATA_PAYABLE');
+      assert.ok(bataPosting, 'Driver Bata Payable posting must exist');
+      assert.equal(bataPosting.amountPaise, 150000);
+      assert.equal(bataPosting.direction, 'CREDIT');
+
+      // Verify that assertDoubleEntryBalance was invoked and debits === credits
+      const totalDebits = result.capturePostings
+        .filter(p => p.direction === 'DEBIT')
+        .reduce((sum, p) => sum + p.amountPaise, 0);
+      const totalCredits = result.capturePostings
+        .filter(p => p.direction === 'CREDIT')
+        .reduce((sum, p) => sum + p.amountPaise, 0);
+
+      assert.equal(totalDebits, totalCredits);
+      assert.equal(totalDebits, 3275000);
     });
   });
 

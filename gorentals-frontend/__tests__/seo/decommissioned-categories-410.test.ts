@@ -34,14 +34,14 @@ describe('Decommissioned Categories SEO & 410 Gone Interceptor', () => {
     }
   });
 
-  it('redirects search queries for dead categories to active travel vehicles (301 Permanent Redirect)', async () => {
+  it('redirects search queries for dead categories to clean search (301 Permanent Redirect)', async () => {
     const req = new NextRequest('http://localhost:3000/search?category=cameras');
     const res = await baseMiddleware(req);
 
     expect(res).toBeDefined();
     expect(res.status).toBe(301);
     const location = res.headers.get('location');
-    expect(location).toContain('/search?category=cars');
+    expect(location).toBe('http://localhost:3000/search');
   });
 
   it('does NOT intercept active travel vehicle categories (/rent/cars, /rent/tempo-travellers, /rent/buses)', async () => {

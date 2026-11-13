@@ -89,7 +89,7 @@ describe('Tier 1: Feature 1 (/owner Routing & Acquisition Architecture on Real M
   it('F1-6: should verify public crawlable SEO metadata exported from real owner layout', () => {
     expect(ownerMetadata.alternates?.canonical).toBe('https://www.gorentls.com/owner');
     expect(ownerMetadata.robots).toEqual({ index: true, follow: true });
-    expect(ownerMetadata.title).toContain('Become a Verified Owner | Rent Out Your Gear | GoRentls');
+    expect(ownerMetadata.title).toContain('Partner Your Travel Fleet | Travel Agencies & Fleet Operators | GoRentls');
     expect(ownerMetadata.description).toContain('0% owner commission');
     expect(ownerMetadata.openGraph?.url).toBe('https://www.gorentls.com/owner');
   });

@@ -145,7 +145,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
           insert: vi.fn().mockReturnThis(),
           select: vi.fn().mockReturnThis(),
           maybeSingle: vi.fn().mockResolvedValue({
-            data: { id: BLOCK_ID, listing_id: LISTING_ID, start_date: '2026-11-01', end_date: '2026-11-05', reason: 'MANUAL' },
+            data: { id: BLOCK_ID, listing_id: LISTING_ID, start_date: '2026-12-01', end_date: '2026-12-05', reason: 'MANUAL' },
             error: null
           }),
         };
@@ -153,7 +153,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
       return {};
     });
 
-    const res = await blockDatesAction(LISTING_ID, '2026-11-01', '2026-11-05');
+    const res = await blockDatesAction(LISTING_ID, '2026-12-01', '2026-12-05');
     expect(res.success).toBe(true);
     expect(res.data?.id).toBe(BLOCK_ID);
   });
@@ -216,7 +216,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
       return {};
     });
 
-    const res = await blockDatesAction(LISTING_ID, '2026-11-01', '2026-11-05');
+    const res = await blockDatesAction(LISTING_ID, '2026-12-01', '2026-12-05');
     expect(res.error).toBe('PERMISSION_DENIED');
   });
 
@@ -229,7 +229,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
 
     // Missing cookie
     mockCookieStore.get.mockReturnValue(undefined);
-    const missingRes = await blockDatesAction(LISTING_ID, '2026-11-01', '2026-11-05');
+    const missingRes = await blockDatesAction(LISTING_ID, '2026-12-01', '2026-12-05');
     expect(missingRes.error).toBe('SESSION_EXPIRED');
   });
 
@@ -293,7 +293,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
       return {};
     });
 
-    const conflictRes = await blockDatesAction(LISTING_ID, '2026-11-01', '2026-11-05');
+    const conflictRes = await blockDatesAction(LISTING_ID, '2026-12-01', '2026-12-05');
     expect(conflictRes.error).toBe('INVALID_DATE_RANGE');
     expect(conflictRes.message).toContain('conflicts with an existing confirmed booking');
   });
