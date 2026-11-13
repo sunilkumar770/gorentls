@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { requireOwner } from '@/lib/requireOwner';
 import { getTodayIST } from '@/utils/dateIST';
 import { evaluateListingActivationGate, resolveListingStateCode } from '@/lib/compliance/gates';
+import { vehicleListingSchema } from '@/lib/validations/vehicleListing';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -159,73 +160,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Strict Category Domain Gate (Cameras & Event Equipment ONLY)
-    const rawCategory = (body.category || '').toString().trim().toLowerCase();
-    const ALLOWED_CATEGORIES = ['cameras', 'events'];
-    if (!ALLOWED_CATEGORIES.includes(rawCategory)) {
+    // 1. Validate payload against Travel Vehicle Zod Schema
+    const validationResult = vehicleListingSchema.safeParse(body);
+    if (!validationResult.success) {
+      const errorDetails = validationResult.error.flatten();
+      const firstErrorMessage =
+        validationResult.error.issues?.[0]?.message || 'Invalid vehicle listing data';
       return NextResponse.json(
         {
           success: false,
-          message: 'Only Cameras & Event Equipment listings are allowed at this stage. Vehicles are currently restricted pending regulatory approval.',
+          message: firstErrorMessage,
+          errors: errorDetails.fieldErrors,
         },
         { status: 400 }
       );
     }
 
-    // 2. Validate Title (3-120 chars)
-    const title = typeof body.title === 'string' ? body.title.trim() : '';
-    if (title.length < 3 || title.length > 120) {
-      return NextResponse.json(
-        { success: false, message: 'Listing title must be between 3 and 120 characters.' },
-        { status: 400 }
-      );
-    }
+    const validData = validationResult.data;
 
-    // 3. Validate Description (min 20 chars)
-    const description = typeof body.description === 'string' ? body.description.trim() : '';
-    if (description.length < 20) {
-      return NextResponse.json(
-        { success: false, message: 'Listing description must be at least 20 characters to describe condition and inclusions.' },
-        { status: 400 }
-      );
-    }
-
-    // 4. Validate Pricing & Security Deposit
-    const pricePerDay = Number(body.price_per_day ?? body.pricePerDay);
-    if (isNaN(pricePerDay) || pricePerDay <= 0 || pricePerDay > 10_000_000) {
-      return NextResponse.json(
-        { success: false, message: 'Daily rental price must be a positive amount up to ₹1,00,00,000.' },
-        { status: 400 }
-      );
-    }
-
-    const securityDeposit = Number(body.security_deposit ?? body.securityDeposit ?? 0);
-    if (isNaN(securityDeposit) || securityDeposit < 0 || securityDeposit > 10_000_000) {
-      return NextResponse.json(
-        { success: false, message: 'Security deposit must be a valid non-negative amount.' },
-        { status: 400 }
-      );
-    }
-
-    if (rawCategory === 'cameras' && securityDeposit <= 0) {
-      return NextResponse.json(
-        { success: false, message: 'Camera listings require a refundable security deposit greater than ₹0.' },
-        { status: 400 }
-      );
-    }
-
-    // 5. Validate Images (1-5 photos required)
-    const images = Array.isArray(body.images) ? body.images.filter((img: any) => typeof img === 'string' && img.trim().length > 0) : [];
-    if (images.length === 0 || images.length > 5) {
-      return NextResponse.json(
-        { success: false, message: 'Please provide between 1 and 5 listing photos.' },
-        { status: 400 }
-      );
-    }
-
-    // 6. Handle Activation Gate & Publication Status
+    // 2. Publication Gate & Verification Guard
+    // Under platform rules, vehicles require administrative document verification before publishing
     const requestedPublish = body.publish === true || body.is_published === true;
-    const stateCode = resolveListingStateCode(body.state || body.location || '36');
+    const stateCode = resolveListingStateCode(validData.city || validData.location || '36');
 
     let isPublished = false;
     let status = 'draft';
@@ -233,30 +189,43 @@ export async function POST(req: NextRequest) {
     let gateReason: string | null = null;
 
     if (requestedPublish) {
+      // Automatic initial publish is prevented; requires verification_status = 'VERIFIED'
       const gateResult = await evaluateListingActivationGate(owner.id, stateCode);
-      if (gateResult.allowed) {
-        isPublished = true;
-        status = 'active';
-        isBookable = true;
+      if (!gateResult.allowed) {
+        gateReason = gateResult.reason || 'KYC / Store compliance check pending.';
       } else {
-        // Fallback to draft when gate is not passed
-        isPublished = false;
-        status = 'draft';
-        isBookable = false;
-        gateReason = gateResult.reason || 'Compliance verification required before publishing.';
+        gateReason =
+          'Vehicle listing requires platform administrative permit and document verification before it can be published live.';
       }
+      isPublished = false;
+      status = 'draft';
+      isBookable = false;
     }
 
-    // 7. Assemble Authoritative Listing Record
+    // 3. Assemble Authoritative Listing Record
     const supabase = getSupabaseAdmin();
     const payload: Record<string, unknown> = {
       owner_id: owner.id,
-      title,
-      description,
-      category: rawCategory,
-      type: body.subcategory || body.type || (rawCategory === 'cameras' ? 'Cameras' : 'Events'),
-      price_per_day: pricePerDay,
-      security_deposit: securityDeposit,
+      title: validData.title,
+      description: validData.description,
+      category: validData.category,
+      type: validData.vehicle_subtype || validData.category,
+      vehicle_subtype: validData.vehicle_subtype || null,
+      seating_capacity: validData.seating_capacity,
+      has_ac: validData.has_ac,
+      driver_option: validData.driver_option,
+      daily_km_limit: validData.daily_km_limit || null,
+      extra_km_rate: validData.extra_km_rate || null,
+      fuel_type: validData.fuel_type || null,
+      transmission: validData.transmission || null,
+      registration_number: validData.registration_number || null,
+      permit_type: validData.permit_type || 'NOT_APPLICABLE',
+      permit_expiry: validData.permit_expiry || null,
+      insurance_expiry: validData.insurance_expiry || null,
+      fitness_expiry: validData.fitness_expiry || null,
+      verification_status: 'PENDING', // Security: owners cannot self-verify
+      price_per_day: validData.price_per_day,
+      security_deposit: validData.security_deposit,
       is_available: true,
       is_published: isPublished,
       status,
@@ -276,7 +245,7 @@ export async function POST(req: NextRequest) {
       is_address_verified: Boolean(body.is_address_verified),
       address_verified_at: body.is_address_verified ? new Date().toISOString() : null,
       specifications: body.specifications && typeof body.specifications === 'object' ? body.specifications : null,
-      images,
+      images: validData.images,
     };
 
     const { data: newListing, error: insertErr } = await supabase

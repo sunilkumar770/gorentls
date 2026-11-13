@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 
 @Component
-@Profile("dev")
+@Profile("!prod")
 public class InventorySeeder implements CommandLineRunner {
 
     @Autowired
@@ -38,16 +38,38 @@ public class InventorySeeder implements CommandLineRunner {
             return;
         }
 
-        seedListing(owner, "Sony A7IV Mirrorless Camera", "cameras", "cameras", "2500", "15000", "Hi-Tech City, Hyderabad", "Hyderabad", "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&q=80");
-        seedListing(owner, "DJI Mavic 3 Pro", "drones", "drones", "4000", "25000", "Jubilee Hills, Hyderabad", "Hyderabad", "https://images.unsplash.com/photo-1579829366248-204fe8413f31?auto=format&fit=crop&q=80");
-        seedListing(owner, "MacBook Pro M3 Max (64GB RAM)", "laptops", "laptops", "3500", "50000", "Madhapur, Hyderabad", "Hyderabad", "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&q=80");
-        seedListing(owner, "Rode Wireless GO II Microphone System", "audio", "audio", "800", "5000", "Banjara Hills, Hyderabad", "Hyderabad", "https://images.unsplash.com/photo-1598555301826-b8e731ea2806?auto=format&fit=crop&q=80");
-        seedListing(owner, "Bosch Professional Cordless Drill", "tools", "tools", "500", "2000", "Kukatpally, Hyderabad", "Hyderabad", "https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&q=80");
-        seedListing(owner, "Quechua 4-Person Waterproof Tent", "camping", "camping", "1200", "4000", "Gachibowli, Hyderabad", "Hyderabad", "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&q=80");
-        seedListing(owner, "PlayStation 5 Console (Disc Edition)", "gaming", "gaming", "1500", "10000", "Secunderabad, Hyderabad", "Hyderabad", "https://images.unsplash.com/photo-1606144042614-b2417e99c4e3?auto=format&fit=crop&q=80");
+        seedVehicleListing(owner, "Maruti Suzuki Ertiga Tour MUV", "cars", "MUV", "2800", "5000",
+                "Hi-Tech City, Hyderabad", "Hyderabad", 7, true, "both", "CNG",
+                "https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&q=80");
+
+        seedVehicleListing(owner, "Toyota Innova Crysta Luxury", "cars", "SUV", "4500", "0",
+                "Jubilee Hills, Hyderabad", "Hyderabad", 7, true, "with_driver", "DIESEL",
+                "https://images.unsplash.com/photo-1541899481282-d53bffe3c35d?auto=format&fit=crop&q=80");
+
+        seedVehicleListing(owner, "Force Tempo Traveller 12-Seater AC Maharaja", "tempo_travellers", "Tempo Traveller", "5500", "0",
+                "Madhapur, Hyderabad", "Hyderabad", 12, true, "with_driver", "DIESEL",
+                "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&q=80");
+
+        seedVehicleListing(owner, "Force Tempo Traveller 17-Seater Luxury Coach", "tempo_travellers", "Tempo Traveller", "7000", "0",
+                "Banjara Hills, Hyderabad", "Hyderabad", 17, true, "with_driver", "DIESEL",
+                "https://images.unsplash.com/photo-1570125909232-eb263c188f7e?auto=format&fit=crop&q=80");
+
+        seedVehicleListing(owner, "Tata Winger 9-Seater Executive Travel Van", "vans", "Van", "3800", "5000",
+                "Kukatpally, Hyderabad", "Hyderabad", 9, true, "both", "DIESEL",
+                "https://images.unsplash.com/photo-1559297434-fae8a1916a79?auto=format&fit=crop&q=80");
+
+        seedVehicleListing(owner, "BharatBenz 36-Seater AC Tourist Coach", "buses", "Coach", "12000", "0",
+                "Gachibowli, Hyderabad", "Hyderabad", 36, true, "with_driver", "DIESEL",
+                "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&q=80");
+
+        seedVehicleListing(owner, "Royal Enfield Himalayan 450 Touring Bike", "bikes", "Tourer", "1400", "3000",
+                "Secunderabad, Hyderabad", "Hyderabad", 2, false, "self_drive", "PETROL",
+                "https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&q=80");
     }
 
-    private void seedListing(User owner, String title, String category, String type, String price, String deposit, String location, String city, String imageUrl) {
+    private void seedVehicleListing(User owner, String title, String category, String type, String price, String deposit,
+                                    String location, String city, int seats, boolean hasAc, String driverOption, String fuelType,
+                                    String imageUrl) {
         if (listingRepository.existsByTitle(title)) {
             return;
         }
@@ -55,9 +77,18 @@ public class InventorySeeder implements CommandLineRunner {
         Listing l = new Listing();
         l.setOwner(owner);
         l.setTitle(title);
-        l.setDescription("Professional grade " + title + " available for rent. Well maintained and reliable.");
+        l.setDescription("Commercial travel fleet " + title + " available for group tours, airport charters, and tourist travel. Fully verified with commercial permit.");
         l.setCategory(category);
         l.setType(type);
+        l.setVehicleSubtype(type);
+        l.setSeatingCapacity(seats);
+        l.setHasAc(hasAc);
+        l.setDriverOption(driverOption);
+        l.setFuelType(fuelType);
+        l.setDailyKmLimit(300);
+        l.setExtraKmRate(new BigDecimal("15.00"));
+        l.setVerificationStatus("VERIFIED");
+        l.setPermitType("with_driver".equals(driverOption) ? "ALL_INDIA_TOURIST_PERMIT" : "RENT_A_CAB");
         l.setPricePerDay(new BigDecimal(price));
         l.setSecurityDeposit(new BigDecimal(deposit));
         l.setLocation(location);

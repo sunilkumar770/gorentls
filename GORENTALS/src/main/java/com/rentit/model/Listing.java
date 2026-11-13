@@ -125,6 +125,54 @@ public class Listing {
 
     @Column(name = "address_verified_at")
     private Instant addressVerifiedAt;
+
+    @Column(name = "vehicle_subtype", length = 50)
+    private String vehicleSubtype;
+
+    @Column(name = "seating_capacity")
+    private Integer seatingCapacity;
+
+    @Builder.Default
+    @Column(name = "has_ac")
+    private Boolean hasAc = true;
+
+    @Column(name = "driver_option", length = 30)
+    private String driverOption;
+
+    @Column(name = "daily_km_limit")
+    private Integer dailyKmLimit;
+
+    @Column(name = "extra_km_rate")
+    private BigDecimal extraKmRate;
+
+    @Column(name = "fuel_type", length = 30)
+    private String fuelType;
+
+    @Column(name = "transmission", length = 30)
+    private String transmission;
+
+    @Column(name = "registration_number", length = 50)
+    private String registrationNumber;
+
+    @Builder.Default
+    @Column(name = "permit_type", length = 50)
+    private String permitType = "NOT_APPLICABLE";
+
+    @Column(name = "permit_expiry")
+    private Instant permitExpiry;
+
+    @Column(name = "insurance_expiry")
+    private Instant insuranceExpiry;
+
+    @Column(name = "fitness_expiry")
+    private Instant fitnessExpiry;
+
+    @Builder.Default
+    @Column(name = "verification_status", length = 30)
+    private String verificationStatus = "PENDING";
+
+    @Column(name = "previous_status", length = 50)
+    private String previousStatus;
     
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
@@ -166,9 +214,18 @@ public class Listing {
     private LocalDateTime updatedAt;
 
     public boolean isCarCategory() {
+        return isVehicleCategory();
+    }
+
+    public boolean isVehicleCategory() {
         if (category == null) return false;
         String cat = category.trim().toLowerCase();
-        return "car".equals(cat) || "cars".equals(cat);
+        return "cars".equals(cat) || "car".equals(cat)
+            || "bikes".equals(cat) || "bike".equals(cat)
+            || "vans".equals(cat) || "van".equals(cat)
+            || "tempo_travellers".equals(cat) || "tempo_traveller".equals(cat)
+            || "mini_buses".equals(cat) || "mini_bus".equals(cat)
+            || "buses".equals(cat) || "bus".equals(cat);
     }
 
     public boolean supportsRentalMode(RentalMode mode) {

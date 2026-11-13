@@ -120,6 +120,21 @@ export interface Listing {
   description: string | null;
   category: string;
   subcategory: string | null;
+  vehicle_subtype?: string | null;
+  seating_capacity?: number | null;
+  has_ac?: boolean;
+  driver_option?: 'self_drive' | 'with_driver' | 'both' | string | null;
+  daily_km_limit?: number | null;
+  extra_km_rate?: number | null;
+  fuel_type?: string | null;
+  transmission?: string | null;
+  registration_number?: string | null;
+  permit_type?: string | null;
+  permit_expiry?: string | null;
+  insurance_expiry?: string | null;
+  fitness_expiry?: string | null;
+  verification_status?: 'PENDING' | 'VERIFIED' | 'REJECTED' | string | null;
+  previous_status?: string | null;
   condition?: string | null;
   specifications?: Record<string, any> | null;
   price_per_day: number;
@@ -196,6 +211,10 @@ export interface SearchFilters {
   size?:        number;
   rental_mode?: RentalMode | string;
   rentalMode?:  RentalMode | string;
+  seating_capacity?: number | string;
+  has_ac?:      boolean | string;
+  driver_option?: string;
+  fuel_type?:   string;
 }
 
 // ── BookingListing — lean shape returned inside booking responses ────────────
