@@ -101,7 +101,7 @@ export function OwnerActionRequiredPanel({
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-text-muted text-xs font-bold">
-                Gear
+                Vehicle
               </div>
             )}
           </div>

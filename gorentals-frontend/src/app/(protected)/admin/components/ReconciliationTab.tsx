@@ -183,7 +183,7 @@ export default function ReconciliationTab() {
                         {fmtDate(run.runDate)}
                       </span>
                       {run.status === 'SUCCESS' ? (
-                        <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-green-600 bg-green-50 px-2 py-0.5 rounded-full">
+                        <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full">
                           <CheckCircle className="w-3 h-3" /> Balanced
                         </span>
                       ) : run.status === 'MISMATCH' ? (
@@ -278,7 +278,7 @@ export default function ReconciliationTab() {
                       </Td>
                       <Td>
                         {res.resolved ? (
-                          <span className="text-[10px] font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-full block text-center max-w-[80px]">
+                          <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full block text-center max-w-[80px]">
                             Resolved
                           </span>
                         ) : (

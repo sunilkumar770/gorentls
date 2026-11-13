@@ -18,117 +18,117 @@ import {
 } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'How It Works — Transparent Peer-to-Peer Rentals | GoRentls',
+  title: 'How It Works — Travel Vehicle Charter Marketplace | GoRentls',
   description:
-    'Learn how renting and earning on GoRentls works in 4 easy steps. Complete guide for renters and equipment owners in Hyderabad with escrow protection and 0% owner fees.',
+    'Learn how chartering and listing commercial travel vehicles on GoRentls works in 4 easy steps. Complete guide for tourists, travel agencies, and fleet operators in Hyderabad.',
   alternates: { canonical: 'https://www.gorentls.com/how-it-works' },
 };
 
 const RENTER_STEPS = [
   {
     step: '01',
-    title: 'Browse & Discover Verified Gear',
-    desc: 'Search 1,000+ verified cameras, bikes, cars, and event equipment across Hyderabad and major Indian hubs. Filter by location radius, budget, and instant availability badges.',
+    title: 'Browse & Discover Verified Fleets',
+    desc: 'Search 500+ verified cars, bikes, tempo travellers, and tourist buses across Hyderabad and major travel routes. Filter by seating capacity, AC/non-AC, driver option, and commercial permits.',
     icon: Search,
-    perks: ['KYC-verified owners', 'High-res gear photos', 'Real-time availability'],
+    perks: ['KYC & Permit verified fleets', 'Transparent per-day rates & KM limits', 'Real-time vehicle availability'],
   },
   {
     step: '02',
-    title: 'Reserve with Escrow Protection',
-    desc: 'Select your dates and book with 100% pricing transparency: 0% hidden fees, clear 5% platform fee, and refundable security deposit held securely in Razorpay escrow under Indian IT Act Section 79.',
+    title: 'Reserve with 15% Token Advance',
+    desc: 'Select your travel dates and book with 100% pricing transparency: zero hidden charges, clear platform token advance via Razorpay, and direct counter balance settlement with the operator.',
     icon: Lock,
-    perks: ['No hidden charges', 'Flexible payment plans', 'Instant booking confirmation'],
+    perks: ['No hidden surge charges', 'Advance token booking', 'Instant operator dispatch confirmation'],
   },
   {
     step: '03',
-    title: 'Joint Inspection & Handover',
-    desc: 'Meet the KYC-verified owner at the handover location. Complete the digital handover inspection checklist, capture timestamped condition photos/videos, and enjoy your gear.',
+    title: 'Fleet Inspection & Handover',
+    desc: 'Meet the verified fleet operator or commercial driver at your departure point. Complete the digital odometer & condition checklist, verify commercial permits, and begin your journey.',
     icon: Handshake,
-    perks: ['Documented condition checklist', 'Verified user identity', '24/7 support contact'],
+    perks: ['Documented odometer & fuel checklist', 'Verified commercial driver identity', '24/7 roadside assistance support'],
   },
   {
     step: '04',
-    title: 'Return & Automatic Deposit Release',
-    desc: 'Return the equipment in its original condition. Once the owner confirms safe return in the app, your 100% refundable security deposit is automatically released back to your account within 48 hours.',
+    title: 'Trip Completion & Balance Settlement',
+    desc: 'Complete your journey and return the vehicle or conclude driver service. Settle any excess KM/hours directly at the operator counter as agreed in the transparent charter contract.',
     icon: RotateCcw,
-    perks: ['Fast bank settlement', 'Mutual ratings & reviews', 'Fair dispute mediation guarantee'],
+    perks: ['Direct operator counter settlement', 'Mutual ratings & reviews', 'Fair dispute mediation guarantee'],
   },
 ];
 
 const OWNER_STEPS = [
   {
     step: '01',
-    title: 'List Your Equipment (100% Free)',
-    desc: 'Create unlimited listings with zero upfront cost and 0% listing fee. Set your daily rates, custom deposit amounts, and rental terms. You keep 100% of your listed earnings — zero owner commission.',
+    title: 'List Your Fleet (100% Free)',
+    desc: 'Create unlimited vehicle listings with zero upfront cost and 0% listing fee. Set your daily rates, seating capacities, driver options, and KM policies. You keep 100% of your listed earnings.',
     icon: Sparkles,
-    perks: ['₹0 listing fee forever', '100% earnings retention', 'Custom pricing control'],
+    perks: ['₹0 listing fee forever', '100% earnings retention', 'Custom charter & route pricing control'],
   },
   {
     step: '02',
-    title: 'Manage Calendar & Availability',
-    desc: 'Use the Availability Command Center to block personal dates or scheduled maintenance. Choose instant auto-approval or review renter requests manually within 24 hours.',
+    title: 'Manage Fleet Calendar & Bookings',
+    desc: 'Use the Availability Command Center to block maintenance dates or charter schedules. Choose instant auto-approval or review tourist charter requests manually within 24 hours.',
     icon: Calendar,
-    perks: ['Real-time date blocking', 'Instant booking toggle', 'Clash-free scheduling'],
+    perks: ['Real-time fleet date blocking', 'Instant booking toggle', 'Clash-free tour scheduling'],
   },
   {
     step: '03',
-    title: 'Hand Over to Screened Renters',
-    desc: 'Meet verified renters who have completed KYC identity verification. Complete the mutual digital handover checklist with photographic proof before releasing equipment.',
+    title: 'Hand Over to Verified Tourists & Groups',
+    desc: 'Connect with verified tourists and corporate groups who have completed KYC identity verification. Complete the mutual digital handover checklist with odometer and permit proof.',
     icon: ShieldCheck,
-    perks: ['Mandatory renter KYC', 'Escrow-held security deposits', 'Damage policy coverage'],
+    perks: ['Mandatory tourist KYC', 'Online token advance commitment', 'Commercial charter damage guidelines'],
   },
   {
     step: '04',
-    title: 'Instant Automated Bank Payouts',
-    desc: 'When the rental concludes and return is confirmed, 100% of your rental earnings are transferred directly into your bank account via RazorpayX. No deductions, no commissions.',
+    title: 'Direct Counter Settlement',
+    desc: 'Collect your charter balance directly from the customer at counter or vehicle arrival. Online booking token advance is securely accounted for with transparent platform receipts.',
     icon: Wallet,
-    perks: ['0% platform commission', 'Fast direct bank transfer', 'Automated transaction receipts'],
+    perks: ['0% operator commission', 'Direct counter payment collection', 'Automated GST-compliant receipts'],
   },
 ];
 
 const TRUST_PILLARS = [
   {
     icon: Award,
-    title: 'KYC Verified Community',
-    desc: 'Every owner and renter completes government ID verification (Aadhaar/PAN/GST) before transacting on GoRentls.',
+    title: 'Verified Commercial Fleet Community',
+    desc: 'Every fleet operator, driver, and tourist completes identity and transport permit verification before transacting on GoRentls.',
   },
   {
     icon: Lock,
-    title: 'Escrow Payment Safeguard',
-    desc: 'Advance rental fees and security deposits are held in escrow under Indian IT Act Section 79 safe harbor rules.',
+    title: 'Secure Token Advance Safeguard',
+    desc: 'Advance booking tokens are processed securely under Indian IT Act Section 79 safe harbor rules with clear receipt tracking.',
   },
   {
     icon: Scale,
-    title: '3-Tier Dispute Resolution',
-    desc: 'Fair, evidence-based dispute mediation backed by timestamped handover photos within 3 business days.',
+    title: '3-Tier Charter Dispute Resolution',
+    desc: 'Fair, evidence-based dispute mediation backed by timestamped odometer and handover inspection records within 3 business days.',
   },
   {
     icon: FileCheck,
-    title: 'Equipment Damage Protection',
-    desc: 'Rigorous digital condition checklists and escrow-held security deposits protect asset replacement value.',
+    title: 'Vehicle & Passenger Compliance',
+    desc: 'Rigorous digital condition checklists, commercial tourist permits (All India Tourist Permit/Rent-a-Cab), and fitness certificates protect your journey.',
   },
 ];
 
 const FAQS = [
   {
     q: 'Who pays the platform fee on GoRentls?',
-    a: 'Owners pay 0% listing and 0% commission fees (owners keep 100% of listed rental prices). Renters pay a transparent 5% platform fee at checkout which funds escrow protection, KYC verification, dispute resolution, and secure payment processing.',
+    a: 'Fleet operators pay 0% listing and 0% commission fees (operators keep 100% of listed rental prices). Customers pay a transparent platform fee at checkout which funds booking verification, KYC verification, dispute mediation, and secure payment processing.',
   },
   {
-    q: 'How does the refundable security deposit work?',
-    a: 'The security deposit is held securely in Razorpay escrow during the rental period. Once the item is returned and confirmed undamaged by the owner, the deposit is automatically released back to your bank account or payment method within 48 hours.',
+    q: 'How does the booking token advance and balance settlement work?',
+    a: 'To guarantee vehicle dispatch, customers pay a 15% token advance online via Razorpay. The remaining 85% balance plus any state border road taxes or tolls are settled directly with the fleet operator upon vehicle handover or departure.',
   },
   {
-    q: 'What happens if equipment is damaged during a rental?',
-    a: 'At handover, both parties complete a digital condition checklist with timestamped photos. If damage is noted upon return, our 3-tier dispute team evaluates the evidence and disburses from the escrow-held deposit according to our Damage Policy.',
+    q: 'What happens if a vehicle experiences mechanical issues during a tour?',
+    a: 'All listed commercial fleet operators are required to maintain active commercial fitness and roadside assistance. In case of breakdown, the operator is obligated to provide an immediate equivalent replacement vehicle or process a prorated refund.',
   },
   {
-    q: 'What documents do I need to get verified?',
-    a: 'Individual renters and owners need a valid Aadhaar Card or PAN Card, plus proof of address in Hyderabad or service cities. Commercial equipment stores can provide GST or Udyam registration certificates.',
+    q: 'What documents are required to book or list a travel vehicle?',
+    a: 'Tourists and group leaders need a valid Aadhaar or Passport plus a valid Driving License (for self-drive). Fleet operators must provide vehicle RC, commercial fitness certificate, tourist permit, and commercial insurance.',
   },
   {
-    q: 'Can I cancel a booking after reserving?',
-    a: 'Yes. You can cancel pending bookings before owner confirmation with zero penalties. Confirmed bookings can be cancelled under the owner’s cancellation window according to our Cancellation Policy.',
+    q: 'Can I cancel a travel vehicle charter after reserving?',
+    a: 'Yes. You can cancel pending bookings before operator dispatch confirmation with zero penalties. Confirmed bookings can be cancelled under the operator’s cancellation policy window.',
   },
 ];
 
@@ -156,7 +156,7 @@ export default async function HowItWorksPage({
             </span>
           </h1>
           <p className="text-base sm:text-xl text-text-secondary max-w-2xl mx-auto leading-relaxed mb-10">
-            Whether you are renting high-end cameras and superbikes or listing your unused gear for passive income, our 4-step escrow-protected process ensures complete peace of mind.
+            Whether you are chartering tempo travellers and tourist buses for a tour or listing your commercial fleet for bookings, our 4-step verified process ensures complete peace of mind.
           </p>
 
           {/* Interactive Dual Journey Tab Switcher */}
@@ -169,7 +169,7 @@ export default async function HowItWorksPage({
                   : 'text-text-secondary hover:text-text-primary hover:bg-surface-subtle'
               }`}
             >
-              For Renters (Borrow Gear)
+              For Tourists (Book Vehicles)
             </Link>
             <Link
               href="/how-it-works?tab=owners"
@@ -179,7 +179,7 @@ export default async function HowItWorksPage({
                   : 'text-text-secondary hover:text-text-primary hover:bg-surface-subtle'
               }`}
             >
-              For Owners (List & Earn 100%)
+              For Fleet Operators (List Fleet)
             </Link>
           </div>
         </div>
@@ -193,12 +193,12 @@ export default async function HowItWorksPage({
         }`}
       >
         <div className="text-center max-w-3xl mx-auto mb-16">
-          <span className="text-xs font-bold uppercase tracking-widest text-brand-primary">Renter Experience</span>
+          <span className="text-xs font-bold uppercase tracking-widest text-brand-primary">Tourist Experience</span>
           <h2 className="text-3xl sm:text-4xl font-extrabold font-display tracking-tight text-text-primary mt-2 mb-4">
-            Rent Gear in 4 Easy Steps
+            Book Travel Vehicles in 4 Easy Steps
           </h2>
           <p className="text-sm sm:text-base text-text-secondary leading-relaxed">
-            Access professional cameras, bikes, drones, and equipment without the heavy upfront investment.
+            Charter commercial cars, tempo travellers, tourist buses, and bikes directly from verified operators.
           </p>
         </div>
 
@@ -246,7 +246,7 @@ export default async function HowItWorksPage({
             href="/search"
             className="inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-brand-primary text-white font-bold text-sm hover:bg-brand-hover transition-colors shadow-lg shadow-brand-primary/20"
           >
-            <span>Browse All Rentals in Hyderabad</span>
+            <span>Browse Travel Vehicles in Hyderabad</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
@@ -261,12 +261,12 @@ export default async function HowItWorksPage({
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <span className="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Owner Experience</span>
+            <span className="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Operator Experience</span>
             <h2 className="text-3xl sm:text-4xl font-extrabold font-display tracking-tight text-text-primary mt-2 mb-4">
-              Turn Your Idle Gear into Regular Income
+              Grow Your Commercial Fleet Bookings
             </h2>
             <p className="text-sm sm:text-base text-text-secondary leading-relaxed">
-              0% owner commission, unlimited free listings, and full escrow protection on every transaction.
+              0% operator commission, unlimited free listings, and direct counter balance settlement on every charter.
             </p>
           </div>
 
@@ -314,7 +314,7 @@ export default async function HowItWorksPage({
               href="/owner"
               className="inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 transition-colors shadow-lg shadow-emerald-600/20"
             >
-              <span>List Your Gear 100% Free & Estimate Earnings</span>
+              <span>List Your Fleet 100% Free & Estimate Earnings</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -355,7 +355,7 @@ export default async function HowItWorksPage({
           <div className="flex items-center gap-3">
             <Lock className="w-5 h-5 text-amber-600 shrink-0" />
             <p className="text-xs sm:text-sm text-amber-900 dark:text-amber-300 font-medium leading-relaxed">
-              <strong>Fee Guarantee:</strong> Owners always keep 100% of listed rental earnings with ₹0 commissions. Escrow protection and payment infrastructure are funded by a transparent 5% platform fee paid by renters at checkout.
+              <strong>Fee Guarantee:</strong> Fleet operators always keep 100% of listed rental earnings with ₹0 commissions. Escrow protection and booking infrastructure are funded by a transparent platform fee paid by tourists at checkout.
             </p>
           </div>
           <Link
@@ -375,7 +375,7 @@ export default async function HowItWorksPage({
               Frequently Asked Questions
             </h2>
             <p className="text-sm text-text-secondary">
-              Everything you need to know about renting and listing on GoRentls.
+              Everything you need to know about booking and listing travel vehicles on GoRentls.
             </p>
           </div>
 
@@ -418,20 +418,20 @@ export default async function HowItWorksPage({
               Ready to Experience GoRentls?
             </h2>
             <p className="text-white/80 text-sm sm:text-base leading-relaxed">
-              Join thousands of verified renters and equipment owners in Hyderabad today. Zero listing fees, full escrow protection.
+              Join hundreds of verified fleet operators and travel agencies in Hyderabad today. Zero listing fees, verified bookings.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
               <Link
                 href="/search"
                 className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white text-[#4f46e5] font-bold text-sm hover:bg-slate-100 transition-colors shadow-lg"
               >
-                Browse All Equipment
+                Browse All Vehicles
               </Link>
               <Link
                 href="/owner"
                 className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/20 transition-colors"
               >
-                List Gear Free & Earn
+                List Fleet Free & Earn
               </Link>
             </div>
           </div>

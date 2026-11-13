@@ -13,39 +13,39 @@ const SECTIONS = [
   },
   {
     title: '2. Description of Service',
-    body: 'GoRentls (operated by GoRentls Technologies Private Limited) is a peer-to-peer rental marketplace that connects owners of equipment and goods with renters. We are not a party to the rental transaction itself — we provide the platform and escrow services only.',
+    body: 'GoRentls (operated by GoRentls Technologies Private Limited) is a specialized travel-vehicle charter marketplace connecting verified commercial fleet operators, travel agencies, and vehicle providers with tourists and corporate groups. We provide discovery, booking token advances, and verification infrastructure.',
   },
   {
     title: '3. User Accounts',
     body: 'You must be at least 18 years old to create an account. You are responsible for maintaining the security of your account credentials and for all activity that occurs under your account.',
   },
   {
-    title: '4. Owner Obligations',
-    body: 'Owners are responsible for ensuring their listings are accurate, items are in the described condition, and items are available for the agreed rental period. Owners must respond to booking requests within 24 hours.',
+    title: '4. Fleet Operator & Agency Obligations',
+    body: 'Operators must maintain valid commercial vehicle registrations (RC), appropriate tourist permits (All India Tourist Permit, State Permit, or Rent-a-Cab license), active commercial insurance, and valid fitness certificates. Assigned drivers must possess valid commercial driving licenses and badges in compliance with the Motor Vehicles Act.',
   },
   {
-    title: '5. Renter Obligations',
-    body: 'Renters must treat rented items with care, return items on time and in the same condition received, and pay all fees promptly. Damage beyond normal wear and tear will be deducted from the security deposit.',
+    title: '5. Tourist & Customer Obligations',
+    body: 'Customers must adhere to approved seating capacities and legal transport regulations. For self-drive vehicles (cars and bikes only), renters must hold a valid Indian or International driving license. Overloading vehicles, driving under the influence, or operating commercial buses/tempo travellers without an authorized commercial driver is strictly prohibited.',
   },
   {
-    title: '6. Payments & Refunds',
-    body: 'Payments are processed via Razorpay. Refunds for cancelled bookings are processed within 5–7 business days. Platform fees are non-refundable once a booking is confirmed by the owner.',
+    title: '6. Payments & Direct Counter Settlement',
+    body: 'Bookings require an online booking token advance (15%) paid via Razorpay to confirm vehicle reservation. The remaining charter balance is payable directly to the fleet operator upon vehicle dispatch or counter handover. State border road taxes, toll charges, and parking fees are settled according to agreed charter terms.',
   },
   {
-    title: '7. Prohibited Content',
-    body: 'You may not list or rent illegal items, hazardous materials, or items you do not own or have the right to rent. Violations will result in immediate account termination.',
+    title: '7. Prohibited Uses',
+    body: 'Vehicles may not be used for illegal activities, contraband transportation, sub-leasing, unauthorized interstate border crossing without required permits, or hazardous driving. Violations result in immediate booking cancellation, forfeiture of deposits, and reporting to relevant transport authorities.',
   },
   {
     title: '8. Limitation of Liability',
-    body: 'GoRentls is not liable for any indirect, incidental, or consequential damages arising from the use of our platform. Our liability is limited to the total fees paid by you in the 12 months preceding the claim.',
+    body: 'GoRentls facilitates marketplace discovery and advance token booking. Operators are directly responsible for vehicle roadworthiness and driver conduct. Our platform liability is limited to the platform fees paid in the 12 months preceding any claim.',
   },
   {
     title: '9. Governing Law',
-    body: 'These terms are governed by the laws of India. Any disputes will be resolved in the courts of Hyderabad, Telangana.',
+    body: 'These terms are governed by the laws of India. Any disputes will be resolved in the competent courts of Hyderabad, Telangana.',
   },
   {
     title: '10. Contact',
-    body: 'For questions about these Terms, contact legal@gorentls.com.',
+    body: 'For questions regarding commercial charter terms or legal inquiries, contact legal@gorentls.com.',
   },
 ];
 

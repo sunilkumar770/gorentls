@@ -1,32 +1,30 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { getSupabaseAdminClient } from '@/lib/supabase';
-import { verifyAndParseToken } from '@/utils/jwt';
+import { verifyHybridRequestAuth } from '@/lib/auth/verifyHybridRequestAuth';
 import { computeBookingTaxAndSettlement, verifyFourGateBookingEligibility } from '@/lib/payments/vehiclePaymentsEngine';
 import { EffectiveTaxConfig, StoreTaxProfile } from '@/lib/payments/types';
 import { formatPaiseToInr, toPaise } from '@/lib/payments/money';
 
 export async function POST(req: Request) {
   try {
-    // 1. Authenticate user
-    const authHeader = req.headers.get('Authorization');
-    const token = authHeader?.split(' ')[1];
-    if (!token) {
-      return NextResponse.json({ error: 'Unauthorized', message: 'Missing Authorization header' }, { status: 401 });
+    // 1. Authenticate user via hybrid auth (Bearer token or cookie)
+    const { auth, errorResponse } = await verifyHybridRequestAuth(req);
+    if (errorResponse || !auth) {
+      return errorResponse || NextResponse.json({ error: 'Unauthorized', message: 'Missing Authorization header' }, { status: 401 });
     }
 
-    const userClaims = await verifyAndParseToken(token);
-    if (!userClaims) {
-      return NextResponse.json({ error: 'Unauthorized', message: 'Invalid or expired token' }, { status: 401 });
-    }
+    const userClaims = { sub: auth.user.id, email: auth.user.email };
 
     // 2. Parse request payload
     const body = await req.json();
-    const { vehicleId, startDateUtc, endDateUtc, placeOfSupplyStateCode } = body;
+    const targetId = body.vehicleId || body.listingId;
+    const { startDateUtc, endDateUtc } = body;
+    const placeOfSupplyStateCode = body.placeOfSupplyStateCode || body.state_code;
 
-    if (!vehicleId || !startDateUtc || !endDateUtc || !placeOfSupplyStateCode) {
+    if (!targetId || !startDateUtc || !endDateUtc) {
       return NextResponse.json(
-        { error: 'Bad Request', message: 'vehicleId, startDateUtc, endDateUtc, and placeOfSupplyStateCode are required' },
+        { error: 'Bad Request', message: 'vehicleId or listingId, startDateUtc, and endDateUtc are required' },
         { status: 400 }
       );
     }
@@ -41,11 +39,11 @@ export async function POST(req: Request) {
 
     const supabase = getSupabaseAdminClient();
 
-    // 3. Fetch Vehicle Listing
+    // 3. Fetch Vehicle / Gear Listing
     const { data: listing, error: listingErr } = await supabase
       .from('listings')
       .select('*')
-      .eq('id', vehicleId)
+      .eq('id', targetId)
       .maybeSingle();
 
     if (listingErr || !listing) {
@@ -55,6 +53,8 @@ export async function POST(req: Request) {
     if (listing.owner_id === userClaims.sub) {
       return NextResponse.json({ error: 'Conflict', message: 'You cannot book your own vehicle listing' }, { status: 409 });
     }
+
+    const posStateCode = placeOfSupplyStateCode || listing.state_code || '36';
 
     // 4. Fetch Owner Compliance & Tax Record
     const { data: ownerAccount } = await supabase
@@ -74,7 +74,7 @@ export async function POST(req: Request) {
       .from('owner_gst_registrations')
       .select('*')
       .eq('owner_id', listing.owner_id)
-      .eq('state_code', placeOfSupplyStateCode)
+      .eq('state_code', posStateCode)
       .eq('verification_status', 'VERIFIED_ACTIVE')
       .maybeSingle();
 
@@ -86,6 +86,11 @@ export async function POST(req: Request) {
 
     // 5. Build 4-Gate Records & Pre-Flight Validation
     const specs = listing.specifications || {};
+    const isGeneralGear =
+      (listing.category && listing.category.toUpperCase() !== 'VEHICLES' && listing.category.toUpperCase() !== 'CARS' && listing.category.toUpperCase() !== 'MOTORCYCLES') ||
+      listing.inventory_category === 'GENERAL_GEAR_ONLY' ||
+      specs.inventory_category === 'GENERAL_GEAR_ONLY';
+
     const storeRecord = {
       storeId: listing.owner_id,
       onboardingStatus: ownerAccount?.onboarding_status || 'APPROVED',
@@ -97,14 +102,14 @@ export async function POST(req: Request) {
     const vehicleRecord = {
       vehicleId: listing.id,
       vehicleStatus: (listing.is_published ? 'APPROVED' : 'DRAFT') as any,
-      plateStyle: specs.plate_style || 'BLACK_WITH_YELLOW_COMMERCIAL',
-      commercialInsuranceActive: specs.commercial_insurance_active !== false,
-      hasHireOrRewardExclusion: specs.has_hire_reward_exclusion === true,
-      rcExpiryUtc: specs.rc_expiry_utc || '2028-12-31T00:00:00.000Z',
-      permitExpiryUtc: specs.permit_expiry_utc || '2028-12-31T00:00:00.000Z',
-      fitnessExpiryUtc: specs.fitness_expiry_utc || '2028-12-31T00:00:00.000Z',
-      pucExpiryUtc: specs.puc_expiry_utc || '2028-12-31T00:00:00.000Z',
-      insuranceExpiryUtc: specs.insurance_expiry_utc || '2028-12-31T00:00:00.000Z',
+      plateStyle: isGeneralGear ? 'BLACK_WITH_YELLOW_COMMERCIAL' : (specs.plate_style || 'BLACK_WITH_YELLOW_COMMERCIAL'),
+      commercialInsuranceActive: isGeneralGear ? true : (specs.commercial_insurance_active !== false),
+      hasHireOrRewardExclusion: isGeneralGear ? false : (specs.has_hire_reward_exclusion === true),
+      rcExpiryUtc: isGeneralGear ? '2035-12-31T00:00:00.000Z' : (specs.rc_expiry_utc || '2028-12-31T00:00:00.000Z'),
+      permitExpiryUtc: isGeneralGear ? '2035-12-31T00:00:00.000Z' : (specs.permit_expiry_utc || '2028-12-31T00:00:00.000Z'),
+      fitnessExpiryUtc: isGeneralGear ? '2035-12-31T00:00:00.000Z' : (specs.fitness_expiry_utc || '2028-12-31T00:00:00.000Z'),
+      pucExpiryUtc: isGeneralGear ? '2035-12-31T00:00:00.000Z' : (specs.puc_expiry_utc || '2028-12-31T00:00:00.000Z'),
+      insuranceExpiryUtc: isGeneralGear ? '2035-12-31T00:00:00.000Z' : (specs.insurance_expiry_utc || '2028-12-31T00:00:00.000Z'),
     };
 
     const listingRecord = {
@@ -131,7 +136,7 @@ export async function POST(req: Request) {
       storeId: listing.owner_id,
       entityType: (ownerAccount?.legal_entity_type || 'INDIVIDUAL') as any,
       taxStatus: gstReg ? 'GST_REGULAR_ACTIVE' : 'GST_UNREGISTERED_ELIGIBLE',
-      stateCode: placeOfSupplyStateCode,
+      stateCode: posStateCode,
       panFurnished: Boolean(taxProfile?.pan_hash),
       aadhaarFurnished: false,
       cumulativeGrossPaiseFy: accum?.cumulative_gross_paise_fy || 0,
@@ -158,7 +163,7 @@ export async function POST(req: Request) {
         vehicleId: listing.id,
         baseRentalPaise,
         vehicleGstRateBps: 1800,
-        placeOfSupplyStateCode,
+        placeOfSupplyStateCode: posStateCode,
         refundableDepositPaise: securityDepositPaise,
       },
       taxConfig

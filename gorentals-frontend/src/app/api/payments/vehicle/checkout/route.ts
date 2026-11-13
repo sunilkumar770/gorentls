@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase';
-import { verifyAndParseToken } from '@/utils/jwt';
+import { verifyHybridRequestAuth } from '@/lib/auth/verifyHybridRequestAuth';
 import { PAYMENTS_CONFIG } from '@/config/payments';
 import { razorpayRouteClient } from '@/lib/payments/razorpayClient';
 import { computeBookingTaxAndSettlement, verifyFourGateBookingEligibility } from '@/lib/payments/vehiclePaymentsEngine';
 import { EffectiveTaxConfig, StoreTaxProfile } from '@/lib/payments/types';
 import { toPaise } from '@/lib/payments/money';
+import { isPlatformCollectionEnabled } from '@/lib/compliance/featureFlags';
 
 export async function POST(req: Request) {
   try {
@@ -21,22 +22,39 @@ export async function POST(req: Request) {
       );
     }
 
-    // 2. Authenticate renter
-    const authHeader = req.headers.get('Authorization');
-    const token = authHeader?.split(' ')[1];
-    if (!token) {
-      return NextResponse.json({ error: 'Unauthorized', message: 'Missing Authorization header' }, { status: 401 });
+    // 1b. Phase 1 Owner-Collection Invariant: Reject platform checkout unless explicitly enabled
+    if (!isPlatformCollectionEnabled()) {
+      return NextResponse.json(
+        {
+          error: 'Forbidden',
+          message: 'Platform payment collection is disabled in Phase 1 (Owner-Collection pilot).',
+          code: 'PLATFORM_COLLECTION_DISABLED',
+        },
+        { status: 403 }
+      );
     }
 
-    const userClaims = await verifyAndParseToken(token);
-    if (!userClaims) {
-      return NextResponse.json({ error: 'Unauthorized', message: 'Invalid or expired token' }, { status: 401 });
+    // 2. Authenticate renter via hybrid auth (Bearer token or cookie)
+    const { auth, errorResponse } = await verifyHybridRequestAuth(req);
+    if (errorResponse || !auth) {
+      return errorResponse || NextResponse.json({ error: 'Unauthorized', message: 'Missing Authorization header' }, { status: 401 });
+    }
+
+    const userClaims = { sub: auth.user.id, email: auth.user.email };
+
+    // 2b. Check Idempotency-Key header if provided
+    const idempotencyKey = req.headers.get('Idempotency-Key') || req.headers.get('idempotency-key');
+    if (idempotencyKey && (typeof idempotencyKey !== 'string' || idempotencyKey.trim().length < 8 || idempotencyKey.length > 128)) {
+      return NextResponse.json(
+        { error: 'Bad Request', message: 'Invalid Idempotency-Key format' },
+        { status: 400 }
+      );
     }
 
     // 3. Parse checkout payload
     const body = await req.json();
+    const targetId = body.vehicleId || body.listingId;
     const {
-      vehicleId,
       startDateUtc,
       endDateUtc,
       grossCustomerPaymentPaise,
@@ -44,9 +62,9 @@ export async function POST(req: Request) {
       placeOfSupplyStateCode,
     } = body;
 
-    if (!vehicleId || !startDateUtc || !endDateUtc) {
+    if (!targetId || !startDateUtc || !endDateUtc) {
       return NextResponse.json(
-        { error: 'Bad Request', message: 'Missing required checkout parameters' },
+        { error: 'Bad Request', message: 'Missing required checkout parameters: vehicleId or listingId, startDateUtc, endDateUtc' },
         { status: 400 }
       );
     }
@@ -65,7 +83,7 @@ export async function POST(req: Request) {
     const { data: listing, error: listingErr } = await supabase
       .from('listings')
       .select('*')
-      .eq('id', vehicleId)
+      .eq('id', targetId)
       .maybeSingle();
 
     if (listingErr || !listing) {
@@ -112,6 +130,11 @@ export async function POST(req: Request) {
 
     // 6. Build 4-Gate Records & Pre-Flight Validation
     const specs = listing.specifications || {};
+    const isGeneralGear =
+      (listing.category && listing.category.toUpperCase() !== 'VEHICLES' && listing.category.toUpperCase() !== 'CARS' && listing.category.toUpperCase() !== 'MOTORCYCLES') ||
+      listing.inventory_category === 'GENERAL_GEAR_ONLY' ||
+      specs.inventory_category === 'GENERAL_GEAR_ONLY';
+
     const storeRecord = {
       storeId: listing.owner_id,
       onboardingStatus: ownerAccount?.onboarding_status || 'APPROVED',
@@ -123,14 +146,14 @@ export async function POST(req: Request) {
     const vehicleRecord = {
       vehicleId: listing.id,
       vehicleStatus: (listing.is_published ? 'APPROVED' : 'DRAFT') as any,
-      plateStyle: specs.plate_style || 'BLACK_WITH_YELLOW_COMMERCIAL',
-      commercialInsuranceActive: specs.commercial_insurance_active !== false,
-      hasHireOrRewardExclusion: specs.has_hire_reward_exclusion === true,
-      rcExpiryUtc: specs.rc_expiry_utc || '2028-12-31T00:00:00.000Z',
-      permitExpiryUtc: specs.permit_expiry_utc || '2028-12-31T00:00:00.000Z',
-      fitnessExpiryUtc: specs.fitness_expiry_utc || '2028-12-31T00:00:00.000Z',
-      pucExpiryUtc: specs.puc_expiry_utc || '2028-12-31T00:00:00.000Z',
-      insuranceExpiryUtc: specs.insurance_expiry_utc || '2028-12-31T00:00:00.000Z',
+      plateStyle: isGeneralGear ? 'BLACK_WITH_YELLOW_COMMERCIAL' : (specs.plate_style || 'BLACK_WITH_YELLOW_COMMERCIAL'),
+      commercialInsuranceActive: isGeneralGear ? true : (specs.commercial_insurance_active !== false),
+      hasHireOrRewardExclusion: isGeneralGear ? false : (specs.has_hire_reward_exclusion === true),
+      rcExpiryUtc: isGeneralGear ? '2035-12-31T00:00:00.000Z' : (specs.rc_expiry_utc || '2028-12-31T00:00:00.000Z'),
+      permitExpiryUtc: isGeneralGear ? '2035-12-31T00:00:00.000Z' : (specs.permit_expiry_utc || '2028-12-31T00:00:00.000Z'),
+      fitnessExpiryUtc: isGeneralGear ? '2035-12-31T00:00:00.000Z' : (specs.fitness_expiry_utc || '2028-12-31T00:00:00.000Z'),
+      pucExpiryUtc: isGeneralGear ? '2035-12-31T00:00:00.000Z' : (specs.puc_expiry_utc || '2028-12-31T00:00:00.000Z'),
+      insuranceExpiryUtc: isGeneralGear ? '2035-12-31T00:00:00.000Z' : (specs.insurance_expiry_utc || '2028-12-31T00:00:00.000Z'),
     };
 
     const listingRecord = {
@@ -215,25 +238,31 @@ export async function POST(req: Request) {
     const rentalPeriodRange = `[${startDateUtc}, ${endDateUtc}]`;
 
     // 8. Insert into vehicle_bookings (PostgreSQL GiST exclusion constraint blocks overlaps)
+    const insertPayload: any = {
+      vehicle_id: listing.id,
+      renter_id: userClaims.sub,
+      store_id: storeId,
+      rental_period: rentalPeriodRange,
+      booking_status: 'AWAITING_PAYMENT',
+      gross_payment_paise: finalGrossPaymentPaise,
+      base_rental_paise: finalBaseRentalPaise,
+      total_rental_gst_paise: finalTotalRentalGstPaise,
+      security_deposit_paise: finalSecurityDepositPaise,
+      income_tax_tds_paise: computation.incomeTaxTdsPaise,
+      total_gst_tcs_paise: computation.totalGstTcsPaise,
+      net_store_settlement_paise: computation.netStoreSettlementPaise,
+      tax_computation_snapshot: computation,
+      customer_document_type: customerDocumentType || computation.customerDocumentType || 'GST_TAX_INVOICE_RULE_46',
+      expires_at: expiresAt,
+    };
+
+    if (idempotencyKey) {
+      insertPayload.idempotency_key = idempotencyKey;
+    }
+
     const { data: booking, error: bookingErr } = await supabase
       .from('vehicle_bookings')
-      .insert({
-        vehicle_id: vehicleId,
-        renter_id: userClaims.sub,
-        store_id: storeId,
-        rental_period: rentalPeriodRange,
-        booking_status: 'AWAITING_PAYMENT',
-        gross_payment_paise: finalGrossPaymentPaise,
-        base_rental_paise: finalBaseRentalPaise,
-        total_rental_gst_paise: finalTotalRentalGstPaise,
-        security_deposit_paise: finalSecurityDepositPaise,
-        income_tax_tds_paise: computation.incomeTaxTdsPaise,
-        total_gst_tcs_paise: computation.totalGstTcsPaise,
-        net_store_settlement_paise: computation.netStoreSettlementPaise,
-        tax_computation_snapshot: computation,
-        customer_document_type: customerDocumentType || computation.customerDocumentType || 'GST_TAX_INVOICE_RULE_46',
-        expires_at: expiresAt,
-      })
+      .insert(insertPayload)
       .select('id')
       .single();
 
@@ -264,8 +293,9 @@ export async function POST(req: Request) {
       onHold: true,
       notes: {
         bookingId: booking.id,
-        vehicleId,
+        vehicleId: listing.id,
         renterId: userClaims.sub,
+        idempotencyKey: idempotencyKey || '',
       },
     });
 

@@ -22,8 +22,8 @@ import {
   SunMoon,
   Car,
   Bike,
-  Camera,
-  PartyPopper,
+  Bus,
+  Truck,
   Sparkles,
   BookOpen,
   LogIn,
@@ -147,7 +147,7 @@ export function Navbar() {
               <div className="hidden md:flex items-center gap-1.5 pl-6 ml-4 border-l border-slate-200 dark:border-slate-800">
                 <NavLink href="/search" label="Browse" active={pathname.startsWith('/search')} />
                 <NavLink href="/how-it-works" label="How It Works" active={pathname === '/how-it-works'} />
-                <NavLink href="/owner" label="List Gear" active={pathname === '/owner'} />
+                <NavLink href="/owner" label="List Fleet" active={pathname === '/owner'} />
                 <NavLink href="/stores" label="Stores" active={pathname.startsWith('/stores')} />
                 <NavLink href="/help" label="Help" active={pathname === '/help'} />
               </div>
@@ -523,7 +523,7 @@ export function Navbar() {
                 <DrawerNavLink
                   href="/owner"
                   icon={<StoreIcon className="w-4.5 h-4.5 text-indigo-600" />}
-                  label="Owner Hub / List Gear"
+                  label="Owner Hub / List Fleet"
                   active={pathname === '/owner'}
                   onClick={() => setNavDrawerOpen(false)}
                 />
@@ -562,16 +562,16 @@ export function Navbar() {
                   onClick={() => setNavDrawerOpen(false)}
                 />
                 <DrawerNavLink
-                  href="/search?category=cameras"
-                  icon={<Camera className="w-4.5 h-4.5 text-indigo-500" />}
-                  label="Cameras & Drones"
+                  href="/search?category=tempo_travellers"
+                  icon={<Bus className="w-4.5 h-4.5 text-indigo-500" />}
+                  label="Tempo Travellers"
                   active={false}
                   onClick={() => setNavDrawerOpen(false)}
                 />
                 <DrawerNavLink
-                  href="/search?category=events"
-                  icon={<PartyPopper className="w-4.5 h-4.5 text-indigo-500" />}
-                  label="Event Gear & Staging"
+                  href="/search?category=buses"
+                  icon={<Bus className="w-4.5 h-4.5 text-indigo-500" />}
+                  label="Tourist Buses & Coaches"
                   active={false}
                   onClick={() => setNavDrawerOpen(false)}
                 />

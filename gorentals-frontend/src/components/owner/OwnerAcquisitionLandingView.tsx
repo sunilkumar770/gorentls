@@ -16,8 +16,7 @@ import {
   Camera,
   Bike,
   Car,
-  Disc,
-  Smartphone,
+  Bus,
   Check,
   Store,
   DollarSign,
@@ -42,11 +41,10 @@ interface CategoryConfig {
 }
 
 const CATEGORIES: Record<string, CategoryConfig> = {
-  camera: { name: 'Cameras & Drones', min: 300, max: 8000, val: 1500, icon: Camera },
-  bike:   { name: 'Bikes & Scooters', min: 150, max: 3500, val: 600,  icon: Bike },
-  car:    { name: 'Cars & Vehicles',  min: 1000, max: 15000, val: 2800, icon: Car },
-  events: { name: 'Audio & Events',   min: 500, max: 12000, val: 2200, icon: Disc },
-  tech:   { name: 'Electronics & VR', min: 250, max: 5000, val: 800,  icon: Smartphone },
+  car:   { name: 'Cars & SUVs',         min: 1200, max: 15000, val: 2800, icon: Car },
+  bike:  { name: 'Bikes & Cruisers',    min: 400,  max: 4000,  val: 800,  icon: Bike },
+  tempo: { name: 'Tempo Travellers',    min: 3500, max: 18000, val: 5500, icon: Bus },
+  bus:   { name: 'Tourist & Mini Buses', min: 7500, max: 35000, val: 14000, icon: Bus },
 };
 
 type CategoryKey = keyof typeof CATEGORIES;
@@ -57,8 +55,8 @@ export function OwnerAcquisitionLandingView({
   listingCount = 0,
 }: OwnerAcquisitionLandingViewProps) {
   // Calculator state
-  const [activeCat, setActiveCat] = useState<CategoryKey>('camera');
-  const [dailyRate, setDailyRate] = useState<number>(CATEGORIES.camera.val);
+  const [activeCat, setActiveCat] = useState<CategoryKey>('car');
+  const [dailyRate, setDailyRate] = useState<number>(CATEGORIES.car.val);
   const [daysPerMonth, setDaysPerMonth] = useState<number>(10);
 
   // FAQ accordion state
@@ -79,24 +77,24 @@ export function OwnerAcquisitionLandingView({
 
   const faqs = [
     {
-      q: 'What fees does GoRentls charge owners to list and rent out gear?',
-      a: 'GoRentls charges owners 0% commission and 0% listing fees. When you list your item for ₹1,200/day, you keep the full ₹1,200/day without any deductions. Renters pay a transparent 5% platform fee at checkout to cover escrow security, dispute mediation, and verified digital contracts.',
+      q: 'What fees does GoRentls charge fleet operators to list and charter vehicles?',
+      a: 'GoRentls charges operators 0% commission and 0% listing fees. When you list your vehicle for ₹3,500/day, you keep the full ₹3,500/day. Customers pay a transparent platform fee at checkout to cover booking verification, KYC, and platform management.',
     },
     {
-      q: 'How am I protected if a renter damages or fails to return my equipment?',
-      a: 'Every booking is backed by a mandatory security deposit held in secure platform escrow, 100% government-verified Aadhaar KYC, and a digital time-stamped photo inspection protocol during pickup and return. In the rare event of equipment damage, our dedicated arbitration team mediates claims within 48 hours to compensate you from escrow.',
+      q: 'How am I protected if a tourist damages a vehicle or breaches charter rules?',
+      a: 'Every booking is backed by 100% government-verified Aadhaar/Passport KYC, a digital timestamped odometer and condition inspection protocol during handover, and an advance booking token. In the rare event of damage, our dispute team mediates claims within 48 hours.',
     },
     {
-      q: 'When and how do I receive my rental payouts?',
-      a: 'Payouts are triggered automatically upon rental return confirmation and condition inspection. Funds are routed directly into your bank account or UPI VPA within 24 business hours.',
+      q: 'When and how do I receive my rental and charter payments?',
+      a: 'GoRentls uses Direct Operator Counter Settlement. Customers pay an online booking token advance (15%) to guarantee vehicle dispatch. You collect the remaining balance directly from the customer at counter or vehicle arrival.',
     },
     {
-      q: 'Can I block calendar dates when I need my gear for personal use?',
-      a: 'Yes! Our built-in Availability Command Center gives you total calendar control. You can block any date ranges, set instant-approval preferences, or review rental requests manually whenever you wish.',
+      q: 'Can I block calendar dates when vehicles are scheduled for routine maintenance?',
+      a: 'Yes! Our built-in Availability Command Center gives you total fleet calendar control. You can block any date ranges, set instant-approval preferences, or review charter requests manually whenever you wish.',
     },
     {
-      q: 'Do I need a commercial store or GST registration to list my gear?',
-      a: 'No. GoRentls is built for both individual gear owners and established rental stores. Any creator, freelancer, or resident in Hyderabad can monetize idle gear with just a valid Aadhaar or PAN card for KYC.',
+      q: 'Do I need commercial transport permits to list my vehicle?',
+      a: 'Yes. All charter vehicles must have valid commercial registration (yellow board / commercial RC), fitness certificates, and appropriate permits (Rent-a-Cab, All India Tourist Permit, or State Tourist Permit). Self-drive requires Rent-a-Cab license.',
     },
   ];
 
@@ -113,7 +111,7 @@ export function OwnerAcquisitionLandingView({
             {/* Value Badge */}
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-primary/10 border border-brand-primary/25 text-brand-primary text-xs sm:text-sm font-bold tracking-wide animate-in fade-in slide-in-from-top-2 duration-300">
               <Sparkles className="w-4 h-4" />
-              <span>0% Commission • 100% Verified Renters • ₹50k Damage Protection</span>
+              <span>0% Commission • 100% Verified Tourists • Direct Counter Settlement</span>
             </div>
 
             {/* Main Headline */}
@@ -121,15 +119,15 @@ export function OwnerAcquisitionLandingView({
               variant="h1"
               className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-text-primary leading-[1.12]"
             >
-              Turn Your Idle Gear Into{' '}
+              Turn Your Commercial Fleet Into{' '}
               <span className="bg-gradient-to-r from-brand-primary via-indigo-600 to-violet-600 bg-clip-text text-transparent">
-                Recurring Monthly Income
+                Recurring Monthly Bookings
               </span>
             </Typography>
 
             {/* Subtitle */}
             <p className="text-base sm:text-xl text-text-secondary max-w-2xl leading-relaxed">
-              Earn recurring income by renting out your unused electronics, cameras, vehicles, and equipment with 0% owner commission and full verified protection in Hyderabad.
+              Earn consistent charter income by listing your commercial cars, tempo travellers, and tourist buses with 0% operator commission and direct counter settlement in Hyderabad.
             </p>
 
             {/* Smart Action Buttons */}
@@ -143,7 +141,7 @@ export function OwnerAcquisitionLandingView({
                     className="w-full sm:w-auto px-8 py-4 rounded-full font-bold shadow-lg shadow-brand-primary/20 hover:shadow-brand-primary/30 transition-all text-base min-h-[48px]"
                   >
                     <Link href="/signup?role=OWNER">
-                      Sign Up as Verified Owner
+                      Sign Up as Fleet Operator
                       <ArrowRight className="w-5 h-5 ml-2 inline" />
                     </Link>
                   </Button>
@@ -154,7 +152,7 @@ export function OwnerAcquisitionLandingView({
                     className="w-full sm:w-auto px-8 py-4 rounded-full font-semibold border-border-subtle hover:bg-surface-raised transition-all text-base min-h-[48px]"
                   >
                     <Link href="/login?redirect=/create-listing">
-                      Sign In to Your Store
+                      Sign In to Fleet Portal
                     </Link>
                   </Button>
                 </>
@@ -166,7 +164,7 @@ export function OwnerAcquisitionLandingView({
                   className="w-full sm:w-auto px-10 py-4 rounded-full font-bold shadow-lg shadow-brand-primary/20 hover:shadow-brand-primary/30 transition-all text-base min-h-[48px]"
                 >
                   <Link href="/create-listing">
-                    Upgrade to Owner & List Gear
+                    Upgrade to Operator & List Fleet
                     <ArrowRight className="w-5 h-5 ml-2 inline" />
                   </Link>
                 </Button>
@@ -178,7 +176,7 @@ export function OwnerAcquisitionLandingView({
                   className="w-full sm:w-auto px-10 py-4 rounded-full font-bold shadow-lg shadow-brand-primary/20 hover:shadow-brand-primary/30 transition-all text-base min-h-[48px]"
                 >
                   <Link href="/create-listing">
-                    + Add Your First Gear Listing
+                    + Add Your First Vehicle Listing
                     <ArrowRight className="w-5 h-5 ml-2 inline" />
                   </Link>
                 </Button>
@@ -189,23 +187,23 @@ export function OwnerAcquisitionLandingView({
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 w-full pt-8 border-t border-border-subtle/50 text-left">
               <div className="p-4 rounded-2xl bg-surface-base border border-border-subtle/80 flex flex-col">
                 <span className="text-2xl font-black text-brand-primary">0%</span>
-                <span className="text-xs font-bold text-text-primary mt-1">Owner Fee</span>
+                <span className="text-xs font-bold text-text-primary mt-1">Operator Fee</span>
                 <span className="text-xs text-text-muted">Keep 100% of listed price</span>
               </div>
               <div className="p-4 rounded-2xl bg-surface-base border border-border-subtle/80 flex flex-col">
                 <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">100%</span>
                 <span className="text-xs font-bold text-text-primary mt-1">Aadhaar KYC</span>
-                <span className="text-xs text-text-muted">Vetted, verified renters</span>
+                <span className="text-xs text-text-muted">Vetted tourists & charters</span>
               </div>
               <div className="p-4 rounded-2xl bg-surface-base border border-border-subtle/80 flex flex-col">
-                <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400">₹50,000</span>
-                <span className="text-xs font-bold text-text-primary mt-1">Escrow Deposit</span>
-                <span className="text-xs text-text-muted">Held before every handover</span>
+                <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400">15%</span>
+                <span className="text-xs font-bold text-text-primary mt-1">Token Advance</span>
+                <span className="text-xs text-text-muted">Guaranteed booking intent</span>
               </div>
               <div className="p-4 rounded-2xl bg-surface-base border border-border-subtle/80 flex flex-col">
-                <span className="text-2xl font-black text-amber-600 dark:text-amber-400">24 Hours</span>
-                <span className="text-xs font-bold text-text-primary mt-1">Auto Payouts</span>
-                <span className="text-xs text-text-muted">Direct to UPI or Bank</span>
+                <span className="text-2xl font-black text-amber-600 dark:text-amber-400">Direct</span>
+                <span className="text-xs font-bold text-text-primary mt-1">Counter Pay</span>
+                <span className="text-xs text-text-muted">Settle 85% at counter</span>
               </div>
             </div>
           </div>
@@ -231,16 +229,16 @@ export function OwnerAcquisitionLandingView({
                   Calculate Your Rental Potential
                 </Typography>
                 <p className="text-white/80 text-sm sm:text-base mt-2">
-                  Select your gear category, adjust your daily rental rate, and see how much recurring income you earn every month.
+                  Select your vehicle category, adjust your daily charter rate, and see how much recurring income you earn every month.
                 </p>
               </div>
 
               {/* Category Pills */}
               <div className="space-y-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-white/70">
-                  Select Gear Category
+                  Select Vehicle Category
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-2 gap-2">
                   {(Object.keys(CATEGORIES) as CategoryKey[]).map((catKey) => {
                     const item = CATEGORIES[catKey];
                     const Icon = item.icon;
@@ -337,7 +335,7 @@ export function OwnerAcquisitionLandingView({
                   <span className="font-bold text-white">₹{'\u00A0'}{monthlyEarnings.toLocaleString('en-IN')}</span>
                 </div>
                 <div className="flex justify-between text-emerald-300">
-                  <span>Owner Platform Fee (0%)</span>
+                  <span>Operator Platform Fee (0%)</span>
                   <span className="font-bold">₹{'\u00A0'}0</span>
                 </div>
                 <div className="flex justify-between text-emerald-300">
@@ -351,7 +349,7 @@ export function OwnerAcquisitionLandingView({
               </div>
 
               <div className="rounded-xl bg-white/5 p-3 text-xs text-white/70 leading-relaxed">
-                ℹ️ Renters pay a transparent 5% platform fee at checkout to fund secure escrow storage and dispute protection. You keep 100% of your listed daily rate.
+                ℹ️ Customers pay a transparent booking token advance at checkout. You collect the remaining 85% charter balance directly at counter.
               </div>
 
               <Button
@@ -361,7 +359,7 @@ export function OwnerAcquisitionLandingView({
                 className="w-full bg-white hover:bg-slate-100 text-brand-primary font-bold rounded-full py-4 text-base shadow-xl min-h-[48px]"
               >
                 <Link href={user ? '/create-listing' : '/signup?role=OWNER'}>
-                  {user ? 'List Gear at This Rate' : 'Start Earning Today'}
+                  {user ? 'List Fleet at This Rate' : 'Start Earning Today'}
                   <ArrowRight className="w-5 h-5 ml-2 inline" />
                 </Link>
               </Button>
@@ -378,10 +376,10 @@ export function OwnerAcquisitionLandingView({
               Security & Peace of Mind
             </span>
             <Typography variant="h2" className="text-2xl sm:text-4xl font-extrabold text-text-primary tracking-tight">
-              Rent Out With Total Confidence
+              Charter Out With Total Confidence
             </Typography>
             <p className="text-text-secondary text-base">
-              Every rental on GoRentls is protected by institutional-grade safety protocols, verified identities, and financial escrows.
+              Every booking on GoRentls is protected by institutional-grade safety protocols, verified identities, and advance booking tokens.
             </p>
           </div>
 
@@ -392,13 +390,13 @@ export function OwnerAcquisitionLandingView({
                 <Lock className="w-6 h-6" />
               </div>
               <Typography variant="h4" className="text-lg font-bold text-text-primary">
-                Escrow Security Deposit
+                15% Token Advance
               </Typography>
               <p className="text-xs sm:text-sm text-text-secondary leading-relaxed flex-1">
-                Every renter booking holds a mandatory security deposit in platform escrow until safe inspection and return are confirmed.
+                Every charter booking requires an online token advance to ensure genuine customer intent and cover dispatch commitment.
               </p>
               <span className="text-xs font-semibold text-brand-primary flex items-center gap-1">
-                <Check className="w-3.5 h-3.5" /> 100% Upfront Escrow
+                <Check className="w-3.5 h-3.5" /> Guaranteed Reservation
               </span>
             </div>
 
@@ -411,7 +409,7 @@ export function OwnerAcquisitionLandingView({
                 Aadhaar KYC Verification
               </Typography>
               <p className="text-xs sm:text-sm text-text-secondary leading-relaxed flex-1">
-                No anonymous accounts. Every prospective renter must submit government ID (Aadhaar/PAN) and pass automated verification.
+                No anonymous accounts. Every booking lead submits government ID (Aadhaar/Passport/DL) and passes automated verification.
               </p>
               <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                 <Check className="w-3.5 h-3.5" /> Verified Identity Only
@@ -427,7 +425,7 @@ export function OwnerAcquisitionLandingView({
                 Digital Inspection Protocol
               </Typography>
               <p className="text-xs sm:text-sm text-text-secondary leading-relaxed flex-1">
-                Timestamped photo documentation during pickup and return creates legally enforceable evidence against pre-existing claims.
+                Timestamped odometer & fuel photo documentation during dispatch creates legally enforceable evidence against disputes.
               </p>
               <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1">
                 <Check className="w-3.5 h-3.5" /> Timestamped Handover
@@ -443,10 +441,10 @@ export function OwnerAcquisitionLandingView({
                 48h Dispute Mediation
               </Typography>
               <p className="text-xs sm:text-sm text-text-secondary leading-relaxed flex-1">
-                In the rare event of equipment damage, our internal dispute desk steps in within 48 hours to adjudicate and disburse escrow funds.
+                In the rare event of route or fare disagreement, our dedicated support desk steps in within 48 hours to adjudicate.
               </p>
               <span className="text-xs font-semibold text-violet-600 dark:text-violet-400 flex items-center gap-1">
-                <Check className="w-3.5 h-3.5" /> Fast Escrow Claim
+                <Check className="w-3.5 h-3.5" /> Fast Resolution Desk
               </span>
             </div>
           </div>
@@ -460,10 +458,10 @@ export function OwnerAcquisitionLandingView({
             How It Works
           </span>
           <Typography variant="h2" className="text-2xl sm:text-4xl font-extrabold text-text-primary tracking-tight">
-            From Spare Gear to Recurring Income in 4 Steps
+            From Fleet to Recurring Bookings in 4 Steps
           </Typography>
           <p className="text-text-secondary text-base">
-            Listing your equipment takes less than 5 minutes. Here is how your gear generates income on GoRentls.
+            Listing your vehicle takes less than 5 minutes. Here is how your commercial fleet generates bookings on GoRentls.
           </p>
         </div>
 
@@ -474,10 +472,10 @@ export function OwnerAcquisitionLandingView({
               01
             </div>
             <Typography variant="h4" className="text-lg font-bold text-text-primary">
-              Create Your Store Profile
+              Create Your Agency Profile
             </Typography>
             <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-              Sign up, choose your store name, and set up your pickup address and contact details in Hyderabad.
+              Sign up, enter your agency or fleet name, and set up your dispatch depot address and contact details in Hyderabad.
             </p>
           </div>
 
@@ -487,10 +485,10 @@ export function OwnerAcquisitionLandingView({
               02
             </div>
             <Typography variant="h4" className="text-lg font-bold text-text-primary">
-              Complete Fast KYC
+              Complete Fast Verification
             </Typography>
             <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-              Upload your Aadhaar or PAN card. Our team reviews and approves your owner verification within 12–24 hours.
+              Upload your commercial registration (RC) and GST/permit. Our team reviews and approves your fleet within 12–24 hours.
             </p>
           </div>
 
@@ -500,10 +498,10 @@ export function OwnerAcquisitionLandingView({
               03
             </div>
             <Typography variant="h4" className="text-lg font-bold text-text-primary">
-              List Gear & Set Availability
+              List Fleet & Set Availability
             </Typography>
             <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-              Snap photos, set your daily price, and manage your calendar in our interactive Availability Command Center.
+              Add vehicle specs, permit type, seating capacity, and manage your calendar in our interactive Availability Command Center.
             </p>
           </div>
 
@@ -513,10 +511,10 @@ export function OwnerAcquisitionLandingView({
               04
             </div>
             <Typography variant="h4" className="text-lg font-bold text-text-primary">
-              Hand Over & Get Paid
+              Dispatch & Collect Payment
             </Typography>
             <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-              Meet the verified renter, complete the digital inspection, and receive automatic bank or UPI escrow payouts.
+              Meet the customer, verify the digital inspection, dispatch the vehicle, and collect your charter balance at counter.
             </p>
           </div>
         </div>
@@ -530,10 +528,10 @@ export function OwnerAcquisitionLandingView({
               Frequently Asked Questions
             </span>
             <Typography variant="h2" className="text-2xl sm:text-4xl font-extrabold text-text-primary tracking-tight">
-              Everything Owners Want to Know
+              Everything Operators Want to Know
             </Typography>
             <p className="text-text-secondary text-base">
-              Clear answers to the most common questions about listing, commission, safety, and payouts.
+              Clear answers to the most common questions about listing, commission, safety, and settlements.
             </p>
           </div>
 
@@ -573,10 +571,10 @@ export function OwnerAcquisitionLandingView({
       <section className="py-16 md:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="rounded-3xl bg-gradient-to-r from-brand-primary via-indigo-600 to-violet-700 px-6 sm:px-12 py-12 text-white text-center shadow-xl space-y-6">
           <Typography variant="h2" className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
-            Ready to Monetize Your Idle Gear?
+            Ready to Grow Your Fleet Bookings?
           </Typography>
           <p className="text-white/80 max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
-            Join hundreds of verified owners across Hyderabad earning passive income every month with 0% commission and complete escrow protection.
+            Join hundreds of verified fleet operators and travel agencies across Hyderabad growing bookings every month with 0% commission.
           </p>
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
             <Button
@@ -586,7 +584,7 @@ export function OwnerAcquisitionLandingView({
               className="w-full sm:w-auto px-8 py-4 rounded-full bg-white hover:bg-slate-100 text-brand-primary font-bold shadow-lg text-base min-h-[48px]"
             >
               <Link href={user ? '/create-listing' : '/signup?role=OWNER'}>
-                {user ? '+ Add a Gear Listing' : 'List Your Gear 100% Free'}
+                {user ? '+ Add a Vehicle Listing' : 'List Your Fleet 100% Free'}
                 <ArrowRight className="w-5 h-5 ml-2 inline" />
               </Link>
             </Button>

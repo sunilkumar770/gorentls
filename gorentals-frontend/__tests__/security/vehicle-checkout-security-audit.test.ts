@@ -7,6 +7,7 @@ const TEST_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
 process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock-supabase-security.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key-sec';
+process.env.FEATURE_PLATFORM_COLLECTION = 'true';
 
 // Mock Razorpay route client
 vi.mock('@/lib/payments/razorpayClient', async (importOriginal) => {
@@ -118,6 +119,33 @@ describe('Security & Penetration Audit Suite — Payment & Gate Hardening', () =
   });
 
   describe('1. Vehicle Checkout Price Tampering & Four-Gate Protection', () => {
+    it('1.0 rejects platform checkout when PLATFORM_COLLECTION is disabled (Phase 1 invariant)', async () => {
+      const orig = process.env.FEATURE_PLATFORM_COLLECTION;
+      process.env.FEATURE_PLATFORM_COLLECTION = 'false';
+      try {
+        const token = generateTestJWT({ sub: TEST_RENTER_ID, role: 'RENTER' });
+        const req = new NextRequest('http://localhost:3000/api/payments/vehicle/checkout', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            vehicleId: TEST_VEHICLE_ID,
+            startDateUtc: '2026-11-01T00:00:00Z',
+            endDateUtc: '2026-11-04T00:00:00Z',
+          }),
+        });
+
+        const res = await vehicleCheckoutHandler(req);
+        const data = await res.json();
+        expect(res.status).toBe(403);
+        expect(data.code).toBe('PLATFORM_COLLECTION_DISABLED');
+      } finally {
+        process.env.FEATURE_PLATFORM_COLLECTION = orig;
+      }
+    });
+
     it('1.1 rejects when client attempts price manipulation (tampered grossCustomerPaymentPaise)', async () => {
       // Attacker attempts to pay 100 paise (₹1) for a ₹27,700 vehicle booking
       const token = generateTestJWT({

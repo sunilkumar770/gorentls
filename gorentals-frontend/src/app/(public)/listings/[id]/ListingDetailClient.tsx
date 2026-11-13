@@ -523,14 +523,14 @@ export default function ListingDetailClient({
               { 
                 "@type": "ListItem", 
                 "position": 2, 
-                "name": listing.category || "Gear", 
-                "item": `https://www.gorentls.com/rent/${(listing.category || 'gear').toLowerCase()}` 
+                "name": listing.category || "Vehicles", 
+                "item": `https://www.gorentls.com/rent/${(listing.category || 'vehicles').toLowerCase().replace(/_/g, '-')}` 
               },
               { 
                 "@type": "ListItem", 
                 "position": 3, 
                 "name": listing.city || "Hyderabad", 
-                "item": `https://www.gorentls.com/rent/${(listing.category || 'gear').toLowerCase()}/${(listing.city || 'Hyderabad').toLowerCase()}` 
+                "item": `https://www.gorentls.com/rent/${(listing.category || 'vehicles').toLowerCase().replace(/_/g, '-')}/${(listing.city || 'Hyderabad').toLowerCase()}` 
               },
               { 
                 "@type": "ListItem", 
@@ -550,8 +550,8 @@ export default function ListingDetailClient({
             "@type": "Product",
             "name": listing.title,
             "image": images,
-            "description": listing.description || `Rent ${listing.title} on GoRentls, India's premier P2P rental platform.`,
-            "category": listing.category || "Gear",
+            "description": listing.description || `Rent ${listing.title} on GoRentls, India's premier travel-vehicle marketplace.`,
+            "category": listing.category || "Vehicles",
             "offers": {
               "@type": "Offer",
               "priceCurrency": "INR",
@@ -880,7 +880,7 @@ export default function ListingDetailClient({
 
             {/* Dynamic specs Grid */}
             <div className="px-4 sm:px-0 flex flex-col gap-4">
-              <h2 className="text-headline-md font-bold text-text-primary">Gear Details</h2>
+              <h2 className="text-headline-md font-bold text-text-primary">Vehicle & Fleet Specifications</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
                 <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
                   <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center">
@@ -922,58 +922,74 @@ export default function ListingDetailClient({
                   </div>
                 </div>
 
-                {/* Additional Dynamic Equipment Specifications */}
-                {listing.specifications?.brand && (
-                  <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
-                    <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
-                      BR
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Brand & Model</p>
-                      <p className="font-bold text-text-primary text-sm">{listing.specifications.brand} {listing.specifications.model || ''}</p>
-                    </div>
+                {/* Vehicle Specifications */}
+                <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                  <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
+                    👥
                   </div>
-                )}
+                  <div>
+                    <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Seating Capacity</p>
+                    <p className="font-bold text-text-primary text-sm">{listing.seating_capacity || 4} Passenger Seats</p>
+                  </div>
+                </div>
 
-                {listing.specifications?.batteryCount !== undefined && (
-                  <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
-                    <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
-                      🔋
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Batteries Included</p>
-                      <p className="font-bold text-text-primary text-sm">{listing.specifications.batteryCount} battery(s)</p>
-                    </div>
+                <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                  <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
+                    ❄️
                   </div>
-                )}
+                  <div>
+                    <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Air Conditioning</p>
+                    <p className="font-bold text-text-primary text-sm">{listing.has_ac !== false ? 'Air Conditioned (AC)' : 'Non-AC'}</p>
+                  </div>
+                </div>
 
-                {listing.specifications?.lensIncluded !== undefined && (
-                  <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
-                    <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
-                      🔍
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Lens Included</p>
-                      <p className="font-bold text-text-primary text-sm">
-                        {listing.specifications.lensIncluded ? (listing.specifications.lensModel || 'Yes, included') : 'Body Only'}
-                      </p>
-                    </div>
+                <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                  <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
+                    🚗
                   </div>
-                )}
+                  <div>
+                    <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Driver Option</p>
+                    <p className="font-bold text-text-primary text-sm">
+                      {listing.driver_option === 'with_driver' ? 'Chauffeur Driven Only' : listing.driver_option === 'self_drive' ? 'Self-Drive' : 'Self-Drive & Chauffeur'}
+                    </p>
+                  </div>
+                </div>
 
-                {listing.specifications?.memoryCardIncluded !== undefined && (
-                  <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
-                    <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
-                      💾
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Memory Card</p>
-                      <p className="font-bold text-text-primary text-sm">
-                        {listing.specifications.memoryCardIncluded ? 'Yes, memory card included' : 'No memory card'}
-                      </p>
-                    </div>
+                <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                  <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
+                    ⛽
                   </div>
-                )}
+                  <div>
+                    <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Fuel & Transmission</p>
+                    <p className="font-bold text-text-primary text-sm">
+                      {listing.fuel_type || 'Diesel'} · {listing.transmission || 'Manual'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                  <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
+                    🛣️
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Daily KM Limit</p>
+                    <p className="font-bold text-text-primary text-sm">
+                      {listing.daily_km_limit ? `${listing.daily_km_limit} km/day` : 'Unlimited KM'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
+                  <div className="w-10 h-10 bg-brand-50 dark:bg-brand-950/20 text-brand-primary rounded-xl flex items-center justify-center font-bold text-xs">
+                    📋
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">Commercial Permit</p>
+                    <p className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                      {listing.permit_type ? listing.permit_type.replace(/_/g, ' ') : 'Commercial Verified'}
+                    </p>
+                  </div>
+                </div>
 
                 {listing.specifications?.wattage && (
                   <div className="flex items-center gap-4 p-4 rounded-2xl border border-border-subtle/30 bg-surface-lowest shadow-[0_2px_10px_rgba(11,28,48,0.01)] hover:shadow-md transition-shadow">
@@ -1007,7 +1023,7 @@ export default function ListingDetailClient({
             <div className="mx-4 sm:mx-0 flex items-start gap-4 p-5 bg-emerald-50/60 dark:bg-emerald-950/20 rounded-3xl border border-emerald-200/50 dark:border-emerald-800/30 shadow-sm">
               <ShieldCheck className="w-6 h-6 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
               <div className="text-sm text-emerald-950 dark:text-emerald-200 leading-relaxed font-semibold">
-                <strong>Direct Owner Settlement (0% Platform Fee)</strong> — You pay the equipment owner directly upon pickup or delivery. GoRentls charges 0% commission during beta and does not hold customer funds.
+                <strong>Direct Travel Agency Counter Settlement</strong> — You pay an online booking token advance to confirm your vehicle reservation; remaining charter balance and security deposit are settled directly at the fleet counter upon vehicle inspection.
               </div>
             </div>
 

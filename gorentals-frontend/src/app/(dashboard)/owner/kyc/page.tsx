@@ -28,10 +28,10 @@ import { cn } from '@/lib/utils';
 const LOCAL_STORE_DRAFT_KEY = 'gorentls_kyc_store_draft_backup';
 
 const STORE_TYPES = [
-  { value: 'CAR_BIKE_STORE', label: 'Car & Bike Rental Store' },
-  { value: 'CAMERA_STORE', label: 'Camera Rental Store' },
-  { value: 'EVENT_STORE', label: 'Parties & Events Store' },
-  { value: 'OTHER', label: 'Other Rental Store' },
+  { value: 'CAR_BIKE_STORE', label: 'Car & Bike Rental Fleet' },
+  { value: 'TRAVEL_AGENCY', label: 'Travel Agency & Tour Operator' },
+  { value: 'COMMERCIAL_FLEET', label: 'Commercial Fleet Operator (Bus & Tempo)' },
+  { value: 'OTHER', label: 'Other Fleet / Vehicle Rental Provider' },
 ];
 
 interface StoreKYCApplication {

@@ -19,17 +19,19 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://www.gorentls.com'),
   manifest: '/manifest.json',
   title: {
-    default: 'GoRentls | Premium Peer-to-Peer Rental Marketplace India',
+    default: 'GoRentls | Dedicated Travel Vehicle & Fleet Marketplace India',
     template: '%s | GoRentls',
   },
   description:
-    'India\'s trusted P2P rental platform. Rent cars, bikes, and professional gear safely from verified locals in Hyderabad and across India. Low fees, strict KYC checks, and escrow payment protection.',
+    'India\'s dedicated travel vehicle marketplace. Rent verified cars, bikes, tempo travellers, and tourist coaches directly from trusted travel agencies and commercial fleet operators.',
   keywords: [
     'gorentls',
     'gorentls india',
-    'peer to peer rental hyderabad',
-    'p2p vehicle rental india',
-    'rent equipment online india',
+    'tempo traveller rental hyderabad',
+    'tourist bus charter india',
+    'commercial car rental hyderabad',
+    'minibus hire india',
+    'travel agency fleet marketplace',
   ],
   alternates: {
     canonical: 'https://www.gorentls.com',
@@ -47,17 +49,17 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_IN',
     siteName: 'GoRentls',
-    title: 'GoRentls | Premium Peer-to-Peer Rental Marketplace India',
+    title: 'GoRentls | Dedicated Travel Vehicle & Fleet Marketplace India',
     description:
-      'India\'s trusted P2P rental platform. Rent cars, bikes, and professional gear safely from verified locals in Hyderabad and across India.',
+      'India\'s dedicated travel vehicle marketplace. Rent verified cars, bikes, tempo travellers, and tourist coaches directly from trusted travel agencies.',
     url: 'https://www.gorentls.com',
     images: [{ url: '/logo.png', width: 512, height: 512, alt: 'GoRentls Logo' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'GoRentls | Premium Peer-to-Peer Rental Marketplace India',
+    title: 'GoRentls | Dedicated Travel Vehicle & Fleet Marketplace India',
     description:
-      'India\'s trusted P2P rental platform. Rent cars, bikes, and professional gear safely from verified locals in Hyderabad and across India.',
+      'India\'s dedicated travel vehicle marketplace. Rent verified cars, bikes, tempo travellers, and tourist coaches directly from trusted travel agencies.',
     images: ['/logo.png'],
   },
   robots: {
