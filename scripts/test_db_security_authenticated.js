@@ -73,12 +73,40 @@ async function runSecurityTests() {
   const adminId = '33333333-3333-4000-a000-000000000003';
   const testListingId = '99999999-9999-4000-a000-000000000099';
 
-  // Setup: Ensure admin user exists in public.users with user_type = 'ADMIN' and clean up test listing
+  // Setup: Clean any previous test records and ensure Step A and Step E constraints are active on staging
+  console.log('\n[Pre-step] Ensuring clean baseline and applying Step A / Step E constraints on staging...');
+  await executeSql(`
+    DELETE FROM public.listings WHERE id = '${testListingId}' OR title IN ('Sneaky Bypass Car', 'Null Driver Option Car', 'Security Test Honda City');
+  `);
+
+  const stepASql = fs.readFileSync(
+    path.resolve(__dirname, '../supabase/migrations/20261113120000_expand_travel_vehicle_columns.sql'),
+    'utf8'
+  );
+  await executeSql(stepASql);
+  await executeSql(`
+    ALTER TABLE public.listings DROP CONSTRAINT IF EXISTS chk_listings_archived_hidden;
+    ALTER TABLE public.listings ADD CONSTRAINT chk_listings_archived_hidden
+      CHECK (status NOT IN ('archived', 'deleted')
+             OR (is_published = false AND is_available = false AND is_bookable = false)) NOT VALID;
+    ALTER TABLE public.listings VALIDATE CONSTRAINT chk_listings_archived_hidden;
+  `);
+
+  // Ensure admin user exists in public.users with user_type = 'ADMIN' and clean up test listing
   await executeSql(`
     -- Ensure test admin user exists
     INSERT INTO public.users (id, email, full_name, user_type)
     VALUES ('${adminId}', 'admin_security_test@gorentls.com', 'Security Admin Tester', 'ADMIN')
     ON CONFLICT (id) DO UPDATE SET user_type = 'ADMIN';
+
+    -- Ensure owner exists in public.users and user_profiles with APPROVED kyc_status
+    INSERT INTO public.users (id, email, full_name, user_type)
+    VALUES ('${ownerId}', 'owner_security_test@gorentls.com', 'Security Owner Tester', 'OWNER')
+    ON CONFLICT (id) DO UPDATE SET user_type = 'OWNER';
+
+    INSERT INTO public.user_profiles (user_id, kyc_status)
+    VALUES ('${ownerId}', 'APPROVED')
+    ON CONFLICT (user_id) DO UPDATE SET kyc_status = 'APPROVED';
 
     -- Clean any previous test listing
     DELETE FROM public.listings WHERE id = '${testListingId}';
@@ -315,6 +343,161 @@ async function runSecurityTests() {
     `);
     console.log('[PASS] Test 1.5: Publishing with driver_option = NULL rejected with SQLSTATE 23514 (chk_listings_published_verification)');
 
+    // Test 1.6a: Privilege Escalation on users (Owner cannot set user_type = 'ADMIN')
+    await executeSql(`
+      DO $$
+      DECLARE
+        v_res_role TEXT;
+      BEGIN
+        SET LOCAL ROLE authenticated;
+        SET LOCAL "request.jwt.claims" = '{"sub": "${ownerId}", "role": "authenticated"}';
+
+        -- Attempt to escalate role to ADMIN
+        UPDATE public.users
+        SET user_type = 'ADMIN'
+        WHERE id = '${ownerId}';
+
+        -- Verify that user_type was intercepted and remained OWNER
+        SELECT user_type INTO v_res_role FROM public.users WHERE id = '${ownerId}';
+        IF v_res_role != 'OWNER' THEN
+          RAISE EXCEPTION 'Privilege escalation succeeded! user_type is %', v_res_role;
+        END IF;
+      END $$;
+    `);
+    console.log('[PASS] Test 1.6a: Privilege escalation on public.users intercepted (user_type retained as OWNER by trg_protect_user_role_update)');
+
+    // Test 1.6b: Privilege Escalation on user_profiles (Owner cannot mutate their own KYC)
+    await executeSql(`
+      DO $$
+      DECLARE
+        v_err_code TEXT;
+        v_err_msg TEXT;
+      BEGIN
+        SET LOCAL ROLE authenticated;
+        SET LOCAL "request.jwt.claims" = '{"sub": "${ownerId}", "role": "authenticated"}';
+
+        BEGIN
+          UPDATE public.user_profiles
+          SET kyc_status = 'REJECTED'
+          WHERE user_id = '${ownerId}';
+        EXCEPTION
+          WHEN OTHERS THEN
+            v_err_code := SQLSTATE;
+            v_err_msg := SQLERRM;
+        END;
+
+        IF v_err_code = '42501' THEN
+          RAISE NOTICE 'SUCCESS_SQLSTATE_42501: %', v_err_msg;
+        ELSE
+          RAISE EXCEPTION 'Expected SQLSTATE 42501 for unauthorized KYC status update, got: % (%)', v_err_code, v_err_msg;
+        END IF;
+      END $$;
+    `);
+    console.log('[PASS] Test 1.6b: Unauthorized KYC verification update rejected with SQLSTATE 42501 (protect_profile_kyc_status_update)');
+
+    // Test 1.7: Archived listing cannot be bookable or published
+    await executeSql(`
+      DO $$
+      DECLARE
+        v_err_code TEXT;
+        v_err_msg TEXT;
+      BEGIN
+        SET LOCAL ROLE authenticated;
+        SET LOCAL "request.jwt.claims" = '{"sub": "${ownerId}", "role": "authenticated"}';
+
+        -- Attempt to update listing to archived while keeping is_bookable = true
+        BEGIN
+          UPDATE public.listings
+          SET status = 'archived',
+              is_bookable = true
+          WHERE id = '${testListingId}';
+        EXCEPTION
+          WHEN OTHERS THEN
+            v_err_code := SQLSTATE;
+            v_err_msg := SQLERRM;
+        END;
+
+        IF v_err_code = '23514' THEN
+          RAISE NOTICE 'SUCCESS_SQLSTATE_23514: %', v_err_msg;
+        ELSE
+          RAISE EXCEPTION 'Expected SQLSTATE 23514 for archived listing with is_bookable=true, got: % (%)', v_err_code, v_err_msg;
+        END IF;
+      END $$;
+    `);
+    console.log('[PASS] Test 1.7: Archived listing with is_bookable=true rejected with SQLSTATE 23514 (chk_listings_archived_hidden)');
+
+    // Test 1.8a: Draft listing with driver_option = 'with_driver' and permit_type = NULL is ALLOWED
+    await executeSql(`
+      DO $$
+      BEGIN
+        SET LOCAL ROLE authenticated;
+        SET LOCAL "request.jwt.claims" = '{"sub": "${ownerId}", "role": "authenticated"}';
+
+        UPDATE public.listings
+        SET status = 'draft',
+            is_published = false,
+            driver_option = 'with_driver',
+            permit_type = NULL
+        WHERE id = '${testListingId}';
+      END $$;
+    `);
+    console.log('[PASS] Test 1.8a: Draft listing with with_driver and permit_type=NULL allowed (draft incremental wizard support)');
+
+    // Test 1.8b: Active listing with driver_option = 'with_driver' and permit_type = NULL is REJECTED
+    await executeSql(`
+      DO $$
+      DECLARE
+        v_err_code TEXT;
+        v_err_msg TEXT;
+      BEGIN
+        SET LOCAL ROLE authenticated;
+        SET LOCAL "request.jwt.claims" = '{"sub": "${ownerId}", "role": "authenticated"}';
+
+        BEGIN
+          UPDATE public.listings
+          SET status = 'active',
+              driver_option = 'with_driver',
+              permit_type = NULL
+          WHERE id = '${testListingId}';
+        EXCEPTION
+          WHEN OTHERS THEN
+            v_err_code := SQLSTATE;
+            v_err_msg := SQLERRM;
+        END;
+
+        IF v_err_code = '23514' THEN
+          RAISE NOTICE 'SUCCESS_SQLSTATE_23514: %', v_err_msg;
+        ELSE
+          RAISE EXCEPTION 'Expected SQLSTATE 23514 for active listing with with_driver and permit_type=NULL, got: % (%)', v_err_code, v_err_msg;
+        END IF;
+      END $$;
+    `);
+    console.log('[PASS] Test 1.8b: Active listing with with_driver and permit_type=NULL rejected with SQLSTATE 23514 (chk_listings_permit_with_driver)');
+
+    // Test 1.8c: Active listing with driver_option = 'with_driver' and commercial permit is ALLOWED
+    await executeSql(`
+      DO $$
+      BEGIN
+        SET LOCAL ROLE authenticated;
+        SET LOCAL "request.jwt.claims" = '{"sub": "${ownerId}", "role": "authenticated"}';
+
+        UPDATE public.listings
+        SET status = 'active',
+            driver_option = 'with_driver',
+            permit_type = 'CONTRACT_CARRIAGE'
+        WHERE id = '${testListingId}';
+
+        -- Reset back to draft for subsequent parts
+        UPDATE public.listings
+        SET status = 'draft',
+            is_published = false,
+            driver_option = 'self_drive',
+            permit_type = 'NOT_APPLICABLE'
+        WHERE id = '${testListingId}';
+      END $$;
+    `);
+    console.log('[PASS] Test 1.8c: Active listing with with_driver and CONTRACT_CARRIAGE permit allowed');
+
     // ------------------------------------------------------------------------
     // Part 2: Second User (Non-Owner) Tests
     // ------------------------------------------------------------------------
@@ -479,6 +662,7 @@ async function runSecurityTests() {
     console.log('\n--- Cleanup: Removing test records ---');
     await executeSql(`
       DELETE FROM public.listings WHERE id = '${testListingId}' OR title IN ('Sneaky Bypass Car', 'Null Driver Option Car');
+      DELETE FROM public.user_profiles WHERE user_id = '${ownerId}';
       DELETE FROM public.users WHERE id = '${adminId}';
     `);
     console.log('[PASS] Cleanup complete. Zero test records remaining.');

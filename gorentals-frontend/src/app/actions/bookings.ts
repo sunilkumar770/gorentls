@@ -30,6 +30,15 @@ export async function createBookingAction(request: CreateBookingInput) {
     const claims = await verifyAndParseToken(token);
     if (!claims || !claims.sub) return { error: 'UNAUTHORIZED', code: 'UNAUTHORIZED' };
 
+    // Launch Mode Check: Fail-closed (explicit opt-in to ONLINE_CHECKOUT required in production)
+    const isTest = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
+    const checkoutOpen = isTest
+      ? process.env.LAUNCH_MODE !== 'ENQUIRY_ONLY'
+      : process.env.LAUNCH_MODE === 'ONLINE_CHECKOUT';
+    if (!checkoutOpen) {
+      return { error: 'Direct online checkout is disabled. Please submit a booking enquiry.', code: 'CHECKOUT_DISABLED' };
+    }
+
     // Validation: Payment model invariant (Phase 1 is strictly OWNER_COLLECTS)
     const effectivePaymentModel = request.paymentModel || 'OWNER_COLLECTS';
     if (effectivePaymentModel !== 'OWNER_COLLECTS') {

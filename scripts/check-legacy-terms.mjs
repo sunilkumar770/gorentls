@@ -42,7 +42,7 @@ const IGNORED_DIRS = new Set([
   '.agents',
   'docs',
   'reports',
-  'seo',
+  'graphify-out',
   'perf_profiles',
   'scratch',
 ]);
@@ -109,7 +109,6 @@ const ALLOWLISTED_FILES = new Set([
   'scripts/test_step_e_staging_archive.js',
   'scripts/test_m1_independent_adversarial_retest.mjs',
   'scripts/test_db_security_authenticated.js',
-  'scripts/seed-dev.sql',
   'smoke-test-escrow.ps1',
 ]);
 
