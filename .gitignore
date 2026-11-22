@@ -62,3 +62,9 @@ GORENTALS/.tmp/
 
 # Local workflow files not pushed with oauth token
 .github/workflows/database-migrations.yml
+
+# Local REA repository clone
+rea/
+
+# Dependencies
+node_modules/

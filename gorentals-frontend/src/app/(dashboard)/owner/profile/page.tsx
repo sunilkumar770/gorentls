@@ -339,7 +339,7 @@ export default function OwnerProfilePage() {
             <div>
               <Typography variant="h4" className="text-text-primary font-bold">Store Physical Location</Typography>
               <p className="text-xs text-text-secondary mt-0.5">
-                Exact verified physical location where renters pick up gear or visit your store.
+                Exact verified physical location where renters inspect and collect vehicles or visit your depot.
               </p>
             </div>
           </div>

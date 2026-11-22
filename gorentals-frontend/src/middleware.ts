@@ -518,7 +518,7 @@ export async function middleware(request: NextRequest) {
       scriptCsp,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' blob: data: https://res.cloudinary.com https://*.supabase.co https://images.unsplash.com https://*.unsplash.com https://lh3.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://*.ggpht.com",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://api.gorentls.com https://gorentals-backend.onrender.com http://localhost:8080 https://*.googleapis.com",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://api.gorentls.com https://gorentals-backend.onrender.com https://*.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       "frame-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com",
       "object-src 'none'",

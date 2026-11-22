@@ -30,7 +30,7 @@ describe('NextBestActionCard Component', () => {
     render(<NextBestActionCard kycState="not_started" listingCount={0} />);
 
     expect(screen.getByText('Recommended')).toBeDefined();
-    expect(screen.getByText('Verify Your Store (KYC)')).toBeDefined();
+    expect(screen.getByText('Verify Your Fleet (KYC)')).toBeDefined();
     const cta = screen.getByRole('link', { name: /Start KYC Now/i });
     expect(cta.getAttribute('href')).toBe('/dashboard/kyc');
   });
@@ -39,7 +39,7 @@ describe('NextBestActionCard Component', () => {
     render(<NextBestActionCard kycState="submitted" listingCount={0} />);
 
     expect(screen.getByText('Recommended While In Review')).toBeDefined();
-    expect(screen.getByText('Create Your Gear Listing Drafts')).toBeDefined();
+    expect(screen.getByText('Create Your Vehicle Listing Drafts')).toBeDefined();
     const cta = screen.getByRole('link', { name: /Create Listing Draft/i });
     expect(cta.getAttribute('href')).toBe('/create-listing');
   });

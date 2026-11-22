@@ -23,13 +23,13 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
   const mockListings: ListingSummary[] = [
     {
       id: 'listing-1',
-      title: 'Sony Alpha A7 IV',
+      title: 'Mahindra Thar 4x4',
       is_published: true,
       price_per_day: 2500,
     },
     {
       id: 'listing-2',
-      title: 'DJI Ronin RS3 Pro',
+      title: 'Toyota Innova Crysta',
       is_published: true,
       price_per_day: 1800,
     },
@@ -37,10 +37,13 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-01T10:00:00Z'));
   });
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
   });
 
   it('1.5.1: loads availability on mount via getAvailability(listingId) and renders loading state', async () => {
@@ -96,7 +99,7 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
 
     await waitFor(() => {
       expect(screen.getByText(/Synced/i)).toBeDefined();
-      expect(screen.getByText('Managing: Sony Alpha A7 IV')).toBeDefined();
+      expect(screen.getByText('Managing: Mahindra Thar 4x4')).toBeDefined();
     });
   });
 
@@ -119,7 +122,7 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Managing: Sony Alpha A7 IV')).toBeDefined();
+      expect(screen.getByText('Managing: Mahindra Thar 4x4')).toBeDefined();
     });
 
     vi.mocked(getAvailability).mockResolvedValueOnce({
@@ -128,13 +131,13 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
 
     // Switch to listing-2
     const listing2Card = screen.getByRole('button', {
-      name: /Select DJI Ronin RS3 Pro/i,
+      name: /Select Toyota Innova Crysta/i,
     });
     fireEvent.click(listing2Card);
 
     await waitFor(() => {
       expect(getAvailability).toHaveBeenCalledWith('listing-2');
-      expect(screen.getByText('Managing: DJI Ronin RS3 Pro')).toBeDefined();
+      expect(screen.getByText('Managing: Toyota Innova Crysta')).toBeDefined();
     });
   });
 
@@ -296,7 +299,7 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
     });
   });
 
-  it('1.5.8: switches gear when initialListingId prop is provided and persists selection across re-renders (production bug fix)', async () => {
+  it('1.5.8: switches vehicle when initialListingId prop is provided and persists selection across re-renders (production bug fix)', async () => {
     const onListingChangeSpy = vi.fn();
     vi.mocked(getAvailability).mockResolvedValue({
       blockedRanges: [],
@@ -311,19 +314,19 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Managing: Sony Alpha A7 IV')).toBeDefined();
+      expect(screen.getByText('Managing: Mahindra Thar 4x4')).toBeDefined();
       expect(getAvailability).toHaveBeenCalledWith('listing-1');
     });
 
     // User clicks listing-2
     const listing2Card = screen.getByRole('button', {
-      name: /Select DJI Ronin RS3 Pro/i,
+      name: /Select Toyota Innova Crysta/i,
     });
     fireEvent.click(listing2Card);
 
     await waitFor(() => {
       expect(getAvailability).toHaveBeenCalledWith('listing-2');
-      expect(screen.getByText('Managing: DJI Ronin RS3 Pro')).toBeDefined();
+      expect(screen.getByText('Managing: Toyota Innova Crysta')).toBeDefined();
       expect(onListingChangeSpy).toHaveBeenCalledWith('listing-2');
     });
 
@@ -337,11 +340,11 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
     );
 
     // CRITICAL: The user's selection must NOT be reverted back to listing-1!
-    expect(screen.getByText('Managing: DJI Ronin RS3 Pro')).toBeDefined();
+    expect(screen.getByText('Managing: Toyota Innova Crysta')).toBeDefined();
     expect(listing2Card.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('1.5.9: supports keyboard arrow keys in InventorySwitcher to navigate and switch gear', async () => {
+  it('1.5.9: supports keyboard arrow keys in InventorySwitcher to navigate and switch vehicle', async () => {
     vi.mocked(getAvailability).mockResolvedValue({
       blockedRanges: [],
     });
@@ -354,11 +357,11 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Managing: Sony Alpha A7 IV')).toBeDefined();
+      expect(screen.getByText('Managing: Mahindra Thar 4x4')).toBeDefined();
     });
 
     const listing1Card = screen.getByRole('button', {
-      name: /Select Sony Alpha A7 IV/i,
+      name: /Select Mahindra Thar 4x4/i,
     });
 
     // Press ArrowRight on listing-1
@@ -366,17 +369,17 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
 
     await waitFor(() => {
       expect(getAvailability).toHaveBeenCalledWith('listing-2');
-      expect(screen.getByText('Managing: DJI Ronin RS3 Pro')).toBeDefined();
+      expect(screen.getByText('Managing: Toyota Innova Crysta')).toBeDefined();
     });
 
     // Press ArrowLeft on listing-2
     const listing2Card = screen.getByRole('button', {
-      name: /Select DJI Ronin RS3 Pro/i,
+      name: /Select Toyota Innova Crysta/i,
     });
     fireEvent.keyDown(listing2Card, { key: 'ArrowLeft' });
 
     await waitFor(() => {
-      expect(screen.getByText('Managing: Sony Alpha A7 IV')).toBeDefined();
+      expect(screen.getByText('Managing: Mahindra Thar 4x4')).toBeDefined();
     });
   });
 
@@ -396,16 +399,16 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
     await waitFor(() => {
       expect(screen.getByText('Permission Denied')).toBeDefined();
       expect(screen.getByRole('region', { name: /Vehicle inventory selector/i })).toBeDefined();
-      expect(screen.getByRole('button', { name: /Select DJI Ronin RS3 Pro/i })).toBeDefined();
+      expect(screen.getByRole('button', { name: /Select Toyota Innova Crysta/i })).toBeDefined();
     });
 
     // Switch to listing-2 from error state
     vi.mocked(getAvailability).mockResolvedValueOnce({ blockedRanges: [] });
-    fireEvent.click(screen.getByRole('button', { name: /Select DJI Ronin RS3 Pro/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Select Toyota Innova Crysta/i }));
 
     await waitFor(() => {
       expect(getAvailability).toHaveBeenCalledWith('listing-2');
-      expect(screen.getByText('Managing: DJI Ronin RS3 Pro')).toBeDefined();
+      expect(screen.getByText('Managing: Toyota Innova Crysta')).toBeDefined();
       expect(screen.queryByText('Permission Denied')).toBeNull();
     });
   });
@@ -437,7 +440,7 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
 
     // While listing-1 is still loading, user switches to listing-2
     const listing2Card = screen.getByRole('button', {
-      name: /Select DJI Ronin RS3 Pro/i,
+      name: /Select Toyota Innova Crysta/i,
     });
     fireEvent.click(listing2Card);
 
@@ -445,7 +448,7 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
     resolveListing2!({ blockedRanges: [] });
 
     await waitFor(() => {
-      expect(screen.getByText('Managing: DJI Ronin RS3 Pro')).toBeDefined();
+      expect(screen.getByText('Managing: Toyota Innova Crysta')).toBeDefined();
     });
 
     // Now stale listing-1 resolves with old blocked range
@@ -463,7 +466,7 @@ describe('Tier 1: AvailabilityManager Container Tests (State Coordination & Opti
     // Assert that the stale block does NOT appear because listing-2 is active
     await waitFor(() => {
       expect(screen.queryByText('2026-11-20')).toBeNull();
-      expect(screen.getByText('Managing: DJI Ronin RS3 Pro')).toBeDefined();
+      expect(screen.getByText('Managing: Toyota Innova Crysta')).toBeDefined();
     });
   });
 });

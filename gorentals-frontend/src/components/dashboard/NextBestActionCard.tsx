@@ -66,9 +66,9 @@ export function NextBestActionCard({
     if (kycState === 'submitted') {
       action = {
         badge: 'Recommended While In Review',
-        title: 'Create Your Gear Listing Drafts',
+        title: 'Create Your Vehicle Listing Drafts',
         description:
-          'Your KYC review is underway (24–48h). Create your equipment listings now so they go live the moment you are approved.',
+          'Your KYC review is underway (24–48h). Create your vehicle listings now so they go live the moment you are approved.',
         cta: '+ Create Listing Draft',
         href: '/create-listing',
         icon: <Package className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />,

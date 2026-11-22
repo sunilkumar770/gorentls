@@ -75,7 +75,7 @@ export function AutoApproveToggle({
   // Resolve state-specific description
   const getDescription = () => {
     if (isVerified || kycState === 'approved') {
-      return 'Automate your rental pipeline. Let renters book instantly when your gear is available, or manually verify each inquiry to match your schedule.'
+      return 'Automate your rental pipeline. Let renters book instantly when your vehicle is available, or manually verify each inquiry to match your schedule.'
     }
     if (kycState === 'submitted') {
       return 'Available after your KYC is approved. Review in progress.'

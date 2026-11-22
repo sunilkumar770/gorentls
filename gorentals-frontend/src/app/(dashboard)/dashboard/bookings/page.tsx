@@ -562,15 +562,15 @@ function UnifiedBookingsContent() {
               title={
                 ownerTab === 'pending' ? 'No pending review requests' :
                 ownerTab === 'upcoming' ? 'No reservations awaiting handover' :
-                ownerTab === 'active' ? 'No gear currently out with renters' :
-                ownerTab === 'returns' ? 'No returned items awaiting verification' :
+                ownerTab === 'active' ? 'No vehicles currently out with renters' :
+                ownerTab === 'returns' ? 'No returned vehicles awaiting verification' :
                 'No past rental history'
               }
               description={
                 ownerTab === 'pending' ? 'When renters book listings that require manual approval, requests will appear here with financial details and conflict guards.' :
                 ownerTab === 'upcoming' ? 'Approved reservations awaiting scheduled physical handover will appear here. Collect the handover amount directly (Cash/UPI) and mark "Handed Over" to start the rental.' :
-                ownerTab === 'active' ? 'Items you have physically handed over to renters will appear here until returned.' :
-                ownerTab === 'returns' ? 'Equipment returned to your store counter will appear here for inspection. Verify the condition to finalize the rental and release your escrow payout.' :
+                ownerTab === 'active' ? 'Vehicles you have physically handed over to renters will appear here until returned.' :
+                ownerTab === 'returns' ? 'Vehicles returned to your depot or counter will appear here for inspection. Verify the vehicle condition and odometer reading to finalize the rental and release your escrow payout.' :
                 'Completed, returned, expired, and cancelled bookings will be preserved here for your financial records.'
               }
             />
@@ -1006,7 +1006,7 @@ function UnifiedBookingsContent() {
               </div>
 
               <div className="p-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 rounded-xl text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
-                <strong>Return Verification Policy:</strong> Confirm that the renter has returned this gear to your store. The booking will transition to <strong>RETURNED</strong>, allowing you to inspect equipment condition and accessories before completing the booking.
+                <strong>Return Verification Policy:</strong> Confirm that the renter has returned this vehicle to your depot. The booking will transition to <strong>RETURNED</strong>, allowing you to inspect vehicle condition, fuel level, and odometer reading before completing the booking.
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2">
@@ -1286,7 +1286,7 @@ function UnifiedBookingsContent() {
             icon={<Calendar className="w-12 h-12 text-text-muted opacity-40 mx-auto" />}
             title="No bookings found"
             description={renterFilter === 'ALL' ? "You haven't booked anything yet." : `No ${renterFilter.toLowerCase()} bookings found.`}
-            cta={renterFilter === 'ALL' ? { label: 'Explore Gear', href: '/search' } : undefined}
+            cta={renterFilter === 'ALL' ? { label: 'Explore Vehicles', href: '/search' } : undefined}
           />
         </div>
       ) : (

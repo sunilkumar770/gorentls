@@ -8,7 +8,7 @@ import { adminSignIn, buildProfile } from '@/services/auth';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Lock, Mail, ShieldAlert, Tent } from 'lucide-react';
+import { Lock, Mail, ShieldAlert } from 'lucide-react';
 import { LogoMark } from '@/components/ui/Logo';
 
 export default function AdminLoginPage() {

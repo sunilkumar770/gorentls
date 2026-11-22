@@ -910,8 +910,8 @@ export default function ProfilePage() {
                   </h2>
                   <p className="text-xs sm:text-sm text-text-secondary mt-1">
                     {targetRoleToSwitch === 'owner'
-                      ? 'Transition your account from Renter to a verified Gear Lender & Store Operator.'
-                      : 'Transition your active session to search, browse, and rent gear from other store owners.'}
+                      ? 'Transition your account from Renter to a verified Fleet Operator & Vehicle Host.'
+                      : 'Transition your active session to search, browse, and book vehicles from other operators.'}
                   </p>
                 </div>
               </div>

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { generateTestJWT } from './helpers/mockHarness';
 import { checkListingHasFutureBookings } from '@/lib/listingBookings';
@@ -486,6 +486,21 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
 
   // ── 5. Booking Guard on Archived / Offline Listings ──────────────────────────
   describe('Checkout & Booking Guardrails on Archived Items', () => {
+    let origLaunchMode: string | undefined;
+
+    beforeEach(() => {
+      origLaunchMode = process.env.LAUNCH_MODE;
+      process.env.LAUNCH_MODE = 'ONLINE_CHECKOUT';
+    });
+
+    afterEach(() => {
+      if (origLaunchMode !== undefined) {
+        process.env.LAUNCH_MODE = origLaunchMode;
+      } else {
+        delete process.env.LAUNCH_MODE;
+      }
+    });
+
     it('should reject booking attempts on an archived listing', async () => {
       mockListings[0].status = 'archived';
       mockListings[0].is_bookable = false;

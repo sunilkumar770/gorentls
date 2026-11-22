@@ -155,7 +155,7 @@ export function formatInvoiceBookingData(raw: any): InvoiceBookingData {
     ownerName ||
     'GoRentls Partner Store';
 
-  const itemTitle = rawListing.title || rawListing.name || 'Rental Gear';
+  const itemTitle = rawListing.title || rawListing.name || 'Charter Vehicle';
   const pricePerDay = Number(rawListing.pricePerDay || rawListing.price_per_day || 0);
 
   const totalDays = Number(raw.totalDays || raw.total_days || 1);

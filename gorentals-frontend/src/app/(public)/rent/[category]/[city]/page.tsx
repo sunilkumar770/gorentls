@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { getListings as fetchListings } from '@/services/listings';
 import { ListingGrid } from '@/app/(public)/components/ListingGrid';
 import { CITIES, CATEGORIES } from '@/constants';
@@ -67,7 +68,16 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ category: string; city: string }> }): Promise<Metadata> {
   const { category, city: cityRaw } = await params;
-  const cat = CATEGORIES.find(c => c.value === category.toLowerCase())?.label || category;
+  const catNormalized = category.toLowerCase().replace(/-/g, '_');
+  const matchedCategory = CATEGORIES.find(c => c.value === catNormalized || c.value === category.toLowerCase());
+  if (!matchedCategory) {
+    return {
+      title: 'Category Not Found',
+      description: 'The requested rental vehicle category does not exist.',
+      robots: { index: false, follow: false }
+    };
+  }
+  const cat = matchedCategory.label;
   const city = cityRaw.charAt(0).toUpperCase() + cityRaw.slice(1);
 
   const title = `Verified ${cat} Rentals in ${city}`;
@@ -119,7 +129,7 @@ const HYDERABAD_COPY: Record<
       },
       {
         title: "100% Refundable Security Deposit & Razorpay Escrow Protection",
-        body: "At GoRentls, safety and transparency are our highest priorities. All bike rentals are guarded by our secure escrow system. When you pay using Razorpay, the rental amount and refundable deposit are held safely in escrow. The funds are only disbursed to the owner after you pick up the vehicle, verify its condition, and start your ride. Additionally, security deposits are refunded at 100% upon undamaged return to ensure premium gear is accessible to students, freelancers, and young tech professionals without financial strain."
+        body: "At GoRentls, safety and transparency are our highest priorities. All bike rentals are guarded by our secure escrow system. When you pay using Razorpay, the rental amount and refundable deposit are held safely in escrow. The funds are only disbursed to the owner after you pick up the vehicle, verify its condition, and start your ride. Additionally, security deposits are refunded at 100% upon undamaged return to ensure premium vehicles are accessible to students, freelancers, and young tech professionals without financial strain."
       },
       {
         title: "Handover Guidelines & Essential Legal Compliance",
@@ -272,10 +282,14 @@ const HYDERABAD_COPY: Record<
 
 export default async function LocalLandingPage({ params }: Props) {
   const { category, city: cityRaw } = await params;
-  const catValue = category.toLowerCase();
+  const catValue = category.toLowerCase().replace(/-/g, '_');
+  const matchedCategory = CATEGORIES.find(c => c.value === catValue || c.value === category.toLowerCase());
+  if (!matchedCategory) {
+    notFound();
+  }
   const cityRawLower = cityRaw.toLowerCase();
   const city = cityRaw.charAt(0).toUpperCase() + cityRaw.slice(1);
-  const catLabel = CATEGORIES.find(c => c.value === catValue)?.label || catValue;
+  const catLabel = matchedCategory.label;
 
   // Fetch listings matching the city and category
   const rawListings = await getListings({

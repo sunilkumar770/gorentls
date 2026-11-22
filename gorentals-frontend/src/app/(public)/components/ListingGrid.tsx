@@ -23,7 +23,7 @@ export function ListingGrid({ listings, emptyStateDescription }: { listings: Lis
         <div>
           <H2>Available near you</H2>
           <Body subtle className="mt-2">
-            Professional gear, verified owners, local pickup.
+            Verified tourist vehicles, licensed fleet operators, depot pickup.
           </Body>
         </div>
         {listings.length > 0 && (

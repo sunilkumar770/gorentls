@@ -251,7 +251,7 @@ export default async function CategoryHubPage({ params }: Props) {
       </div>
       <ListingGrid
         listings={listings}
-        emptyStateDescription={`We are currently onboarding hosts for ${config.label}. Register as an owner to start listing your gear!`}
+        emptyStateDescription={`We are currently onboarding operators for ${config.label}. Register as an owner to start listing your fleet!`}
       />
     </div>
   );

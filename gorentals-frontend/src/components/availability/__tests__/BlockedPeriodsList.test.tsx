@@ -32,10 +32,13 @@ describe('Tier 1: BlockedPeriodsList Component Tests (Manual vs Booking Segregat
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-01T10:00:00Z'));
   });
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
   });
 
   it('1.4.1: renders blocked periods sorted in chronological order with formatted date ranges and days', () => {
@@ -135,7 +138,7 @@ describe('Tier 1: BlockedPeriodsList Component Tests (Manual vs Booking Segregat
     expect(screen.getByText('All dates available')).toBeDefined();
     expect(
       screen.getByText(
-        'No dates are currently blocked. Your gear is fully open for renter reservations.'
+        'No dates are currently blocked. Your vehicle is fully open for renter reservations.'
       )
     ).toBeDefined();
 

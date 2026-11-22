@@ -1366,7 +1366,7 @@ function SearchPageContent() {
                     No active listings in {locationState.cityName} yet
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                    We don't have active rental gear listed in {locationState.cityName} right now. Switch to Hyderabad or another major metro city to explore available inventory.
+                    We don't have active rental vehicles listed in {locationState.cityName} right now. Switch to Hyderabad or another major metro city to explore available inventory.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2.5 justify-center pt-2">

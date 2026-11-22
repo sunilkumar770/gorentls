@@ -11,7 +11,7 @@ const PILLARS = [
   {
     icon: UserCheck,
     title: '1. KYC & Verification',
-    description: 'We verify the identity of every business owner on our platform. Owners must upload government-issued identification (Aadhaar, PAN, or GST registration) and undergo address checks before listing any gear. Renter profiles are also screened to maintain a reliable community.',
+    description: 'We verify the identity of every business owner on our platform. Owners must upload government-issued identification (Aadhaar, PAN, or GST registration) and undergo address checks before listing any vehicle. Renter profiles are also screened to maintain a reliable community.',
   },
   {
     icon: CreditCard,
@@ -36,7 +36,7 @@ export default function TrustPage() {
             Trust & <span className="text-[var(--primary)]">Safety Center</span>
           </h1>
           <p className="text-[var(--text-muted)] text-base font-medium max-w-lg mx-auto">
-            How we protect owners, renters, and valuable gear across Hyderabad.
+            How we protect owners, renters, and commercial fleets across Hyderabad.
           </p>
         </div>
 

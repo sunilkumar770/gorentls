@@ -324,7 +324,7 @@ export function Navbar() {
                 <Menu className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
                 <span>Explore Menu</span>
               </button>
-              <span className="text-xs font-medium text-slate-400">P2P Rental Marketplace</span>
+              <span className="text-xs font-medium text-slate-400">Verified Vehicle Rentals</span>
             </div>
 
             {/* DESKTOP RIGHT CONTROLS */}
@@ -509,7 +509,7 @@ export function Navbar() {
                 <DrawerNavLink
                   href="/search"
                   icon={<Compass className="w-4.5 h-4.5 text-indigo-600" />}
-                  label="Browse All Rentals"
+                  label="Browse All Vehicles"
                   active={pathname === '/search'}
                   onClick={() => setNavDrawerOpen(false)}
                 />
@@ -562,9 +562,23 @@ export function Navbar() {
                   onClick={() => setNavDrawerOpen(false)}
                 />
                 <DrawerNavLink
+                  href="/search?category=vans"
+                  icon={<Truck className="w-4.5 h-4.5 text-indigo-500" />}
+                  label="Travel Vans"
+                  active={false}
+                  onClick={() => setNavDrawerOpen(false)}
+                />
+                <DrawerNavLink
                   href="/search?category=tempo_travellers"
                   icon={<Bus className="w-4.5 h-4.5 text-indigo-500" />}
                   label="Tempo Travellers"
+                  active={false}
+                  onClick={() => setNavDrawerOpen(false)}
+                />
+                <DrawerNavLink
+                  href="/search?category=mini_buses"
+                  icon={<Bus className="w-4.5 h-4.5 text-indigo-500" />}
+                  label="Mini Buses"
                   active={false}
                   onClick={() => setNavDrawerOpen(false)}
                 />
@@ -599,7 +613,7 @@ export function Navbar() {
                         <DrawerNavLink
                           href="/signup?role=OWNER"
                           icon={<Sparkles className="w-4.5 h-4.5 text-amber-500" />}
-                          label="Become a Store Partner"
+                          label="Become a Fleet Partner"
                           active={pathname === '/signup?role=OWNER'}
                           onClick={() => setNavDrawerOpen(false)}
                         />
@@ -608,7 +622,7 @@ export function Navbar() {
                       <DrawerNavLink
                         href="/create-listing"
                         icon={<PlusCircle className="w-4.5 h-4.5 text-emerald-500" />}
-                        label="List New Item"
+                        label="List New Vehicle"
                         active={pathname === '/create-listing'}
                         onClick={() => setNavDrawerOpen(false)}
                       />
@@ -631,7 +645,7 @@ export function Navbar() {
 
             <div className="p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-center">
               <p className="text-xs font-semibold text-slate-500">
-                GoRentls · Premium P2P Rental Marketplace
+                GoRentls · Verified Fleet & Vehicle Rentals
               </p>
             </div>
           </div>

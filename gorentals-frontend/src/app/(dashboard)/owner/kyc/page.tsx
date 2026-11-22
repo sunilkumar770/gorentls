@@ -650,7 +650,7 @@ export default function OwnerKYCPage() {
                 Store KYC Verified & Approved!
               </Typography>
               <p className="mt-3 text-text-secondary max-w-lg leading-relaxed text-sm font-sans mx-auto">
-                Your store details, physical address, and documents have been verified. Your gear listings are active and discoverable to customers across your service areas.
+                Your store details, physical address, and documents have been verified. Your vehicle listings are active and discoverable to customers across your service areas.
               </p>
             </div>
 

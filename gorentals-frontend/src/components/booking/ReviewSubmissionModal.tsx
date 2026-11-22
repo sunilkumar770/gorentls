@@ -142,7 +142,7 @@ export default function ReviewSubmissionModal({
               onChange={(e) => setReviewText(e.target.value)}
               disabled={isSubmitting}
               required
-              placeholder="Tell us about the condition of the gear, the handover process, and your experience with the owner..."
+              placeholder="Tell us about the condition of the vehicle, cleanliness, driver punctuality, and overall handover experience..."
               className="w-full rounded-2xl border border-border-subtle dark:border-slate-800 bg-surface-lowest dark:bg-slate-900 px-4 py-3.5 text-sm font-medium text-text-primary dark:text-white placeholder:text-text-muted focus:border-brand-primary focus:ring-1 focus:ring-brand-primary outline-none transition-all disabled:opacity-50 resize-none"
             />
           </div>

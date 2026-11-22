@@ -30,6 +30,8 @@ import { getOrCreateConversation } from '@/services/messages';
 import type { Listing, BlockedRange } from '@/types';
 import { formatCurrency } from '@/lib/utils';
 import BookingCalendar from '@/components/booking/BookingCalendar';
+import { BookingWidget } from '@/components/booking/BookingWidget';
+import type { UnavailableRange } from '@gorentals/booking-core';
 import { DateRange } from 'react-day-picker';
 import { format } from 'date-fns';
 import ProtectionExplainer from '@/components/trust/ProtectionExplainer';
@@ -41,6 +43,7 @@ import { trackEvent } from '@/lib/analytics';
 import { supabase } from '@/lib/supabase';
 import { resolveCanonicalListingVisibilityAndCta } from '@/lib/compliance/gates';
 import { getListingReviewsPaginated, Review, submitCompletedBookingReview, disputeReview, getOwnerRenterRatingSummary, RealOwnerRatingSummary } from '@/services/reviews';
+import { BookingEnquiryModal } from '@/components/enquiry/BookingEnquiryModal';
 
 const CONDITION_COLORS: Record<string, string> = { 
   'New': 'bg-brand-600 text-white', 
@@ -240,9 +243,11 @@ function CarRentalModeSelector({
 export default function ListingDetailClient({
   initialListing,
   initialBlockedRanges,
+  launchMode,
 }: {
   initialListing: Listing;
   initialBlockedRanges: BlockedRange[];
+  launchMode?: string;
 }) {
   const router = useRouter();
   const { user } = useAuth();
@@ -376,6 +381,26 @@ export default function ListingDetailClient({
   const [showProtection, setShowProtection] = useState(false);
   const [isLiked, setIsLiked] = useState(false);
   const [highlightMode, setHighlightMode] = useState(false);
+  const [isEnquiryModalOpen, setIsEnquiryModalOpen] = useState(false);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
+  const [unavailableRanges, setUnavailableRanges] = useState<UnavailableRange[]>([]);
+  const isOnlineCheckout = launchMode === 'ONLINE_CHECKOUT' || process.env.NEXT_PUBLIC_LAUNCH_MODE === 'ONLINE_CHECKOUT';
+
+  useEffect(() => {
+    async function loadUnavailableRanges() {
+      try {
+        const { data, error } = await supabase.rpc('get_listing_unavailable_ranges', {
+          p_listing_id: listing.id,
+        });
+        if (!error && data) {
+          setUnavailableRanges(data);
+        }
+      } catch (err) {
+        console.error('[ListingDetailClient] Failed to load unavailable ranges:', err);
+      }
+    }
+    loadUnavailableRanges();
+  }, [listing.id]);
 
   const images = listing.listing_images && listing.listing_images.length > 0 
     ? listing.listing_images.map(img => img.image_url) 
@@ -391,8 +416,12 @@ export default function ListingDetailClient({
   const isCar = listing.category && ['cars', 'car'].includes(listing.category.toLowerCase());
   const offersSelfDrive = listing.offers_self_drive ?? listing.offersSelfDrive ?? (isCar ? !listing.offers_with_driver : false);
   const offersWithDriver = listing.offers_with_driver ?? listing.offersWithDriver ?? false;
-  const selfDrivePrice = listing.self_drive_price_per_day ?? listing.selfDrivePricePerDay ?? listing.price_per_day;
-  const withDriverPrice = listing.with_driver_price_per_day ?? listing.withDriverPricePerDay ?? listing.price_per_day;
+  const selfDrivePrice = listing.self_drive_rate_paise
+    ? listing.self_drive_rate_paise / 100
+    : (listing.self_drive_price_per_day ?? listing.selfDrivePricePerDay ?? listing.price_per_day);
+  const withDriverPrice = listing.with_driver_rate_paise
+    ? listing.with_driver_rate_paise / 100
+    : (listing.with_driver_price_per_day ?? listing.withDriverPricePerDay ?? Math.round((listing.price_per_day || 0) * 1.35));
   const driverNotes = listing.driver_notes ?? listing.driverNotes;
 
   const [selectedRentalMode, setSelectedRentalMode] = useState<'SELF_DRIVE' | 'WITH_DRIVER' | null>(() => {
@@ -464,6 +493,11 @@ export default function ListingDetailClient({
 
     if (selectedRange.from.toDateString() === selectedRange.to.toDateString()) {
       toast.error('Return date must be after pickup date. Please select at least 2 days.');
+      return;
+    }
+
+    if (!isOnlineCheckout) {
+      setIsEnquiryModalOpen(true);
       return;
     }
 
@@ -1070,126 +1104,6 @@ export default function ListingDetailClient({
               </div>
             </section>
 
-            {/* MOBILE-ONLY: Booking Calendar */}
-            <div id="booking-calendar-mobile" className="mx-4 sm:mx-0 lg:hidden scroll-mt-6">
-              <div className="p-6 sm:p-8 rounded-[2rem] bg-surface-lowest border border-border-subtle/40 shadow-md flex flex-col gap-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-text-tertiary font-bold text-xs uppercase tracking-widest mb-1">Rental Price</p>
-                    <div className="flex items-end gap-1.5">
-                      {isCar && hasBothModes && !selectedRentalMode && (
-                        <span className="text-xs font-semibold text-text-muted pb-1">From</span>
-                      )}
-                      <span className="text-3xl font-extrabold text-text-primary tracking-tight">{formatCurrency(price)}</span>
-                      <span className="text-text-secondary font-bold text-sm pb-0.5">/ day</span>
-                    </div>
-                  </div>
-                  {listing.is_available === false && (
-                    <span className="px-3 py-1 bg-rose-50 text-rose-600 text-xs font-bold rounded-full border border-rose-100">
-                      Currently Unavailable
-                    </span>
-                  )}
-                </div>
-
-                {isCar && (offersSelfDrive || offersWithDriver) && (
-                  <div id="car-rental-mode-selector-mobile">
-                    <CarRentalModeSelector
-                      offersSelfDrive={offersSelfDrive}
-                      offersWithDriver={offersWithDriver}
-                      selfDrivePrice={selfDrivePrice}
-                      withDriverPrice={withDriverPrice}
-                      driverNotes={driverNotes}
-                      selectedMode={selectedRentalMode}
-                      onSelectMode={setSelectedRentalMode}
-                      isHighlighted={highlightMode}
-                    />
-                  </div>
-                )}
-
-                <BookingCalendar
-                  blockedRanges={blockedRanges}
-                  selectedRange={selectedRange}
-                  onSelect={setSelectedRange}
-                  disabled={listing.is_available === false}
-                />
-
-                <div className="space-y-3 pt-4 border-t border-border-subtle/40">
-                  {selectedRange?.from && selectedRange?.to && (
-                    <div className="text-xs text-text-tertiary bg-surface-subtle p-2.5 rounded-xl border border-border-subtle/50 mb-3 font-semibold">
-                      Range: {format(selectedRange.from, 'dd MMM')} → {format(selectedRange.to, 'dd MMM')} ({days} rental day{days > 1 ? 's' : ''})
-                    </div>
-                  )}
-                  <div className="flex justify-between text-sm font-semibold text-text-secondary">
-                    <span>{formatCurrency(price)} × {days} day{days > 1 ? 's' : ''}</span>
-                    <span className="text-text-primary font-bold">{formatCurrency(subtotal)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm font-semibold text-text-secondary">
-                    <span>Service fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
-                    <span className="text-text-primary font-bold">{formatCurrency(serviceFee)}</span>
-                  </div>
-                  <div className="flex justify-between items-end pt-3 border-t border-border-subtle/40">
-                    <span className="font-bold text-text-primary">Total</span>
-                    <span className="text-2xl font-black text-brand-primary">{formatCurrency(total)}</span>
-                  </div>
-                </div>
-
-                {isOwnerOfListing ? (
-                  <div className="flex flex-col gap-2 pt-4">
-                    <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-2xl text-amber-800 dark:text-amber-300 text-xs font-semibold text-center">
-                      You are viewing your own listing. Manage this item from your Owner Dashboard.
-                    </div>
-                    <Link
-                      href={`/owner/listings/${listing.id}/edit`}
-                      className="h-14 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md"
-                    >
-                      Edit This Listing
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="flex gap-3 pt-4">
-                    {isOffline ? (
-                      <button
-                        disabled
-                        className="flex-1 h-14 bg-surface-subtle border border-border text-text-muted rounded-full font-bold text-sm cursor-not-allowed flex items-center justify-center gap-2"
-                      >
-                        This item is no longer available for new bookings
-                      </button>
-                    ) : (
-                      <button
-                        onClick={handleBookNow}
-                        disabled={listing.is_available === false}
-                        className={`flex-1 h-14 rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md active:scale-95 ${
-                          isCar && !selectedRentalMode
-                            ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/10'
-                            : 'bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white shadow-brand-600/10'
-                        }`}
-                      >
-                        <Zap className="w-4 h-4 fill-white" />
-                        {isCar && !selectedRentalMode
-                          ? 'Select Driving Option'
-                          : (!selectedRange?.from || !selectedRange?.to)
-                          ? 'Select Dates & Book'
-                          : selectedRentalMode === 'WITH_DRIVER'
-                          ? 'Book Car With Driver →'
-                          : selectedRentalMode === 'SELF_DRIVE'
-                          ? 'Book Self-Drive Car →'
-                          : 'Book Now'}
-                      </button>
-                    )}
-
-                    <button
-                      onClick={handleChat}
-                      className="h-14 px-5 border border-brand-primary/20 text-brand-primary hover:bg-brand-primary/5 rounded-full font-bold text-sm transition-colors flex items-center justify-center gap-2"
-                      aria-label="Message Owner"
-                    >
-                      <MessageSquare className="w-4 h-4" />
-                      Message Owner
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
             {/* Reviews Feed Section */}
             <section className="px-4 sm:px-0 flex flex-col gap-6 pt-10 border-t border-border-subtle/30 mt-10">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1305,207 +1219,140 @@ export default function ListingDetailClient({
           </div>
 
           {/* Right Column: Sticky Booking Widget (Desktop) */}
-          <div className="hidden lg:block lg:col-span-4" id="booking-calendar">
-            <div className="sticky top-24 p-8 rounded-[2.2rem] bg-surface-lowest border border-border-subtle/40 shadow-[0px_10px_40px_rgba(11,28,48,0.06)] flex flex-col gap-6">
-              
-              <div>
-                <p className="text-text-muted font-bold text-xs uppercase tracking-widest mb-1.5">Rental Price</p>
-                <div className="flex items-end gap-1.5">
-                  {isCar && hasBothModes && !selectedRentalMode && (
-                    <span className="text-sm font-semibold text-text-muted pb-1.5">From</span>
-                  )}
-                  <span className="text-4xl font-extrabold text-text-primary tracking-tight">{formatCurrency(price)}</span>
-                  <span className="text-text-secondary font-bold text-base pb-1">/ day</span>
+          <div className="hidden lg:block lg:col-span-4" id="booking-widget-desktop">
+            {isOwnerOfListing ? (
+              <div className="sticky top-28 p-8 rounded-[2.2rem] bg-surface-lowest border border-border-subtle/40 shadow-md flex flex-col gap-4">
+                <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-2xl text-amber-800 dark:text-amber-300 text-xs font-semibold text-center">
+                  You are viewing your own listing. Manage this item from your Owner Dashboard.
                 </div>
+                <Link
+                  href={`/owner/listings/${listing.id}/edit`}
+                  className="h-14 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md"
+                >
+                  Edit This Listing
+                </Link>
               </div>
-
-              {isCar && (offersSelfDrive || offersWithDriver) && (
-                <div id="car-rental-mode-selector-desktop">
-                  <CarRentalModeSelector
-                    offersSelfDrive={offersSelfDrive}
-                    offersWithDriver={offersWithDriver}
-                    selfDrivePrice={selfDrivePrice}
-                    withDriverPrice={withDriverPrice}
-                    driverNotes={driverNotes}
-                    selectedMode={selectedRentalMode}
-                    onSelectMode={setSelectedRentalMode}
-                    isHighlighted={highlightMode}
-                  />
+            ) : !isOnlineCheckout ? (
+              <div className="sticky top-28 p-8 rounded-[2.2rem] bg-surface-lowest border border-border-subtle/40 shadow-[0px_10px_40px_rgba(11,28,48,0.06)] flex flex-col gap-6">
+                <div>
+                  <p className="text-text-muted font-bold text-xs uppercase tracking-widest mb-1.5">Rental Rate</p>
+                  <div className="flex items-end gap-1.5">
+                    <span className="text-4xl font-extrabold text-text-primary tracking-tight">{formatCurrency(price)}</span>
+                    <span className="text-text-secondary font-bold text-base pb-1">/ day</span>
+                  </div>
                 </div>
-              )}
-
-              <div className="space-y-4 pt-2">
-                <BookingCalendar 
-                  blockedRanges={blockedRanges}
-                  selectedRange={selectedRange}
-                  onSelect={setSelectedRange}
-                  disabled={listing.is_available === false}
-                />
+                <button
+                  onClick={() => setIsEnquiryModalOpen(true)}
+                  className="w-full h-14 bg-brand-600 hover:bg-brand-500 text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer"
+                >
+                  Request a Quote →
+                </button>
               </div>
-
-              <div className="space-y-4 pt-6 bg-surface-subtle -mx-8 px-8 py-6 rounded-b-[2.2rem] border-t border-border-subtle/30">
-                {selectedRange?.from && selectedRange?.to && (
-                  <div className="text-xs text-text-tertiary bg-surface-lowest p-2.5 rounded-xl border border-border-subtle/50 font-semibold mb-1">
-                    Range: {format(selectedRange.from, 'dd MMM')} → {format(selectedRange.to, 'dd MMM')} ({days} rental day{days > 1 ? 's' : ''})
-                  </div>
-                )}
-                <div className="flex justify-between text-sm font-semibold text-text-secondary">
-                  <span>{formatCurrency(price)} × {days} day{days > 1 ? 's' : ''}</span>
-                  <span className="text-text-primary font-bold">{formatCurrency(subtotal)}</span>
-                </div>
-                
-                <div className="flex justify-between text-sm font-semibold text-text-secondary">
-                  <span>Platform service fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
-                  <span className="text-text-primary font-bold">{formatCurrency(serviceFee)}</span>
-                </div>
-
-                <div className="flex justify-between items-end pt-5 mt-4 border-t border-border-subtle/50">
-                  <span className="font-bold text-text-primary">Total amount</span>
-                  <span className="text-2xl font-black text-brand-primary">{formatCurrency(total)}</span>
-                </div>
-
-                {isOwnerOfListing ? (
-                  <div className="flex flex-col gap-2 mt-4">
-                    <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-2xl text-amber-800 dark:text-amber-300 text-xs font-semibold text-center">
-                      You are viewing your own listing. Manage this item from your Owner Dashboard.
-                    </div>
-                    <Link
-                      href={`/owner/listings/${listing.id}/edit`}
-                      className="h-14 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md"
-                    >
-                      Edit This Listing
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="flex gap-3 mt-4">
-                    {isOffline ? (
-                      <button
-                        disabled
-                        className="flex-1 h-14 bg-surface-subtle border border-border text-text-muted rounded-full font-bold text-sm cursor-not-allowed flex items-center justify-center gap-2"
-                      >
-                        This item is no longer available for new bookings
-                      </button>
-                    ) : (
-                      <button 
-                        onClick={handleBookNow}
-                        disabled={listing.is_available === false}
-                        className={`flex-1 h-14 rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-md active:scale-98 group cursor-pointer ${
-                          isCar && !selectedRentalMode
-                            ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/10'
-                            : 'bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:grayscale text-white shadow-brand-600/10'
-                        }`}
-                      >
-                        <Zap className="w-4 h-4 fill-white group-hover:scale-110 transition-transform" />
-                        {isCar && !selectedRentalMode
-                          ? 'Select Driving Option'
-                          : (!selectedRange?.from || !selectedRange?.to) 
-                          ? 'Select Dates & Book' 
-                          : selectedRentalMode === 'WITH_DRIVER'
-                          ? 'Book Car With Driver →'
-                          : selectedRentalMode === 'SELF_DRIVE'
-                          ? 'Book Self-Drive Car →'
-                          : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
-                      </button>
-                    )}
-
-                    <button 
-                      onClick={handleChat}
-                      className="h-14 px-5 border border-brand-primary/20 text-brand-primary hover:bg-brand-primary/5 rounded-full font-bold text-sm transition-colors flex items-center justify-center gap-2 group cursor-pointer"
-                      aria-label="Message Owner"
-                    >
-                      <MessageSquare className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                      Message Owner
-                    </button>
-                  </div>
-                )}
-
-                <div className="flex justify-center items-center gap-4 mt-2 pt-4 border-t border-border-subtle/40 text-xs font-bold text-text-muted uppercase tracking-wider">
-                  {isFoundingPartnerStore && (
-                    <div className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-bold">
-                      <ShieldCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                      <span>Verified Founding Store</span>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-1">
-                    <ShieldCheck className="w-4 h-4 text-trust-gold" />
-                    <span>KYC Verified</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <ShieldCheck className="w-4 h-4 text-trust-gold" />
-                    <span>Direct Settlement</span>
-                  </div>
-                </div>
-
-              </div>
-
-            </div>
+            ) : (
+              <BookingWidget
+                listing={listing}
+                initialUnavailableRanges={unavailableRanges}
+                className="sticky top-28"
+              />
+            )}
           </div>
 
         </main>
       </div>
 
       {/* Mobile Sticky Booking Action Bar */}
-      {!isMobileCalendarVisible && (
-        <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border lg:hidden z-50 flex items-center gap-3 safe-bottom shadow-[0_-8px_30px_rgba(11,28,48,0.05)] pointer-events-auto">
-          {isOwnerOfListing ? (
-            <Link
-              href={`/owner/listings/${listing.id}/edit`}
-              className="flex-1 h-12 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm flex items-center justify-center gap-2"
-            >
-              Manage Your Listing
-            </Link>
-          ) : (
-            <>
-              {isOffline ? (
-                <button
-                  disabled
-                  className="flex-1 h-12 bg-surface-subtle border border-border text-text-muted rounded-full font-bold text-xs cursor-not-allowed flex items-center justify-center px-2 text-center"
-                >
-                  No longer available for new bookings
-                </button>
-              ) : canonicalCtaMode === 'FOUNDING_PARTNER_PRELAUNCH_HOLD' ? (
-                <button
-                  onClick={() => {
-                    toast.success('You will be notified as soon as online escrow booking opens for this founding store!');
-                  }}
-                  className="flex-1 h-12 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 px-3 text-center cursor-pointer"
-                >
-                  <ShieldCheck className="w-4 h-4 shrink-0" />
-                  <span>Verified Store — Online Escrow Opening Soon</span>
-                </button>
-              ) : (
-                <button 
-                  onClick={handleBookNow}
-                  disabled={listing.is_available === false}
-                  className={`flex-1 h-12 rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2 ${
-                    isCar && !selectedRentalMode
-                      ? 'bg-amber-600 hover:bg-amber-500 text-white'
-                      : 'bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white'
-                  }`}
-                >
-                  <Zap className="h-4 w-4 fill-white" />
-                  {isCar && !selectedRentalMode
-                    ? 'Select Driving Option'
-                    : (!selectedRange?.from || !selectedRange?.to) 
-                    ? '⚡ Select Dates & Book' 
-                    : selectedRentalMode === 'WITH_DRIVER'
-                    ? 'Book Car With Driver →'
-                    : selectedRentalMode === 'SELF_DRIVE'
-                    ? 'Book Self-Drive Car →'
-                    : `Book ${format(selectedRange.from, 'dd MMM')} – ${format(selectedRange.to, 'dd MMM')} →`}
-                </button>
-              )}
-              <button 
-                onClick={handleChat}
-                className="h-12 w-12 border border-border bg-background hover:bg-surface-subtle text-text-primary rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
-                aria-label="Message Owner"
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border lg:hidden z-40 flex items-center gap-3 safe-bottom shadow-[0_-8px_30px_rgba(11,28,48,0.05)] pointer-events-auto">
+        {isOwnerOfListing ? (
+          <Link
+            href={`/owner/listings/${listing.id}/edit`}
+            className="flex-1 h-12 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-sm flex items-center justify-center gap-2"
+          >
+            Manage Your Listing
+          </Link>
+        ) : (
+          <>
+            <div className="flex flex-col">
+              <span className="text-[10px] uppercase font-bold text-text-tertiary">Daily Rate</span>
+              <div className="flex items-baseline gap-1">
+                <span className="text-lg font-black text-text-primary">{formatCurrency(price)}</span>
+                <span className="text-[10px] text-text-secondary font-semibold">/ day</span>
+              </div>
+            </div>
+
+            {isOffline ? (
+              <button
+                disabled
+                className="flex-1 h-12 bg-surface-subtle border border-border text-text-muted rounded-full font-bold text-xs cursor-not-allowed flex items-center justify-center px-2 text-center"
               >
-                <MessageSquare className="h-5 w-5" />
+                No longer available for new bookings
               </button>
-            </>
-          )}
+            ) : !isOnlineCheckout ? (
+              <button
+                onClick={() => setIsEnquiryModalOpen(true)}
+                className="flex-1 h-12 bg-brand-600 hover:bg-brand-500 text-white rounded-full font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 px-3 text-center cursor-pointer shadow-md"
+              >
+                <Zap className="h-4 w-4 fill-white" />
+                <span>Request a Quote →</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => setIsMobileDrawerOpen(true)}
+                disabled={listing.is_available === false}
+                className="flex-1 h-12 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-full font-bold transition-all active:scale-95 text-sm shadow-md cursor-pointer flex items-center justify-center gap-2"
+              >
+                <Zap className="h-4 w-4 fill-white" />
+                <span>Check Dates & Reserve</span>
+              </button>
+            )}
+
+            <button 
+              onClick={handleChat}
+              className="h-12 w-12 border border-border bg-background hover:bg-surface-subtle text-text-primary rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
+              aria-label="Message Owner"
+            >
+              <MessageSquare className="h-5 w-5" />
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* Mobile Booking Drawer / Bottom Sheet */}
+      {isMobileDrawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end">
+          <div 
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity" 
+            onClick={() => setIsMobileDrawerOpen(false)} 
+          />
+          <div className="relative z-10 w-full max-h-[92vh] overflow-y-auto bg-surface-lowest rounded-t-[2.5rem] p-6 shadow-2xl border-t border-border-subtle animate-in slide-in-from-bottom duration-200">
+            <div className="w-12 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4" />
+            <div className="flex justify-between items-center mb-4">
+              <div>
+                <span className="text-xs font-bold text-text-tertiary uppercase tracking-wider">Instant Reservation</span>
+                <h3 className="text-xl font-black text-text-primary">Select Dates & Reserve</h3>
+              </div>
+              <button
+                onClick={() => setIsMobileDrawerOpen(false)}
+                className="p-2 rounded-full hover:bg-surface-subtle text-text-muted hover:text-text-primary text-lg font-bold"
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+            <BookingWidget
+              listing={listing}
+              initialUnavailableRanges={unavailableRanges}
+            />
+          </div>
         </div>
       )}
+
+      <BookingEnquiryModal
+        isOpen={isEnquiryModalOpen}
+        onClose={() => setIsEnquiryModalOpen(false)}
+        listing={listing}
+        initialStartDate={selectedRange?.from ? format(selectedRange.from, 'yyyy-MM-dd') : ''}
+        initialEndDate={selectedRange?.to ? format(selectedRange.to, 'yyyy-MM-dd') : ''}
+      />
 
       <ProtectionExplainer isOpen={showProtection} onClose={() => setShowProtection(false)} />
     </div>

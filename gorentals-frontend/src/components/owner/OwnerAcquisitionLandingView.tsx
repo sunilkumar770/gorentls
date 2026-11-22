@@ -13,7 +13,7 @@ import {
   ChevronDown,
   Clock,
   HelpCircle,
-  Camera,
+  Compass,
   Bike,
   Car,
   Bus,
@@ -419,7 +419,7 @@ export function OwnerAcquisitionLandingView({
             {/* Guarantee 3 */}
             <div className="bg-surface-base border border-border-subtle rounded-3xl p-6 flex flex-col space-y-4 hover:shadow-md transition-shadow">
               <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                <Camera className="w-6 h-6" />
+                <Compass className="w-6 h-6" />
               </div>
               <Typography variant="h4" className="text-lg font-bold text-text-primary">
                 Digital Inspection Protocol

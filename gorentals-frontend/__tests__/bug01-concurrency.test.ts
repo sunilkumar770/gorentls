@@ -26,6 +26,7 @@ describe('BUG-01 Concurrency Test: Advisory Lock on create_booking_transaction',
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key';
+    process.env.LAUNCH_MODE = 'ONLINE_CHECKOUT';
   });
 
   it('should ensure only one booking is created when two concurrent requests race for overlapping dates', async () => {

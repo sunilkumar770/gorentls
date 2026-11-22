@@ -182,13 +182,14 @@ export async function POST(req: Request) {
         const autoApprove = ownerSettings ? ownerSettings.auto_approve_bookings : false;
 
         if (paymentKind === 'ADVANCE') {
-          const remainingAmount = Number(booking.remaining_amount || 0);
+          const remainingAmount = booking.balance_handover_paise != null
+            ? Number(booking.balance_handover_paise) / 100
+            : Number(booking.remaining_amount || 0);
+          bookingStatus = 'CONFIRMED';
           if (remainingAmount <= 0) {
-            bookingStatus = autoApprove ? 'CONFIRMED' : 'PENDING';
             paymentStatus = 'PAID';
             escrowStatus = 'FULL_HELD';
           } else {
-            bookingStatus = autoApprove ? 'CONFIRMED' : 'PENDING';
             paymentStatus = 'PARTIALLY_PAID';
             escrowStatus = 'ADVANCE_HELD';
           }
@@ -221,7 +222,7 @@ export async function POST(req: Request) {
         // Insert authoritative notifications for owner and renter
         try {
           const listingObj = Array.isArray(booking.listing) ? booking.listing[0] : booking.listing;
-          const listingTitle = listingObj?.title || 'Rental Gear';
+          const listingTitle = listingObj?.title || 'Rental Vehicle';
           const ownerId = listingObj?.owner_id;
           const formattedAmount = Number(amount).toLocaleString('en-IN');
 

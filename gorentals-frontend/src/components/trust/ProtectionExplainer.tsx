@@ -66,7 +66,7 @@ export default function ProtectionExplainer({ isOpen, onClose }: ProtectionExpla
               <div className="space-y-1">
                 <h3 className="font-bold text-text text-sm">Secured Escrow Payments</h3>
                 <p className="text-xs text-muted leading-relaxed">
-                  Renter funds are held safely by GoRentls. The daily payout is only released to the owner after you pick up and verify the gear condition.
+                  Renter funds are held safely by GoRentls. The daily payout is only released to the owner after you pick up and verify vehicle condition and start your ride.
                 </p>
               </div>
             </div>
@@ -92,7 +92,7 @@ export default function ProtectionExplainer({ isOpen, onClose }: ProtectionExpla
               <div className="space-y-1">
                 <h3 className="font-bold text-text text-sm">100% KYC Approved Owners</h3>
                 <p className="text-xs text-muted leading-relaxed">
-                  Every owner listing gear on GoRentls has completed thorough identity verification and bank confirmation to prevent fraud.
+                  Every owner listing commercial vehicles on GoRentls has completed thorough identity verification and bank confirmation to prevent fraud.
                 </p>
               </div>
             </div>

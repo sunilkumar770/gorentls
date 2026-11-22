@@ -111,7 +111,7 @@ export default function ReturnProcessPage() {
       <main className="max-w-md mx-auto px-4 mt-6">
         {/* Mobile Step Badge */}
         <div className="md:hidden flex items-center justify-between mb-4 px-1 text-xs font-bold text-text-secondary">
-          <span className="text-brand-primary uppercase tracking-wider">Gear Return Process</span>
+          <span className="text-brand-primary uppercase tracking-wider">Vehicle Return Inspection</span>
           <span className="px-2.5 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/40 text-brand-primary">
             Step {step} of 3
           </span>

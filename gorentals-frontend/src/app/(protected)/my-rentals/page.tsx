@@ -223,7 +223,7 @@ export default function MyRentalsPage() {
                   title="No active rentals" 
                   desc="You don't have any ongoing or pending rental requests." 
                   icon={<Package className="w-8 h-8" />}
-                  action={{ label: 'Browse Gear', href: '/search' }}
+                  action={{ label: 'Browse Vehicles', href: '/search' }}
                 />
               ) : (
                 <div className="grid gap-6">
@@ -279,7 +279,7 @@ export default function MyRentalsPage() {
           <section>
             <div className="flex items-center gap-2 mb-6">
               <Heart className="w-5 h-5 text-rose-500" />
-              <h2 className="text-xl font-bold text-[#0f172a]">Saved Gear</h2>
+              <h2 className="text-xl font-bold text-[#0f172a]">Saved Vehicles</h2>
             </div>
 
             {favLoading ? (
@@ -291,7 +291,7 @@ export default function MyRentalsPage() {
                 title="Your wishlist is empty" 
                 desc="Save items you like to keep track of them for later." 
                 icon={<Heart className="w-8 h-8" />}
-                action={{ label: 'Explore Gear', href: '/search' }}
+                action={{ label: 'Explore Vehicles', href: '/search' }}
               />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

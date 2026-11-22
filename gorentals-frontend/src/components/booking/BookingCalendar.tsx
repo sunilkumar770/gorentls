@@ -1,213 +1,182 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { DayPicker, DateRange, DayButtonProps } from 'react-day-picker';
-import { format, isWithinInterval, startOfDay, isBefore } from 'date-fns';
+import React, { useMemo } from 'react';
+import { DayPicker, DateRange } from 'react-day-picker';
+import { parseISO, startOfToday, isBefore, isWithinInterval, startOfDay } from 'date-fns';
+import { getNextBlockedDateAfter, UnavailableRange } from '@gorentals/booking-core';
 import { BlockedRange } from '@/types';
 import { Info } from 'lucide-react';
 
 interface BookingCalendarProps {
-  blockedRanges: BlockedRange[];
-  selectedRange?: DateRange;
+  selected?: DateRange;
+  selectedRange?: DateRange; // Backwards-compatible alias
   onSelect: (range: DateRange | undefined) => void;
+  unavailableRanges?: UnavailableRange[];
+  blockedRanges?: BlockedRange[]; // Backwards-compatible alias
+  numberOfMonths?: 1 | 2;
   disabled?: boolean;
 }
 
 /**
- * Production-Grade Booking Calendar Component
+ * Normalizes BlockedRange or UnavailableRange into standard UnavailableRange[]
+ */
+function normalizeRanges(
+  unavailableRanges?: UnavailableRange[],
+  blockedRanges?: BlockedRange[]
+): UnavailableRange[] {
+  if (unavailableRanges && unavailableRanges.length > 0) {
+    return unavailableRanges;
+  }
+  if (blockedRanges && blockedRanges.length > 0) {
+    return blockedRanges.map(r => ({
+      start_date: r.startDate,
+      end_date: r.endDate,
+      reason: r.reason === 'BOOKING' ? 'BOOKED' : 'OWNER_BLOCKED',
+    }));
+  }
+  return [];
+}
+
+/**
+ * Production-Grade Accessible Dual-Month Calendar (react-day-picker v9)
  *
- * Features:
- * - Custom Day rendering with per-day block-reason tooltips
- * - Clear visual distinction: available / booked (orange) / owner-blocked (red) / selected (teal)
- * - Prevents past-date selection
- * - Full accessibility: ARIA labels, keyboard navigation
- * - Performance-optimised with useMemo
+ * Architecture:
+ * - 2-layer cell structure: outer flex container hosts continuous #e2dfff range pills
+ * - Inner 44px x 44px circular button at z-10 preserves crisp brand disc without clipping
+ * - Dynamic barrier capping: once startDate is picked, dates past the next blocked barrier are locked
  */
+export function BookingCalendar({
+  selected,
+  selectedRange,
+  onSelect,
+  unavailableRanges,
+  blockedRanges,
+  numberOfMonths = 2,
+  disabled = false,
+}: BookingCalendarProps) {
+  const activeSelected = selected || selectedRange;
+  const activeRanges = useMemo(
+    () => normalizeRanges(unavailableRanges, blockedRanges),
+    [unavailableRanges, blockedRanges]
+  );
 
-/**
- * Safely parses a YYYY-MM-DD string into a local Date object at midnight
- */
-const parseLocalDate = (dateStr: string) => {
-  const [year, month, day] = dateStr.split('-').map(Number);
-  return new Date(year, month - 1, day);
-};
+  const disabledMatchers = useMemo(() => {
+    const matchers: Array<any> = [
+      { before: startOfToday() },
+      ...activeRanges.map(r => ({
+        from: parseISO(r.start_date),
+        to: parseISO(r.end_date),
+      })),
+    ];
 
-/**
- * Custom Day component — handles specialised per-day styling and tooltips.
- */
-function CustomDayButton(props: DayButtonProps & { blockedRanges: BlockedRange[]; disabled?: boolean }) {
-  const { day, modifiers, blockedRanges, disabled, ...buttonProps } = props;
-  const date = day.date;
-  const [showTooltip, setShowTooltip] = useState(false);
-
-  // Determine if this specific day is blocked and why
-  const blockReason = useMemo(() => {
-    const d = startOfDay(date);
-    const range = blockedRanges.find(r => {
-      const start = startOfDay(parseLocalDate(r.startDate));
-      const end = startOfDay(parseLocalDate(r.endDate));
-      return isWithinInterval(d, { start, end });
-    });
-    return range?.reason;
-  }, [date, blockedRanges]);
-
-  const isPast = isBefore(startOfDay(date), startOfDay(new Date()));
-  const isBlocked = !!blockReason || isPast;
-
-  const getDayStyles = () => {
-    if (isPast) return '!bg-slate-100 dark:!bg-slate-800/40 !text-slate-400 dark:!text-slate-600 !opacity-40 !cursor-not-allowed !pointer-events-none';
-    if (blockReason === 'BOOKING') return 'day-blocked';
-    if (blockReason === 'MANUAL') return 'day-manual-blocked';
-
-    if (modifiers.selected) {
-      if (modifiers.range_start || modifiers.range_end) {
-        return 'bg-emerald-600 text-white font-bold ring-2 ring-emerald-600/20 z-10';
+    // If startDate is chosen but endDate isn't, cap selection at the earliest blocked date barrier
+    if (activeSelected?.from && !activeSelected?.to) {
+      const barrier = getNextBlockedDateAfter(activeSelected.from, activeRanges);
+      if (barrier) {
+        matchers.push({ after: barrier });
       }
-      return 'bg-emerald-600/10 text-emerald-600 font-semibold';
     }
 
-    return 'hover:bg-gray-100 text-gray-700 dark:text-slate-300 dark:hover:bg-slate-800';
-  };
+    if (disabled) {
+      matchers.push({ after: new Date(1970, 0, 1) });
+    }
 
-  const getTooltipText = (): string | null => {
-    if (isPast) return 'Date is in the past';
-    if (blockReason === 'BOOKING') return 'Already booked by another renter';
-    if (blockReason === 'MANUAL') return 'Unavailable (Owner blocked)';
-    return null;
-  };
+    return matchers;
+  }, [activeRanges, activeSelected?.from, activeSelected?.to, disabled]);
 
-  const tooltip = getTooltipText();
+  const hasCompleteRange = Boolean(activeSelected?.from && activeSelected?.to);
+
+  // Range validation guard against bridging across blocked dates
+  const handleSelect = (range: DateRange | undefined) => {
+    if (!range?.from || !range?.to) {
+      onSelect(range);
+      return;
+    }
+
+    const hasConflict = activeRanges.some(blocked => {
+      const bStart = startOfDay(parseISO(blocked.start_date));
+      const bEnd = startOfDay(parseISO(blocked.end_date));
+      return (
+        isWithinInterval(bStart, { start: range.from!, end: range.to! }) ||
+        isWithinInterval(bEnd, { start: range.from!, end: range.to! }) ||
+        isWithinInterval(range.from!, { start: bStart, end: bEnd })
+      );
+    });
+
+    if (hasConflict) {
+      // Re-anchor to clicked start date
+      onSelect({ from: range.from, to: undefined });
+      return;
+    }
+
+    onSelect(range);
+  };
 
   return (
-    <div 
-      className="relative group flex items-center justify-center"
-      onMouseEnter={() => setShowTooltip(true)}
-      onMouseLeave={() => setShowTooltip(false)}
-    >
-      <button
-        {...buttonProps}
-        type="button"
-        disabled={isBlocked || disabled}
-        aria-label={`${format(date, 'PPPP')}${tooltip ? `. ${tooltip}` : ''}`}
-        className={`
-          w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-sm rounded-xl transition-all relative
-          ${getDayStyles()}
-          ${isBlocked ? 'pointer-events-auto' : ''}
-          ${modifiers.range_middle ? 'rounded-none' : ''}
-          ${modifiers.range_start ? 'rounded-r-none' : ''}
-          ${modifiers.range_end ? 'rounded-l-none' : ''}
-          ${buttonProps.className || ''}
-        `}
-      >
-        {format(date, 'd')}
+    <div className="booking-calendar-wrapper w-full max-w-2xl mx-auto space-y-4">
+      {/* Legend */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-2 px-3 bg-surface-subtle/80 rounded-xl border border-border-subtle text-[11px] font-semibold text-text-secondary">
+        <div className="flex items-center gap-1.5">
+          <div className="w-2.5 h-2.5 rounded-full bg-white border border-slate-300" />
+          <span>Available</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-2.5 h-2.5 rounded-full bg-slate-400" />
+          <span>Booked</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-2.5 h-2.5 rounded-full bg-red-500" />
+          <span>Blocked</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-2.5 h-2.5 rounded-full bg-brand-600" />
+          <span>Selected</span>
+        </div>
+      </div>
 
-        {/* Visual indicators for blocked states */}
-        {blockReason === 'BOOKING' && (
-          <div className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-white shadow-sm" />
-        )}
-        {blockReason === 'MANUAL' && (
-          <div className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-white shadow-sm" />
-        )}
-      </button>
+      {/* Calendar Card */}
+      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-border-subtle shadow-sm overflow-x-auto flex justify-center">
+        <DayPicker
+          mode="range"
+          numberOfMonths={numberOfMonths}
+          selected={activeSelected}
+          onSelect={handleSelect}
+          disabled={disabledMatchers}
+          excludeDisabled
+          classNames={{
+            months: 'grid grid-cols-1 lg:grid-cols-2 gap-8',
+            month: 'space-y-3',
+            month_caption: 'flex items-center justify-between h-11 px-1',
+            caption_label: 'text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight',
+            weekdays: 'grid grid-cols-7',
+            weekday: 'h-8 text-[11px] font-semibold text-slate-500 uppercase tracking-wider text-center',
+            week: 'grid grid-cols-7 mt-1',
+            // Outer cell layer (continuous range connector)
+            day: 'relative flex items-center justify-center h-11 w-full p-0',
+            range_start: hasCompleteRange
+              ? 'before:absolute before:inset-y-0 before:right-0 before:w-1/2 before:bg-[#e2dfff] dark:before:bg-brand-900/40'
+              : '',
+            range_end: hasCompleteRange
+              ? 'before:absolute before:inset-y-0 before:left-0 before:w-1/2 before:bg-[#e2dfff] dark:before:bg-brand-900/40'
+              : '',
+            range_middle: 'bg-[#e2dfff] dark:bg-brand-900/40',
+            // Inner button layer (44px touch target)
+            day_button:
+              'relative z-10 flex w-11 h-11 min-w-[44px] min-h-[44px] items-center justify-center rounded-full text-sm font-medium tabular-nums text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#3525cd] transition-colors cursor-pointer',
+            selected: '[&>button]:bg-[#3525cd] [&>button]:text-white [&>button]:font-bold [&>button]:shadow-sm',
+            disabled: '[&>button]:text-slate-400 dark:[&>button]:text-slate-600 [&>button]:line-through [&>button]:cursor-not-allowed [&>button]:hover:bg-transparent',
+          }}
+        />
+      </div>
 
-      {/* Tooltip */}
-      {showTooltip && tooltip && (
-        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 bg-gray-900 text-white text-[10px] font-bold rounded-lg whitespace-nowrap z-[100] shadow-xl pointer-events-none">
-          {tooltip}
-          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900" />
+      {activeSelected?.from && !activeSelected?.to && (
+        <div className="flex items-center gap-2 p-3 bg-brand-50 border border-brand-200 rounded-xl text-brand-900 text-xs font-medium">
+          <Info className="w-4 h-4 text-brand-600 flex-shrink-0" />
+          <span>Select your intended drop-off date to calculate dynamic rates</span>
         </div>
       )}
     </div>
   );
 }
 
-export default function BookingCalendar({
-  blockedRanges,
-  selectedRange,
-  onSelect,
-  disabled
-}: BookingCalendarProps) {
-
-  // Function to check if a range overlaps with any blocked dates
-  const isRangeInvalid = (range: DateRange | undefined) => {
-    if (!range?.from || !range?.to) return false;
-    
-    return blockedRanges.some(blocked => {
-      const blockedStart = startOfDay(parseLocalDate(blocked.startDate));
-      const blockedEnd = startOfDay(parseLocalDate(blocked.endDate));
-      
-      // Check if any date in the selected range (from -> to) overlaps with this blocked range
-      return (
-        isWithinInterval(blockedStart, { start: range.from!, end: range.to! }) ||
-        isWithinInterval(blockedEnd, { start: range.from!, end: range.to! }) ||
-        isWithinInterval(range.from!, { start: blockedStart, end: blockedEnd })
-      );
-    });
-  };
-
-  const handleSelect = (range: DateRange | undefined) => {
-    if (isRangeInvalid(range)) {
-      // If invalid, we reset or ignore. 
-      // For better UX, we could just select the 'from' date again.
-      if (range?.from) {
-        onSelect({ from: range.from, to: undefined });
-      }
-      return;
-    }
-    onSelect(range);
-  };
-
-  return (
-    <div className="booking-calendar-wrapper w-full max-w-sm mx-auto">
-      <div className="flex flex-col gap-6">
-        {/* Legend */}
-        <div className="grid grid-cols-2 gap-y-2 gap-x-4 py-3 px-4 bg-gray-50/50 rounded-2xl border border-border text-[10px] font-bold uppercase tracking-wider text-gray-500">
-          <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 rounded-full bg-card border border-gray-200" />
-            <span>Available</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 rounded-full bg-orange-400" />
-            <span>Booked</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 rounded-full bg-red-500" />
-            <span>Owner Blocked</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
-            <span>Selection</span>
-          </div>
-        </div>
-
-        <div className="flex justify-center p-2 rounded-2xl bg-card border border-border shadow-sm overflow-hidden">
-          <DayPicker
-            mode="range"
-            selected={selectedRange}
-            onSelect={handleSelect}
-            disabled={[
-              { before: startOfDay(new Date()) },
-              ...blockedRanges.map(r => ({ from: parseLocalDate(r.startDate), to: parseLocalDate(r.endDate) }))
-            ]}
-            components={{
-              DayButton: (props) => <CustomDayButton {...props} blockedRanges={blockedRanges} disabled={disabled} />
-            }}
-            styles={{
-              caption: { color: '#1a1a18', fontWeight: '700', marginBottom: '0.5rem' },
-              head_cell: { color: '#6b6b65', fontSize: '0.75rem', fontWeight: '600', paddingBottom: '0.75rem' },
-              table: { borderCollapse: 'separate', borderSpacing: '2px' },
-              nav_button: { color: '#6b6b65' }
-            }}
-          />
-        </div>
-
-        {selectedRange?.from && !selectedRange?.to && (
-          <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-100 rounded-xl">
-            <Info className="w-4 h-4 text-red-600" />
-            <p className="text-xs text-red-900 font-medium">Select your intended return date</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+export default BookingCalendar;

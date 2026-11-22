@@ -36,6 +36,7 @@ if (missingVars.length > 0) {
 }
 
 const nextConfig: NextConfig = {
+  transpilePackages: ['@gorentals/booking-core'],
   images: {
     // Hardened Protection: Restrict resource lookups exclusively to trusted cloud locations
     remotePatterns: [

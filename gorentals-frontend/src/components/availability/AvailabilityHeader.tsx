@@ -33,7 +33,7 @@ export function AvailabilityHeader({
           </div>
         </div>
         <p className="text-xs text-text-secondary">
-          Select dates to manually block gear for maintenance or personal use, or review confirmed renter reservations.
+          Select dates to manually block vehicle for maintenance or personal use, or review confirmed renter reservations.
         </p>
       </div>
 

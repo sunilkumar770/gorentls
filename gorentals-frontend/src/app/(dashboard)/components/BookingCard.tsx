@@ -78,7 +78,7 @@ export function BookingCard({ booking }: { booking: BookingCardData }) {
             return (
               <Image 
                 src={imageUrl} 
-                alt={booking.listing?.title || 'Gear Image'} 
+                alt={booking.listing?.title || 'Vehicle Image'} 
                 fill
                 sizes="64px"
                 className="object-cover"

@@ -5,6 +5,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      '@gorentals/booking-core': path.resolve(__dirname, '../packages/booking-core/src'),
     },
   },
   test: {

@@ -270,7 +270,7 @@ async function RenterDashboardContent({
           label="Active Rentals"
           value={activeBookings.length}
           icon={<Key className="w-6 h-6" aria-hidden="true" />}
-          empty="No active gear"
+          empty="No active vehicles"
           variant="success"
         />
         <StatCard
@@ -523,7 +523,7 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
           </div>
         </div>
         <Button asChild variant="primary" size="lg">
-          <Link href="/search">Explore Gear</Link>
+          <Link href="/search">Explore Vehicles</Link>
         </Button>
       </div>
 

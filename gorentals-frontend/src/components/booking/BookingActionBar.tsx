@@ -27,7 +27,7 @@ export function BookingActionBar({ booking, role, onUpdate }: BookingActionBarPr
       actions.push({ key: 'accept',  label: 'Accept',  icon: <CheckCircle2 className="w-4 h-4" />, variant: 'green' });
       actions.push({ key: 'reject',  label: 'Reject',  icon: <XCircle      className="w-4 h-4" />, variant: 'red'   });
     }
-    // CONFIRMED = owner has accepted, rental can be marked returned once gear is back
+    // CONFIRMED = owner has accepted, rental can be marked returned once vehicle is returned
     if (status === 'CONFIRMED' || status === 'IN_USE' || status === 'RETURNED') {
       actions.push({ key: 'complete', label: 'Mark Completed', icon: <PackageCheck className="w-4 h-4" />, variant: 'blue' });
     }

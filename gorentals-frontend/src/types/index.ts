@@ -138,6 +138,11 @@ export interface Listing {
   condition?: string | null;
   specifications?: Record<string, any> | null;
   price_per_day: number;
+  self_drive_rate_paise?: number | null;
+  with_driver_rate_paise?: number | null;
+  deposit_paise?: number | null;
+  advance_pct?: number | null;
+  min_rental_days?: number | null;
   offers_self_drive?: boolean;
   offers_with_driver?: boolean;
   self_drive_price_per_day?: number | null;

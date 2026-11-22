@@ -16,6 +16,14 @@ export async function POST(req: Request) {
 
     const userClaims = { sub: auth.user.id, email: auth.user.email };
 
+    // Launch Mode Gate: Hard-reject quote calculations when online checkout is disabled
+    if (process.env.LAUNCH_MODE !== 'ONLINE_CHECKOUT') {
+      return NextResponse.json(
+        { error: 'Online checkout is currently disabled. Please submit an enquiry.', code: 'CHECKOUT_DISABLED' },
+        { status: 403 }
+      );
+    }
+
     // 2. Parse request payload
     const body = await req.json();
     const targetId = body.vehicleId || body.listingId;
@@ -39,7 +47,7 @@ export async function POST(req: Request) {
 
     const supabase = getSupabaseAdminClient();
 
-    // 3. Fetch Vehicle / Gear Listing
+    // 3. Fetch Vehicle Listing
     const { data: listing, error: listingErr } = await supabase
       .from('listings')
       .select('*')

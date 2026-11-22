@@ -94,6 +94,7 @@ export default async function ListingDetailPage({ params }: Props) {
         <ListingDetailClient 
           initialListing={listing} 
           initialBlockedRanges={availability.blockedRanges} 
+          launchMode={process.env.LAUNCH_MODE || 'ENQUIRY_ONLY'}
         />
       </Suspense>
     </>

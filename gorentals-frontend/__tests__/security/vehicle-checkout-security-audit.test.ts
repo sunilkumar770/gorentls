@@ -8,6 +8,7 @@ process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock-supabase-security.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key-sec';
 process.env.FEATURE_PLATFORM_COLLECTION = 'true';
+process.env.LAUNCH_MODE = 'ONLINE_CHECKOUT';
 
 // Mock Razorpay route client
 vi.mock('@/lib/payments/razorpayClient', async (importOriginal) => {

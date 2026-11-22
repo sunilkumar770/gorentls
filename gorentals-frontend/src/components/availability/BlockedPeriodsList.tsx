@@ -46,7 +46,7 @@ export function BlockedPeriodsList({
               All dates available
             </p>
             <p className="text-xs text-text-secondary max-w-xs mx-auto">
-              No dates are currently blocked. Your gear is fully open for renter reservations.
+              No dates are currently blocked. Your vehicle is fully open for renter reservations.
             </p>
           </div>
         </div>

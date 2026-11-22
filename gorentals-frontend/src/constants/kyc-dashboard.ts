@@ -124,7 +124,7 @@ export const CHECKLIST_COPY = {
     },
     listing: {
       title: 'Add First Listing',
-      description: 'Upload high-resolution gear pictures, set your daily price, and provide specifications.',
+      description: 'Upload vehicle photos, set daily rental rates, and provide seating/transmission specifications.',
       ctaLabels: {
         todo: '+ Add Listing',
         done: 'Listing Added',
@@ -166,7 +166,7 @@ export const INSTANT_BOOKING_COPY = {
   title: 'Instant booking',
   lockedTooltip: 'Store verification required to enable instant auto-approvals.',
   stateDescriptions: {
-    approved: 'Automate your rental pipeline. Let renters book instantly when your gear is available, or manually verify each inquiry to match your schedule.',
+    approved: 'Automate your rental pipeline. Let renters book instantly when your vehicle is available, or manually verify each inquiry to match your schedule.',
     submitted: 'Available after your KYC is approved. Review in progress (usually 24–48 hours).',
     changes_requested: 'Available after your updated KYC is approved. Please fix the requested items.',
     draft: 'Available after your KYC is approved. Resume your saved draft to submit.',
@@ -205,8 +205,8 @@ export const NEXT_BEST_ACTION_COPY = {
     },
     start_kyc: {
       badge: 'Recommended',
-      title: 'Verify Your Store (KYC)',
-      description: 'Submit your government ID and UPI to enable payouts and publish your gear to customers.',
+      title: 'Verify Your Fleet (KYC)',
+      description: 'Submit your government ID and UPI to enable payouts and publish your vehicles to customers.',
       cta: 'Start KYC Now',
       href: '/dashboard/kyc',
       variant: 'brand',
@@ -214,15 +214,15 @@ export const NEXT_BEST_ACTION_COPY = {
     add_first_listing: {
       badge: 'Inventory',
       title: 'Create Your First Listing',
-      description: 'Upload pictures and set daily rental pricing for your gear so customers can find you.',
-      cta: '+ Add Gear Listing',
+      description: 'Upload pictures and set daily rental pricing for your fleet so customers can find you.',
+      cta: '+ Add Vehicle Listing',
       href: '/create-listing',
       variant: 'brand',
     },
     publish_listing: {
       badge: 'Publishing',
       title: 'Publish Your Draft Listing',
-      description: 'Your gear listing is ready. Review and publish to make it visible in search.',
+      description: 'Your vehicle listing is ready. Review and publish to make it visible in search.',
       cta: 'Review & Publish',
       href: '/dashboard/listings',
       variant: 'brand',
@@ -230,7 +230,7 @@ export const NEXT_BEST_ACTION_COPY = {
     store_ready: {
       badge: 'All Caught Up',
       title: 'Store Operational',
-      description: 'Your store is active and verified. Share your store link or add more equipment.',
+      description: 'Your fleet is active and verified. Share your operator link or add more vehicles.',
       cta: 'View Live Listings',
       href: '/dashboard/listings',
       variant: 'success',
@@ -241,8 +241,8 @@ export const NEXT_BEST_ACTION_COPY = {
 export const LISTING_PUBLISH_GATE_COPY = {
   inReviewBadge: 'Goes live after verification',
   inReviewNotice: 'Your store KYC is under review. You can create listings now; they will automatically go live once your verification is approved.',
-  verifiedNotice: 'Your owner compliance profile is approved. Publishing will make this gear live on GoRentls immediately.',
-  unverifiedNotice: 'Your owner compliance review is pending. You can save your gear configuration as a draft, which can be published once your documents are approved.',
+  verifiedNotice: 'Your owner compliance profile is approved. Publishing will make this vehicle live on GoRentls immediately.',
+  unverifiedNotice: 'Your owner compliance review is pending. You can save your vehicle configuration as a draft, which can be published once your documents are approved.',
 } as const;
 
 

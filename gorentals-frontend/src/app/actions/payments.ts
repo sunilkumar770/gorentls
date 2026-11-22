@@ -62,25 +62,53 @@ export async function createOrderAction(data: CreateOrderInput) {
       return { error: 'FORBIDDEN', message: 'You are not authorized to create a payment order for this booking.' };
     }
 
-    // Resolve amount to charge
-    let amount = 0;
-    if (data.paymentKind === 'ADVANCE') {
-      amount = Number(booking.advance_amount || 0);
-    } else if (data.paymentKind === 'FINAL') {
-      amount = Number(booking.remaining_amount || 0);
-    } else if (data.paymentKind === 'SECURITY_DEPOSIT') {
-      amount = Number(booking.security_deposit || 0);
+    // Reservation Hold Validation
+    if (booking.status !== 'PENDING_PAYMENT') {
+      return {
+        error: 'INVALID_STATUS',
+        code: 'INVALID_STATUS',
+        message: `Cannot initiate payment for booking with status ${booking.status}`
+      };
     }
 
-    if (amount <= 0) {
-      return { error: `Invalid payment amount of ₹${amount} for kind ${data.paymentKind}` };
+    if (booking.lock_expires_at && new Date(booking.lock_expires_at).getTime() <= Date.now()) {
+      return {
+        error: 'HOLD_EXPIRED',
+        code: 'HOLD_EXPIRED',
+        message: 'The reservation hold for this vehicle has expired. Please select dates again to re-lock inventory.'
+      };
+    }
+
+    // Resolve amount to charge in paise with dual paise/rupee support
+    let amountPaise = 0;
+    if (data.paymentKind === 'ADVANCE') {
+      if (booking.advance_amount_paise != null) {
+        amountPaise = Number(booking.advance_amount_paise);
+      } else {
+        amountPaise = Math.round(Number(booking.advance_amount || 0) * 100);
+      }
+    } else if (data.paymentKind === 'FINAL') {
+      if (booking.balance_handover_paise != null) {
+        amountPaise = Number(booking.balance_handover_paise);
+      } else {
+        amountPaise = Math.round(Number(booking.remaining_amount || 0) * 100);
+      }
+    } else if (data.paymentKind === 'SECURITY_DEPOSIT') {
+      if (booking.deposit_paise != null) {
+        amountPaise = Number(booking.deposit_paise);
+      } else {
+        amountPaise = Math.round(Number(booking.security_deposit || 0) * 100);
+      }
+    }
+
+    if (amountPaise <= 0) {
+      return { error: `Invalid payment amount of ₹${amountPaise / 100} for kind ${data.paymentKind}` };
     }
 
     // Create Razorpay Order
     const { keyId, keySecret } = getRazorpayKeys();
     const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
     
-    const amountPaise = Math.round(amount * 100);
     const order = (await rzp.orders.create({
       amount: amountPaise,
       currency: 'INR',
@@ -215,13 +243,14 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
 
     if (data.paymentKind === 'ADVANCE') {
       // If remaining amount is 0, then booking is paid in full
-      const remainingAmount = Number(booking.remaining_amount || 0);
+      const remainingAmount = booking.balance_handover_paise != null
+        ? Number(booking.balance_handover_paise) / 100
+        : Number(booking.remaining_amount || 0);
+      bookingStatus = 'CONFIRMED';
       if (remainingAmount <= 0) {
-        bookingStatus = autoApprove ? 'CONFIRMED' : 'PENDING';
         paymentStatus = 'PAID';
         escrowStatus = 'FULL_HELD';
       } else {
-        bookingStatus = autoApprove ? 'CONFIRMED' : 'PENDING';
         paymentStatus = 'PARTIALLY_PAID';
         escrowStatus = 'ADVANCE_HELD';
       }
@@ -261,7 +290,7 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
           ? 'security deposit' 
           : 'advance';
 
-      const listingTitle = booking.listing?.title || 'rental gear';
+      const listingTitle = booking.listing?.title || 'rental vehicle';
       const formattedAmount = paymentAmount.toLocaleString('en-IN');
       const bookingShortId = data.bookingId.slice(0, 8);
 

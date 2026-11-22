@@ -9,6 +9,7 @@ const FOOTER_LINKS = {
     { href: '/stores',        label: 'Verified Travel Agencies' },
     { href: '/rent/cars',     label: 'Car Rentals' },
     { href: '/rent/bikes',    label: 'Bike Rentals' },
+    { href: '/rent/vans',     label: 'Travel Vans' },
     { href: '/rent/tempo-travellers', label: 'Tempo Travellers' },
     { href: '/rent/mini-buses', label: 'Mini Buses' },
     { href: '/rent/buses',    label: 'Tourist Bus Charters' },
@@ -60,7 +61,7 @@ export function Footer() {
               </span>
             </Link>
             <p className="text-sm text-text-secondary leading-relaxed">
-              The peer-to-peer rental marketplace. Own less, experience more.
+              India's premier marketplace for verified travel vehicles, self-drive rentals, and tourist fleet charters.
             </p>
           </div>
 
@@ -107,7 +108,7 @@ export function Footer() {
         {/* Intermediary Legal Disclaimer */}
         <div className="pt-8 mt-8 border-t border-border-subtle">
           <p className="text-xs text-text-muted leading-relaxed max-w-5xl font-medium">
-            <strong>Intermediary Disclaimer:</strong> GoRentls is a technology platform. GoRentls is not the owner of listed items. Verification does not constitute: inspection, warranty, certification, endorsement, guarantee of item condition. Renters are advised to perform physical verification of items at handover.
+            <strong>Intermediary Disclaimer:</strong> GoRentls is a technology platform. GoRentls is not the owner of listed vehicles. Verification does not constitute: inspection, warranty, certification, endorsement, guarantee of vehicle condition. Renters are advised to perform physical verification of vehicles at handover.
           </p>
         </div>
 

@@ -10,12 +10,8 @@ import { isPlatformCollectionEnabled } from '@/lib/compliance/featureFlags';
 
 export async function POST(req: Request) {
   try {
-    // 0. Launch Mode Check: Fail-closed (explicit opt-in to ONLINE_CHECKOUT required in production)
-    const isTest = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
-    const checkoutOpen = isTest
-      ? process.env.LAUNCH_MODE !== 'ENQUIRY_ONLY'
-      : process.env.LAUNCH_MODE === 'ONLINE_CHECKOUT';
-    if (!checkoutOpen) {
+    // 0. Launch Mode Check: Fail-closed (explicit opt-in to ONLINE_CHECKOUT required)
+    if (process.env.LAUNCH_MODE !== 'ONLINE_CHECKOUT') {
       return NextResponse.json(
         {
           error: 'Forbidden',
