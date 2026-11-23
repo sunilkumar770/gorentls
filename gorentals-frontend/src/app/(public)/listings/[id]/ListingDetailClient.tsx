@@ -384,7 +384,7 @@ export default function ListingDetailClient({
   const [isEnquiryModalOpen, setIsEnquiryModalOpen] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [unavailableRanges, setUnavailableRanges] = useState<UnavailableRange[]>([]);
-  const isOnlineCheckout = launchMode === 'ONLINE_CHECKOUT' || process.env.NEXT_PUBLIC_LAUNCH_MODE === 'ONLINE_CHECKOUT';
+  const isOnlineCheckout = launchMode === 'ONLINE_CHECKOUT' || launchMode === 'TRANSACTIONAL' || process.env.NEXT_PUBLIC_LAUNCH_MODE === 'ONLINE_CHECKOUT' || process.env.NEXT_PUBLIC_LAUNCH_MODE === 'TRANSACTIONAL';
 
   useEffect(() => {
     async function loadUnavailableRanges() {

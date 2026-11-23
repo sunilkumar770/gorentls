@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     const userClaims = { sub: auth.user.id, email: auth.user.email };
 
     // Launch Mode Gate: Hard-reject quote calculations when online checkout is disabled
-    if (process.env.LAUNCH_MODE !== 'ONLINE_CHECKOUT') {
+    if (process.env.LAUNCH_MODE !== 'ONLINE_CHECKOUT' && process.env.LAUNCH_MODE !== 'TRANSACTIONAL') {
       return NextResponse.json(
         { error: 'Online checkout is currently disabled. Please submit an enquiry.', code: 'CHECKOUT_DISABLED' },
         { status: 403 }

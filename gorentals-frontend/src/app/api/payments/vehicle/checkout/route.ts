@@ -10,8 +10,8 @@ import { isPlatformCollectionEnabled } from '@/lib/compliance/featureFlags';
 
 export async function POST(req: Request) {
   try {
-    // 0. Launch Mode Check: Fail-closed (explicit opt-in to ONLINE_CHECKOUT required)
-    if (process.env.LAUNCH_MODE !== 'ONLINE_CHECKOUT') {
+    // 0. Launch Mode Check: Fail-closed (explicit opt-in to ONLINE_CHECKOUT or TRANSACTIONAL required)
+    if (process.env.LAUNCH_MODE !== 'ONLINE_CHECKOUT' && process.env.LAUNCH_MODE !== 'TRANSACTIONAL') {
       return NextResponse.json(
         {
           error: 'Forbidden',
