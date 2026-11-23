@@ -309,14 +309,33 @@ export async function approveListingAction(listingId: string) {
 
     const supabaseAdmin = getSupabaseAdminClient();
 
-    // Compliance Gate Evaluation
+    // Compliance Gate & Category Evaluation
     const { data: listingData } = await supabaseAdmin
       .from('listings')
-      .select('owner_id, state, location')
+      .select('owner_id, state, location, category')
       .eq('id', listingId)
       .maybeSingle();
 
-    if (listingData?.owner_id) {
+    if (!listingData) {
+      return { error: 'Listing not found.' };
+    }
+
+    const ALLOWED_TRAVEL_CATEGORIES = new Set([
+      'cars',
+      'bikes',
+      'vans',
+      'tempo_travellers',
+      'mini_buses',
+      'buses',
+    ]);
+    const normalizedCategory = (listingData.category || '').toLowerCase().trim().replace(/-/g, '_');
+    if (!ALLOWED_TRAVEL_CATEGORIES.has(normalizedCategory)) {
+      return {
+        error: `Cannot approve non-travel listing category '${listingData.category}'. Allowed categories: cars, bikes, vans, tempo_travellers, mini_buses, buses.`,
+      };
+    }
+
+    if (listingData.owner_id) {
       const { evaluateListingActivationGate } = await import('@/lib/compliance/gates');
       const gateResult = await evaluateListingActivationGate(
         listingData.owner_id,
@@ -334,6 +353,9 @@ export async function approveListingAction(listingId: string) {
       .update({
         is_published: true,
         is_available: true,
+        status: 'active',
+        is_bookable: true,
+        verification_status: 'VERIFIED',
         updated_at: new Date().toISOString()
       })
       .eq('id', listingId);
@@ -341,6 +363,8 @@ export async function approveListingAction(listingId: string) {
     if (error) throw error;
 
     revalidatePath('/admin');
+    revalidatePath('/search');
+    revalidatePath('/');
     return { success: true };
   } catch (err: any) {
     console.error(`[adminActions] approveListing failed for ${listingId}:`, err.message || err);
