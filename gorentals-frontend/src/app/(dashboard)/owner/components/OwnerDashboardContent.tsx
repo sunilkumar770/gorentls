@@ -233,7 +233,7 @@ function MetricDisplayCard({
       
       {trend ? (
         <div className="flex items-center gap-1 mt-2 text-xs border-t border-border-subtle/20 pt-2">
-          <span className={trend.isPositive ? "text-green-600 dark:text-emerald-400 font-bold" : "text-red-600 dark:text-rose-400 font-bold"}>
+          <span className={trend.isPositive ? "text-teal-600 dark:text-teal-400 font-bold" : "text-red-600 dark:text-rose-400 font-bold"}>
             {trend.isPositive ? '\u2191' : '\u2193'} {trend.value}
           </span>
           <span className="text-text-tertiary text-xs font-medium">{trend.label}</span>

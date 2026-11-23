@@ -34,19 +34,19 @@ const REASONS: Array<{
   {
     id: 'MAINTENANCE',
     label: 'Maintenance & Servicing',
-    description: 'Equipment tune-up, inspection, or cleaning',
+    description: 'Vehicle inspection, oil change, or fitness check',
     icon: Wrench,
   },
   {
     id: 'PERSONAL',
     label: 'Personal Use',
-    description: 'Using gear for personal projects or events',
+    description: 'Vehicle scheduled for servicing or private tour',
     icon: User,
   },
   {
     id: 'UNAVAILABLE',
     label: 'Temporarily Unavailable',
-    description: 'Item stored or temporarily off-market',
+    description: 'Vehicle parked or temporarily off-market',
     icon: Ban,
   },
   {

@@ -1,11 +1,14 @@
-# GoRentls — Rental Marketplace for Tech, Vehicles, & Gear
+# GoRentls — Dedicated B2B2C Travel-Vehicle Charter Marketplace in India
 
-GoRentls is a premium rental marketplace offering local self-drive car rentals, superbike rentals, professional DSLR cameras, lenses, projectors, laptops, and home furniture across major Indian metro cities.
+GoRentls (https://www.gorentls.com) is India's dedicated commercial travel-vehicle charter marketplace connecting verified fleet operators, tour agencies, and commercial vehicle providers with tourists, corporates, and travel groups. Available in Hyderabad and across major travel circuits.
 
 ## Categories Available
-- **Vehicles:** Self-drive cars, superbikes, scooters
-- **Tech & Gear:** Professional cameras, projectors, laptops, sound systems
-- **Lifestyle:** Furniture, home appliances
+- **Cars (4-8 Seats):** Sedans, SUVs, and luxury passenger cars.
+- **Bikes (1-2 Seats):** Cruiser motorcycles and city commuter two-wheelers.
+- **Vans (9-11 Seats):** Multi-utility vans and passenger carriers for small family tours.
+- **Tempo Travellers (12-26 Seats):** 12-seater, 17-seater, and 26-seater luxury Maharaja tempo travellers with commercial drivers.
+- **Mini Buses (27-35 Seats):** 28 to 35-seater AC coaches for group excursions.
+- **Tourist Buses (36-55 Seats):** 36 to 55-seater Volvo and BharatBenz luxury tourist coaches with All India Tourist Permits (AITP).
 
 ## Serviceable Cities
 - Hyderabad
@@ -16,10 +19,11 @@ GoRentls is a premium rental marketplace offering local self-drive car rentals, 
 - Pune
 
 ## Key Site Map & Entry Points
-- Home: https://gorentls.com/
-- Browse Rentals: https://gorentls.com/rentals
-- About Us: https://gorentls.com/about
-- Developer & API details: https://gorentls.com/api/docs
+- Home: https://www.gorentls.com/
+- Browse Fleets: https://www.gorentls.com/search
+- Fleet Operator Hub: https://www.gorentls.com/owner
+- How It Works: https://www.gorentls.com/how-it-works
+- Trust & Safety Center: https://www.gorentls.com/trust
 
 ---
-Generated: 2026-10-29T08:10:12.135698
+Generated: 2026-11-13T14:15:50.082226

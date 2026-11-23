@@ -1,0 +1,15 @@
+{
+  "name": "gorentls-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "gorentals-frontend",
+    "packages/*",
+    "mobile"
+  ],
+  "scripts": {
+    "test:web": "npm --prefix gorentals-frontend test",
+    "build:web": "npm --prefix gorentals-frontend run build",
+    "lint:web": "npm --prefix gorentals-frontend run lint"
+  }
+}

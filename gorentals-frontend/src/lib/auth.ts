@@ -1,6 +1,6 @@
 // src/lib/auth.ts
 import { cache } from 'react';
-import { cookies, headers } from 'next/headers';
+import { cookies } from 'next/headers';
 import { Profile, UserRole } from '@/types';
 import { getSupabaseServerClientCached } from '@/lib/supabase';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
@@ -13,98 +13,53 @@ import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
  */
 export const getLightweightUser = cache(async (): Promise<Profile | null> => {
   try {
-    // 1. Attempt to read pre-resolved header injected by proxy
-    const headersList = await headers();
-    const headerUserId = headersList.get('x-user-id');
-    const headerUserRole = headersList.get('x-user-role') as UserRole | null;
-
-    if (headerUserId) {
-      let resolvedFullName = 'GoRentls User';
-      let resolvedRole: UserRole = headerUserRole || 'RENTER';
-      let kycStatus: 'NOT_SUBMITTED' | 'PENDING' | 'APPROVED' | 'REJECTED' = 'PENDING';
-      try {
-        const supabase = getSupabaseServerClientCached('');
-        const [userRes, profileRes] = await Promise.all([
-          supabase.from('users').select('full_name, user_type').eq('id', headerUserId).single(),
-          supabase.from('user_profiles').select('kyc_status').eq('user_id', headerUserId).single()
-        ]);
-        if (userRes?.data?.full_name) {
-          resolvedFullName = userRes.data.full_name;
-        }
-        if (userRes?.data?.user_type) {
-          resolvedRole = userRes.data.user_type.replace(/^ROLE_/, '').toUpperCase() as UserRole;
-        }
-        if (profileRes?.data?.kyc_status) {
-          kycStatus = profileRes.data.kyc_status as any;
-        }
-
-        // Fallback to service role if user-scoped / anon client was restricted by RLS
-        if ((!userRes?.data || !profileRes?.data) && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
-          const { createClient } = await import('@supabase/supabase-js');
-          const adminClient = createClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL,
-            process.env.SUPABASE_SERVICE_ROLE_KEY
-          );
-          const [adminUser, adminProfile] = await Promise.all([
-            adminClient.from('users').select('full_name, user_type').eq('id', headerUserId).maybeSingle(),
-            adminClient.from('user_profiles').select('kyc_status').eq('user_id', headerUserId).maybeSingle()
-          ]);
-          if (adminUser?.data?.full_name) {
-            resolvedFullName = adminUser.data.full_name;
-          }
-          if (adminUser?.data?.user_type) {
-            resolvedRole = adminUser.data.user_type.replace(/^ROLE_/, '').toUpperCase() as UserRole;
-          }
-          if (adminProfile?.data?.kyc_status) {
-            kycStatus = adminProfile.data.kyc_status as any;
-          }
-        }
-      } catch (e) {
-        // ignore
-      }
-
-      const isVerified = kycStatus === 'APPROVED';
-
-      const profile: Profile = {
-        id:              headerUserId,
-        fullName:        resolvedFullName,
-        email:           '',
-        phone:           '',
-        role:            resolvedRole,
-        userType:        resolvedRole,
-        kycStatus,
-        isActive:        true,
-        isVerified,
-        profilePicture:  '',
-        avatarUrl:       '',
-        address:         '',
-        city:            '',
-        state:           '',
-        pincode:         '',
-        createdAt:       new Date().toISOString(),
-        updatedAt:       new Date().toISOString(),
-        subscriptionStatus: 'NONE',
-        autoApproveBookings: false,
-      };
-      return profile;
-    }
-
     const cookieStore = await cookies();
     const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
-    if (!token) return null;
 
-    const payload = await verifyAndParseToken(token);
-    if (!payload || isTokenExpired(payload)) return null;
+    let authUser: { id: string; email?: string } | null = null;
+    let verifiedPayload: any = null;
 
-    let userType = (payload.role || 'RENTER') as UserRole;
+    if (token) {
+      verifiedPayload = await verifyAndParseToken(token);
+      if (verifiedPayload && !isTokenExpired(verifiedPayload) && verifiedPayload.sub) {
+        authUser = { id: verifiedPayload.sub, email: verifiedPayload.email };
+      }
+    }
+
+    // Fall back to Supabase SSR session validation if no direct token cookie
+    if (!authUser) {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (supabaseUrl && supabaseAnonKey) {
+        try {
+          const { createServerClient } = await import('@supabase/ssr');
+          const ssrClient = createServerClient(supabaseUrl, supabaseAnonKey, {
+            cookies: {
+              getAll() { return cookieStore.getAll(); },
+              setAll() {},
+            },
+          });
+          const { data: { user } } = await ssrClient.auth.getUser();
+          if (user) {
+            authUser = { id: user.id, email: user.email };
+          }
+        } catch {}
+      }
+    }
+
+    if (!authUser) {
+      return null;
+    }
+
+    let userType: UserRole = (verifiedPayload?.role || 'RENTER') as UserRole;
     let dbFullName = '';
     let kycStatus: 'NOT_SUBMITTED' | 'PENDING' | 'APPROVED' | 'REJECTED' = 'PENDING';
 
     try {
-      const supabase = getSupabaseServerClientCached(token);
+      const supabase = getSupabaseServerClientCached(token || '');
       const [userRes, profileRes] = await Promise.all([
-        supabase.from('users').select('full_name, user_type').eq('id', payload.sub).maybeSingle(),
-        supabase.from('user_profiles').select('kyc_status').eq('user_id', payload.sub).maybeSingle()
+        supabase.from('users').select('full_name, user_type').eq('id', authUser.id).maybeSingle(),
+        supabase.from('user_profiles').select('kyc_status').eq('user_id', authUser.id).maybeSingle()
       ]);
       const dbUser = userRes?.data;
       if (dbUser?.full_name) {
@@ -122,7 +77,7 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
         const { data: adminUser } = await adminClient
           .from('users')
           .select('full_name, user_type')
-          .eq('id', payload.sub)
+          .eq('id', authUser.id)
           .maybeSingle();
         if (adminUser?.full_name) dbFullName = adminUser.full_name;
         if (adminUser?.user_type) userType = adminUser.user_type.replace(/^ROLE_/, '').toUpperCase() as UserRole;
@@ -131,8 +86,6 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
       if (profileRes?.data?.kyc_status) {
         kycStatus = profileRes.data.kyc_status as any;
       }
-
-
     } catch (e) {
       // ignore
     }
@@ -140,9 +93,9 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
     const isVerified = kycStatus === 'APPROVED';
 
     const profile: Profile = {
-      id:              payload.sub,
-      fullName:        dbFullName || payload.fullName || 'GoRentls User',
-      email:           payload.email || '',
+      id:              authUser.id,
+      fullName:        dbFullName || verifiedPayload?.fullName || 'GoRentls User',
+      email:           authUser.email || '',
       phone:           '',
       role:            userType,
       userType:        userType,
@@ -155,8 +108,8 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
       city:            '',
       state:           '',
       pincode:         '',
-      createdAt:       new Date(payload.iat * 1000).toISOString(),
-      updatedAt:       new Date(payload.iat * 1000).toISOString(),
+      createdAt:       verifiedPayload?.iat ? new Date(verifiedPayload.iat * 1000).toISOString() : new Date().toISOString(),
+      updatedAt:       verifiedPayload?.iat ? new Date(verifiedPayload.iat * 1000).toISOString() : new Date().toISOString(),
       subscriptionStatus: 'NONE',
       planType:           undefined,
       subscriptionExpiry: undefined,
@@ -176,11 +129,6 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
  */
 export const getCurrentUser = cache(async (): Promise<Profile | null> => {
   try {
-    // 1. Attempt to read pre-resolved header injected by proxy
-    const headersList = await headers();
-    const headerUserId = headersList.get('x-user-id');
-    const headerUserRole = headersList.get('x-user-role') as UserRole | null;
-
     const cookieStore = await cookies();
     const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
     if (!token) return null;

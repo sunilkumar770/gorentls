@@ -10,7 +10,8 @@ export interface AuthenticatedOwner {
 
 /**
  * Validates that the incoming request is from an authenticated owner or user.
- * Supports Bearer token headers, cookie-based sessions, and pre-validated proxy headers.
+ * Supports Bearer token headers and cookie-based sessions.
+ * Identity is derived strictly from cryptographically verified tokens.
  */
 export async function requireOwner(req: Request | NextRequest): Promise<AuthenticatedOwner | null> {
   try {
@@ -50,15 +51,9 @@ export async function requireOwner(req: Request | NextRequest): Promise<Authenti
       }
     }
 
-    // 4. Fallback to header injected by verified middleware proxy
-    const headerUserId = req.headers.get('x-user-id');
-    if (headerUserId) {
-      return {
-        id: headerUserId,
-        role: req.headers.get('x-user-role') || undefined,
-      };
-    }
-
+    // 4. Strict Cryptographic Identity Enforcement
+    // Never trust client-supplied or proxy x-user-id / x-user-role headers.
+    // Identity must derive strictly from cryptographically verified token or session.
     return null;
   } catch (err) {
     console.error('[requireOwner] Authentication validation error:', err);

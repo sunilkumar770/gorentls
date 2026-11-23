@@ -334,7 +334,7 @@ export function AvailabilityManager({
           <span className="text-xs font-semibold">Loading availability command center...</span>
         </div>
       ) : selectedListingId && error && blockedRanges.length === 0 ? (
-        /* Error state for calendar while preserving switcher so owner can switch gear */
+        /* Error state for calendar while preserving switcher so owner can switch vehicle */
         <div className="p-8 bg-status-danger-bg rounded-3xl border border-status-error-border/20 text-center space-y-4">
           <AlertCircle className="w-10 h-10 text-status-danger-text mx-auto" />
           <div className="space-y-1">
@@ -422,7 +422,7 @@ export function AvailabilityManager({
         /* Prompt to pick a listing if listings exist but none selected */
         <div className="p-8 bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-dashed border-border-subtle text-center space-y-3">
           <p className="text-xs font-bold text-text-secondary">
-            No item selected. Choose a gear item above to view its availability calendar.
+            No item selected. Choose a vehicle above to view its availability calendar.
           </p>
         </div>
       ) : null}

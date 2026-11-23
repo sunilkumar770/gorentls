@@ -82,22 +82,22 @@ export const BOOKING_STATUS_MAP: Record<string, StatusMeta> = {
   IN_PROGRESS: {
     label: 'In Use',
     badgeVariant: 'success',
-    ownerDescription: 'Rental in progress — item handed over and with renter',
-    renterDescription: 'Active rental — enjoy your gear',
+    ownerDescription: 'Rental in progress — vehicle handed over and on trip with renter',
+    renterDescription: 'Active trip — enjoy your journey',
     actionRequired: false,
   },
   IN_USE: {
     label: 'In Use',
     badgeVariant: 'success',
-    ownerDescription: 'Rental in progress — item handed over and with renter',
-    renterDescription: 'Active rental — enjoy your gear',
+    ownerDescription: 'Rental in progress — vehicle handed over and on trip with renter',
+    renterDescription: 'Active trip — enjoy your journey',
     actionRequired: false,
   },
   RETURNED: {
     label: 'Returned — Verification Needed',
     badgeVariant: 'warning',
-    ownerDescription: 'Item returned — inspect equipment condition and verify return to complete booking and release escrow payout',
-    renterDescription: 'Item returned — owner is verifying condition to finalize rental',
+    ownerDescription: 'Vehicle returned — inspect condition and odometer reading to complete booking and release escrow payout',
+    renterDescription: 'Vehicle returned — operator is verifying condition to finalize trip',
     actionRequired: true,
   },
   COMPLETED: {

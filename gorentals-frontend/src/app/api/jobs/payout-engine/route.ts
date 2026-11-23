@@ -41,7 +41,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (process.env.ENABLE_PAYOUTS === 'false') {
+    if (process.env.ENABLE_PAYOUTS !== 'true') {
       console.warn('[payout-job] Payout engine is disabled by ENABLE_PAYOUTS feature flag.');
       return NextResponse.json({ success: true, message: 'Payout engine is disabled by feature flag' });
     }

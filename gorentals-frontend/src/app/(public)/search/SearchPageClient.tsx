@@ -23,12 +23,13 @@ import {
   Car,
   UserCheck,
   Bike,
-  Camera,
-  PartyPopper
+  Truck,
+  Bus,
+  Users
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { CATEGORIES, CITIES } from '@/constants';
+import { CATEGORIES, CITIES, SEATING_OPTIONS } from '@/constants';
 import { cn } from '@/lib/utils';
 import { getListings } from '@/services/listings';
 import { Listing } from '@/types';
@@ -37,8 +38,8 @@ import { WishlistButton } from '@/components/listing/WishlistButton';
 const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   car: Car,
   bike: Bike,
-  camera: Camera,
-  'party-popper': PartyPopper,
+  truck: Truck,
+  bus: Bus,
 };
 
 // ── Types & Location State Machine Definition ─────────────────────────────────
@@ -83,8 +84,10 @@ const RADIUS_OPTIONS = [
 const CATEGORY_PRICE_BOUNDS: Record<string, { min: number; max: number; median: number }> = {
   cars: { min: 1200, max: 15000, median: 3500 },
   bikes: { min: 300, max: 4000, median: 800 },
-  cameras: { min: 400, max: 8000, median: 1500 },
-  events: { min: 1000, max: 25000, median: 4000 },
+  vans: { min: 2500, max: 18000, median: 4500 },
+  tempo_travellers: { min: 3500, max: 25000, median: 6500 },
+  mini_buses: { min: 6000, max: 35000, median: 10000 },
+  buses: { min: 9000, max: 55000, median: 15000 },
 };
 
 // ── Haversine Distance Helper (km) ─────────────────────────────────────────
@@ -913,7 +916,7 @@ function SearchPageContent() {
                 type="text"
                 value={query}
                 onChange={e => setQuery(e.target.value)}
-                placeholder="Search cars, bikes, cameras, party gear..."
+                placeholder="Search cars, bikes, tempo travellers, tourist buses..."
                 className="w-full h-11 pl-10 pr-10 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition"
               />
               {query && (
@@ -977,7 +980,7 @@ function SearchPageContent() {
                 type="text"
                 value={query}
                 onChange={e => setQuery(e.target.value)}
-                placeholder="Search cars, bikes, cameras..."
+                placeholder="Search cars, bikes, tempo travellers..."
                 className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-600"
               />
               {query && (
@@ -1331,18 +1334,18 @@ function SearchPageContent() {
                 </div>
                 <div>
                   <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                    GoRentls is onboarding verified rental stores
+                    GoRentls is onboarding verified travel fleet partners
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto leading-relaxed">
-                    We are currently onboarding top rental stores for cars, bikes, cameras, and party equipment in {locationState.cityName}. Be among the first store partners to list your fleet!
+                    We are currently onboarding top travel agencies and commercial fleet operators for cars, tempo travellers, and tourist coaches in {locationState.cityName}. Be among the first fleet partners to list your vehicles!
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2.5 justify-center pt-2">
                   <Link
-                    href="/owner/kyc"
+                    href="/owner/verification"
                     className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition flex items-center gap-1.5 shadow-sm"
                   >
-                    <span>Become a Rental Store Partner</span>
+                    <span>Become a Fleet Partner</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                   <button
@@ -1363,7 +1366,7 @@ function SearchPageContent() {
                     No active listings in {locationState.cityName} yet
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                    We don't have active rental gear listed in {locationState.cityName} right now. Switch to Hyderabad or another major metro city to explore available inventory.
+                    We don't have active rental vehicles listed in {locationState.cityName} right now. Switch to Hyderabad or another major metro city to explore available inventory.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2.5 justify-center pt-2">

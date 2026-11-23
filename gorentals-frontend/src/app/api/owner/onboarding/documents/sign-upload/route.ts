@@ -89,20 +89,28 @@ export async function POST(req: NextRequest) {
         .createSignedUploadUrl(storagePath);
 
       if (storageError) {
-        console.warn('[documents/sign-upload] createSignedUploadUrl warning:', storageError);
+        console.error('[documents/sign-upload] createSignedUploadUrl failed:', storageError);
+        return NextResponse.json(
+          { success: false, error: 'Storage signing failed: ' + (storageError.message || 'Unable to generate signed upload URL') },
+          { status: 500 }
+        );
       }
 
       uploadSignedUrl = uploadData?.signedUrl || '';
       uploadToken = uploadData?.token || '';
-    } catch (storageException) {
-      console.warn('[documents/sign-upload] Storage exception (fallback to simulated signed upload):', storageException);
+    } catch (storageException: any) {
+      console.error('[documents/sign-upload] Storage exception:', storageException);
+      return NextResponse.json(
+        { success: false, error: 'Internal storage error: ' + (storageException.message || 'Storage signing exception') },
+        { status: 500 }
+      );
     }
 
-    // If storage client did not provide URL (e.g. mock environment), construct standard endpoint
     if (!uploadSignedUrl) {
-      const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
-      uploadSignedUrl = `${baseUrl}/storage/v1/object/upload/sign/${STORAGE_BUCKET}/${storagePath}?token=simulated_${documentId}`;
-      uploadToken = `simulated_${documentId}`;
+      return NextResponse.json(
+        { success: false, error: 'Storage client failed to produce signed upload URL' },
+        { status: 500 }
+      );
     }
 
     // 5. Register pending record in owner_documents table

@@ -235,7 +235,7 @@ Duration: ${booking.totalDays} days (${booking.startDate} to ${booking.endDate})
 Rental Amount: ₹${booking.rentalAmount}
 Security Deposit: ₹${booking.securityDeposit}
 GST (${(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%): ₹${booking.gstAmount || 0}
-Platform Fee (${(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%): ₹${booking.platformFee || 0}
+Platform Fee: ₹${booking.platformFee || 0} ${!booking.platformFee ? '(Beta 0%)' : `(${(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)`}
 --------------------------------------------------
 TOTAL PAID: ₹${booking.totalAmount}
 --------------------------------------------------

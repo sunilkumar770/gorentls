@@ -81,7 +81,7 @@ const badgeConfig: Record<
     borderColor: "border-rose-100/80 dark:border-rose-900/30",
   },
   new: {
-    label: "New Gear",
+    label: "New Fleet Addition",
     icon: Sparkles,
     color: "text-amber-700 dark:text-amber-400",
     bgColor: "bg-amber-50/60 dark:bg-amber-950/20",

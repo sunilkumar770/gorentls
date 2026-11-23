@@ -4,8 +4,8 @@ import { Shield, Sparkles, MapPin, Users } from 'lucide-react';
 import { createClient } from '@supabase/supabase-js';
 
 export const metadata = {
-  title: 'About Us',
-  description: 'GoRentls is a peer-to-peer rental marketplace based in Hyderabad, India. Own less, experience more by renting verified gear locally.',
+  title: 'About Us | GoRentls — Travel Vehicle & Tourist Fleet Marketplace',
+  description: 'GoRentls is a dedicated travel-vehicle marketplace connecting verified travel agencies, fleet operators, and tourists across India.',
   alternates: { canonical: 'https://www.gorentls.com/about' },
 };
 
@@ -87,10 +87,10 @@ export default async function AboutPage() {
               The Vision
             </h2>
             <p className="text-[var(--text-muted)] leading-relaxed text-sm mb-4">
-              GoRentls is built on a simple premise: <strong>own less, experience more</strong>. We believe in maximizing the utility of physical assets by enabling community sharing. Instead of buying expensive items that sit idle in closets, GoRentls allows individuals and businesses to access high-quality equipment on-demand.
+              GoRentls is built on a clear objective: <strong>seamless, reliable travel fleet chartering</strong>. We connect verified travel agencies, coach operators, and commercial fleet owners directly with tourists, corporate groups, and family travelers across India.
             </p>
             <p className="text-[var(--text-muted)] leading-relaxed text-sm">
-              We are starting our journey right here in <strong>Hyderabad</strong>. By focusing intensely on local neighborhood communities first, we ensure trust, speed, and safety in every single transaction before scaling across India.
+              Starting in <strong>Hyderabad</strong> and expanding across major Indian tourist corridors, we provide verified commercial vehicles with tourist permits, clear charter terms, and token-secured booking reservations.
             </p>
           </div>
 
@@ -103,7 +103,7 @@ export default async function AboutPage() {
                   Our Founder
                 </h3>
                 <p className="text-[var(--text-muted)] leading-relaxed text-sm mb-4">
-                  GoRentls was founded by <strong>Sunil</strong>, a solo entrepreneur driven by the mission to make premium lifestyle assets, cameras, electronics, and vehicles accessible to everyone in India without the burden of ownership.
+                  GoRentls was founded by <strong>Sunil</strong>, a solo entrepreneur driven by the mission to modernize travel vehicle rentals, group tour transportation, and tourist fleet operations across India with transparent, direct commercial settlement.
                 </p>
               </div>
               <div className="pt-4 border-t border-[var(--border)] mt-4">
@@ -137,7 +137,7 @@ export default async function AboutPage() {
               A rental marketplace is only as strong as its safety protocols. That is why GoRentls enforces mandatory KYC verification for all owners, holds renter deposits in secure escrow accounts, and offers standard damage mediation guidelines.
             </p>
             <p className="text-[var(--text-muted)] leading-relaxed text-sm">
-              Whether you are listing a professional DSLR camera or renting a self-drive vehicle for a weekend trip, we have built the rails to protect your assets and your wallet.
+              Whether you are chartering a 26-seater luxury Tempo Traveller for a group pilgrimage or renting an SUV for a scenic road trip, we have built the rails to guarantee vehicle availability and direct commercial trust.
             </p>
           </div>
         </div>
@@ -151,7 +151,7 @@ export default async function AboutPage() {
               '@type': 'AboutPage',
               name: 'About GoRentls',
               url: 'https://www.gorentls.com/about',
-              description: 'GoRentls is a peer-to-peer rental marketplace in India enabling users to rent cars, bikes, cameras, and equipment locally.',
+              description: 'GoRentls is a dedicated travel vehicle and fleet marketplace in India enabling users to rent cars, bikes, tempo travellers, and tourist coaches directly from verified travel agencies.',
               mainEntity: {
                 '@type': 'Organization',
                 name: 'GoRentls',

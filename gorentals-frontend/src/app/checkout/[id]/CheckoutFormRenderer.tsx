@@ -40,8 +40,8 @@ export function CheckoutFormRenderer({ bookingData, listingData, paymentConfig }
         
         <div className="space-y-6">
           <div className="flex justify-between text-muted-foreground font-bold text-sm uppercase tracking-wider">
-            <span>Gear</span>
-            <span className="text-foreground dark:text-white truncate max-w-[200px] text-right font-semibold">{listingData?.title || 'Unknown Gear'}</span>
+            <span>Vehicle</span>
+            <span className="text-foreground dark:text-white truncate max-w-[200px] text-right font-semibold">{listingData?.title || 'Unknown Vehicle'}</span>
           </div>
           <div className="flex justify-between text-muted-foreground font-bold text-sm uppercase tracking-wider">
             <span>Total Booking Amount</span>
@@ -89,7 +89,7 @@ export function CheckoutFormRenderer({ bookingData, listingData, paymentConfig }
           <h4 className="font-black text-lg text-indigo-900 dark:text-indigo-400 tracking-tight">Secure Payment</h4>
           <p className="text-sm text-indigo-800/80 dark:text-indigo-300/85 leading-relaxed mt-2 font-medium">
             Your payment is processed securely via Razorpay and held in escrow. 
-            Funds are only released to the owner after you pick up and verify the gear.
+            Funds are only released to the owner after you pick up and verify the vehicle.
           </p>
         </div>
       </div>

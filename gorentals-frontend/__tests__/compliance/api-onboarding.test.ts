@@ -11,6 +11,9 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
+import { generateTestJWT } from '../helpers/mockHarness';
+
+const TEST_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
 
 // Handlers under test
 import { GET as getDraftHandler, POST as postDraftHandler, PATCH as patchDraftHandler } from '@/app/api/owner/onboarding/draft/route';
@@ -278,8 +281,11 @@ function makeAuthRequest(
 
   if (options.authenticated !== false) {
     const uid = options.userId || TEST_USER_ID;
-    headers.set('x-user-id', uid);
-    headers.set('x-user-email', 'owner@example.com');
+    const token = generateTestJWT(
+      { sub: uid, email: 'owner@example.com', role: 'OWNER', userType: 'OWNER' },
+      TEST_SECRET
+    );
+    headers.set('Authorization', `Bearer ${token}`);
   }
 
   const init: RequestInit = {
@@ -298,6 +304,8 @@ describe('Owner Compliance Server APIs Integration Contract', () => {
   beforeEach(() => {
     resetStore();
     vi.clearAllMocks();
+    process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
+    process.env.COMPLIANCE_ENCRYPTION_KEY = 'test_compliance_encryption_key_32bytes_min_length_value!';
   });
 
   describe('1. Authentication Guard (Rule: 401 on Unauthenticated Requests)', () => {
@@ -615,6 +623,20 @@ describe('Owner Compliance Server APIs Integration Contract', () => {
     });
 
     it('multiple bank verifications for the same owner update cleanly without unique index violation', async () => {
+      const bankModule = await import('@/lib/compliance/providers/bank');
+      const originalProvider = bankModule.getBankVerificationProvider();
+      const mockVerifiedProvider = {
+        verifyBankAccount: vi.fn(async (input: any) => {
+          const res = await originalProvider.verifyBankAccount(input);
+          return {
+            ...res,
+            verificationStatus: 'VERIFIED' as const,
+            status: 'SUCCESS' as const,
+          };
+        }),
+      };
+      const spy = vi.spyOn(bankModule, 'getBankVerificationProvider').mockReturnValue(mockVerifiedProvider as any);
+
       const rawAccount1 = '1111222233334444';
       const req1 = makeAuthRequest('/api/owner/onboarding/verify-bank', 'POST', {
         accountNumber: rawAccount1,
@@ -643,6 +665,7 @@ describe('Owner Compliance Server APIs Integration Contract', () => {
       );
       expect(verifiedDefaults.length).toBe(1);
       expect(verifiedDefaults[0].account_number_last4).toBe('8899');
+      spy.mockRestore();
     });
   });
 

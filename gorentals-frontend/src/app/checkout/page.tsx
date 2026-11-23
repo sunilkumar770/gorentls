@@ -16,6 +16,7 @@ import {
   CheckCircle2, 
   Info, 
   Lock,
+  Clock,
   Calendar,
   AlertCircle,
   Loader2,
@@ -37,6 +38,7 @@ import { createOrderAction, confirmPaymentAction } from '@/app/actions/payments'
 import { PageContainer } from '@/components/layout/PageContainer';
 import { supabase } from '@/lib/supabase';
 import { ComplianceGateService, EnvMode } from '@/services/compliance';
+import { computeTripAdvancePct } from '@gorentals/booking-core/pricing';
 import { getToken } from '@/lib/cookies';
 
 const loadRazorpayScript = (): Promise<boolean> => {
@@ -62,8 +64,12 @@ function CheckoutContent() {
   const startStr = params.get('start');
   const endStr   = params.get('end');
   const rentalMode = (params.get('rentalMode') || params.get('rental_mode')) as 'SELF_DRIVE' | 'WITH_DRIVER' | null;
+  const bookingId = params.get('booking_id');
 
   const [listing, setListing] = useState<Listing | null>(null);
+  const [lockedBooking, setLockedBooking] = useState<any>(null);
+  const [holdSecondsRemaining, setHoldSecondsRemaining] = useState<number | null>(null);
+  const [isHoldExpired, setIsHoldExpired] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,22 +92,105 @@ function CheckoutContent() {
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
   // Parse dates
-  const startDate = startStr ? new Date(startStr) : null;
-  const endDate   = endStr   ? new Date(endStr)   : null;
-  const days = startDate && endDate
+  const effectiveStartDateStr = lockedBooking ? lockedBooking.start_date : startStr;
+  const effectiveEndDateStr = lockedBooking ? lockedBooking.end_date : endStr;
+  const startDate = effectiveStartDateStr ? new Date(effectiveStartDateStr) : null;
+  const endDate   = effectiveEndDateStr   ? new Date(effectiveEndDateStr)   : null;
+  const days = lockedBooking?.total_days || (startDate && endDate
     ? Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / 86400000))
-    : 0;
+    : 0);
 
   useEffect(() => {
     if (!user && !isLoading) {
-      let checkoutPath = `/checkout?item=${itemId}&start=${startStr}&end=${endStr}`;
+      let checkoutPath = bookingId 
+        ? `/checkout?booking_id=${bookingId}&item=${itemId || ''}`
+        : `/checkout?item=${itemId}&start=${startStr}&end=${endStr}`;
       if (rentalMode) checkoutPath += `&rentalMode=${rentalMode}`;
       const returnUrl = encodeURIComponent(checkoutPath);
       router.push(`/login?redirect=${returnUrl}`);
     }
-  }, [user, isLoading, itemId, startStr, endStr, rentalMode, router]);
+  }, [user, isLoading, bookingId, itemId, startStr, endStr, rentalMode, router]);
+
+  // Load atomic locked booking if booking_id is provided
+  useEffect(() => {
+    if (!bookingId || !user) return;
+    let active = true;
+
+    async function loadLockedBooking() {
+      try {
+        setIsLoading(true);
+        const { data, error: bErr } = await supabase
+          .from('bookings')
+          .select('*, listing:listings(*)')
+          .eq('id', bookingId)
+          .maybeSingle();
+
+        if (bErr || !data) {
+          throw new Error('Reservation hold not found or has been released.');
+        }
+
+        if (data.renter_id !== user.id) {
+          throw new Error('Unauthorized access: this reservation hold belongs to another user.');
+        }
+
+        if (!active) return;
+        setLockedBooking(data);
+        if (data.listing) {
+          setListing(data.listing);
+        }
+
+        const derivedPct = computeTripAdvancePct(data, data.listing);
+        setAdvancePct(derivedPct);
+        setMinAdvancePct(derivedPct);
+
+        if (data.lock_expires_at) {
+          const remainingSec = Math.max(0, Math.floor((new Date(data.lock_expires_at).getTime() - Date.now()) / 1000));
+          setHoldSecondsRemaining(remainingSec);
+          if (remainingSec <= 0 || data.status === 'EXPIRED') {
+            setIsHoldExpired(true);
+          }
+        }
+      } catch (err: any) {
+        console.error('[checkout] loadLockedBooking error:', err);
+        setError(err.message || 'Failed to load reservation hold');
+      } finally {
+        if (active) {
+          setIsLoading(false);
+          setIsQuoteLoading(false);
+        }
+      }
+    }
+
+    loadLockedBooking();
+
+    return () => {
+      active = false;
+    };
+  }, [bookingId, user]);
+
+  // Countdown timer for atomic lock hold
+  useEffect(() => {
+    if (!lockedBooking?.lock_expires_at) return;
+
+    const expiresMs = new Date(lockedBooking.lock_expires_at).getTime();
+
+    const interval = setInterval(() => {
+      const remainingSec = Math.max(0, Math.floor((expiresMs - Date.now()) / 1000));
+      setHoldSecondsRemaining(remainingSec);
+      if (remainingSec <= 0) {
+        setIsHoldExpired(true);
+        clearInterval(interval);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [lockedBooking?.lock_expires_at]);
 
   useEffect(() => {
+    if (bookingId) {
+      setIsQuoteLoading(false);
+      return;
+    }
     if (!itemId || !startStr || !endStr || !user) {
       return;
     }
@@ -192,7 +281,7 @@ function CheckoutContent() {
   }, [isMobileDrawerOpen]);
 
   useEffect(() => {
-    if (!itemId) { 
+    if (!itemId && !bookingId) { 
       setError('Invalid booking parameters');
       setIsLoading(false); 
       return; 
@@ -200,21 +289,23 @@ function CheckoutContent() {
 
     async function fetchListingAndCompliance() {
       try {
-        setIsLoading(true);
-        // Load gear
-        const data = await getListing(itemId as string);
-        if (data) {
-          setListing(data);
-          const { data: advanceRule } = await supabase.rpc('get_advance_percent', {
-            p_category_name: data.category,
-            p_city_name: data.city ?? null,
-            p_owner_id: data.owner_id ?? null
-          });
-          const minPct = advanceRule ? (Number(advanceRule) / 100) : 0.20;
-          setMinAdvancePct(minPct);
-          setAdvancePct(minPct);
-        } else {
-          setError('Listing not found');
+        if (!bookingId && itemId) {
+          setIsLoading(true);
+          // Load vehicle
+          const data = await getListing(itemId as string);
+          if (data) {
+            setListing(data);
+            const { data: advanceRule } = await supabase.rpc('get_advance_percent', {
+              p_category_name: data.category,
+              p_city_name: data.city ?? null,
+              p_owner_id: data.owner_id ?? null
+            });
+            const minPct = advanceRule ? (Number(advanceRule) / 100) : 0.20;
+            setMinAdvancePct(minPct);
+            setAdvancePct(minPct);
+          } else {
+            setError('Listing not found');
+          }
         }
 
         // Fetch compliance state directly via RPC or Client fetcher
@@ -253,15 +344,17 @@ function CheckoutContent() {
 
       } catch (err) {
         console.error('Failed to fetch data:', err);
-        setError('Connection error while fetching gear details');
+        setError('Connection error while fetching vehicle details');
       } finally {
-        setIsLoading(false);
+        if (!bookingId) {
+          setIsLoading(false);
+        }
       }
     }
     fetchListingAndCompliance();
-  }, [itemId]);
+  }, [itemId, bookingId]);
 
-  if (!itemId || !startStr || !endStr) {
+  if (!bookingId && (!itemId || !startStr || !endStr)) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[70vh] gap-6 text-center px-6 bg-surface-base">
         <div className="w-20 h-20 bg-status-warn-bg border border-status-warning-border/20 rounded-[2rem] flex items-center justify-center text-status-warn-text shadow-sm">
@@ -272,7 +365,7 @@ function CheckoutContent() {
           <p className="text-sm text-text-secondary font-medium max-w-xs mx-auto">Please select your rental dates again from the listing page to continue.</p>
         </div>
         <Link href="/search" className="bg-brand-primary text-white font-bold px-8 py-3.5 rounded-full hover:bg-brand-hover transition-all active:scale-95 text-sm shadow-md">
-          Browse Gear
+          Browse Vehicles
         </Link>
       </div>
     );
@@ -287,8 +380,8 @@ function CheckoutContent() {
           <AlertCircle className="w-10 h-10" />
         </div>
         <div className="space-y-2">
-          <h2 className="text-2xl font-black text-text-primary tracking-tight">{error || 'Gear not found'}</h2>
-          <p className="text-sm text-text-secondary font-medium max-w-xs mx-auto">The item is no longer available or there was a network error.</p>
+          <h2 className="text-2xl font-black text-text-primary tracking-tight">{error || 'Vehicle not found'}</h2>
+          <p className="text-sm text-text-secondary font-medium max-w-xs mx-auto">The vehicle is no longer available or there was a network error.</p>
         </div>
         <Link href="/search" className="bg-brand-primary text-white font-bold px-8 py-3.5 rounded-full hover:bg-brand-hover transition-all active:scale-95 text-sm shadow-md">
           Back to Search
@@ -297,18 +390,51 @@ function CheckoutContent() {
     );
   }
 
-  const rentalCost   = quote ? Number(quote.base_rental) : ((listing.price_per_day || 0) * days);
-  const platformFee  = quote ? Number(quote.platform_fee) : Math.round(rentalCost * PRICING_CONFIG.PLATFORM_FEE_RATE);
-  const gstAmount    = quote ? Number(quote.gst) : Math.round(rentalCost * PRICING_CONFIG.GST_RATE);
-  const deposit      = quote ? Number(quote.deposit) : (listing.security_deposit || 0);
-  
-  const subtotalToday = rentalCost + platformFee + gstAmount;
-  const totalToday    = quote ? Number(quote.advance_due) : (subtotalToday * advancePct + deposit);
-  const remainingDue  = quote ? Number(quote.remaining_due) : (subtotalToday * (1 - advancePct));
-  const totalInvoiceAmount = quote ? Number(quote.total_amount) : (rentalCost + platformFee + gstAmount + deposit);
+  const isAtomicLock = Boolean(lockedBooking);
+
+  const rentalCost = lockedBooking
+    ? Number(lockedBooking.base_rental_paise) / 100
+    : quote ? Number(quote.base_rental) : ((listing.price_per_day || 0) * days);
+
+  const platformFee = lockedBooking
+    ? Number(lockedBooking.platform_fee_paise) / 100
+    : quote ? Number(quote.platform_fee) : Math.round(rentalCost * PRICING_CONFIG.PLATFORM_FEE_RATE);
+
+  const gstAmount = lockedBooking
+    ? Number(lockedBooking.gst_paise) / 100
+    : quote ? Number(quote.gst) : Math.round(rentalCost * PRICING_CONFIG.GST_RATE);
+
+  const deposit = lockedBooking
+    ? Number(lockedBooking.deposit_paise) / 100
+    : quote ? Number(quote.deposit) : (listing.security_deposit || 0);
+
+  const tripTotal = lockedBooking
+    ? Number(lockedBooking.total_trip_paise) / 100
+    : (rentalCost + platformFee + gstAmount);
+
+  const totalInvoiceAmount = lockedBooking
+    ? tripTotal + deposit
+    : quote ? Number(quote.total_amount) : (rentalCost + platformFee + gstAmount + deposit);
+
+  const totalToday = lockedBooking
+    ? (advancePct >= 0.99
+        ? totalInvoiceAmount
+        : Number(lockedBooking.advance_amount_paise) / 100)
+    : quote ? Number(quote.advance_due) : (tripTotal * advancePct + deposit);
+
+  const remainingDue = lockedBooking
+    ? (advancePct >= 0.99
+        ? 0
+        : Number(lockedBooking.balance_handover_paise) / 100)
+    : quote ? Number(quote.remaining_due) : (tripTotal * (1 - advancePct));
 
   const handleBookingSubmit = async () => {
     if (submittingRef.current) return;
+
+    if (isHoldExpired) {
+      toast.error('Reservation hold has expired. Please select new dates.');
+      return;
+    }
 
     if (!acceptTerms) {
       setTermsError(true);
@@ -326,38 +452,45 @@ function CheckoutContent() {
     
     try {
       trackEvent('booking_started', {
-        listing_id: itemId,
+        listing_id: itemId || lockedBooking?.listing_id,
         amount: rentalCost,
         days: days,
         deposit: deposit,
       });
 
-      if (!quote) {
-        throw new Error('Pricing quote is not ready yet. Please try again.');
-      }
+      let targetBookingId: string;
 
-      // 1. Create the booking reservation on the backend
-      const booking = await createBooking({
-        listingId: itemId,
-        startDate: startStr,
-        endDate: endStr,
-        quoteId: quote.quote_id,
-        rentalMode: rentalMode || undefined,
-      });
+      if (lockedBooking) {
+        targetBookingId = lockedBooking.id;
+      } else {
+        if (!quote) {
+          throw new Error('Pricing quote is not ready yet. Please try again.');
+        }
+
+        // 1. Create the booking reservation on the backend
+        const booking = await createBooking({
+          listingId: itemId!,
+          startDate: startStr!,
+          endDate: endStr!,
+          quoteId: quote.quote_id,
+          rentalMode: rentalMode || undefined,
+        });
+        targetBookingId = booking.id;
+      }
 
       // Write acceptance of liability terms
       await supabase
         .from('liability_acceptances')
         .insert({
           user_id: user?.id,
-          booking_intent_id: booking.id,
+          booking_intent_id: targetBookingId,
           terms_version: 'v1.0-india'
         });
 
       // ── SIMULATION BRANCH (Sandbox or Locked Beta) ──
       if (activeMode === 'sandbox' || activeMode === 'restricted_beta') {
         const order = await createOrderAction({
-          bookingId: booking.id,
+          bookingId: targetBookingId,
           paymentKind: 'ADVANCE',
           advancePct: advancePct
         });
@@ -367,7 +500,7 @@ function CheckoutContent() {
         // Instantly trigger simulated success flow (bypass Checkout SDK)
         const randomId = Math.random().toString(36).substring(2, 10);
         const confirmRes = await confirmPaymentAction({
-          bookingId: booking.id,
+          bookingId: targetBookingId,
           paymentKind: 'ADVANCE',
           razorpayOrderId: order.id,
           razorpayPaymentId: `pay_sim_${randomId}`,
@@ -377,9 +510,9 @@ function CheckoutContent() {
         if (confirmRes.error) throw new Error(confirmRes.error);
 
         toast.success('Sandbox Booking Successful!');
-        trackEvent('payment_success', { bookingId: booking.id, amount: rentalCost, mode: 'sandbox' });
-        trackEvent('booking_completed', { bookingId: booking.id, amount: rentalCost, mode: 'sandbox' });
-        router.push(`/payment/success?bookingId=${booking.id}`);
+        trackEvent('payment_success', { bookingId: targetBookingId, amount: totalToday, mode: 'sandbox' });
+        trackEvent('booking_completed', { bookingId: targetBookingId, amount: totalToday, mode: 'sandbox' });
+        router.push(`/payment/success?bookingId=${targetBookingId}`);
         return;
       }
 
@@ -400,7 +533,7 @@ function CheckoutContent() {
       }
 
       const order = await createOrderAction({
-        bookingId: booking.id,
+        bookingId: targetBookingId,
         paymentKind: 'ADVANCE',
         advancePct: advancePct
       });
@@ -414,7 +547,7 @@ function CheckoutContent() {
         amount: order.amount,
         currency: order.currency ?? 'INR',
         name: 'GoRentls Escrow',
-        description: `Advance Payment for Booking #${booking.id}`,
+        description: `Advance Payment for Booking #${targetBookingId}`,
         order_id: order.id,
         callback_url: `${baseUrl}/api/razorpay/callback`,
         redirect: true,
@@ -424,14 +557,14 @@ function CheckoutContent() {
             submittingRef.current = false;
             toast.error('Payment cancelled.');
 
-            if (booking.id) {
+            if (targetBookingId && !lockedBooking) {
               try {
                 await fetch('/api/payments/cancel-pending', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ bookingId: booking.id })
+                  body: JSON.stringify({ bookingId: targetBookingId })
                 });
-                console.log('[checkout] Booking cancelled on modal dismiss', booking.id);
+                console.log('[checkout] Booking cancelled on modal dismiss', targetBookingId);
               } catch (err) {
                 console.warn('[checkout] Could not cancel pending booking on dismiss', err);
               }
@@ -443,7 +576,7 @@ function CheckoutContent() {
           try {
             setIsSubmitting(true);
             const confirmRes = await confirmPaymentAction({
-              bookingId: booking.id,
+              bookingId: targetBookingId,
               paymentKind: 'ADVANCE',
               razorpayOrderId: response.razorpay_order_id,
               razorpayPaymentId: response.razorpay_payment_id,
@@ -453,9 +586,9 @@ function CheckoutContent() {
             if (confirmRes.error) throw new Error(confirmRes.error);
             
             toast.success('Payment verified & booking confirmed!');
-            trackEvent('payment_success', { bookingId: booking.id, amount: rentalCost, mode: 'live' });
-            trackEvent('booking_completed', { bookingId: booking.id, amount: rentalCost, mode: 'live' });
-            router.push(`/payment/success?bookingId=${booking.id}`);
+            trackEvent('payment_success', { bookingId: targetBookingId, amount: totalToday, mode: 'live' });
+            trackEvent('booking_completed', { bookingId: targetBookingId, amount: totalToday, mode: 'live' });
+            router.push(`/payment/success?bookingId=${targetBookingId}`);
           } catch (confirmError: any) {
             setSubmitError(confirmError.message);
             toast.error(confirmError.message);
@@ -485,7 +618,7 @@ function CheckoutContent() {
 
     } catch (err: any) {
       setSubmitError(err.message || 'Verification or booking failed');
-      trackEvent('payment_failure', { item_id: itemId, error: err.message || 'Verification or booking failed' });
+      trackEvent('payment_failure', { item_id: itemId || lockedBooking?.listing_id, error: err.message || 'Verification or booking failed' });
       toast.error(err.message || 'Error occurred');
       setIsSubmitting(false);
       submittingRef.current = false;
@@ -512,6 +645,53 @@ function CheckoutContent() {
           
           {/* Main Content */}
           <div className="lg:col-span-7 space-y-8">
+            {/* 10-Minute Atomic Hold Countdown Banner */}
+            {lockedBooking && (
+              <div className={`p-5 rounded-2xl flex items-center justify-between gap-4 border shadow-sm ${
+                isHoldExpired 
+                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                  : 'bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-100'
+              }`}>
+                <div className="flex items-center gap-3">
+                  <Clock className={`w-6 h-6 shrink-0 ${isHoldExpired ? 'text-rose-600' : 'text-indigo-600 animate-pulse'}`} />
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wider">
+                      {isHoldExpired ? 'Reservation Hold Expired' : 'Inventory Reserved for You'}
+                    </div>
+                    <p className="text-xs font-medium opacity-90">
+                      {isHoldExpired 
+                        ? 'Your 10-minute hold window has elapsed. These dates have been released.' 
+                        : 'Complete payment to confirm your booking before the hold timer expires.'}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className={`text-2xl font-black font-mono tracking-tight ${isHoldExpired ? 'text-rose-600' : 'text-indigo-600'}`}>
+                    {isHoldExpired 
+                      ? '00:00' 
+                      : `${Math.floor((holdSecondsRemaining ?? 0) / 60).toString().padStart(2, '0')}:${((holdSecondsRemaining ?? 0) % 60).toString().padStart(2, '0')}`}
+                  </span>
+                  <span className="block text-[10px] uppercase font-bold text-text-tertiary">Time Remaining</span>
+                </div>
+              </div>
+            )}
+
+            {isHoldExpired && (
+              <div className="p-8 rounded-3xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-center space-y-4">
+                <AlertTriangle className="w-12 h-12 text-rose-600 mx-auto" />
+                <h3 className="text-2xl font-black text-rose-900 dark:text-rose-100">Reservation Hold Expired</h3>
+                <p className="text-sm text-rose-700 dark:text-rose-300 max-w-md mx-auto">
+                  The 10-minute temporary inventory hold has expired and the dates were released back to the availability pool.
+                </p>
+                <Link
+                  href={`/listings/${lockedBooking?.listing_id || itemId}`}
+                  className="inline-flex items-center justify-center px-6 py-3 rounded-full bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm shadow-md transition-all cursor-pointer"
+                >
+                  Select New Dates on Listing
+                </Link>
+              </div>
+            )}
+
             <div className="space-y-1">
               <h1 className="text-3xl font-black text-text-primary tracking-tight md:text-4xl">Review & Reserve</h1>
               <p className="text-sm font-semibold text-text-secondary">Secured by GoRentls Trusted Escrow System.</p>
@@ -572,13 +752,13 @@ function CheckoutContent() {
               {/* Dates Grid */}
               <div className="grid grid-cols-2 border-t border-border-subtle/40 bg-surface-subtle/20">
                 <div className="p-6 md:p-8 border-r border-border-subtle/40">
-                  <p className="text-[9px] font-black text-text-muted uppercase tracking-widest mb-1">Pick up gear</p>
+                  <p className="text-[9px] font-black text-text-muted uppercase tracking-widest mb-1">Pickup Vehicle</p>
                   <p className="text-base font-bold text-text-primary">
                     {startDate?.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}
                   </p>
                 </div>
                 <div className="p-6 md:p-8">
-                  <p className="text-[9px] font-black text-text-muted uppercase tracking-widest mb-1">Return gear</p>
+                  <p className="text-[9px] font-black text-text-muted uppercase tracking-widest mb-1">Return Vehicle</p>
                   <p className="text-base font-bold text-text-primary">
                     {endDate?.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}
                   </p>
@@ -638,7 +818,7 @@ function CheckoutContent() {
               <h3 className="text-xl font-bold text-text-primary tracking-tight">Flexible Payment Options</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[
-                  { pct: 0.2, label: 'Pay 20% Booking Advance', desc: 'Secure booking immediately, pay balance at pickup' },
+                  { pct: minAdvancePct, label: `Pay ${Math.round(minAdvancePct * 100)}% Booking Advance`, desc: 'Secure booking immediately, pay balance at pickup' },
                   { pct: 1.0, label: 'Pay 100% Full Payment', desc: 'Settle everything today for faster handover' }
                 ].map((opt) => {
                   const isSelected = advancePct === opt.pct;
@@ -742,16 +922,33 @@ function CheckoutContent() {
                     <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(rentalCost)}</span>
                   </div>
                   <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
-                    <span>GST ({(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%)</span>
-                    <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(gstAmount)}</span>
-                  </div>
-                  <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
-                    <span>Platform Fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
+                    <span>Platform Protection Fee (5%)</span>
                     <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(platformFee)}</span>
                   </div>
-                  <div className="flex justify-between text-xs font-bold text-brand-primary uppercase tracking-wider bg-brand-selected/60 p-3 rounded-lg border border-brand-selected-border/30">
-                    <span>Security Deposit Hold</span>
-                    <span className="font-sans whitespace-nowrap">{formatCurrency(deposit)}</span>
+                  {gstAmount > 0 && (
+                    <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
+                      <span>GST ({(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%)</span>
+                      <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(gstAmount)}</span>
+                    </div>
+                  )}
+
+                  <div className="flex justify-between items-center pt-2 border-t border-border-subtle/50 font-bold text-text-primary text-sm">
+                    <span>Trip Total</span>
+                    <span className="text-base font-black text-text-primary">{formatCurrency(tripTotal)}</span>
+                  </div>
+
+                  {/* Emerald Refundable Security Deposit Trust Badge */}
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <div>
+                        <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 block">Refundable Security Deposit</span>
+                        <span className="text-[10px] text-emerald-700 dark:text-emerald-400">100% refunded after safe return</span>
+                      </div>
+                    </div>
+                    <span className="text-sm font-black text-emerald-700 dark:text-emerald-300">
+                      {deposit > 0 ? formatCurrency(deposit) : '₹0'}
+                    </span>
                   </div>
                   
                   <div className="pt-6 border-t border-border-subtle/40">
@@ -760,12 +957,12 @@ function CheckoutContent() {
                       <span className="font-sans whitespace-nowrap">{formatCurrency(totalInvoiceAmount)}</span>
                     </div>
                     <div className="flex justify-between text-text-secondary text-xs font-semibold mb-6">
-                      <span>Payable at Handover ({Math.round((1-advancePct)*100)}%):</span>
-                      <span className="font-sans whitespace-nowrap">{formatCurrency(remainingDue)}</span>
+                      <span>Balance Due at Handover:</span>
+                      <span className="font-sans whitespace-nowrap font-bold text-text-primary">{formatCurrency(remainingDue)}</span>
                     </div>
                     
                     <div className="mb-6 p-4 bg-surface-subtle border border-border-subtle rounded-2xl">
-                      <p className="text-xs font-bold text-text-muted uppercase tracking-[0.2em] mb-1">Due Immediately Today ({Math.round(advancePct*100)}% + Deposit)</p>
+                      <p className="text-xs font-bold text-text-muted uppercase tracking-[0.2em] mb-1">Payable Now (Advance + Deposit)</p>
                       <p className="text-3xl font-black text-brand-primary tracking-tight font-sans whitespace-nowrap">{formatCurrency(totalToday)}</p>
                     </div>
 
@@ -793,7 +990,15 @@ function CheckoutContent() {
 
                     {/* Desktop Primary Submission CTA Button */}
                     <div className="pt-2">
-                      {activeMode === 'production_locked' ? (
+                      {isHoldExpired ? (
+                        <button 
+                          disabled
+                          className="w-full h-14 bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-full font-black text-base cursor-not-allowed flex items-center justify-center gap-2 border border-rose-300 dark:border-rose-800"
+                        >
+                          <AlertTriangle className="w-5 h-5" />
+                          <span>Reservation Hold Expired</span>
+                        </button>
+                      ) : activeMode === 'production_locked' ? (
                         <button 
                           disabled
                           className="w-full h-14 bg-slate-200 text-slate-400 rounded-full font-black text-base cursor-not-allowed flex items-center justify-center gap-2 border border-slate-300"
@@ -853,23 +1058,32 @@ function CheckoutContent() {
             <p className="text-[9px] font-black text-text-muted uppercase tracking-wider">Due Today</p>
             <p className="text-xl font-black text-brand-primary font-sans">{formatCurrency(totalToday)}</p>
           </div>
-          <button
-            onClick={() => {
-              if (!acceptTerms) {
-                setTermsError(true);
-                if (termsCheckboxRef.current) {
-                  termsCheckboxRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          {isHoldExpired ? (
+            <button
+              disabled
+              className="px-6 py-3.5 bg-rose-100 text-rose-600 font-bold rounded-full text-xs cursor-not-allowed min-h-[44px] flex items-center justify-center"
+            >
+              Hold Expired
+            </button>
+          ) : (
+            <button
+              onClick={() => {
+                if (!acceptTerms) {
+                  setTermsError(true);
+                  if (termsCheckboxRef.current) {
+                    termsCheckboxRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }
+                  setTimeout(() => setTermsError(false), 2000);
+                  toast.error('Please accept the lease agreement and liability conditions.');
+                  return;
                 }
-                setTimeout(() => setTermsError(false), 2000);
-                toast.error('Please accept the lease agreement and liability conditions.');
-                return;
-              }
-              setIsMobileDrawerOpen(true);
-            }}
-            className="px-6 py-3.5 bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-full text-xs transition-all active:scale-95 shadow-md shadow-brand-600/10 min-h-[44px] flex items-center justify-center cursor-pointer"
-          >
-            Review & Pay
-          </button>
+                setIsMobileDrawerOpen(true);
+              }}
+              className="px-6 py-3.5 bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-full text-xs transition-all active:scale-95 shadow-md shadow-brand-600/10 min-h-[44px] flex items-center justify-center cursor-pointer"
+            >
+              Review & Pay
+            </button>
+          )}
         </div>
       )}
 
@@ -983,7 +1197,15 @@ function CheckoutContent() {
             </div>
 
             <div className="pt-4 border-t border-border-subtle/40">
-              {activeMode === 'production_locked' ? (
+              {isHoldExpired ? (
+                <button 
+                  disabled
+                  className="w-full h-14 bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-full font-black text-base cursor-not-allowed flex items-center justify-center gap-2 border border-rose-300 dark:border-rose-800"
+                >
+                  <AlertTriangle className="w-5 h-5" />
+                  <span>Reservation Hold Expired</span>
+                </button>
+              ) : activeMode === 'production_locked' ? (
                 <button 
                   disabled
                   className="w-full h-14 bg-slate-200 text-slate-400 rounded-full font-black text-base cursor-not-allowed flex items-center justify-center gap-2 border border-slate-300"

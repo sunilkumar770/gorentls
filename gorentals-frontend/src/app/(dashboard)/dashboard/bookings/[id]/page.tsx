@@ -199,7 +199,7 @@ export default function BookingDetailPage() {
                   return (
                     <img 
                       src={imageUrl} 
-                      alt={booking.listing?.title || 'Gear Image'} 
+                      alt={booking.listing?.title || 'Vehicle Image'} 
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         (e.target as HTMLImageElement).style.display = 'none';
@@ -341,7 +341,7 @@ export default function BookingDetailPage() {
               <h3 className="text-xl font-bold">Manage Booking</h3>
               <p className="text-indigo-100 text-sm font-medium leading-relaxed">
                 {isOwner 
-                  ? (booking.status === 'CONFIRMED' ? "You have confirmed this booking. Prepare the item for pickup." : "Respond to this rental request to confirm the availability of your gear.")
+                  ? (booking.status === 'CONFIRMED' ? "You have confirmed this booking. Prepare the vehicle for pickup/handover." : "Respond to this rental request to confirm the availability of your vehicle.")
                   : ({
                       PENDING_PAYMENT:    "Complete your payment to confirm this booking.",
                       PENDING:            "Waiting for the owner to accept your request. You can cancel for free.",

@@ -2,7 +2,7 @@
 
 import { useState, useRef } from "react";
 import { supabase } from "@/lib/supabase";
-import { Camera, Image as ImageIcon, Trash2, CheckCircle2, Loader2, AlertCircle } from "lucide-react";
+import { Scan, Image as ImageIcon, Trash2, CheckCircle2, Loader2, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface PhotoEvidenceUploaderProps {
@@ -30,7 +30,7 @@ export function PhotoEvidenceUploader({
   const [photos, setPhotos] = useState<UploadingPhoto[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const captureInputRef = useRef<HTMLInputElement>(null);
 
   const processFiles = (files: FileList) => {
     const newPhotos: UploadingPhoto[] = [];
@@ -56,7 +56,7 @@ export function PhotoEvidenceUploader({
   };
 
   const triggerFileSelect = () => fileInputRef.current?.click();
-  const triggerCamera = () => cameraInputRef.current?.click();
+  const triggerCapture = () => captureInputRef.current?.click();
 
   const removePhoto = (id: string) => {
     setPhotos((prev) => {
@@ -131,11 +131,11 @@ export function PhotoEvidenceUploader({
       <div className="flex gap-3">
         <button
           type="button"
-          onClick={triggerCamera}
+          onClick={triggerCapture}
           disabled={photos.length >= maxPhotos || isUploading}
           className="flex-1 flex flex-col items-center justify-center py-4 bg-surface-base hover:bg-surface-subtle active:scale-[0.98] transition-all rounded-2xl border border-border-subtle text-text-primary shadow-sm disabled:opacity-50 disabled:scale-100"
         >
-          <Camera className="h-6 w-6 text-brand-600 dark:text-brand-400 mb-2" />
+          <Scan className="h-6 w-6 text-brand-600 dark:text-brand-400 mb-2" />
           <span className="text-xs font-bold">Take Photo</span>
         </button>
 
@@ -160,7 +160,7 @@ export function PhotoEvidenceUploader({
         className="hidden"
       />
       <input
-        ref={cameraInputRef}
+        ref={captureInputRef}
         type="file"
         accept="image/*"
         capture="environment"

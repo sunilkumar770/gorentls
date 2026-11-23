@@ -78,7 +78,7 @@ export async function GET() {
           return {
             id: p.id,
             listingId: p.listing_id,
-            listingTitle: l?.title || 'Rental Gear',
+            listingTitle: l?.title || 'Rental Vehicle',
             listingImage: rawImg,
             renterName: p.renter?.full_name || 'Verified Renter',
             startDate: p.start_date,

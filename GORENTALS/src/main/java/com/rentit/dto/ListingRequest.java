@@ -48,6 +48,28 @@ public class ListingRequest {
     
     private Boolean isPublished;
 
+    private String vehicleSubtype;
+
+    private Integer seatingCapacity;
+
+    private Boolean hasAc;
+
+    private String driverOption;
+
+    private Integer dailyKmLimit;
+
+    private BigDecimal extraKmRate;
+
+    private String fuelType;
+
+    private String transmission;
+
+    private String registrationNumber;
+
+    private String permitType;
+
+    private String verificationStatus;
+
 	public String getTitle() {
 		return title;
 	}

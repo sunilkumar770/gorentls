@@ -60,7 +60,7 @@ export function computeBlindIndex(plaintext: string): string {
  * Returns { ciphertext, hash, last4 }
  */
 export function encryptSensitiveField(plaintext: string): EncryptedFieldResult {
-  if (!plaintext || typeof plaintext !== 'string') {
+  if (!plaintext || typeof plaintext !== 'string' || !plaintext.trim()) {
     throw new Error('Cannot encrypt empty or non-string sensitive field');
   }
 

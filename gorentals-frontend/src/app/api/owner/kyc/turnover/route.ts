@@ -16,11 +16,16 @@ export async function GET() {
     const admin = getSupabaseAdminClient();
 
     // 1. Check owner's tax profile
-    const { data: taxProfile } = await admin
+    const { data: taxProfile, error: taxError } = await admin
       .from('owner_tax_profile')
       .select('gst_status, gstin, tax_collection')
       .eq('user_id', user.id)
       .maybeSingle();
+
+    if (taxError) {
+      console.error('[turnover] Error querying tax profile:', taxError);
+      return NextResponse.json({ success: false, error: 'Database error fetching tax profile' }, { status: 500 });
+    }
 
     const isUnregistered = taxProfile?.gst_status === 'unregistered';
 
@@ -42,17 +47,18 @@ export async function GET() {
       fyEndDate = new Date(Date.UTC(currentYear, 2, 31, 23, 59, 59));
     }
 
-    // 3. Compute cumulative gross payouts for this owner in current FY
+    // 3. Compute cumulative gross payouts for this owner in current FY (VULN-24 & VULN-20)
     const { data: payouts, error: payoutError } = await admin
       .from('payouts')
       .select('gross_amount, net_amount, status, created_at')
       .eq('owner_id', user.id)
-      .in('status', ['COMPLETED', 'PROCESSED', 'PAID', 'PENDING', 'PROCESSING'])
+      .in('status', ['COMPLETED', 'PROCESSED', 'PAID', 'PENDING', 'PROCESSING', 'SUCCESS'])
       .gte('created_at', fyStartDate.toISOString())
       .lte('created_at', fyEndDate.toISOString());
 
     if (payoutError) {
-      console.warn('[turnover] Error querying payouts:', payoutError);
+      console.error('[turnover] Error querying payouts:', payoutError);
+      return NextResponse.json({ success: false, error: 'Database error calculating owner turnover' }, { status: 500 });
     }
 
     const totalTurnover = (payouts || []).reduce((acc, p) => acc + Number((p as any).gross_amount || (p as any).net_amount || 0), 0);

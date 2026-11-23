@@ -6,6 +6,10 @@ import { verifyCronSecret } from '@/lib/cronAuth';
 
 import { getRazorpayKeys } from '@/lib/razorpay';
 import { validateEnv } from '@/lib/validateEnv';
+import {
+  evaluateReconciliationBatchItem,
+  persistReconciliationBatchItem,
+} from '@/services/payoutBatchReconciler';
 
 export async function POST(req: Request) {
   try {
@@ -148,7 +152,70 @@ export async function POST(req: Request) {
       console.error('[CRITICAL_ALERT] Ledger audit crashed unexpectedly:', auditErr.message);
     }
 
-    return NextResponse.json({ success: true, checked, mismatches, ledgerImbalanceCount });
+    // 4. [P2-02] Process Payout Reconciliation Batches with 3-Way Zero-Paise Invariant
+    let reconBatchesProcessed = 0;
+    let reconHoldCount = 0;
+    try {
+      const batchId = `recon_batch_${Date.now()}`;
+      const { data: eligibleBookings } = await supabase
+        .from('bookings')
+        .select(`
+          id,
+          total_amount,
+          rental_amount,
+          deposit_amount,
+          security_deposit,
+          status
+        `)
+        .in('status', ['COMPLETED', 'CONFIRMED', 'ACTIVE'])
+        .limit(50);
+
+      if (eligibleBookings && eligibleBookings.length > 0) {
+        for (const bk of eligibleBookings) {
+          reconBatchesProcessed++;
+          const grossPaise = Math.round(Number(bk.total_amount || 0) * 100);
+          const rentalPaise = Math.round(Number(bk.rental_amount || 0) * 100);
+          const depositPaise = Math.round(Number(bk.security_deposit || bk.deposit_amount || 0) * 100);
+          const platformFeePaise = Math.round(rentalPaise * 0.10);
+          const platformFeeGstPaise = Math.round(platformFeePaise * 0.18);
+          const tds194oPaise = Math.round(rentalPaise * 0.01);
+          const tcsGstPaise = 0;
+          const netStoreSettlementPaise = grossPaise - (platformFeePaise + platformFeeGstPaise + tds194oPaise + tcsGstPaise + depositPaise);
+
+          const reconItem = {
+            bookingId: bk.id,
+            settlementSeq: 1,
+            ruleVersionId: 'v1_standard',
+            grossPaise,
+            netStoreSettlementPaise,
+            tds194oPaise,
+            tcsGstPaise,
+            platformFeePaise,
+            platformFeeGstPaise,
+            refundableDepositPaise: depositPaise,
+          };
+
+          const evaluation = evaluateReconciliationBatchItem(reconItem);
+          if (evaluation.reconStatus === 'RECON_MISMATCH_HOLD') {
+            reconHoldCount++;
+            console.warn(`[P0_RECON_MISMATCH] Circuit-breaker hold for booking ${bk.id}: ${evaluation.errorReason}`);
+          }
+
+          await persistReconciliationBatchItem(batchId, reconItem, evaluation);
+        }
+      }
+    } catch (batchErr: any) {
+      console.error('[reconciliation-job] Error processing payout reconciliation batches:', batchErr.message);
+    }
+
+    return NextResponse.json({
+      success: true,
+      checked,
+      mismatches,
+      ledgerImbalanceCount,
+      reconBatchesProcessed,
+      reconHoldCount,
+    });
 
   } catch (err: any) {
     console.error('[CRITICAL_ALERT] Reconciliation job crash: Unexpected error in reconciliation route:', err);

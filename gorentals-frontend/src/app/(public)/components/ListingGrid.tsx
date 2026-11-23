@@ -23,7 +23,7 @@ export function ListingGrid({ listings, emptyStateDescription }: { listings: Lis
         <div>
           <H2>Available near you</H2>
           <Body subtle className="mt-2">
-            Professional gear, verified owners, local pickup.
+            Verified tourist vehicles, licensed fleet operators, depot pickup.
           </Body>
         </div>
         {listings.length > 0 && (
@@ -42,11 +42,11 @@ export function ListingGrid({ listings, emptyStateDescription }: { listings: Lis
       {listings.length === 0 ? (
         <EmptyState
           icon="✨"
-          title="Earn passive income with your gear"
-          description={emptyStateDescription ?? "Be the first to list cameras, vehicles, or equipment on GoRentls in Hyderabad and earn secure payouts."}
+          title="Earn recurring income with your travel fleet"
+          description={emptyStateDescription ?? "Be the first to list commercial vehicles on GoRentls in Hyderabad and connect with travel agencies."}
           size="lg"
           cta={{
-            label: "Become a Store Owner",
+            label: "Partner Your Fleet",
             href: "/signup?role=OWNER",
             variant: "primary"
           }}

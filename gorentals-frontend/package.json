@@ -12,6 +12,7 @@
     "verify:schema": "node ../scripts/verify_schema_contract.js --table=listings,user_profiles"
   },
   "dependencies": {
+    "@gorentals/booking-core": "file:../packages/booking-core",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-label": "^2.1.8",
     "@radix-ui/react-select": "^2.2.6",
@@ -28,7 +29,6 @@
     "html2pdf.js": "^0.14.0",
     "jose": "^6.2.3",
     "js-cookie": "^3.0.7",
-    "jwt-decode": "^4.0.0",
     "lucide-react": "^1.7.0",
     "next": "^16.2.11",
     "next-themes": "^0.4.6",
@@ -37,6 +37,7 @@
     "react-day-picker": "^9.0.0",
     "react-dom": "19.2.4",
     "react-hot-toast": "^2.6.0",
+    "react-is": "^19.0.0",
     "recharts": "^3.8.1",
     "sharp": "^0.35.0",
     "tailwind-merge": "^3.5.0",
@@ -67,5 +68,12 @@
     "websocket-driver": "^0.7.5",
     "dompurify": "^3.4.14",
     "@babel/core": "^7.29.7"
+  },
+  "optionalDependencies": {
+    "@rollup/rollup-linux-x64-gnu": "4.60.3",
+    "@tailwindcss/oxide-darwin-arm64": "^4.2.2",
+    "@tailwindcss/oxide-darwin-x64": "^4.2.2",
+    "@tailwindcss/oxide-linux-x64-gnu": "^4.2.2",
+    "@tailwindcss/oxide-linux-x64-musl": "^4.2.2"
   }
 }

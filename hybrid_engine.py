@@ -11,6 +11,7 @@ Architecture:
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -20,8 +21,14 @@ from datetime import datetime, timezone
 
 MEM_FILE = ".agent_memory.json"
 STAGNATION_THRESHOLD = 3
-NVIDIA_API_KEY = os.environ.get("NVIDIA_API_KEY", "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")
+NVIDIA_API_KEY = os.environ.get("NVIDIA_API_KEY")
 NVIDIA_NIM_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+
+def get_nvidia_api_key() -> str:
+    key = os.environ.get("NVIDIA_API_KEY")
+    if not key:
+        raise RuntimeError("[CRITICAL_SECURITY] NVIDIA_API_KEY environment variable is not configured. Failing closed.")
+    return key
 
 # Model Routing on NVIDIA NIM
 MODEL_ROUTING = {
@@ -72,6 +79,7 @@ class HybridAVODSHEngine:
 
     def call_nvidia_nim_llm(self, prompt: str, mode: str = "standard") -> str:
         """Direct call to NVIDIA NIM DGX Cloud API for GLM 5.3 / Kimi K3 models."""
+        api_key = get_nvidia_api_key()
         model_name = MODEL_ROUTING.get(mode.lower(), "z-ai/glm-5.3")
         payload = {
             "model": model_name,
@@ -84,7 +92,7 @@ class HybridAVODSHEngine:
         }
         
         headers = {
-            "Authorization": f"Bearer {NVIDIA_API_KEY}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
             "User-Agent": "AVO-DSH-HybridEngine/1.5.0"
         }
@@ -99,7 +107,7 @@ class HybridAVODSHEngine:
                     content = msg.get("content") or msg.get("reasoning_content") or "Execution OK"
                     return content
         except Exception as e:
-            return f"[NVIDIA NIM Notice]: {e}"
+            raise RuntimeError(f"[NVIDIA NIM Notice]: {e}")
         return "NVIDIA NIM response received."
 
     def execute_dsh_step(self, task_prompt: str, mode: str = "standard") -> tuple[bool, str]:
@@ -125,25 +133,31 @@ class HybridAVODSHEngine:
 
         if has_dsh_cli:
             print(f"[DSH Engine] Invoking dsh CLI runner with NVIDIA NIM endpoint ({selected_model})...")
+            api_key = get_nvidia_api_key()
             env = os.environ.copy()
             env["OPENAI_API_BASE"] = "https://integrate.api.nvidia.com/v1"
-            env["OPENAI_API_KEY"] = NVIDIA_API_KEY
-            cmd = f'dsh run --mode {mode} --workspace "{self.workspace_path}" "{task_prompt}"'
-            proc = subprocess.run(cmd, shell=True, capture_output=True, text=True, cwd=self.workspace_path, env=env)
+            env["OPENAI_API_KEY"] = api_key
+            cmd = ["dsh", "run", "--mode", mode, "--workspace", self.workspace_path, task_prompt]
+            proc = subprocess.run(cmd, shell=False, capture_output=True, text=True, cwd=self.workspace_path, env=env)
             output = proc.stdout + proc.stderr
             success = proc.returncode == 0
         else:
             # Check if task_prompt is shell command or natural language
             is_cmd = any(task_prompt.strip().startswith(prefix) for prefix in ["python", "node", "npm", "git", "dir", "echo", "avo", "pip", "pytest"])
             if is_cmd:
-                print(f"[DSH Engine] Running shell command...")
-                proc = subprocess.run(task_prompt, shell=True, capture_output=True, text=True, cwd=self.workspace_path)
+                print(f"[DSH Engine] Running command without shell...")
+                cmd_args = shlex.split(task_prompt, posix=(sys.platform != "win32"))
+                proc = subprocess.run(cmd_args, shell=False, capture_output=True, text=True, cwd=self.workspace_path)
                 output = proc.stdout + proc.stderr
                 success = proc.returncode == 0
             else:
                 print(f"[DSH Engine] Direct LLM Task execution via NVIDIA NIM ({selected_model})...")
-                output = self.call_nvidia_nim_llm(task_prompt, mode=mode)
-                success = True
+                try:
+                    output = self.call_nvidia_nim_llm(task_prompt, mode=mode)
+                    success = True
+                except Exception as e:
+                    output = str(e)
+                    success = False
 
         session_entry = {
             "timestamp": datetime.now(timezone.utc).isoformat(),

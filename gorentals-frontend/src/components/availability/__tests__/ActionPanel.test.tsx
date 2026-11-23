@@ -11,7 +11,7 @@ describe('Tier 1: ActionPanel Component Tests (Selection Summary, Conflict Guard
 
   const mockListing: ListingSummary = {
     id: 'listing-123',
-    title: 'Sony Alpha A7 IV Camera Body',
+    title: 'Toyota Innova Crysta 7-Seater',
     is_published: true,
   };
 
@@ -74,7 +74,7 @@ describe('Tier 1: ActionPanel Component Tests (Selection Summary, Conflict Guard
       />
     );
 
-    expect(screen.getByText('Sony Alpha A7 IV Camera Body')).toBeDefined();
+    expect(screen.getByText('Toyota Innova Crysta 7-Seater')).toBeDefined();
     expect(screen.getByText(/5 Days/i)).toBeDefined();
     expect(screen.getByText(/Nov 10, 2026 — Nov 14, 2026/i)).toBeDefined();
   });

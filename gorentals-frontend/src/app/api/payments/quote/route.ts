@@ -8,6 +8,14 @@ import { isDateInPastIST } from '@/lib/date-utils';
 
 export async function GET(req: Request) {
   try {
+    // 0. Launch Mode Check: Fail-closed (explicit opt-in to ONLINE_CHECKOUT or TRANSACTIONAL required)
+    if (process.env.LAUNCH_MODE !== 'ONLINE_CHECKOUT' && process.env.LAUNCH_MODE !== 'TRANSACTIONAL') {
+      return NextResponse.json(
+        { error: 'Forbidden', message: 'Direct online checkout is disabled in enquiry mode. Please submit a booking enquiry.', code: 'CHECKOUT_DISABLED' },
+        { status: 403 }
+      );
+    }
+
     // 1. Authenticate user
     const authHeader = req.headers.get('Authorization');
     const token = authHeader?.split(' ')[1];

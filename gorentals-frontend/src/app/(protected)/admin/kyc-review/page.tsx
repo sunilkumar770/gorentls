@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
 import { PageContainer } from '@/components/layout/PageContainer';
+import { formatPanMasked, formatBankAccountMasked } from '@/lib/kyc/masking';
 
 interface PendingApplication {
   user_id: string;
@@ -29,6 +30,7 @@ interface PendingApplication {
   full_name: string;
   email: string;
   account_number: string | null;
+  bank_account_number_masked?: string | null;
   ifsc: string | null;
   upi_id: string | null;
 }
@@ -83,7 +85,7 @@ export default function AdminKYCReviewPage() {
       // 3. Fetch payout accounts and UPI payout methods
       const { data: payoutAccounts, error: payoutErr } = await supabase
         .from('owner_payout_accounts')
-        .select('owner_id, account_number, ifsc')
+        .select('owner_id, account_number, bank_account_number_masked, ifsc')
         .in('owner_id', userIds);
 
       if (payoutErr) throw payoutErr;
@@ -117,6 +119,7 @@ export default function AdminKYCReviewPage() {
           full_name: u?.full_name || 'Unknown Owner',
           email: u?.email || 'N/A',
           account_number: pa?.account_number || null,
+          bank_account_number_masked: pa?.bank_account_number_masked || null,
           ifsc: pa?.ifsc || null,
           upi_id: upi?.upi_id || null,
         };
@@ -284,7 +287,7 @@ export default function AdminKYCReviewPage() {
                         </div>
                       </td>
                       <td className="px-6 py-4 font-mono text-xs text-gray-300 uppercase">
-                        {app.pan_number || 'N/A'}
+                        {formatPanMasked(app.pan_number)}
                       </td>
                       <td className="px-6 py-4 text-gray-300">
                         {app.aadhaar_last4 ? `•••• •••• ${app.aadhaar_last4}` : 'N/A'}
@@ -314,9 +317,11 @@ export default function AdminKYCReviewPage() {
                               UPI: {app.upi_id}
                             </span>
                           </div>
-                        ) : app.account_number ? (
+                        ) : (app.bank_account_number_masked || app.account_number) ? (
                           <div>
-                            <div className="font-semibold text-white font-mono text-xs">A/C: {app.account_number}</div>
+                            <div className="font-semibold text-white font-mono text-xs">
+                              A/C: {formatBankAccountMasked(app.bank_account_number_masked || app.account_number)}
+                            </div>
                             <div className="text-xs text-gray-500 font-mono mt-0.5">IFSC: {app.ifsc}</div>
                           </div>
                         ) : (
@@ -330,7 +335,7 @@ export default function AdminKYCReviewPage() {
                         <div className="flex items-center justify-center gap-2">
                           <Button
                             size="sm"
-                            disabled={processingId !== null || (!app.account_number && !app.upi_id)}
+                            disabled={processingId !== null || (!app.account_number && !app.bank_account_number_masked && !app.upi_id)}
                             onClick={() => handleApprove(app.user_id)}
                             className="bg-emerald-650 hover:bg-emerald-600 disabled:bg-gray-800 text-white rounded-lg flex items-center gap-1.5"
                           >

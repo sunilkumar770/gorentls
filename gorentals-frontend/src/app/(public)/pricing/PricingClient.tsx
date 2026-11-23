@@ -201,14 +201,14 @@ export default function PricingPage() {
           Simple, honest pricing
         </div>
         <h1 className="text-4xl sm:text-6xl font-bold text-slate-900 dark:text-white tracking-tight mb-6 font-display leading-[1.1]">
-          Earn from your gear.
+          Earn from your travel fleet.
           <br />
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400">
-            Owners keep 100% of earnings.
+            Operators keep 100% of charter rates.
           </span>
         </h1>
         <p className="text-lg text-slate-500 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
-          No monthly fees. No listing costs. 0% owner commission on all payouts — renters pay a transparent 5% platform fee at checkout.
+          No monthly subscriptions. No listing fees. Direct counter collection with verified online booking token advance.
         </p>
       </section>
 
@@ -323,8 +323,7 @@ export default function PricingPage() {
               End-to-end payment protection
             </p>
             <p className="text-sm text-emerald-800/70 dark:text-emerald-400/70 leading-relaxed max-w-xl">
-              Rental payments are held securely by GoRentls until the return is confirmed by both parties. 
-              Your gear is never rented without verified payment, and owners keep 100% of their earnings with zero platform deductions. Escrow protection and payment processing are covered by a transparent 5% platform fee paid by renters at checkout.
+              Bookings are secured with online token advances collected via Razorpay. Your vehicle is never reserved without an advance deposit, and fleet operators collect 100% of the remaining balance directly at vehicle dispatch.
             </p>
           </div>
         </div>
@@ -355,7 +354,7 @@ export default function PricingPage() {
               Ready to start earning?
             </h2>
             <p className="text-indigo-100 mb-10 max-w-md mx-auto text-lg">
-              Join our growing owner community on GoRentls and turn your unused gear into regular income.
+              Join our growing network of travel agencies and fleet operators on GoRentls to turn your vehicles into recurring commercial charters.
             </p>
             <Link
               href={getCtaDetails('/signup?role=OWNER', 'Start listing free').href}

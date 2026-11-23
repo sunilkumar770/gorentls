@@ -1,32 +1,37 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter, Manrope } from 'next/font/google';
+import { headers } from 'next/headers';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/context/AuthContext';
 import { ChatProvider } from '@/context/ChatContext';
-import './globals.css';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { PwaRegister } from '@/components/providers/PwaRegister';
 import { AnalyticsTracker } from '@/components/providers/AnalyticsTracker';
 import { CookieConsent } from '@/components/layout/CookieConsent';
+import { ComplianceGateService } from '@/services/compliance';
+import { validateEnv } from '@/lib/validateEnv';
+import './globals.css';
 
-const inter   = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope' });
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.gorentls.com'),
   manifest: '/manifest.json',
   title: {
-    default: 'GoRentls | Premium Peer-to-Peer Rental Marketplace India',
+    default: 'GoRentls | Dedicated Travel Vehicle & Fleet Marketplace India',
     template: '%s | GoRentls',
   },
   description:
-    'India\'s trusted P2P rental platform. Rent cars, bikes, and professional gear safely from verified locals in Hyderabad and across India. Low fees, strict KYC checks, and escrow payment protection.',
+    'India\'s dedicated travel vehicle marketplace. Rent verified cars, bikes, tempo travellers, and tourist coaches directly from trusted travel agencies and commercial fleet operators.',
   keywords: [
     'gorentls',
     'gorentls india',
-    'peer to peer rental hyderabad',
-    'p2p vehicle rental india',
-    'rent equipment online india',
+    'tempo traveller rental hyderabad',
+    'tourist bus charter india',
+    'commercial car rental hyderabad',
+    'minibus hire india',
+    'travel agency fleet marketplace',
   ],
   alternates: {
     canonical: 'https://www.gorentls.com',
@@ -44,17 +49,17 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_IN',
     siteName: 'GoRentls',
-    title: 'GoRentls | Premium Peer-to-Peer Rental Marketplace India',
+    title: 'GoRentls | Dedicated Travel Vehicle & Fleet Marketplace India',
     description:
-      'India\'s trusted P2P rental platform. Rent cars, bikes, and professional gear safely from verified locals in Hyderabad and across India.',
+      'India\'s dedicated travel vehicle marketplace. Rent verified cars, bikes, tempo travellers, and tourist coaches directly from trusted travel agencies.',
     url: 'https://www.gorentls.com',
     images: [{ url: '/logo.png', width: 512, height: 512, alt: 'GoRentls Logo' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'GoRentls | Premium Peer-to-Peer Rental Marketplace India',
+    title: 'GoRentls | Dedicated Travel Vehicle & Fleet Marketplace India',
     description:
-      'India\'s trusted P2P rental platform. Rent cars, bikes, and professional gear safely from verified locals in Hyderabad and across India.',
+      'India\'s dedicated travel vehicle marketplace. Rent verified cars, bikes, tempo travellers, and tourist coaches directly from trusted travel agencies.',
     images: ['/logo.png'],
   },
   robots: {
@@ -64,25 +69,28 @@ export const metadata: Metadata = {
 };
 
 export const viewport = {
-  width: "device-width",
+  width: 'device-width',
   initialScale: 1,
-  viewportFit: "cover" as const,
+  viewportFit: 'cover',
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f172a' },
   ],
 };
 
-import { ComplianceGateService } from '@/services/compliance';
-import { validateEnv } from '@/lib/validateEnv';
-import { headers } from 'next/headers';
+export type ComplianceActiveMode =
+  | 'STANDARD'
+  | 'BETA_SAFE'
+  | 'DISCOVERY_ONLY'
+  | 'MAINTENANCE'
+  | 'sandbox'
+  | 'restricted_beta'
+  | string;
 
-export type ComplianceActiveMode = 'STANDARD' | 'BETA_SAFE' | 'DISCOVERY_ONLY' | 'MAINTENANCE' | string;
-
-export async function getSafeActiveComplianceMode(
-  fetcher?: () => Promise<any>,
+async function getSafeActiveComplianceMode(
+  fetcher?: () => Promise<string>,
   timeoutMs = 2500
-): Promise<any> {
+): Promise<ComplianceActiveMode> {
   const envCheck = validateEnv('layout', { throwOnMissing: false });
   if (!envCheck.ok) {
     return 'DISCOVERY_ONLY';
@@ -92,7 +100,7 @@ export async function getSafeActiveComplianceMode(
   }
   try {
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-    const timeoutPromise = new Promise<any>((resolve) => {
+    const timeoutPromise = new Promise<string>((resolve) => {
       timeoutHandle = setTimeout(() => {
         console.warn(`[layout] ComplianceGateService timed out after ${timeoutMs}ms; using safe fallback mode.`);
         resolve('STANDARD');
@@ -127,7 +135,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               url: 'https://www.gorentls.com',
               logo: 'https://www.gorentls.com/logo.png',
               description:
-                "India's trusted peer-to-peer rental marketplace for cameras, bikes, cars, tools and more.",
+                "India's dedicated marketplace for travel agencies and tourists. Rent verified commercial cars, bikes, vans, tempo travellers, and buses.",
               foundingDate: '2026',
               areaServed: 'IN',
               address: {

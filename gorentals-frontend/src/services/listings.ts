@@ -75,6 +75,23 @@ function mapListingResponse(data: any): Listing {
       selfDrivePricePerDay: data.selfDrivePricePerDay !== undefined && data.selfDrivePricePerDay !== null ? Number(data.selfDrivePricePerDay) : (data.self_drive_price_per_day !== undefined && data.self_drive_price_per_day !== null ? Number(data.self_drive_price_per_day) : null),
       withDriverPricePerDay: data.withDriverPricePerDay !== undefined && data.withDriverPricePerDay !== null ? Number(data.withDriverPricePerDay) : (data.with_driver_price_per_day !== undefined && data.with_driver_price_per_day !== null ? Number(data.with_driver_price_per_day) : null),
       driverNotes: data.driverNotes ?? data.driver_notes ?? null,
+      vehicle_subtype: data.vehicleSubtype ?? data.vehicle_subtype ?? null,
+      seating_capacity: data.seatingCapacity !== undefined && data.seatingCapacity !== null ? Number(data.seatingCapacity) : (data.seating_capacity !== undefined && data.seating_capacity !== null ? Number(data.seating_capacity) : null),
+      has_ac: data.hasAc !== undefined ? Boolean(data.hasAc) : (data.has_ac !== undefined ? Boolean(data.has_ac) : true),
+      driver_option: data.driverOption ?? data.driver_option ?? null,
+      daily_km_limit: data.dailyKmLimit ?? data.daily_km_limit ?? null,
+      extra_km_rate: data.extraKmRate !== undefined && data.extraKmRate !== null ? Number(data.extraKmRate) : (data.extra_km_rate !== undefined && data.extra_km_rate !== null ? Number(data.extra_km_rate) : null),
+      fuel_type: data.fuelType ?? data.fuel_type ?? null,
+      transmission: data.transmission ?? null,
+      registration_number: data.registrationNumber ?? data.registration_number ?? null,
+      permit_type: data.permitType ?? data.permit_type ?? null,
+      verification_status: data.verificationStatus ?? data.verification_status ?? null,
+      previous_status: data.previousStatus ?? data.previous_status ?? null,
+      advance_pct: data.advancePct !== undefined && data.advancePct !== null ? Number(data.advancePct) : (data.advance_pct !== undefined && data.advance_pct !== null ? Number(data.advance_pct) : 0.20),
+      self_drive_rate_paise: data.selfDriveRatePaise !== undefined && data.selfDriveRatePaise !== null ? Number(data.selfDriveRatePaise) : (data.self_drive_rate_paise !== undefined && data.self_drive_rate_paise !== null ? Number(data.self_drive_rate_paise) : null),
+      with_driver_rate_paise: data.withDriverRatePaise !== undefined && data.withDriverRatePaise !== null ? Number(data.withDriverRatePaise) : (data.with_driver_rate_paise !== undefined && data.with_driver_rate_paise !== null ? Number(data.with_driver_rate_paise) : null),
+      deposit_paise: data.depositPaise !== undefined && data.depositPaise !== null ? Number(data.depositPaise) : (data.deposit_paise !== undefined && data.deposit_paise !== null ? Number(data.deposit_paise) : null),
+      min_rental_days: data.minRentalDays !== undefined && data.minRentalDays !== null ? Number(data.minRentalDays) : (data.min_rental_days !== undefined && data.min_rental_days !== null ? Number(data.min_rental_days) : 1),
     };
   }
 
@@ -121,6 +138,21 @@ function mapListingResponse(data: any): Listing {
     is_available:     data.is_available !== false,
     status:           (data.status ? String(data.status).toLowerCase() : (data.is_published ? 'active' : 'draft')),
     is_bookable:      data.is_bookable !== false,
+    vehicle_subtype:  data.vehicle_subtype ?? null,
+    seating_capacity: data.seating_capacity !== undefined && data.seating_capacity !== null ? Number(data.seating_capacity) : null,
+    has_ac:           data.has_ac !== undefined ? Boolean(data.has_ac) : true,
+    driver_option:    data.driver_option ?? null,
+    daily_km_limit:   data.daily_km_limit !== undefined && data.daily_km_limit !== null ? Number(data.daily_km_limit) : null,
+    extra_km_rate:    data.extra_km_rate !== undefined && data.extra_km_rate !== null ? Number(data.extra_km_rate) : null,
+    fuel_type:        data.fuel_type ?? null,
+    transmission:     data.transmission ?? null,
+    registration_number: data.registration_number ?? null,
+    permit_type:      data.permit_type ?? null,
+    permit_expiry:    data.permit_expiry ?? null,
+    insurance_expiry: data.insurance_expiry ?? null,
+    fitness_expiry:   data.fitness_expiry ?? null,
+    verification_status: data.verification_status ?? null,
+    previous_status:  data.previous_status ?? null,
     archived_at:      data.archived_at ?? null,
     deleted_at:       data.deleted_at ?? null,
     has_future_bookings: Boolean(data.has_future_bookings),
@@ -153,6 +185,11 @@ function mapListingResponse(data: any): Listing {
     blocked_dates: data.blocked_dates || [],
     total_ratings: Number(data.total_ratings) || 0,
     rating_count: Number(data.rating_count) || 0,
+    advance_pct: data.advance_pct !== undefined && data.advance_pct !== null ? Number(data.advance_pct) : (data.advancePct !== undefined && data.advancePct !== null ? Number(data.advancePct) : 0.20),
+    self_drive_rate_paise: data.self_drive_rate_paise !== undefined && data.self_drive_rate_paise !== null ? Number(data.self_drive_rate_paise) : (data.selfDriveRatePaise !== undefined && data.selfDriveRatePaise !== null ? Number(data.selfDriveRatePaise) : null),
+    with_driver_rate_paise: data.with_driver_rate_paise !== undefined && data.with_driver_rate_paise !== null ? Number(data.with_driver_rate_paise) : (data.withDriverRatePaise !== undefined && data.withDriverRatePaise !== null ? Number(data.withDriverRatePaise) : null),
+    deposit_paise: data.deposit_paise !== undefined && data.deposit_paise !== null ? Number(data.deposit_paise) : (data.depositPaise !== undefined && data.depositPaise !== null ? Number(data.depositPaise) : null),
+    min_rental_days: data.min_rental_days !== undefined && data.min_rental_days !== null ? Number(data.min_rental_days) : (data.minRentalDays !== undefined && data.minRentalDays !== null ? Number(data.minRentalDays) : 1),
   };
 }
 
@@ -215,17 +252,19 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
       .neq('is_bookable', false);
 
     if (filters.category) {
-      const cat = filters.category.toLowerCase();
-      if (cat === 'cameras') {
-        query = query.in('category', ['cameras', 'camera', 'electronics', 'Electronics']);
-      } else if (cat === 'cars') {
+      const cat = filters.category.toLowerCase().replace(/-/g, '_');
+      if (cat === 'cars' || cat === 'car') {
         query = query.in('category', ['cars', 'car']);
-      } else if (cat === 'bikes') {
-        query = query.in('category', ['bikes', 'bike', 'vehicles', 'Vehicles']);
-      } else if (cat === 'events' || cat === 'event-equipment') {
-        query = query.in('category', ['events', 'event', 'parties & events', 'Parties & Events', 'outdoors', 'Outdoors']);
-      } else if (cat === 'electronics') {
-        query = query.in('category', ['electronics', 'Electronics', 'laptops', 'dslr', 'projectors', 'drones', 'speakers']);
+      } else if (cat === 'bikes' || cat === 'bike') {
+        query = query.in('category', ['bikes', 'bike']);
+      } else if (cat === 'vans' || cat === 'van') {
+        query = query.in('category', ['vans', 'van']);
+      } else if (cat === 'tempo_travellers' || cat === 'tempo_traveller') {
+        query = query.in('category', ['tempo_travellers', 'tempo_traveller']);
+      } else if (cat === 'mini_buses' || cat === 'mini_bus') {
+        query = query.in('category', ['mini_buses', 'mini_bus']);
+      } else if (cat === 'buses' || cat === 'bus') {
+        query = query.in('category', ['buses', 'bus']);
       } else {
         query = query.eq('category', filters.category);
       }
@@ -238,6 +277,21 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
     }
     if (filters.max_price !== undefined) {
       query = query.lte('price_per_day', filters.max_price);
+    }
+    if (filters.seating_capacity !== undefined && filters.seating_capacity !== '') {
+      query = query.gte('seating_capacity', Number(filters.seating_capacity));
+    }
+    if (filters.has_ac !== undefined && filters.has_ac !== '') {
+      const isAc = String(filters.has_ac).toLowerCase() === 'true';
+      if (isAc) {
+        query = query.eq('has_ac', true);
+      }
+    }
+    if (filters.driver_option) {
+      query = query.in('driver_option', [filters.driver_option, 'both']);
+    }
+    if (filters.fuel_type) {
+      query = query.eq('fuel_type', filters.fuel_type);
     }
 
     const rentalMode = (filters.rental_mode || filters.rentalMode)?.toString().toUpperCase();

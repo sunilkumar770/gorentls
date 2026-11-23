@@ -138,7 +138,7 @@ export async function openDisputeAction(data: {
 export async function getDisputesAction(bookingId: string) {
   try {
     const token = await getAuthToken();
-    if (!token) return [];
+    if (!token) throw new Error('Unauthorized');
 
     const supabase = getSupabaseServerClient(token);
     const { data: disputes, error } = await supabase
@@ -148,13 +148,87 @@ export async function getDisputesAction(bookingId: string) {
 
     if (error) {
       console.error('getDisputesAction failed:', error);
-      return [];
+      throw new Error(error.message || 'Failed to fetch disputes');
     }
 
     return (disputes || []).map(mapDisputeToSnakeCase);
   } catch (err) {
     console.error('getDisputesAction failed:', err);
-    return [];
+    throw err;
+  }
+}
+
+/**
+ * Resolves a dispute on a booking.
+ * Strictly verifies admin credentials.
+ * Fails closed with { error: ... } if dispute query fails or dispute is not found.
+ */
+export async function resolveDisputeAction(data: {
+  disputeId: string;
+  resolution: 'REFUND_RENTER' | 'PAYOUT_OWNER' | 'SPLIT' | 'RESOLVED';
+  notes?: string;
+  renterRefundAmt?: number;
+  ownerPayoutAmt?: number;
+}) {
+  try {
+    const token = await getAuthToken();
+    if (!token) return { error: 'Unauthorized: No token provided' };
+
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub) return { error: 'Unauthorized: Invalid token' };
+
+    const isAdmin = claims.role === 'ADMIN' || claims.role === 'SUPER_ADMIN';
+    if (!isAdmin) {
+      return { error: 'Unauthorized: Only admins can resolve disputes' };
+    }
+
+    const supabase = getSupabaseServerClient(token);
+
+    // Fail-closed dispute lookup query
+    const { data: dispute, error: disputeErr } = await supabase
+      .from('disputes')
+      .select('*, booking:bookings(*)')
+      .eq('id', data.disputeId)
+      .single();
+
+    if (disputeErr || !dispute) {
+      console.error('[resolveDisputeAction] Dispute lookup failed:', disputeErr);
+      return { error: disputeErr?.message || 'Dispute not found' };
+    }
+
+    if (dispute.status === 'RESOLVED') {
+      return { error: 'Dispute is already resolved' };
+    }
+
+    // Update dispute status
+    const { data: updatedDispute, error: updateErr } = await supabase
+      .from('disputes')
+      .update({
+        status: 'RESOLVED',
+        resolved_by: claims.sub,
+        resolution_notes: data.notes || ('Resolved via ' + data.resolution),
+        renter_refund_amt: data.renterRefundAmt ?? null,
+        owner_payout_amt: data.ownerPayoutAmt ?? null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', data.disputeId)
+      .select()
+      .single();
+
+    if (updateErr) {
+      console.error('[resolveDisputeAction] Update failed:', updateErr);
+      return { error: updateErr.message || 'Failed to update dispute' };
+    }
+
+    revalidatePath('/admin/disputes');
+    if (dispute.booking_id) {
+      revalidatePath('/checkout/' + dispute.booking_id);
+    }
+
+    return { success: true, dispute: mapDisputeToSnakeCase(updatedDispute) };
+  } catch (err: any) {
+    console.error('[resolveDisputeAction] Unexpected error:', err);
+    return { error: err.message || 'Failed to resolve dispute' };
   }
 }
 

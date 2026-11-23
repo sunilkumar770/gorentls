@@ -192,9 +192,9 @@ function SignupForm() {
             <div className="mb-5 flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200/60 text-amber-900 shadow-sm animate-fadeIn">
               <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
               <div className="text-xs">
-                <span className="font-bold">Registering as Rental Store Owner</span>
+                <span className="font-bold">Registering as Fleet Operator / Vehicle Host</span>
                 <p className="text-amber-800/80 mt-0.5 leading-relaxed">
-                  You are setting up an Owner account to list gear and receive payouts.
+                  You are setting up an Owner account to list commercial vehicles and receive payouts.
                 </p>
               </div>
             </div>

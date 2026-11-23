@@ -5,6 +5,7 @@ export type EnvValidationContext =
   | 'public-ssr'
   | 'auth-middleware'
   | 'api-admin'
+  | 'owner-compliance'
   | 'payment-webhook'
   | 'payout-engine'
   | 'reconciliation'
@@ -43,6 +44,12 @@ const CONTEXT_REQUIRED_VARS: Record<EnvValidationContext, readonly string[]> = {
   'api-admin': [
     'NEXT_PUBLIC_SUPABASE_URL',
     'SUPABASE_SERVICE_ROLE_KEY',
+    'COMPLIANCE_ENCRYPTION_KEY',
+  ],
+  'owner-compliance': [
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'COMPLIANCE_ENCRYPTION_KEY',
   ],
   'payment-webhook': [
     'NEXT_PUBLIC_SUPABASE_URL',
@@ -76,6 +83,7 @@ const ALL_PRODUCTION_VARS = [
   'NEXT_PUBLIC_SUPABASE_ANON_KEY',
   'SUPABASE_SERVICE_ROLE_KEY',
   'SUPABASE_JWT_SECRET',
+  'COMPLIANCE_ENCRYPTION_KEY',
   'CRON_SECRET',
 ] as const;
 

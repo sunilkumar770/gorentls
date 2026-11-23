@@ -9,7 +9,7 @@ export const metadata = {
 const SECTIONS = [
   {
     title: '1. Renter Care and Responsibility',
-    body: 'Renters must treat rented gear with care. By accepting hand-over, the renter acknowledges the item was received in working condition. Renters are responsible for returning the item in the same condition, excluding normal wear and tear.',
+    body: 'Renters and passengers must treat rented vehicles and chartered coaches with care. By accepting hand-over, the renter acknowledges the vehicle was received in working condition. Renters are responsible for returning the vehicle in the same condition, excluding normal wear and tear.',
   },
   {
     title: '2. Handover Condition Documentation',

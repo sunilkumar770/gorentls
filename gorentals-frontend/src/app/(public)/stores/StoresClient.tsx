@@ -147,16 +147,16 @@ export default function StoresPage() {
       {/* Header */}
       <div className="bg-surface-base py-14 px-4 border-b border-border-subtle shadow-sm">
         <div className="max-w-7xl mx-auto">
-          <p className="text-xs font-bold text-text-muted uppercase tracking-widest mb-3">owner stores</p>
-          <h1 className="text-4xl md:text-5xl font-bold text-text-primary tracking-tight mb-3">Browse Owners</h1>
-          <p className="text-text-secondary text-lg mb-8">Explore verified owners and their curated collections near you.</p>
+          <p className="text-xs font-bold text-text-muted uppercase tracking-widest mb-3">Fleet Operators & Agencies</p>
+          <h1 className="text-4xl md:text-5xl font-bold text-text-primary tracking-tight mb-3">Verified Fleet Operators</h1>
+          <p className="text-text-secondary text-lg mb-8">Explore verified travel agencies, fleet operators, and commercial vehicle providers near you.</p>
 
           <div className="max-w-xl relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Search by owner name or city..."
+              placeholder="Search by operator name or city..."
               className="w-full h-12 pl-12 pr-10 bg-surface-subtle border border-border-subtle rounded-2xl text-text-primary placeholder:text-text-muted text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30 transition-all"
             />
             {search && (
@@ -196,7 +196,7 @@ export default function StoresPage() {
             <div className="w-16 h-16 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 rounded-2xl flex items-center justify-center mb-4">
               <AlertTriangle className="w-8 h-8" />
             </div>
-            <h3 className="text-xl font-bold text-text-primary mb-2">Unable to Load Stores</h3>
+            <h3 className="text-xl font-bold text-text-primary mb-2">Unable to Load Fleet Operators</h3>
             <p className="text-text-secondary text-sm mb-6 leading-relaxed">
               {error}
             </p>
@@ -212,7 +212,7 @@ export default function StoresPage() {
         ) : (
           <>
             <p className="text-sm text-text-muted font-medium mb-6">
-              {filtered.length} owner{filtered.length !== 1 ? 's' : ''} found
+              {filtered.length} operator{filtered.length !== 1 ? 's' : ''} found
             </p>
 
             {filtered.length === 0 ? (
@@ -221,14 +221,14 @@ export default function StoresPage() {
                   <Store className="w-10 h-10 text-brand-600" strokeWidth={1.5} />
                 </div>
                 <h3 className="text-2xl font-bold text-text-primary mb-3">
-                  No verified stores yet in this area
+                  No verified fleet operators yet in this area
                 </h3>
                 <p className="text-text-secondary text-base max-w-md mb-8 leading-relaxed">
-                  No verified stores yet in this area — check back soon or browse all gear
+                  No verified operators yet in this area — check back soon or browse all vehicles
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3 w-full sm:w-auto">
                   <Button asChild variant="primary" size="md" className="rounded-full px-6 font-bold shadow-sm">
-                    <Link href="/search">Browse All Gear</Link>
+                    <Link href="/search">Browse All Vehicles</Link>
                   </Button>
                   {(search || selectedCity !== 'All Cities') && (
                     <Button
@@ -244,7 +244,7 @@ export default function StoresPage() {
                     </Button>
                   )}
                   <Button asChild variant="secondary" size="md" className="rounded-full px-6 font-bold">
-                    <Link href="/owner">Open a Store</Link>
+                    <Link href="/owner">List Your Fleet</Link>
                   </Button>
                 </div>
               </div>

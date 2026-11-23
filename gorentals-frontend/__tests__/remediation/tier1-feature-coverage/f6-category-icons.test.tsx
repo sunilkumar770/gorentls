@@ -37,7 +37,7 @@ describe('Tier 1: Feature 6 (Category Pill Lucide Icon SVG Rendering on Real Sea
   // F6-1: Category Inventory Integrity
   it('F6-1: should verify all core categories have defined icon string tokens in CATEGORIES constant', () => {
     expect(CATEGORIES.length).toBeGreaterThanOrEqual(4);
-    const expectedValues = ['cars', 'bikes', 'cameras', 'events'];
+    const expectedValues = ['cars', 'bikes', 'vans', 'tempo_travellers', 'mini_buses', 'buses'];
 
     expectedValues.forEach((val) => {
       const cat = CATEGORIES.find((c) => c.value === val);
@@ -81,10 +81,10 @@ describe('Tier 1: Feature 6 (Category Pill Lucide Icon SVG Rendering on Real Sea
   it('F6-4: should trigger router push with category parameter when category pill is clicked', () => {
     render(<SearchPageClient />);
 
-    const cameraBtn = screen.getByRole('button', { name: /Cameras/i });
-    fireEvent.click(cameraBtn);
+    const carBtn = screen.getByRole('button', { name: /Cars & SUVs/i });
+    fireEvent.click(carBtn);
 
-    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('category=cameras'));
+    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('category=cars'));
   });
 
   // F6-5: Styling Classes & Non-Wrapping Guarantee

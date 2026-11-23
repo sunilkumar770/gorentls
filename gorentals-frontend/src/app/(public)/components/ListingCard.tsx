@@ -3,7 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Car, UserCheck } from 'lucide-react';
+import { Car, UserCheck, ShieldCheck, Users, Fuel } from 'lucide-react';
 import { getListing, getAvailability } from '@/services/listings';
 import { WishlistButton } from '@/components/listing/WishlistButton';
 
@@ -31,27 +31,36 @@ export function ListingCard({ listing, item }: ListingCardProps) {
     getAvailability(activeListing.id);
   };
 
-  // Safe extraction of the daily rate & car rental modes
-  const isCar = activeListing.category && ['cars', 'car'].includes(String(activeListing.category).toLowerCase());
-  const offersSelfDrive = activeListing.offers_self_drive ?? activeListing.offersSelfDrive;
-  const offersWithDriver = activeListing.offers_with_driver ?? activeListing.offersWithDriver;
-  const selfDrivePrice = activeListing.self_drive_price_per_day ?? activeListing.selfDrivePricePerDay;
-  const withDriverPrice = activeListing.with_driver_price_per_day ?? activeListing.withDriverPricePerDay;
+  // Safe extraction of the daily rate & vehicle rental modes
+  const categoryStr = String(activeListing.category || '').toLowerCase();
+  const driverOption = activeListing.driver_option || (activeListing.offers_with_driver ? 'with_driver' : 'self_drive');
+  const offersSelfDrive = driverOption === 'both' || driverOption === 'self_drive' || activeListing.offers_self_drive;
+  const offersWithDriver = driverOption === 'both' || driverOption === 'with_driver' || activeListing.offers_with_driver;
 
-  let dailyRate = activeListing.price_per_day ?? activeListing.pricePerDay ?? 0;
+  const selfDrivePrice = activeListing.self_drive_rate_paise 
+    ? activeListing.self_drive_rate_paise / 100 
+    : (activeListing.self_drive_price_per_day ?? activeListing.selfDrivePricePerDay ?? activeListing.price_per_day ?? activeListing.pricePerDay);
+    
+  const withDriverPrice = activeListing.with_driver_rate_paise 
+    ? activeListing.with_driver_rate_paise / 100 
+    : (activeListing.with_driver_price_per_day ?? activeListing.withDriverPricePerDay ?? (selfDrivePrice ? Math.round(selfDrivePrice * 1.35) : 0));
+
+  let dailyRate = activeListing.price_per_day ?? activeListing.pricePerDay ?? (activeListing.self_drive_rate_paise ? activeListing.self_drive_rate_paise / 100 : 0);
   let isPriceRange = false;
-  if (isCar) {
-    if (offersSelfDrive && offersWithDriver && selfDrivePrice && withDriverPrice) {
-      dailyRate = Math.min(selfDrivePrice, withDriverPrice);
-      if (selfDrivePrice !== withDriverPrice) {
-        isPriceRange = true;
-      }
-    } else if (offersWithDriver && withDriverPrice) {
-      dailyRate = withDriverPrice;
-    } else if (offersSelfDrive && selfDrivePrice) {
-      dailyRate = selfDrivePrice;
+  if (offersSelfDrive && offersWithDriver && selfDrivePrice && withDriverPrice) {
+    dailyRate = Math.min(selfDrivePrice, withDriverPrice);
+    if (selfDrivePrice !== withDriverPrice) {
+      isPriceRange = true;
     }
+  } else if (offersWithDriver && withDriverPrice) {
+    dailyRate = withDriverPrice;
+  } else if (offersSelfDrive && selfDrivePrice) {
+    dailyRate = selfDrivePrice;
   }
+
+  const seating = activeListing.seating_capacity || activeListing.seatingCapacity;
+  const transmission = activeListing.transmission;
+  const isVerifiedOperator = activeListing.verification_status === 'VERIFIED' || activeListing.owner?.isVerified;
 
   // Resolve dynamic rating values from database fields
   const ratingCount = Number(activeListing.rating_count || 0);
@@ -102,23 +111,38 @@ export function ListingCard({ listing, item }: ListingCardProps) {
             ) : null}
           </div>
 
-          {/* Car Driving Option Badges */}
-          {isCar && (
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {offersSelfDrive && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/40">
-                  <Car className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
-                  <span>Self Drive</span>
-                </span>
-              )}
-              {offersWithDriver && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/40">
-                  <UserCheck className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
-                  <span>With Driver</span>
-                </span>
-              )}
-            </div>
-          )}
+          {/* Vehicle Metadata & Driver Badges */}
+          <div className="flex flex-wrap gap-1.5 pt-0.5">
+            {seating && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                <Users className="w-3 h-3 text-slate-500 shrink-0" />
+                <span>{seating} Seats</span>
+              </span>
+            )}
+            {transmission && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                <span>{transmission}</span>
+              </span>
+            )}
+            {offersSelfDrive && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/40">
+                <Car className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span>Self Drive</span>
+              </span>
+            )}
+            {offersWithDriver && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/40">
+                <UserCheck className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
+                <span>With Driver</span>
+              </span>
+            )}
+            {isVerifiedOperator && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40">
+                <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>Verified Host</span>
+              </span>
+            )}
+          </div>
           <h3 className="text-lg font-bold leading-snug tracking-tight text-[var(--text-primary)] line-clamp-1">
             {activeListing.title || 'Untitled Rental'}
           </h3>

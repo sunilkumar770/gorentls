@@ -12,9 +12,9 @@ export async function compressImage(
   maxDimension: number = 1200,
   quality: number = 0.8
 ): Promise<File> {
-  // If the file is not an image or is extremely small (< 150KB), skip compression
-  if (!file.type.startsWith('image/') || file.size < 150 * 1024) {
-    console.log(`[ImageCompressor] Skipping compression for "${file.name}" (${(file.size / 1024).toFixed(1)}KB)`);
+  // If the file is not an image (e.g. PDF documents), skip compression
+  if (!file.type.startsWith('image/')) {
+    console.log(`[ImageCompressor] Skipping non-image file "${file.name}"`);
     return file;
   }
 

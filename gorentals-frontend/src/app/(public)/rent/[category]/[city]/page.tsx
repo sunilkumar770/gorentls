@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { getListings as fetchListings } from '@/services/listings';
 import { ListingGrid } from '@/app/(public)/components/ListingGrid';
 import { CITIES, CATEGORIES } from '@/constants';
@@ -67,7 +68,16 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ category: string; city: string }> }): Promise<Metadata> {
   const { category, city: cityRaw } = await params;
-  const cat = CATEGORIES.find(c => c.value === category.toLowerCase())?.label || category;
+  const catNormalized = category.toLowerCase().replace(/-/g, '_');
+  const matchedCategory = CATEGORIES.find(c => c.value === catNormalized || c.value === category.toLowerCase());
+  if (!matchedCategory) {
+    return {
+      title: 'Category Not Found',
+      description: 'The requested rental vehicle category does not exist.',
+      robots: { index: false, follow: false }
+    };
+  }
+  const cat = matchedCategory.label;
   const city = cityRaw.charAt(0).toUpperCase() + cityRaw.slice(1);
 
   const title = `Verified ${cat} Rentals in ${city}`;
@@ -119,7 +129,7 @@ const HYDERABAD_COPY: Record<
       },
       {
         title: "100% Refundable Security Deposit & Razorpay Escrow Protection",
-        body: "At GoRentls, safety and transparency are our highest priorities. All bike rentals are guarded by our secure escrow system. When you pay using Razorpay, the rental amount and refundable deposit are held safely in escrow. The funds are only disbursed to the owner after you pick up the vehicle, verify its condition, and start your ride. Additionally, security deposits are refunded at 100% upon undamaged return to ensure premium gear is accessible to students, freelancers, and young tech professionals without financial strain."
+        body: "At GoRentls, safety and transparency are our highest priorities. All bike rentals are guarded by our secure escrow system. When you pay using Razorpay, the rental amount and refundable deposit are held safely in escrow. The funds are only disbursed to the owner after you pick up the vehicle, verify its condition, and start your ride. Additionally, security deposits are refunded at 100% upon undamaged return to ensure premium vehicles are accessible to students, freelancers, and young tech professionals without financial strain."
       },
       {
         title: "Handover Guidelines & Essential Legal Compliance",
@@ -160,95 +170,126 @@ const HYDERABAD_COPY: Record<
       { q: "What is the speed limit policy?", a: "Renters must adhere to local speed limits set by the Hyderabad Traffic Police (typically 60-80 km/h in the city and 100-120 km/h on highways). Violations can lead to penalties from the owner." }
     ]
   },
-  cameras: {
-    intro: "Unleash your creative potential with professional camera and photography gear rentals in Hyderabad. GoRentls connects filmmakers, wedding photographers, hobbyists, and vloggers with local creators and studios who rent out high-end equipment. Rent mirrorless cameras, lenses, gimbals, sound recorders, and studio lighting without blockading lakhs of rupees in equipment purchases. Whether you are shooting a Tollywood short film in Film Nagar, a destination wedding in Jubilee Hills, or capturing scenic travel vlogs, GoRentls is your local gear studio.",
+  vans: {
+    intro: "Plan comfortable group travel and corporate outings in Hyderabad with verified van rentals on GoRentls. Connect directly with licensed travel agencies and fleet operators providing 9 to 11-seater commercial passenger vans (Force Urbania, Tata Winger, Toyota HiAce). Whether for Rajiv Gandhi International Airport transfers, family pilgrimage tours to Tirupati and Srisailam, or team retreats, rent verified commercial vans with professional drivers or self-drive options.",
     sections: [
       {
-        title: "Rent Professional DSLRs, Mirrorless & Cinema Cameras locally",
-        body: "Hyderabad's creative scene is thriving, centered around film studios, advertising agencies, and wedding photography planners. GoRentls hosts verified listings for leading camera bodies including the Sony A7 IV, Sony FX3, Canon EOS R5, and Lumix GH6. Filmmakers can also find professional cinema rigs, matte boxes, and external monitors. By renting peer-to-peer, you get access to the latest imaging tech at a fraction of commercial studio rental houses."
+        title: "9–11 Seater Executive Vans for Corporate & Family Travel",
+        body: "Group travel requires passenger comfort and ample luggage space. Our fleet partners in Hyderabad offer modern 9-seater, 10-seater, and 11-seater commercial vans like the Tata Winger and Force Urbania. Equipped with captain seats, individual AC vents, and high-roof headroom, these vans keep your entire family or corporate team relaxed throughout outstation trips across Telangana and Andhra Pradesh."
       },
       {
-        title: "Prime and Zoom Lenses for Creative Versatility",
-        body: "The right lens makes all the difference in capturing stunning imagery. Our camera category features a rich selection of glass: standard zooms (24-70mm f/2.8), telephotos (70-200mm f/2.8) for candid wedding shots, and ultra-fast prime lenses (50mm f/1.2, 85mm f/1.4) for beautiful bokeh portraits. Renters can also find specialized lenses like macro and ultra-wide optics, matching your shoot's specific requirements."
+        title: "Commercial Permits, Fitness, and Insurance Verification",
+        body: "Commercial passenger safety is paramount. Every van listed on GoRentls has verified yellow-plate commercial registration, active commercial passenger insurance, valid fitness certificate, and applicable Contract Carriage or All India Tourist Permits. Our verification team audits registration documents before any listing is published, giving you complete legal compliance."
       },
       {
-        title: "KYC Owner Verification & Escrow Damage Protection",
-        body: "Expensive photography gear requires strict safety measures. GoRentls guarantees that every owner listing a camera setup has completed detailed identity verification and business checks. To protect renters, security deposits are held in a secure escrow vault. If a dispute arises over minor damage, our dedicated support team mediates the claim within 3 days, relying on pre-handover photos to ensure fair and objective resolutions."
+        title: "Transparent Daily Km Limits & Extra Km Billing",
+        body: "Know your exact costs upfront with clear daily kilometer limits and transparent extra-km rates set by fleet owners. Long-distance tour packages clearly state driver bata, fuel inclusions or exclusions, and daily allowances so corporate planners and tourists face zero unexpected bills upon return."
       },
       {
-        title: "Handover Inspection & Sensor Check Guidelines",
-        body: "When renting high-value cameras and lenses, always inspect the gear at handover. Mount the lens and check for any dust or scratches on the front and rear elements. Power on the camera, check for dead pixels on the LCD screen, and take a test shot to verify sensor cleanliness. Ensure the owner provides essential accessories like lens caps, bags, multiple batteries, a charger, and a memory card. Keep gear protected from moisture and dust during outdoor shoots in Hyderabad."
+        title: "Handover Inspection & Odometer Logging Checklist",
+        body: "At pickup, verify the vehicle's odometer reading, tyre condition, emergency exit operation, and fire extinguisher readiness alongside the fleet representative. Inspect AC cooling performance and record pre-departure photos directly in your booking dashboard for escrow protection."
       }
     ],
     faqs: [
-      { q: "Do camera rentals include memory cards and batteries?", a: "Most camera listings include at least one battery and a charger. Memory cards are sometimes excluded for data security reasons, so check the listing details or confirm with the owner." },
-      { q: "What happens if a lens gets scratched during my shoot?", a: "Minor wear and tear is expected, but scratches on lens glass or sensor damage must be paid for. The repair cost will be assessed by an authorized service center and settled via the escrow deposit hold." },
-      { q: "Can I rent lighting and sound gear as well?", a: "Yes, GoRentls has subcategories for continuous LED lights, speedlights, flash triggers, tripods, DJI wireless mics, and external sound recorders." },
-      { q: "Is there a discount for multi-day rentals?", a: "Yes, many owners offer automated discounts for weekly or monthly camera rentals, which are calculated on the booking checkout form." }
+      { q: "Can I drive a rental van myself or does it come with a driver?", a: "Vans are available with professional commercial drivers or as self-drive for qualified commercial badge holders, depending on owner terms and vehicle classification." },
+      { q: "Are interstate border taxes included for trips outside Telangana?", a: "No, interstate passenger taxes and national highway toll charges (FASTag) are paid by the renter based on actual route usage." },
+      { q: "How much luggage can an 11-seater van accommodate?", a: "Most 9-11 seater executive vans have dedicated rear luggage space or rooftop carriers capable of holding 6-8 large suitcases plus cabin bags." },
+      { q: "What is the cancellation timeline for van bookings?", a: "Cancellations made 48 hours or more before scheduled pickup receive a 100% rental refund minus standard processing fees." }
     ]
   },
-  events: {
-    intro: "Organize memorable celebrations with premium event equipment rentals in Hyderabad on GoRentls. Our peer-to-peer marketplace connects event organizers, couples, corporates, and party hosts with verified local owners who rent out professional sound systems, DJ setups, stage lights, projector systems, and wedding decor. Rent premium event gear in Hitec City, Miyapur, Secunderabad, and Begumpet with secure payments and escrow protection, making event management stress-free and highly cost-effective.",
+  tempo_travellers: {
+    intro: "Rent 12 to 26-seater commercial tempo travellers in Hyderabad for weddings, outstation tours, corporate team outings, and pilgrimages on GoRentls. Verified fleet operators provide Force Traveller 12-seater, 17-seater, and 26-seater variants equipped with pushback seats, dual AC, and experienced commercial drivers holding valid PSV badges.",
     sections: [
       {
-        title: "Event Sound Systems, JBL Speakers, and DJ Gear in Hyderabad",
-        body: "Sound is the heartbeat of any gathering. Renting high-quality audio equipment on GoRentls ensures your guests experience crystal-clear sound, whether you are hosting a corporate seminar, a birthday party, or a wedding sangeet. Find premium active speakers (JBL, QSC), subwoofers, mixers, wireless microphones, and full DJ consoles from local event production owners who also offer optional delivery and setup services."
+        title: "12, 17, and 26-Seater Force Tempo Travellers for Group Charters",
+        body: "From 12-seater executive traveller charters for family weddings in Shamshabad to 26-seater group excursions to Araku Valley or Goa, our platform connects you with the largest fleet of Force Travellers in Hyderabad. Enjoy pushback luxury seating, powerful dual-zone air conditioning, and LED entertainment systems tailored for long highway journeys."
       },
       {
-        title: "Stage Lighting, Trussing, and AV Projectors for Any Scale",
-        body: "Transform your venue with professional staging and AV equipment. Browse LED par lights, sharpen scanners, haze machines, heavy-duty aluminium trussing, and high-brightness projectors for presentation displays. Renting these assets peer-to-peer eliminates huge markups from corporate event management agencies, giving you direct access to warehouse prices in Hyderabad."
+        title: "Strict With-Driver Commercial Standard & PSV Badges",
+        body: "Under passenger vehicle safety regulations, tempo travellers on GoRentls are operated exclusively with professional commercial chauffeurs holding verified commercial driving licenses, Public Service Vehicle (PSV) badges, and proven highway route experience across South India."
       },
       {
-        title: "Secure Escrow Structure for Large Equipment Handovers",
-        body: "Event gear often involves significant booking amounts. GoRentls protects both parties by routing all payments through an escrow structure. Your funds are kept safe until the owner delivers and sets up the gear at your venue. If the equipment fails to perform as promised or is not delivered on time, our team mediates a fast refund, giving you peace of mind during crucial event schedules."
+        title: "All-India Tourist Permits (AITP) & Interstate Border Crossings",
+        body: "Planning an interstate tour from Hyderabad to Karnataka, Tamil Nadu, or Maharashtra? All our partner tempo travellers carry valid All India Tourist Permits (AITP) and up-to-date speed governors, ensuring smooth checkpost transitions at state border crossings."
       },
       {
-        title: "Power Requirements & Setup Guidelines for Venue Handover",
-        body: "When renting event equipment, verify the power requirements (single-phase vs. three-phase power) with the owner before delivery. Ensure the venue has stable generator backup to prevent damage to sensitive digital mixers and amplifiers from power fluctuations. Conduct a sound check and testing phase with the owner's technician during setup to ensure all channels, cables, and lights are fully operational."
+        title: "Luggage Carrier, AC Performance & Safety Amenities",
+        body: "Group journeys involve heavy luggage. Partner tempo travellers feature spacious rooftop carriers with weatherproof tarpaulin covers, onboard first-aid kits, and compliant GPS emergency tracking devices as required by transport authorities."
       }
     ],
     faqs: [
-      { q: "Is delivery and setup included in the rental cost?", a: "Delivery policies vary. Some owners offer free delivery and setup for venues within Hyderabad, while others charge an additional transport fee. Please check the listing details or discuss with the owner." },
-      { q: "Can I hire a sound engineer or DJ along with the equipment?", a: "Yes, many owners are professional vendors who can provide a technician or DJ for an extra fee. You can coordinate this through the dashboard chat." },
-      { q: "What happens if the equipment gets damaged during the party?", a: "The renter is responsible for any physical damage or liquid spills on the equipment during the event. The repair costs will be mediated via GoRentls using the escrow deposit." },
-      { q: "What is the cancellation policy for event gear?", a: "Standard cancellations must be done 24 hours before the event. Due to high booking demands on weekends, some owners might have custom rules, which are detailed on the booking checkout page." }
+      { q: "Why are tempo travellers only available with a driver?", a: "Heavy passenger vehicles carrying 12+ passengers require specialized commercial driving credentials (PSV badge) and experienced highway drivers for passenger safety." },
+      { q: "How is driver allowance (driver bata) calculated?", a: "Driver bata covers food and accommodation for outstation journeys, typically billed as a fixed daily allowance clearly displayed on the checkout quote." },
+      { q: "Can we request late-night travel or early morning departure?", a: "Yes, you can schedule departures at any hour. For continuous overnight driving, ensure the itinerary includes mandatory driver rest intervals." },
+      { q: "Are music systems and mobile charging ports available onboard?", a: "Yes, most luxury tempo travellers feature individual USB charging points for each passenger row and Bluetooth audio systems." }
     ]
   },
-  electronics: {
-    intro: "Stay productive and entertained with premium electronics rentals in Hyderabad. GoRentls connects IT professionals, students, freelancers, and gamers with local owners renting out high-end laptops, Apple MacBooks, desktop monitors, gaming consoles (PlayStation 5, Xbox Series X), and VR headsets. Perfect for software developers working in Cyberabad, design students working on college projects, or gamers looking to test the latest titles before purchasing.",
+  mini_buses: {
+    intro: "Book 27 to 35-seater luxury mini buses in Hyderabad for corporate offsites, wedding guest transportation, school excursions, and tourist charters on GoRentls. Connect directly with registered transport agencies providing commercial mini buses with professional chauffeurs, air conditioning, and full commercial passenger insurance.",
     sections: [
       {
-        title: "High-Performance Workstations & MacBook Rentals in Hitec City",
-        body: "Buying a high-end laptop or MacBook can be a massive financial burden for startup developers, freelancers, or students. GoRentls provides a flexible alternative by listing verified laptops, iMacs, and dual-monitor displays from local owners. Whether you need a temporary replacement while your device is at a service center, or require a high-performance machine for 3D rendering and machine learning, we have you covered."
+        title: "27–35 Seater Commercial Mini Buses (Swaraj Mazda, Eicher, Tata)",
+        body: "Ideal for mid-sized corporate delegations, university tours, and wedding parties commuting between banquet venues and hotels across Hyderabad. Choose from 27-seater, 32-seater, and 35-seater AC and Non-AC configurations with wide gangways and ergonomic high-back seating."
       },
       {
-        title: "PlayStation 5, VR Headsets, and Projectors for Weekend Fun",
-        body: "Experience premium home entertainment without the permanent price tag. Rent a Sony PlayStation 5 or Xbox Series X bundle with pre-loaded games for an epic weekend gaming night with friends. For movie nights, browse portable smart projectors and home theater soundbars. All devices are fully sanitized and checked for performance before handover."
+        title: "Transport Agency Compliance, Fitness & Safety Audits",
+        body: "Every mini bus operator on GoRentls is a registered commercial transport enterprise. Vehicles undergo mandatory fitness inspections, carry comprehensive commercial passenger liability insurance, and feature working emergency exits and fire safety equipment."
       },
       {
-        title: "Data Privacy, Sanitization, and Security Protocols",
-        body: "We understand that digital devices handle sensitive information. GoRentls enforces a strict data privacy protocol. Owners are required to factory reset and sanitize all laptops, tablets, and consoles before handing them over to a new renter. Renters are also advised to log out of all accounts and perform a device wipe before returning the asset, ensuring complete personal data security."
+        title: "Chauffeur-Driven Transport Policy for Passenger Safety",
+        body: "Mini buses operate strictly with verified heavy-vehicle chauffeurs. Drivers are vetted for police verification, commercial licensing, and route familiarity across Telangana and neighboring southern states."
       },
       {
-        title: "Hardware Inspection & Functional Checks at Handover",
-        body: "When picking up rented electronics, perform a thorough functional check: power on the device, check the battery health status, verify screen touch response, test all USB/HDMI ports, and inspect the keyboard for key response. Make sure the owner provides original charging bricks and cable accessories. Keep devices away from liquids and extreme heat during your rental period."
+        title: "Event & Wedding Fleet Logistics Across Hyderabad",
+        body: "Coordinate multi-vehicle fleets for large events in Gachibowli, Kompally, and Uppal. Fleet managers assist with route staging, hotel-to-venue shuttle schedules, and airport group arrivals with synchronized dispatch."
       }
     ],
     faqs: [
-      { q: "Are the laptops pre-loaded with software?", a: "Laptops are generally provided with a clean operating system (Windows or macOS). If you need specific software like Adobe Suite or development IDEs, you can discuss this with the owner prior to booking." },
-      { q: "What happens if I accidentally spill water on a rented laptop?", a: "Accidental liquid damage is not covered under standard wear and tear. The repair cost will be evaluated by an authorized service center, and the renter will be liable for repair or replacement costs." },
-      { q: "Can I extend my electronics rental mid-booking?", a: "Yes, you can request a booking extension through your renter dashboard. If the device is not booked by another user, the extension will be approved automatically." },
-      { q: "Is home delivery available for electronics in Hyderabad?", a: "Many local owners in Madhapur and Gachibowli offer quick doorstep delivery for laptops and consoles. You can select this option during checkout." }
+      { q: "What is the minimum booking duration for a mini bus?", a: "Mini buses can be chartered for full-day city packages (8 hours / 80 km) or multi-day outstation tour packages." },
+      { q: "Are parking fees and highway toll taxes included?", a: "Parking fees at venues and FASTag toll deductions are paid by the client or billed on actual receipts at the end of the charter." },
+      { q: "Can we customize the pickup and drop itinerary?", a: "Yes, you can share a detailed multi-stop itinerary with the operator through the booking dashboard prior to departure." },
+      { q: "How far in advance should we book for wedding season?", a: "During peak wedding months (November to February), we recommend booking at least 2–3 weeks in advance to guarantee vehicle availability." }
+    ]
+  },
+  buses: {
+    intro: "Charter 36 to 60-seater luxury commercial buses and coaches in Hyderabad for large corporate events, wedding guest transit, and interstate tourism on GoRentls. Verified commercial fleet operators offer BharatBenz, Volvo, Scania, and Tata luxury coaches with experienced commercial drivers and valid national transport permits.",
+    sections: [
+      {
+        title: "36–60 Seater Luxury Coaches (BharatBenz, Volvo, Multi-Axle)",
+        body: "For large enterprise conferences, corporate conventions at HITEX, and massive wedding guest contingents, charter premium 36-seater, 45-seater, and 55-seater air-conditioned luxury coaches. Features include reclining pushback seats, air suspension for smooth highway cruising, and panoramic tinted windows."
+      },
+      {
+        title: "National Tourist Permits & Commercial Heavy Passenger Verification",
+        body: "All chartered coaches operate with valid All India Tourist Permits (AITP), up-to-date fitness certificates from regional transport authorities, and AIS-140 compliant GPS vehicle tracking devices with SOS distress buttons."
+      },
+      {
+        title: "Strict Chauffeur-Driven Operations for Heavy Passenger Vehicles",
+        body: "Operating a 50+ passenger coach demands seasoned heavy transport drivers. Our bus operators provide two commercial drivers for overnight or long-distance journeys exceeding 500 km to guarantee driver vigilance and passenger safety."
+      },
+      {
+        title: "Large Under-Floor Luggage Bays & Highway Comfort Amenities",
+        body: "Multi-axle and luxury coaches feature expansive under-floor luggage compartments holding 50+ suitcases, onboard public address systems for tour guides, individual reading lights, and comfortable reading airflow controls."
+      }
+    ],
+    faqs: [
+      { q: "Is two-driver operation provided for long outstation bus charters?", a: "Yes, for journeys over 500 km or continuous overnight travel, commercial regulations require two experienced heavy-vehicle drivers." },
+      { q: "Are sleeper berths available on charter buses?", a: "Yes, operators offer both semi-sleeper pushback and AC sleeper configurations depending on your outstation route requirements." },
+      { q: "How are interstate permit taxes settled for outstation travel?", a: "Interstate passenger taxes are calculated based on the destination state rules and paid online by the operator, billed transparently to the renter." },
+      { q: "What safety equipment is present on commercial charter buses?", a: "Every bus includes emergency hammer exit tools, front and rear emergency exits, fire extinguishers, and speed governors capped at statutory highway limits." }
     ]
   }
 };
 
 export default async function LocalLandingPage({ params }: Props) {
   const { category, city: cityRaw } = await params;
-  const catValue = category.toLowerCase();
+  const catValue = category.toLowerCase().replace(/-/g, '_');
+  const matchedCategory = CATEGORIES.find(c => c.value === catValue || c.value === category.toLowerCase());
+  if (!matchedCategory) {
+    notFound();
+  }
   const cityRawLower = cityRaw.toLowerCase();
   const city = cityRaw.charAt(0).toUpperCase() + cityRaw.slice(1);
-  const catLabel = CATEGORIES.find(c => c.value === catValue)?.label || catValue;
+  const catLabel = matchedCategory.label;
 
   // Fetch listings matching the city and category
   const rawListings = await getListings({
@@ -308,7 +349,7 @@ export default async function LocalLandingPage({ params }: Props) {
   const localBusinessSchema = cityRawLower === 'hyderabad' ? {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
-    "name": `GoRentls Hyderabad — Peer-to-Peer ${catLabel} Rentals`,
+    "name": `GoRentls Hyderabad — Verified ${catLabel} Fleet Rentals`,
     "image": listings[0]?.images?.[0] || `${baseUrl}/logo.png`,
     "@id": `${canonicalUrl}#localbusiness`,
     "url": canonicalUrl,
@@ -372,11 +413,7 @@ export default async function LocalLandingPage({ params }: Props) {
   } : null;
 
   function HYPAD_COPY_RESOLVER(category: string) {
-    const cat = category.toLowerCase();
-    if (cat === 'events' || cat === 'parties' || cat === 'parties & events' || cat === 'event-equipment') {
-      return HYDERABAD_COPY.events;
-    }
-    // Only return defined copy to prevent irrelevant fallbacks
+    const cat = category.toLowerCase().replace(/-/g, '_');
     return HYDERABAD_COPY[cat] || null;
   }
 
@@ -419,12 +456,12 @@ export default async function LocalLandingPage({ params }: Props) {
       {/* Localized Banner Header */}
       <section className="bg-[var(--bg-card)] py-14 px-4 sm:px-6 lg:px-8 border-b border-[var(--border)] shadow-sm mb-12">
         <div className="max-w-7xl mx-auto text-center sm:text-left">
-          <span className="text-xs font-bold text-[var(--primary)] uppercase tracking-widest mb-3 block">PEER-TO-PEER EQUIPMENT RENTALS</span>
+          <span className="text-xs font-bold text-[var(--primary)] uppercase tracking-widest mb-3 block">COMMERCIAL TRAVEL VEHICLE RENTALS</span>
           <h1 className="text-4xl md:text-5xl font-display font-black text-[var(--text)] tracking-tight mb-4">
             Premium {catLabel} Rental in {city}
           </h1>
           <p className="text-[var(--text-muted)] text-lg max-w-2xl leading-relaxed font-medium">
-            Rent high-quality {catLabel.toLowerCase()} directly from verified local owners in {city}. Skip heavy deposits and enjoy safe escrow protection on every transaction.
+            Rent verified {catLabel.toLowerCase()} directly from registered travel agencies and fleet operators in {city}. Enjoy transparent pricing, commercial permits, and safe escrow protection on every charter.
           </p>
         </div>
       </section>

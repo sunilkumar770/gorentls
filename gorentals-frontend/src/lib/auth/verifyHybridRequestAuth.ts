@@ -1,0 +1,201 @@
+/**
+ * GoRentls Hybrid Request Authenticator
+ * File: src/lib/auth/verifyHybridRequestAuth.ts
+ *
+ * Supports dual-mode authentication:
+ * 1. Mobile Client: Authorization: Bearer <jwt> header
+ * 2. Web Client: HTTP-only / SameSite cookies (gorentals_token / token / @supabase/ssr)
+ *
+ * Security Invariant (RT-01):
+ * Never trust user_metadata for role authorization. Roles are strictly resolved
+ * from app_metadata.role or authoritative PostgreSQL database records.
+ */
+
+import { NextRequest, NextResponse } from 'next/server';
+import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
+import { getSupabaseAdminClient } from '@/lib/supabase';
+import { UserRole } from '@/types';
+
+export interface VerifiedHybridAuth {
+  user: {
+    id: string;
+    email: string;
+    fullName?: string;
+  };
+  role: UserRole;
+  token: string;
+  authMethod: 'BEARER' | 'COOKIE';
+}
+
+export interface HybridAuthError {
+  error: string;
+  message: string;
+  status: number;
+}
+
+/**
+ * Extracts the user's role strictly from server-controlled metadata or DB records.
+ * Explicitly rejects and ignores user_metadata.role to prevent client privilege escalation.
+ */
+export function extractSafeVerifiedRole(claims: any, dbUserRole?: string): UserRole {
+  // 1. Authoritative DB role if fetched directly
+  if (dbUserRole && typeof dbUserRole === 'string') {
+    const cleanDb = dbUserRole.replace(/^ROLE_/, '').toUpperCase();
+    if (cleanDb === 'ADMIN' || cleanDb === 'SUPER_ADMIN' || cleanDb === 'OWNER' || cleanDb === 'RENTER') {
+      return cleanDb as UserRole;
+    }
+  }
+
+  // 2. Server-controlled app_metadata in JWT
+  const appRole = claims?.app_metadata?.role || claims?.app_metadata?.user_type;
+  if (appRole && typeof appRole === 'string') {
+    const cleanApp = appRole.replace(/^ROLE_/, '').toUpperCase();
+    if (cleanApp === 'ADMIN' || cleanApp === 'SUPER_ADMIN' || cleanApp === 'OWNER' || cleanApp === 'RENTER') {
+      return cleanApp as UserRole;
+    }
+  }
+
+  // 3. Claims role (sanitized from app_metadata in parseToken)
+  if (claims?.role && claims.role !== 'authenticated' && claims.role !== 'anon') {
+    const cleanRole = String(claims.role).replace(/^ROLE_/, '').toUpperCase();
+    if (cleanRole === 'ADMIN' || cleanRole === 'SUPER_ADMIN' || cleanRole === 'OWNER' || cleanRole === 'RENTER') {
+      return cleanRole as UserRole;
+    }
+  }
+
+  // Fallback default for authenticated users
+  return 'RENTER';
+}
+
+/**
+ * Parses and verifies the request authentication from either Authorization Bearer or Cookies.
+ */
+export async function verifyHybridRequestAuth(
+  req: Request | NextRequest,
+  options?: {
+    allowedRoles?: UserRole[];
+  }
+): Promise<{ auth: VerifiedHybridAuth | null; errorResponse: NextResponse | null }> {
+  let token: string | null = null;
+  let authMethod: 'BEARER' | 'COOKIE' = 'BEARER';
+
+  // 1. Check Authorization header
+  const authHeader = req.headers.get('Authorization') || req.headers.get('authorization');
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.substring(7).trim();
+    authMethod = 'BEARER';
+  }
+
+  // 2. Fall back to cookies if no Bearer header
+  if (!token) {
+    if ('cookies' in req && typeof (req as NextRequest).cookies?.get === 'function') {
+      token =
+        (req as NextRequest).cookies.get('gorentals_token')?.value ||
+        (req as NextRequest).cookies.get('token')?.value ||
+        null;
+    } else {
+      const cookieHeader = req.headers.get('cookie') || '';
+      const match =
+        cookieHeader.match(/gorentals_token=([^;]+)/) ||
+        cookieHeader.match(/token=([^;]+)/);
+      if (match) {
+        token = decodeURIComponent(match[1]);
+      }
+    }
+    if (token) {
+      authMethod = 'COOKIE';
+    }
+  }
+
+  // 3. Reject if no token found
+  if (!token) {
+    return {
+      auth: null,
+      errorResponse: NextResponse.json(
+        { error: 'Unauthorized', message: 'Missing Authorization header or session cookie' },
+        { status: 401 }
+      ),
+    };
+  }
+
+  // 4. Cryptographically verify JWT token
+  try {
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub || isTokenExpired(claims)) {
+      return {
+        auth: null,
+        errorResponse: NextResponse.json(
+          { error: 'Unauthorized', message: 'Invalid, malformed, or expired authentication token' },
+          { status: 401 }
+        ),
+      };
+    }
+
+    // 5. Query user role from public.users to ensure freshness & prevent revoked access
+    let dbUserRole: string | undefined;
+    try {
+      const supabaseAdmin = getSupabaseAdminClient();
+      const { data: dbUser } = await supabaseAdmin
+        .from('users')
+        .select('user_type, full_name, is_active')
+        .eq('id', claims.sub)
+        .maybeSingle();
+
+      if (dbUser) {
+        if (dbUser.is_active === false) {
+          return {
+            auth: null,
+            errorResponse: NextResponse.json(
+              { error: 'Forbidden', message: 'Account has been deactivated. Please contact support.' },
+              { status: 403 }
+            ),
+          };
+        }
+        dbUserRole = dbUser.user_type;
+      }
+    } catch {
+      // In disconnected or mocked test environments, proceed with claims
+    }
+
+    const verifiedRole = extractSafeVerifiedRole(claims, dbUserRole);
+
+    // 6. Check role authorization if restricted
+    if (options?.allowedRoles && options.allowedRoles.length > 0) {
+      if (!options.allowedRoles.includes(verifiedRole)) {
+        return {
+          auth: null,
+          errorResponse: NextResponse.json(
+            {
+              error: 'Forbidden',
+              message: `Access denied. Requires one of: [${options.allowedRoles.join(', ')}]`,
+            },
+            { status: 403 }
+          ),
+        };
+      }
+    }
+
+    return {
+      auth: {
+        user: {
+          id: claims.sub,
+          email: claims.email || '',
+          fullName: claims.fullName || '',
+        },
+        role: verifiedRole,
+        token,
+        authMethod,
+      },
+      errorResponse: null,
+    };
+  } catch (err: any) {
+    console.error('[verifyHybridRequestAuth] Authentication verification failed:', err.message);
+    return {
+      auth: null,
+      errorResponse: NextResponse.json(
+        { error: 'Unauthorized', message: 'Token cryptographic verification failed' },
+        { status: 401 }
+      ),
+    };
+  }
+}

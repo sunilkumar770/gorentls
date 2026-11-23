@@ -2,21 +2,21 @@
 
 import React, { useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, TrendingUp, Camera, Bike, Car, Disc } from 'lucide-react'
+import { ArrowRight, TrendingUp, Bike, Car, Bus } from 'lucide-react'
 
 const CATEGORY_DEFAULTS = {
-  camera: { name: 'Camera', min: 200, max: 5000, val: 1200, icon: Camera },
-  bike:   { name: 'Bike',   min: 100, max: 3000, val: 600,  icon: Bike },
-  car:    { name: 'Car',    min: 800, max: 10000, val: 2500, icon: Car },
-  events: { name: 'Events', min: 500, max: 15000, val: 3000, icon: Disc },
+  car:   { name: 'Car / SUV',         min: 1000, max: 15000, val: 2800,  icon: Car },
+  bike:  { name: 'Bike / Scooter',    min: 300,  max: 4000,  val: 800,   icon: Bike },
+  tempo: { name: 'Tempo Traveller',   min: 3500, max: 20000, val: 5500,  icon: Bus },
+  bus:   { name: 'Tourist Coach',     min: 7000, max: 40000, val: 12000, icon: Bus },
 }
 
-type CatKey = 'camera' | 'bike' | 'car' | 'events';
+type CatKey = 'car' | 'bike' | 'tempo' | 'bus';
 
 export function OwnerCTABand() {
-  const [activeCat, setActiveCat] = useState<CatKey>('camera')
-  const [rate, setRate] = useState<number>(CATEGORY_DEFAULTS.camera.val)
-  const [days, setDays] = useState<number>(10)
+  const [activeCat, setActiveCat] = useState<CatKey>('car')
+  const [rate, setRate] = useState<number>(CATEGORY_DEFAULTS.car.val)
+  const [days, setDays] = useState<number>(15)
 
   const config = CATEGORY_DEFAULTS[activeCat]
 
@@ -25,7 +25,7 @@ export function OwnerCTABand() {
     setRate(CATEGORY_DEFAULTS[cat].val)
   }
 
-  // Potential monthly income: daily rate * days (owners keep 100% of rental price)
+  // Potential monthly income: daily rate * days
   const calculatedIncome = Math.round(rate * days)
 
   return (
@@ -39,33 +39,38 @@ export function OwnerCTABand() {
           {/* Left: headline + subtitle */}
           <div className="max-w-lg space-y-6">
             <h2 className="text-headline-lg font-bold text-white leading-tight">
-              Turn your gear into{' '}
-              <span className="text-[#a5b4fc]">passive income</span>
+              Turn your commercial fleet into{' '}
+              <span className="text-[#a5b4fc]">high-yield bookings</span>
             </h2>
             <p className="text-white/80 text-body-md leading-relaxed">
-              List your cameras, drones, tools, or vehicles on GoRentls.
-              Reach verified renters in Hyderabad — earn securely with escrow protection.
+              List your cars, bikes, tempo travellers, and tourist coaches on GoRentls.
+              Connect with verified tourists and corporate charters — receive instant booking token advances and direct counter settlement.
             </p>
             <div className="pt-2">
               <Link
                 href="/owner"
                 className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full bg-white text-[#4f46e5] font-semibold text-base hover:bg-[#f0f0ff] transition-colors shadow-lg hover:shadow-xl active:scale-[0.98]"
               >
-                Start earning
+                List Your Fleet
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
           </div>
 
           {/* Right: Interactive Income Calculator */}
-          <div className="w-full lg:w-[420px] bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-6 sm:p-8 flex flex-col gap-6 shrink-0 z-10 text-white">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-white/10">
-              <TrendingUp className="w-5 h-5 text-amber-300" />
-              <h3 className="font-bold text-lg leading-none">Earnings Estimator</h3>
+          <div className="w-full lg:max-w-md bg-white/10 backdrop-blur-md rounded-2xl p-6 border border-white/20 text-white space-y-6 shadow-inner">
+            <div className="flex items-center justify-between">
+              <span className="text-xs uppercase font-bold tracking-wider text-white/70">
+                Estimated Fleet Earnings
+              </span>
+              <div className="flex items-center gap-1 text-xs text-white/90 bg-white/10 px-2.5 py-1 rounded-full border border-white/20">
+                <TrendingUp className="w-3.5 h-3.5 text-amber-300" />
+                <span>Commercial Rates</span>
+              </div>
             </div>
 
-            {/* Category tabs */}
-            <div className="grid grid-cols-4 gap-1.5 p-1 bg-white/5 rounded-xl border border-white/5">
+            {/* Category selector pills */}
+            <div className="grid grid-cols-4 gap-1.5 p-1 bg-black/20 rounded-xl">
               {(Object.keys(CATEGORY_DEFAULTS) as CatKey[]).map((cat) => {
                 const item = CATEGORY_DEFAULTS[cat]
                 const Icon = item.icon
@@ -74,65 +79,66 @@ export function OwnerCTABand() {
                   <button
                     key={cat}
                     onClick={() => handleCatChange(cat)}
-                    className={`flex flex-col items-center gap-1 py-2 rounded-lg text-xs font-bold uppercase transition-all ${
-                      isActive 
-                        ? 'bg-white text-[#4f46e5] shadow-sm' 
-                        : 'text-white/70 hover:text-white hover:bg-white/5'
+                    className={`flex flex-col items-center justify-center py-2 px-1 rounded-lg text-xs font-semibold transition-all ${
+                      isActive
+                        ? 'bg-white text-[#4f46e5] shadow'
+                        : 'text-white/80 hover:text-white hover:bg-white/10'
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.name}</span>
+                    <Icon className="w-4 h-4 mb-1 shrink-0" />
+                    <span className="truncate max-w-full text-[11px]">{item.name.split(' ')[0]}</span>
                   </button>
                 )
               })}
             </div>
 
-            {/* Dynamic Slider controls */}
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs font-semibold text-white/80">
+            {/* Sliders */}
+            <div className="space-y-4 pt-2">
+              <div>
+                <div className="flex justify-between text-xs text-white/80 mb-1">
                   <span>Daily Rental Rate</span>
-                  <span className="text-white font-bold whitespace-nowrap">₹{'\u00A0'}{rate.toLocaleString('en-IN')}</span>
+                  <span className="font-bold text-white">₹{rate.toLocaleString('en-IN')}/day</span>
                 </div>
                 <input
                   type="range"
                   min={config.min}
                   max={config.max}
-                  step={50}
+                  step={100}
                   value={rate}
                   onChange={(e) => setRate(Number(e.target.value))}
-                  className="w-full h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-white"
+                  className="w-full accent-white bg-white/20 rounded-lg h-1.5 cursor-pointer"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs font-semibold text-white/80">
-                  <span>Occupancy per month</span>
-                  <span className="text-white font-bold">{days} {days === 1 ? 'day' : 'days'}</span>
+              <div>
+                <div className="flex justify-between text-xs text-white/80 mb-1">
+                  <span>Days Booked Per Month</span>
+                  <span className="font-bold text-white">{days} days</span>
                 </div>
                 <input
                   type="range"
                   min={1}
-                  max={15}
-                  step={1}
+                  max={30}
                   value={days}
                   onChange={(e) => setDays(Number(e.target.value))}
-                  className="w-full h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-white"
+                  className="w-full accent-white bg-white/20 rounded-lg h-1.5 cursor-pointer"
                 />
               </div>
             </div>
 
-            {/* Income Display */}
-            <div className="p-4 bg-white/5 border border-white/10 rounded-2xl flex flex-col items-center text-center">
-              <span className="text-xs font-bold uppercase tracking-wider text-white/70">Estimated Monthly Earnings</span>
-              <span className="text-3xl font-black text-amber-300 mt-1 whitespace-nowrap">₹{'\u00A0'}{calculatedIncome.toLocaleString('en-IN')}</span>
-              <span className="text-xs text-emerald-300 font-semibold mt-1">0% owner commission · Keep 100% of your earnings</span>
+            {/* Result display */}
+            <div className="pt-4 border-t border-white/20 flex items-baseline justify-between">
+              <div>
+                <p className="text-xs text-white/70">Potential monthly payout</p>
+                <p className="text-3xl font-extrabold text-amber-300">
+                  ₹{calculatedIncome.toLocaleString('en-IN')}
+                </p>
+              </div>
+              <p className="text-[11px] text-white/60 text-right">
+                Direct Settlement<br />
+                Token Protected
+              </p>
             </div>
-
-            {/* Disclaimer */}
-            <p className="text-xs text-white/60 leading-relaxed text-center font-medium">
-              *Estimates are illustrative, capped at 50% occupancy (15 days/mo). Actual earnings depend on rental rates, local demand, and seasons in Hyderabad. Owners keep 100% of rental earnings with 0% platform commissions.
-            </p>
           </div>
         </div>
       </div>

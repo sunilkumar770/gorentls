@@ -3,13 +3,13 @@
 import React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CATEGORIES } from '@/constants';
-import { Car, Bike, Camera, PartyPopper } from 'lucide-react';
+import { Car, Bike, Truck, Bus } from 'lucide-react';
 
 const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   car: Car,
   bike: Bike,
-  camera: Camera,
-  'party-popper': PartyPopper,
+  truck: Truck,
+  bus: Bus,
 };
 
 export function CategoryGrid() {

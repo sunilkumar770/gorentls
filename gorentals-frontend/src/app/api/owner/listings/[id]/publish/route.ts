@@ -122,3 +122,7 @@ export async function PATCH(
     );
   }
 }
+
+// Action alias: allow both POST and PATCH for standard API clients
+export const POST = PATCH;
+

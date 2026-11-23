@@ -27,8 +27,61 @@ const RENTER_PATHS = [
 
 const ADMIN_PATHS = ['/admin'];
 
+const DECOMMISSIONED_CATEGORIES = new Set([
+  'cameras',
+  'camera',
+  'electronics',
+  'electronic',
+  'event-equipment',
+  'events',
+  'drones',
+  'drone',
+  'laptops',
+  'laptop',
+  'projectors',
+  'projector',
+  'audio',
+  'tents',
+  'camping',
+  'furniture',
+  'tools',
+  'gaming',
+  'vr'
+]);
+
 export async function baseMiddleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // 1. HTTP 410 Gone for decommissioned non-vehicle rental paths (/rent/cameras, etc.)
+  if (pathname.startsWith('/rent/')) {
+    const parts = pathname.split('/').filter(Boolean);
+    if (parts.length >= 2) {
+      const cat = parts[1].toLowerCase();
+      if (DECOMMISSIONED_CATEGORIES.has(cat)) {
+        return new NextResponse(
+          `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>410 Gone — Category Retired | GoRentls</title><meta name="robots" content="noindex, follow"><style>body{font-family:sans-serif;max-width:600px;margin:60px auto;padding:20px;color:#1e293b;line-height:1.6}h1{color:#0f172a;font-size:28px}a{color:#4f46e5;font-weight:bold;text-decoration:none}</style></head><body><h1>410 Gone</h1><p>The <strong>${cat}</strong> category has been permanently retired. GoRentls is now a dedicated travel-vehicle charter marketplace for cars, tempo travellers, tourist buses, and bikes.</p><p><a href="/search">Browse Travel Vehicles &rarr;</a></p></body></html>`,
+          {
+            status: 410,
+            statusText: 'Gone',
+            headers: {
+              'Content-Type': 'text/html; charset=utf-8',
+              'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+            },
+          }
+        );
+      }
+    }
+  }
+
+  // 2. Permanent 301 redirect for search queries targeting dead categories
+  if (pathname === '/search') {
+    const catParam = request.nextUrl.searchParams.get('category')?.toLowerCase();
+    if (catParam && DECOMMISSIONED_CATEGORIES.has(catParam)) {
+      const nextUrl = request.nextUrl.clone();
+      nextUrl.searchParams.delete('category');
+      return NextResponse.redirect(nextUrl, 301);
+    }
+  }
 
   // Global Financial Kill-Switch check
   if (request.method === 'POST' && pathname.startsWith('/api/payments')) {
@@ -62,10 +115,14 @@ export async function baseMiddleware(request: NextRequest) {
   const rateLimitRoutes = [
     '/login',
     '/signup',
+    '/forgot-password',
+    '/reset-password',
     '/api/auth',
     '/api/payments',
     '/api/disputes',
     '/api/jobs',
+    '/api/owner/onboarding/verify-gstin',
+    '/api/owner/onboarding/verify-bank',
     '/contact',
     '/otp'
   ];
@@ -84,7 +141,9 @@ export async function baseMiddleware(request: NextRequest) {
     
     // Attempt token extraction cryptographically for user-specific rate limiting
     let tempUserId: string | undefined = undefined;
-    const token = request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value;
+    const authHeader = request.headers.get('authorization');
+  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+  const token = bearerToken || request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value;
     if (token) {
       try {
         const payload = await verifyAndParseToken(token);
@@ -137,19 +196,27 @@ export async function baseMiddleware(request: NextRequest) {
   request.headers.delete('x-user-id');
   request.headers.delete('x-user-role');
   request.headers.delete('x-user-email');
+  request.headers.delete('x-user-phone');
 
 
   // Create an initial response
   let response = NextResponse.next({
     request: {
-      headers: request.headers,
+      headers: new Headers(request.headers),
     },
   });
+
+  // Early exit for static files, public APIs, and auth callback to prevent unnecessary auth check overhead
+  const isOwnerApi = pathname.startsWith('/api/owner');
+  const isAdminApi = pathname.startsWith('/api/admin');
+  const isPaymentsApi = pathname.startsWith('/api/payments');
+  const isProtectedApi = isOwnerApi || isAdminApi || isPaymentsApi;
+  const isPublicApi = pathname.startsWith('/api') && !isProtectedApi;
 
   // Early exit for static files, APIs, and auth callback to prevent unnecessary auth check overhead (Vector A)
   const isStaticAsset =
     pathname.startsWith('/_next') ||
-    pathname.startsWith('/api') ||
+    isPublicApi ||
     pathname.startsWith('/auth/callback') ||
     pathname.includes('favicon.ico') ||
     /\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|otf|map|json)$/i.test(pathname);
@@ -175,7 +242,9 @@ export async function baseMiddleware(request: NextRequest) {
     (pathname === '/dashboard' && request.nextUrl.searchParams.get('mode') === 'renter');
 
   // 1. Check for gorentals_token cookie and verify cryptographically (prevents Supabase desync loops)
-  const token = request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value;
+  const authHeader = request.headers.get('authorization');
+  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+  const token = bearerToken || request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value;
   let userId: string | undefined = undefined;
   let role: string | undefined = undefined;
 
@@ -232,7 +301,7 @@ export async function baseMiddleware(request: NextRequest) {
             domain: request.nextUrl.hostname.endsWith('gorentls.com') ? 'gorentls.com' : undefined,
           });
           userId = supabaseUser.id;
-          const rawRole = (supabaseUser?.app_metadata?.user_type || supabaseUser?.app_metadata?.role || supabaseUser?.user_metadata?.user_type || supabaseUser?.user_metadata?.role || (supabaseUser?.role && supabaseUser.role !== 'authenticated' && supabaseUser.role !== 'anon' ? supabaseUser.role : 'RENTER')) as string;
+          const rawRole = (supabaseUser?.app_metadata?.user_type || supabaseUser?.app_metadata?.role || (supabaseUser?.role && supabaseUser.role !== 'authenticated' && supabaseUser.role !== 'anon' ? supabaseUser.role : 'RENTER')) as string;
           role = rawRole.replace(/^ROLE_/, '').toUpperCase();
         }
       } catch (sbErr) {
@@ -247,6 +316,25 @@ export async function baseMiddleware(request: NextRequest) {
       request.cookies.delete('gorentals_token');
       response.cookies.delete('gorentals_token');
     }
+  }
+
+  // 4a. Enforce API Protection for /api/owner/*, /api/admin/*, and /api/payments/*
+  if (isProtectedApi) {
+    if (!userId || !role) {
+      return NextResponse.json(
+        { error: 'Unauthorized: authentication required' },
+        { status: 401 }
+      );
+    }
+    if (isAdminApi && role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
+      return NextResponse.json(
+        { error: 'Forbidden: administrative privilege required' },
+        { status: 403 }
+      );
+    }
+    response.headers.set('x-user-id', userId);
+    response.headers.set('x-user-role', role);
+    return response;
   }
 
   // 4. Enforce Access Guards and Inject Headers
@@ -290,7 +378,7 @@ export async function baseMiddleware(request: NextRequest) {
             },
           });
           const { data: { user: sbUser } } = await supabase.auth.getUser();
-          const sbRole = (sbUser?.app_metadata?.user_type || sbUser?.app_metadata?.role || sbUser?.user_metadata?.user_type || sbUser?.user_metadata?.role || '').replace(/^ROLE_/, '').toUpperCase();
+          const sbRole = (sbUser?.app_metadata?.user_type || sbUser?.app_metadata?.role || '').replace(/^ROLE_/, '').toUpperCase();
           if (sbRole === 'ADMIN' || sbRole === 'SUPER_ADMIN') {
             role = sbRole;
             isAdmin = true;
@@ -430,7 +518,7 @@ export async function middleware(request: NextRequest) {
       scriptCsp,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' blob: data: https://res.cloudinary.com https://*.supabase.co https://images.unsplash.com https://*.unsplash.com https://lh3.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://*.ggpht.com",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://api.gorentls.com https://gorentals-backend.onrender.com http://localhost:8080 https://*.googleapis.com",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://api.gorentls.com https://gorentals-backend.onrender.com https://*.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       "frame-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com",
       "object-src 'none'",
@@ -446,6 +534,8 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/rent/:path*',
+    '/search',
     '/dashboard',
     '/dashboard/:path*',
     '/checkout',

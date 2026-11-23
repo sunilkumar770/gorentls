@@ -16,7 +16,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (process.env.ENABLE_REFUNDS === 'false') {
+    if (process.env.ENABLE_REFUNDS !== 'true') {
       console.warn('[refund-job] Refund engine is disabled by ENABLE_REFUNDS feature flag.');
       return NextResponse.json({ success: true, message: 'Refund engine is disabled by feature flag' });
     }

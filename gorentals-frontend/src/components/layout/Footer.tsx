@@ -3,22 +3,23 @@ import { LogoMark } from '@/components/ui/Logo';
 
 const FOOTER_LINKS = {
   Discover: [
-    { href: '/search',        label: 'Browse All Items' },
+    { href: '/search',        label: 'Browse Travel Fleet' },
     { href: '/how-it-works',  label: 'How It Works' },
-    { href: '/owner',         label: 'List Gear & Earn' },
-    { href: '/stores',        label: 'Owner Stores'      },
+    { href: '/owner',         label: 'List Fleet & Earn' },
+    { href: '/stores',        label: 'Verified Travel Agencies' },
     { href: '/rent/cars',     label: 'Car Rentals' },
     { href: '/rent/bikes',    label: 'Bike Rentals' },
-    { href: '/rent/cameras',  label: 'Camera Rentals' },
-    { href: '/rent/electronics', label: 'Electronics Rentals' },
-    { href: '/rent/event-equipment', label: 'Event Equipment' },
+    { href: '/rent/vans',     label: 'Travel Vans' },
+    { href: '/rent/tempo-travellers', label: 'Tempo Travellers' },
+    { href: '/rent/mini-buses', label: 'Mini Buses' },
+    { href: '/rent/buses',    label: 'Tourist Bus Charters' },
   ],
   Company: [
     { href: '/about',    label: 'About Us'    },
     { href: '/contact',  label: 'Contact Us'  },
-    { href: '/pricing',  label: 'Pricing Plans' },
-    { href: '/trust',    label: 'Trust Center'},
-    { href: '/owner-verification',  label: 'Owner Verification'},
+    { href: '/pricing',  label: 'Agency Pricing' },
+    { href: '/trust',    label: 'Trust & Safety' },
+    { href: '/owner-verification',  label: 'Fleet Verification' },
   ],
   Policies: [
     { href: '/terms',               label: 'Terms of Service' },
@@ -37,13 +38,13 @@ const FOOTER_LINKS = {
 const TOP_CITIES_RENTALS = [
   { href: '/rent/cars/hyderabad', label: 'Cars in Hyderabad' },
   { href: '/rent/bikes/hyderabad', label: 'Bikes in Hyderabad' },
-  { href: '/rent/cameras/hyderabad', label: 'Cameras in Hyderabad' },
+  { href: '/rent/tempo-travellers/hyderabad', label: 'Tempo Travellers in Hyderabad' },
+  { href: '/rent/buses/hyderabad', label: 'Tourist Buses in Hyderabad' },
   { href: '/rent/cars/bengaluru', label: 'Cars in Bengaluru' },
-  { href: '/rent/bikes/bengaluru', label: 'Bikes in Bengaluru' },
-  { href: '/rent/cameras/bengaluru', label: 'Cameras in Bengaluru' },
-  { href: '/rent/cars/mumbai', label: 'Cars in Mumbai' },
-  { href: '/rent/bikes/mumbai', label: 'Bikes in Mumbai' },
-  { href: '/rent/cameras/mumbai', label: 'Cameras in Mumbai' },
+  { href: '/rent/tempo-travellers/bengaluru', label: 'Tempo Travellers in Bengaluru' },
+  { href: '/rent/cars/goa', label: 'Cars & Jeeps in Goa' },
+  { href: '/rent/bikes/goa', label: 'Scooters & Bikes in Goa' },
+  { href: '/rent/tempo-travellers/goa', label: 'Tempo Travellers in Goa' },
 ];
 
 export function Footer() {
@@ -60,7 +61,7 @@ export function Footer() {
               </span>
             </Link>
             <p className="text-sm text-text-secondary leading-relaxed">
-              The peer-to-peer rental marketplace. Own less, experience more.
+              India's premier marketplace for verified travel vehicles, self-drive rentals, and tourist fleet charters.
             </p>
           </div>
 
@@ -107,7 +108,7 @@ export function Footer() {
         {/* Intermediary Legal Disclaimer */}
         <div className="pt-8 mt-8 border-t border-border-subtle">
           <p className="text-xs text-text-muted leading-relaxed max-w-5xl font-medium">
-            <strong>Intermediary Disclaimer:</strong> GoRentls is a technology platform. GoRentls is not the owner of listed items. Verification does not constitute: inspection, warranty, certification, endorsement, guarantee of item condition. Renters are advised to perform physical verification of items at handover.
+            <strong>Intermediary Disclaimer:</strong> GoRentls is a technology platform. GoRentls is not the owner of listed vehicles. Verification does not constitute: inspection, warranty, certification, endorsement, guarantee of vehicle condition. Renters are advised to perform physical verification of vehicles at handover.
           </p>
         </div>
 

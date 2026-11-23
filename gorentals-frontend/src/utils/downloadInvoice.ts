@@ -155,7 +155,7 @@ export function formatInvoiceBookingData(raw: any): InvoiceBookingData {
     ownerName ||
     'GoRentls Partner Store';
 
-  const itemTitle = rawListing.title || rawListing.name || 'Rental Gear';
+  const itemTitle = rawListing.title || rawListing.name || 'Charter Vehicle';
   const pricePerDay = Number(rawListing.pricePerDay || rawListing.price_per_day || 0);
 
   const totalDays = Number(raw.totalDays || raw.total_days || 1);
@@ -317,6 +317,7 @@ export async function getHtml2Pdf(): Promise<any> {
     const script = document.createElement('script');
     script.id = SCRIPT_ID;
     script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+    script.integrity = 'sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==';
     script.async = true;
     script.crossOrigin = 'anonymous';
 

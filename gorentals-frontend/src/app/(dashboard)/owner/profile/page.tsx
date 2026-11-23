@@ -323,10 +323,10 @@ export default function OwnerProfilePage() {
                 onChange={(e) => setStoreType(e.target.value)}
                 className="w-full h-11 px-4 bg-surface border border-border rounded-xl text-sm text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition"
               >
-                <option value="CAR_BIKE_STORE">Car & Bike Rental Store</option>
-                <option value="CAMERA_STORE">Camera & Audio Rental Store</option>
-                <option value="EVENT_STORE">Parties & Events Store</option>
-                <option value="OTHER">General Rental Store</option>
+                <option value="TRAVEL_AGENCY">Travel Agency & Tour Operator</option>
+                <option value="FLEET_OPERATOR">Commercial Fleet Operator</option>
+                <option value="TOURIST_BUS_OPERATOR">Tourist Bus & Coach Operator</option>
+                <option value="BIKE_RENTALS">Self-Drive Bike Rental Agency</option>
               </select>
             </div>
           </div>
@@ -339,7 +339,7 @@ export default function OwnerProfilePage() {
             <div>
               <Typography variant="h4" className="text-text-primary font-bold">Store Physical Location</Typography>
               <p className="text-xs text-text-secondary mt-0.5">
-                Exact verified physical location where renters pick up gear or visit your store.
+                Exact verified physical location where renters inspect and collect vehicles or visit your depot.
               </p>
             </div>
           </div>

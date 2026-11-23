@@ -910,8 +910,8 @@ export default function ProfilePage() {
                   </h2>
                   <p className="text-xs sm:text-sm text-text-secondary mt-1">
                     {targetRoleToSwitch === 'owner'
-                      ? 'Transition your account from Renter to a verified Gear Lender & Store Operator.'
-                      : 'Transition your active session to search, browse, and rent gear from other store owners.'}
+                      ? 'Transition your account from Renter to a verified Fleet Operator & Vehicle Host.'
+                      : 'Transition your active session to search, browse, and book vehicles from other operators.'}
                   </p>
                 </div>
               </div>
@@ -940,7 +940,7 @@ export default function ProfilePage() {
                           <Check className="w-3 h-3 stroke-[3]" />
                         </div>
                         <div>
-                          <strong className="text-text-primary">List & Monetize Gear:</strong> Upload camera gear, vehicles, audio equipment, and set daily rates.
+                          <strong className="text-text-primary">List & Monetize Travel Fleet:</strong> Upload commercial cars, bikes, vans, tempo travellers, and buses with customizable daily rates.
                         </div>
                       </div>
                       <div className="flex items-start gap-2.5">

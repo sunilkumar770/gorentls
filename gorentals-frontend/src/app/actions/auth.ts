@@ -4,7 +4,7 @@ import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies, headers } from 'next/headers';
 import { verifyTurnstileToken } from '@/lib/turnstile';
-import { parseToken, isTokenExpired } from '@/utils/jwt';
+import { parseToken, verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 import { clearAuthCache } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 
@@ -28,6 +28,45 @@ export async function syncGoogleUser(googleUser: {
   full_name?: string;
   user_type?: 'RENTER' | 'OWNER';
 }) {
+  // 0. Verify caller session to prevent unauthenticated arbitrary role mutation
+  const cookieStore = await cookies();
+  const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
+
+  let authenticatedCallerId: string | null = null;
+  if (token) {
+    try {
+      const payload = await verifyAndParseToken(token);
+      if (payload && !isTokenExpired(payload) && payload.sub) {
+        authenticatedCallerId = payload.sub;
+      }
+    } catch {}
+  }
+
+  if (!authenticatedCallerId) {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (supabaseUrl && supabaseAnonKey) {
+      try {
+        const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+          cookies: {
+            getAll() {
+              return cookieStore.getAll();
+            },
+            setAll() {},
+          },
+        });
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          authenticatedCallerId = user.id;
+        }
+      } catch {}
+    }
+  }
+
+  if (!authenticatedCallerId || authenticatedCallerId !== googleUser.id) {
+    throw new Error('Unauthorized: Valid authenticated caller session matching target user is required');
+  }
+
   const adminAuthClient = getAdminAuthClient();
   const fullName = googleUser.full_name || googleUser.email.split('@')[0] || 'GoRentls User';
   const targetRole = googleUser.user_type || 'RENTER';
@@ -226,12 +265,14 @@ export async function adminSignInAction(email: string, password: string, turnsti
   const headersList = await headers();
   const clientIp = headersList.get('x-forwarded-for')?.split(',')[0].trim() || undefined;
 
-  // 1. Turnstile captcha validation if provided
-  if (turnstileToken) {
-    const verifyData = await verifyTurnstileToken(turnstileToken, clientIp);
-    if (!verifyData.success) {
-      return { error: 'Bot verification failed. Please try again.' };
-    }
+  // 1. Enforce mandatory Turnstile captcha validation
+  if (!turnstileToken || !turnstileToken.trim()) {
+    return { error: 'Bot verification token is required. Please complete the verification challenge.' };
+  }
+
+  const verifyData = await verifyTurnstileToken(turnstileToken, clientIp);
+  if (!verifyData.success) {
+    return { error: 'Bot verification failed. Please try again.' };
   }
 
   // 2. Initialize Supabase SSR client for setting cookies

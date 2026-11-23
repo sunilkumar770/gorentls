@@ -58,7 +58,40 @@ export async function POST(req: NextRequest) {
       .replace(/(^-|-$)/g, '');
     const storeSlug = `${baseSlug}-${context.ownerId.substring(0, 8)}`;
 
-    // 2. Upsert into store_onboarding_profiles (enforcing Gate 4: payment_status = PAYMENT_DISABLED)
+    // 2. Encrypt PAN securely - never store raw PAN
+    const panClean = body.panNumber.trim().toUpperCase();
+    const gstinClean = body.gstin ? body.gstin.trim().toUpperCase() : null;
+
+    // Cross-check GSTIN embedded PAN against PAN before encryption
+    if (gstinClean) {
+      const isGstRegistered = body.taxStatus === 'GST_REGULAR_ACTIVE' || body.taxStatus === 'GST_COMPOSITION_ACTIVE';
+      if (isGstRegistered) {
+        if (gstinClean.length === 15 && gstinClean.substring(2, 12) !== panClean) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: 'Validation failed',
+              details: ['GSTIN characters 3-12 must match the PAN exactly.'],
+            },
+            { status: 400 }
+          );
+        }
+        if (gstinClean.substring(0, 2) !== body.stateCode) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: 'Validation failed',
+              details: ['GSTIN state code prefix must match your selected operating state.'],
+            },
+            { status: 400 }
+          );
+        }
+      }
+    }
+
+    const panEncrypted = encryptSensitiveField(panClean);
+
+    // 3. Upsert into store_onboarding_profiles (enforcing Gate 4: payment_status = PAYMENT_DISABLED)
     const { data: storeProfile, error: profileErr } = await adminClient
       .from('store_onboarding_profiles')
       .upsert(
@@ -69,8 +102,11 @@ export async function POST(req: NextRequest) {
           legal_entity_name: body.legalEntityName.trim(),
           entity_type: body.entityType,
           tax_status: body.taxStatus,
-          pan_number: body.panNumber.trim().toUpperCase(),
-          gstin: body.gstin ? body.gstin.trim().toUpperCase() : null,
+          pan_number: null, // Strictly NULL in DB to prevent plaintext PAN persistence
+          pan_ciphertext: panEncrypted.ciphertext,
+          pan_hash: panEncrypted.hash,
+          pan_last4: panEncrypted.last4,
+          gstin: gstinClean,
           state_code: body.stateCode,
           city: body.city || 'Hyderabad',
           pincode: body.pincode,
@@ -99,41 +135,43 @@ export async function POST(req: NextRequest) {
 
     const storeId = storeProfile?.store_id;
 
-    // 3. Record statutory unbundled consents in owner_consent_logs
-    if (body.consents) {
-      const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
-      const userAgent = req.headers.get('user-agent') || 'unknown';
-      const ipHash = crypto.createHash('sha256').update(ip).digest('hex');
-      const uaHash = crypto.createHash('sha256').update(userAgent).digest('hex');
+    // 4. Record statutory unbundled consents in owner_consent_logs (fail closed on failure)
+    if (!body.consents) {
+      return NextResponse.json(
+        { success: false, error: 'Statutory consents (DPDP D1-D8) are mandatory for owner onboarding' },
+        { status: 400 }
+      );
+    }
 
-      const consentEntries = [
-        { type: 'D1_BUSINESS_IDENTITY', consented: body.consents.d1BusinessIdentity },
-        { type: 'D2_GST_UNREGISTERED', consented: body.consents.d2GstUnregistered },
-        { type: 'D3_GST_REGISTERED', consented: body.consents.d3GstRegistered },
-        { type: 'D4_COMMERCIAL_VEHICLES', consented: body.consents.d4CommercialVehicleCompliance },
-        { type: 'D5_PAYMENT_TDS', consented: body.consents.d5PaymentAndTdsAuthorisation },
-        { type: 'D6_INTERMEDIARY', consented: body.consents.d6MarketplaceIntermediaryRole },
-        { type: 'D7_REFUND_DAMAGE', consented: body.consents.d7RefundAndDamageRules },
-        { type: 'D8_DPDP_PRIVACY', consented: body.consents.d8DpdpPrivacyNoticeUnbundled },
-      ];
+    const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
+    const userAgent = req.headers.get('user-agent') || 'unknown';
+    const consentHash = body.consents.consentSha256Hash || crypto.createHash('sha256').update(JSON.stringify(body.consents)).digest('hex');
 
-      for (const entry of consentEntries) {
-        try {
-          await adminClient.from('owner_consent_logs').insert({
-            owner_user_id: context.ownerId,
-            store_id: storeId,
-            consent_version: body.consents.consentVersion || 'v1.0-2026-10-22',
-            consent_type: entry.type,
-            consented: Boolean(entry.consented),
-            consent_hash: body.consents.consentSha256Hash || 'sha256-verified',
-            ip_address_hash: ipHash,
-            user_agent_hash: uaHash,
-            consented_at: nowIso,
-          });
-        } catch (cErr) {
-          console.warn('[submit:consent_logs] Warning recording consent log:', entry.type, cErr);
-        }
-      }
+    const { error: consentErr } = await adminClient.from('owner_consent_logs').insert({
+      owner_user_id: context.ownerId,
+      store_id: storeId,
+      declaration_code: 'D1_TO_D8_BUNDLE',
+      consent_version: body.consents.consentVersion || 'v1.0-2026-10-22',
+      d1_business_identity: Boolean(body.consents.d1BusinessIdentity),
+      d2_gst_unregistered: Boolean(body.consents.d2GstUnregistered),
+      d3_gst_registered: Boolean(body.consents.d3GstRegistered),
+      d4_commercial_vehicle_compliance: Boolean(body.consents.d4CommercialVehicleCompliance),
+      d5_payment_and_tds_authorisation: Boolean(body.consents.d5PaymentAndTdsAuthorisation),
+      d6_marketplace_intermediary_role: Boolean(body.consents.d6MarketplaceIntermediaryRole),
+      d7_refund_and_damage_rules: Boolean(body.consents.d7RefundAndDamageRules),
+      d8_dpdp_privacy_notice_unbundled: Boolean(body.consents.d8DpdpPrivacyNoticeUnbundled),
+      consent_sha256_hash: consentHash,
+      ip_address: ip,
+      user_agent: userAgent,
+      created_at: nowIso,
+    });
+
+    if (consentErr) {
+      console.error('[submit:consent_logs] Critical failure recording statutory consent logs:', consentErr);
+      return NextResponse.json(
+        { success: false, error: 'Failed to record statutory consent logs', details: consentErr.message },
+        { status: 500 }
+      );
     }
 
     // 4. Update owner_accounts onboarding status

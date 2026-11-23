@@ -3,6 +3,7 @@
 import { getSupabaseAdminClient } from '@/lib/supabase';
 import { headers } from 'next/headers';
 import { getSafeOrigin } from '@/utils/origin';
+import { checkRateLimit } from '@/utils/rateLimiter';
 
 /**
  * Server Action to generate a password recovery link or login magic link.
@@ -22,6 +23,14 @@ export async function generateRecoveryLinkAction(email: string, type: 'reset' | 
     const headersList = await headers();
     const host = headersList.get('host');
     const origin = getSafeOrigin(host);
+
+    // Rate Limit: Restrict excessive password recovery / login link generation attempts
+    const forwarded = headersList.get('x-forwarded-for');
+    const ip = (forwarded ? forwarded.split(',')[0].trim() : null) || headersList.get('x-real-ip') || '127.0.0.1';
+    const rateCheck = await checkRateLimit(ip, cleanEmail, '/forgot-password');
+    if (rateCheck.isBlocked) {
+      throw new Error('Too many recovery requests. Please wait a few minutes before trying again.');
+    }
 
     let actionLink: string | null = null;
 

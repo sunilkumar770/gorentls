@@ -1,22 +1,18 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase';
-import { verifyAndParseToken } from '@/utils/jwt';
+import { verifyHybridRequestAuth } from '@/lib/auth/verifyHybridRequestAuth';
 import { assertBalancedPostings, LedgerPosting } from '@/lib/payments/money';
 import { razorpayRouteClient } from '@/lib/payments/razorpayClient';
 
 export async function POST(req: Request) {
   try {
-    // 1. Authenticate store owner
-    const authHeader = req.headers.get('Authorization');
-    const token = authHeader?.split(' ')[1];
-    if (!token) {
-      return NextResponse.json({ error: 'Unauthorized', message: 'Missing Authorization header' }, { status: 401 });
+    // 1. Authenticate store owner via hybrid auth (Bearer token or cookie)
+    const { auth, errorResponse } = await verifyHybridRequestAuth(req);
+    if (errorResponse || !auth) {
+      return errorResponse || NextResponse.json({ error: 'Unauthorized', message: 'Missing Authorization header' }, { status: 401 });
     }
 
-    const userClaims = await verifyAndParseToken(token);
-    if (!userClaims) {
-      return NextResponse.json({ error: 'Unauthorized', message: 'Invalid or expired token' }, { status: 401 });
-    }
+    const userClaims = { sub: auth.user.id, role: auth.role };
 
     // 2. Parse request payload
     const body = await req.json();
@@ -43,6 +39,14 @@ export async function POST(req: Request) {
 
     if (bookingErr || !booking) {
       return NextResponse.json({ error: 'Not Found', message: 'Booking not found' }, { status: 404 });
+    }
+
+    // 3b. Verify Handover OTP against booking record (VULN-05 & SEC-06)
+    if (!booking.handover_otp || String(booking.handover_otp).trim() !== String(handoverOtp).trim()) {
+      return NextResponse.json(
+        { error: 'Unauthorized', message: 'Invalid or unverified handover OTP' },
+        { status: 401 }
+      );
     }
 
     // 4. Verify caller is store owner

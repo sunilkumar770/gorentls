@@ -1,9 +1,9 @@
 // __tests__/compliance/equipment-marketplace-launch.test.ts
-// Unit & Integration Test Suite for GoRentls Equipment Marketplace Launch
+// Unit & Integration Test Suite for GoRentls Travel Vehicle Marketplace Launch
 // Testing:
-// 1. Strict Category Domain Gate (Cameras & Events ONLY, Cars & Bikes blocked)
+// 1. Strict Category Domain Gate (Travel Vehicles ONLY, legacy equipment blocked)
 // 2. Server-side activation gate evaluation (no client-side publish bypass)
-// 3. Validation contracts (title 3-120, description >= 20, deposit > 0 for cameras, max 5 images)
+// 3. Validation contracts (title 3-120, description >= 10, positive daily rate, images required)
 // 4. Persistence of specifications JSONB
 // 5. 0% Commission Beta Earnings Calculation
 
@@ -97,6 +97,21 @@ vi.mock('@supabase/supabase-js', () => ({
   })),
 }));
 
+const validBaseCarPayload = {
+  category: 'cars',
+  title: 'Hyundai Creta 2024 Automatic',
+  description: 'Well-maintained automatic SUV for city and highway travel with 5 seats.',
+  price_per_day: 2500,
+  security_deposit: 5000,
+  seating_capacity: 5,
+  driver_option: 'self_drive',
+  permit_type: 'RENT_A_CAB',
+  location: 'Hi-Tech City',
+  city: 'Hyderabad',
+  images: ['https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&q=80'],
+  publish: false,
+};
+
 describe('Equipment Marketplace Production Launch Gating & Security', () => {
   beforeEach(() => {
     mockStore = {
@@ -104,11 +119,11 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
         {
           id: TEST_LISTING_ID,
           owner_id: APPROVED_OWNER_ID,
-          title: 'Sony FX3 Cinema Camera Kit',
-          description: 'Professional cinema camera with top handle and XLR audio unit.',
-          category: 'cameras',
-          price_per_day: 3500,
-          security_deposit: 15000,
+          title: 'Force Tempo Traveller 17-Seater Luxury',
+          description: 'Luxury AC tempo traveller with pushback seats for outstation group tours.',
+          category: 'tempo_travellers',
+          price_per_day: 6500,
+          security_deposit: 10000,
           is_published: false,
           status: 'draft',
           is_bookable: false,
@@ -138,87 +153,80 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
   // 1. CATEGORY DOMAIN GATING
   // ─────────────────────────────────────────────────────────────
   describe('1. Category Domain Gate', () => {
-    it('blocks creation of vehicle listings (Cars) with 400 Bad Request', async () => {
-      const req = new NextRequest('http://localhost:3000/api/owner/listings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          category: 'cars',
-          title: 'Hyundai Creta 2024 Automatic',
-          description: 'Well-maintained automatic SUV for city and highway travel with 5 seats.',
-          price_per_day: 2500,
-          security_deposit: 5000,
-          images: ['listings/owner/car.webp'],
-        }),
-      });
-
-      const res = await postListingHandler(req);
-      const data = await res.json();
-
-      expect(res.status).toBe(400);
-      expect(data.success).toBe(false);
-      expect(data.message).toContain('Only Cameras & Event Equipment listings are allowed');
-    });
-
-    it('blocks creation of vehicle listings (Bikes) with 400 Bad Request', async () => {
-      const req = new NextRequest('http://localhost:3000/api/owner/listings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          category: 'bikes',
-          title: 'KTM Duke 390 ABS',
-          description: 'High performance motorcycle with full insurance and helmet included.',
-          price_per_day: 1200,
-          security_deposit: 3000,
-          images: ['listings/owner/bike.webp'],
-        }),
-      });
-
-      const res = await postListingHandler(req);
-      const data = await res.json();
-
-      expect(res.status).toBe(400);
-      expect(data.success).toBe(false);
-      expect(data.message).toContain('Vehicles are currently restricted');
-    });
-
-    it('allows creation of Camera listings', async () => {
+    it('blocks creation of legacy equipment listings (Cameras) with 400 Bad Request', async () => {
       const req = new NextRequest('http://localhost:3000/api/owner/listings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           category: 'cameras',
-          title: 'Canon EOS R5 Mirrorless Camera Body',
-          description: '45MP full-frame mirrorless camera with 8K RAW video capability in mint condition.',
-          price_per_day: 4000,
+          title: 'Sony FX3 Cinema Camera Kit',
+          description: 'Professional cinema camera with top handle and XLR audio unit.',
+          price_per_day: 3500,
           security_deposit: 15000,
-          images: ['listings/owner/r5.webp'],
-          specifications: { brand: 'Canon', model: 'EOS R5', batteryCount: 2 },
-          publish: false,
+          images: ['https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&q=80'],
         }),
       });
 
       const res = await postListingHandler(req);
       const data = await res.json();
 
-      expect(res.status).toBe(201);
-      expect(data.success).toBe(true);
-      expect(data.listing.category).toBe('cameras');
-      expect(data.published).toBe(false);
+      expect(res.status).toBe(400);
+      expect(data.success).toBe(false);
     });
 
-    it('allows creation of Event Equipment listings', async () => {
+    it('blocks creation of legacy equipment listings (Events) with 400 Bad Request', async () => {
       const req = new NextRequest('http://localhost:3000/api/owner/listings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           category: 'events',
           title: 'JBL VRX932LAP Line Array Speaker Pair',
-          description: 'High power powered line array speakers suitable for corporate and concert events.',
+          description: 'High power line array speakers suitable for corporate and concert events.',
           price_per_day: 6000,
           security_deposit: 10000,
-          images: ['listings/owner/speakers.webp'],
-          specifications: { eventSubcategory: 'Audio & Sound Systems', wattage: '1750W' },
+          images: ['https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&q=80'],
+        }),
+      });
+
+      const res = await postListingHandler(req);
+      const data = await res.json();
+
+      expect(res.status).toBe(400);
+      expect(data.success).toBe(false);
+    });
+
+    it('allows creation of valid Car listings', async () => {
+      const req = new NextRequest('http://localhost:3000/api/owner/listings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(validBaseCarPayload),
+      });
+
+      const res = await postListingHandler(req);
+      const data = await res.json();
+
+      expect(res.status).toBe(201);
+      expect(data.success).toBe(true);
+      expect(data.listing.category).toBe('cars');
+      expect(data.published).toBe(false);
+    });
+
+    it('allows creation of valid Tempo Traveller listings', async () => {
+      const req = new NextRequest('http://localhost:3000/api/owner/listings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category: 'tempo_travellers',
+          title: 'Force Tempo Traveller 17-Seater Luxury',
+          description: 'Luxury AC tempo traveller with pushback seats for outstation tours.',
+          price_per_day: 6500,
+          security_deposit: 10000,
+          seating_capacity: 17,
+          driver_option: 'with_driver',
+          permit_type: 'ALL_INDIA_TOURIST_PERMIT',
+          location: 'Gachibowli',
+          city: 'Hyderabad',
+          images: ['https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&q=80'],
           publish: false,
         }),
       });
@@ -228,7 +236,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
 
       expect(res.status).toBe(201);
       expect(data.success).toBe(true);
-      expect(data.listing.category).toBe('events');
+      expect(data.listing.category).toBe('tempo_travellers');
     });
   });
 
@@ -243,12 +251,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          category: 'cameras',
-          title: 'Sony A7 IV Full Frame Camera',
-          description: 'Versatile 33MP hybrid camera body with 2 extra batteries and charger.',
-          price_per_day: 2500,
-          security_deposit: 10000,
-          images: ['listings/unapproved/a7iv.webp'],
+          ...validBaseCarPayload,
           publish: true, // Attempting to publish live without approval!
         }),
       });
@@ -264,19 +267,14 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
       expect(data.gateReason).toContain('must be APPROVED to activate listings');
     });
 
-    it('publishes live when approved owner publishes on creation', async () => {
+    it('saves as draft with verification requirement when approved owner publishes on creation', async () => {
       currentAuthenticatedOwner = { id: APPROVED_OWNER_ID, email: 'approved@gorentls.com', role: 'OWNER' };
 
       const req = new NextRequest('http://localhost:3000/api/owner/listings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          category: 'cameras',
-          title: 'Sony A7S III 4K 120fps Camera',
-          description: 'Low light 4K video beast with high ISO capability and accessories included.',
-          price_per_day: 3500,
-          security_deposit: 15000,
-          images: ['listings/approved/a7siii.webp'],
+          ...validBaseCarPayload,
           publish: true,
         }),
       });
@@ -286,10 +284,10 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
 
       expect(res.status).toBe(201);
       expect(data.success).toBe(true);
-      expect(data.published).toBe(true);
-      expect(data.listing.is_published).toBe(true);
-      expect(data.listing.status).toBe('active');
-      expect(data.listing.is_bookable).toBe(true);
+      expect(data.published).toBe(false); // Platform rules require admin doc verification before live publishing
+      expect(data.listing.is_published).toBe(false);
+      expect(data.listing.status).toBe('draft');
+      expect(data.gateReason).toContain('verification');
     });
 
     it('PATCH /api/owner/listings/[id]/publish blocks unapproved owner with 403', async () => {
@@ -309,7 +307,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
       expect(data.error).toContain('must be APPROVED to activate listings');
     });
 
-    it('PATCH /api/owner/listings/[id]/publish activates listing for approved owner', async () => {
+    it('PATCH /api/owner/listings/[id]/publish activates listing for approved owner on permitted vehicles', async () => {
       currentAuthenticatedOwner = { id: APPROVED_OWNER_ID, email: 'approved@gorentls.com', role: 'OWNER' };
 
       const req = new NextRequest(`http://localhost:3000/api/owner/listings/${TEST_LISTING_ID}/publish`, {
@@ -351,12 +349,8 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          category: 'cameras',
+          ...validBaseCarPayload,
           title: 'Go',
-          description: 'Action camera with waterproof housing and mounts included.',
-          price_per_day: 500,
-          security_deposit: 2000,
-          images: ['listings/owner/gopro.webp'],
         }),
       });
 
@@ -364,20 +358,16 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
       const data = await res.json();
 
       expect(res.status).toBe(400);
-      expect(data.message).toContain('Listing title must be between 3 and 120 characters');
+      expect(data.message).toContain('Title must be at least 3 characters');
     });
 
-    it('rejects description shorter than 20 characters', async () => {
+    it('rejects description shorter than 10 characters', async () => {
       const req = new NextRequest('http://localhost:3000/api/owner/listings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          category: 'cameras',
-          title: 'Sony FX6 Cinema Camera',
-          description: 'Good condition.', // 15 characters
-          price_per_day: 5000,
-          security_deposit: 20000,
-          images: ['listings/owner/fx6.webp'],
+          ...validBaseCarPayload,
+          description: 'Short.', // 6 characters
         }),
       });
 
@@ -385,20 +375,16 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
       const data = await res.json();
 
       expect(res.status).toBe(400);
-      expect(data.message).toContain('at least 20 characters');
+      expect(data.message).toContain('Description must be at least 10 characters');
     });
 
-    it('rejects camera listing without security deposit (deposit <= 0)', async () => {
+    it('rejects vehicle listing with non-positive price_per_day', async () => {
       const req = new NextRequest('http://localhost:3000/api/owner/listings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          category: 'cameras',
-          title: 'Sony 70-200mm f/2.8 GM II Lens',
-          description: 'Telephoto zoom lens in flawless optical condition with hood and case.',
-          price_per_day: 1800,
-          security_deposit: 0, // Invalid for cameras!
-          images: ['listings/owner/lens.webp'],
+          ...validBaseCarPayload,
+          price_per_day: 0,
         }),
       });
 
@@ -406,7 +392,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
       const data = await res.json();
 
       expect(res.status).toBe(400);
-      expect(data.message).toContain('Camera listings require a refundable security deposit greater than ₹0');
+      expect(data.message).toContain('Daily rental rate must be positive');
     });
 
     it('rejects listing with empty images array', async () => {
@@ -414,11 +400,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          category: 'cameras',
-          title: 'Sony 50mm f/1.2 GM Prime Lens',
-          description: 'Fast prime portrait lens with incredible bokeh and sharpness.',
-          price_per_day: 1500,
-          security_deposit: 5000,
+          ...validBaseCarPayload,
           images: [],
         }),
       });
@@ -427,7 +409,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
       const data = await res.json();
 
       expect(res.status).toBe(400);
-      expect(data.message).toContain('Please provide between 1 and 5 listing photos');
+      expect(data.message).toContain('At least one image is required');
     });
   });
 
@@ -437,25 +419,16 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
   describe('4. Specifications Persistence', () => {
     it('persists hardware specifications in specifications JSONB column', async () => {
       const specs = {
-        category: 'cameras',
-        brand: 'Sony',
-        model: 'FX3',
-        batteryCount: 4,
-        lensIncluded: true,
-        lensModel: 'Sony FE 24-70mm f/2.8 GM II',
-        memoryCardIncluded: true,
+        transmission: 'AUTOMATIC',
+        fuelType: 'PETROL',
+        hasAC: true,
       };
 
       const req = new NextRequest('http://localhost:3000/api/owner/listings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          category: 'cameras',
-          title: 'Sony FX3 Cinema Rig Package',
-          description: 'Complete production rig including cage, v-mount battery plate, and top handle.',
-          price_per_day: 5000,
-          security_deposit: 25000,
-          images: ['listings/owner/rig.webp'],
+          ...validBaseCarPayload,
           specifications: specs,
         }),
       });

@@ -9,7 +9,7 @@ import { Typography } from '@/components/ui/Typography'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Loader2, Rocket, Trash2, AlertCircle, FileText, Camera } from 'lucide-react'
+import { Loader2, Rocket, Trash2, AlertCircle, FileText, Car } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -111,7 +111,7 @@ export default function OwnerDraftsPage() {
             <AlertCircle className="w-5 h-5 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
             <p className="text-sm font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
               You cannot publish these drafts until your KYC is approved. 
-              <Link href="/owner/kyc" className="ml-2 text-brand-primary dark:text-brand-400 hover:underline font-bold inline-flex items-center gap-0.5">
+              <Link href="/owner/verification" className="ml-2 text-brand-primary dark:text-brand-400 hover:underline font-bold inline-flex items-center gap-0.5">
                 Complete KYC now &rarr;
               </Link>
             </p>
@@ -143,7 +143,7 @@ export default function OwnerDraftsPage() {
                   />
                 ) : (
                   <div className="flex items-center justify-center h-full text-text-muted">
-                    <Camera className="w-10 h-10 opacity-30" />
+                    <Car className="w-10 h-10 opacity-30" />
                   </div>
                 )}
                 <div className="absolute top-3 right-3">

@@ -93,7 +93,7 @@ export const Step1Identity: React.FC<Step1IdentityProps> = ({
             <Input
               id="legal-name-input"
               label="Legal Entity Name / PAN Holder Name"
-              placeholder="e.g. Acme Gear Rentals Pvt Ltd or Full Name"
+              placeholder="e.g. Acme Travels & Fleet Services Pvt Ltd or Full Name"
               value={data.legalName}
               onChange={(e) => onChange({ legalName: e.target.value })}
               error={errors.legalName}

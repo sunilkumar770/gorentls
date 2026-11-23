@@ -1,5 +1,4 @@
-import { jwtDecode } from 'jwt-decode';
-import { jwtVerify, importJWK } from 'jose';
+import { jwtVerify, importJWK, decodeJwt, decodeProtectedHeader } from 'jose';
 
 export interface UserJWT {
   sub: string;      // userId or email
@@ -32,7 +31,7 @@ interface DecodedToken {
 
 export function parseToken(token: string): UserJWT | null {
   try {
-    const decoded = jwtDecode<DecodedToken>(token);
+    const decoded = decodeJwt<DecodedToken>(token);
     
     // Resolve user's actual application role/type ONLY from server-controlled metadata sources (never user_metadata)
     let resolvedRole = '';
@@ -67,8 +66,15 @@ export function parseToken(token: string): UserJWT | null {
 }
 
 export async function verifyTurnstileToken(token: string, ip: string = ''): Promise<boolean> {
+  if (!token) return false;
   const secretKey = process.env.TURNSTILE_SECRET_KEY;
+  const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production';
+
   if (!secretKey) {
+    if (isProd) {
+      console.error('[Turnstile] CRITICAL CONFIG ERROR: Turnstile secret key is missing in production — failing closed');
+      return false;
+    }
     console.log('[Turnstile] Secret key not configured. Bypassing check in development mode.');
     return true;
   }
@@ -119,7 +125,19 @@ export async function verifyAndParseToken(
   let alg = 'HS256';
   let kid: string | undefined;
   try {
-    const header = jwtDecode<{ alg?: string; kid?: string }>(token, { header: true });
+    let header: any;
+    try {
+      const firstPart = token.split('.')[0];
+      if (firstPart) {
+        const decodedHeaderJson = typeof Buffer !== 'undefined'
+          ? Buffer.from(firstPart, 'base64url').toString('utf-8')
+          : atob(firstPart.replace(/-/g, '+').replace(/_/g, '/'));
+        header = JSON.parse(decodedHeaderJson);
+      }
+    } catch {}
+    if (!header) {
+      header = decodeProtectedHeader(token);
+    }
     if (header?.alg) {
       alg = header.alg;
     }

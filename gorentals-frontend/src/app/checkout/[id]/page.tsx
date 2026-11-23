@@ -23,6 +23,11 @@ export default async function CheckoutPaymentPage({ params }: PageProps) {
     redirect(`/login?redirect=/checkout/${bookingId}`);
   }
 
+  // Launch Mode Check: Fail-closed redirect (explicit opt-in to ONLINE_CHECKOUT or TRANSACTIONAL required)
+  if (process.env.LAUNCH_MODE !== 'ONLINE_CHECKOUT' && process.env.LAUNCH_MODE !== 'TRANSACTIONAL') {
+    redirect(`/?enquiry=required`);
+  }
+
   // Load booking details on the server using non-cached client (Server Action context equivalent)
   const supabase = getSupabaseServerClient(token);
   const { data: booking, error } = await supabase

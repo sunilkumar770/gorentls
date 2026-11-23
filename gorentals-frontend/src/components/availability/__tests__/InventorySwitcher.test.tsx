@@ -10,7 +10,7 @@ describe('Tier 1: InventorySwitcher Component Tests', () => {
   const mockListings: ListingSummary[] = [
     {
       id: 'listing-1',
-      title: 'Sony Alpha A7 IV Camera Body',
+      title: 'Toyota Innova Crysta 7-Seater',
       is_published: true,
       is_available: true,
       price_per_day: 2500,
@@ -19,7 +19,7 @@ describe('Tier 1: InventorySwitcher Component Tests', () => {
     },
     {
       id: 'listing-2',
-      title: 'DJI Ronin RS3 Pro Gimbal',
+      title: 'Force Urbania 10-Seater',
       is_published: true,
       is_available: false, // Paused
       price_per_day: 1800,
@@ -28,7 +28,7 @@ describe('Tier 1: InventorySwitcher Component Tests', () => {
     },
     {
       id: 'listing-3',
-      title: 'Aputure 300d II Light Kit',
+      title: 'BharatBenz 36-Seater Coach',
       is_published: false, // Draft
       is_available: true,
       price_per_day: 1200,
@@ -55,12 +55,12 @@ describe('Tier 1: InventorySwitcher Component Tests', () => {
     );
 
     // Header count
-    expect(screen.getByText(/Select Gear \(3\)/i)).toBeDefined();
+    expect(screen.getByText(/Select Vehicle \(3\)/i)).toBeDefined();
 
     // Titles
-    expect(screen.getByText('Sony Alpha A7 IV Camera Body')).toBeDefined();
-    expect(screen.getByText('DJI Ronin RS3 Pro Gimbal')).toBeDefined();
-    expect(screen.getByText('Aputure 300d II Light Kit')).toBeDefined();
+    expect(screen.getByText('Toyota Innova Crysta 7-Seater')).toBeDefined();
+    expect(screen.getByText('Force Urbania 10-Seater')).toBeDefined();
+    expect(screen.getByText('BharatBenz 36-Seater Coach')).toBeDefined();
 
     // Status badges
     expect(screen.getByText('Live')).toBeDefined();
@@ -108,7 +108,7 @@ describe('Tier 1: InventorySwitcher Component Tests', () => {
     );
 
     const unselectedCard = screen.getByRole('button', {
-      name: /Select DJI Ronin RS3 Pro Gimbal, status Paused/i,
+      name: /Select Force Urbania 10-Seater, status Paused/i,
     });
 
     fireEvent.click(unselectedCard);
@@ -142,14 +142,14 @@ describe('Tier 1: InventorySwitcher Component Tests', () => {
       />
     );
 
-    expect(screen.getByText('No gear in inventory')).toBeDefined();
+    expect(screen.getByText('No vehicles in fleet')).toBeDefined();
     expect(
       screen.getByText(
-        'Add your first rental listing to unlock availability and date blocking controls.'
+        'Add your first vehicle listing to unlock availability and date blocking controls.'
       )
     ).toBeDefined();
 
-    const ctaLink = screen.getByRole('link', { name: /Add Your First Item/i });
+    const ctaLink = screen.getByRole('link', { name: /Add Your First Vehicle/i });
     expect(ctaLink).toBeDefined();
     expect(ctaLink.getAttribute('href')).toBe('/create-listing');
   });
@@ -163,7 +163,7 @@ describe('Tier 1: InventorySwitcher Component Tests', () => {
       />
     );
 
-    const region = screen.getByRole('region', { name: /Gear inventory selector/i });
+    const region = screen.getByRole('region', { name: /Vehicle inventory selector/i });
     expect(region).toBeDefined();
 
     const buttons = screen.getAllByRole('button');
@@ -174,13 +174,13 @@ describe('Tier 1: InventorySwitcher Component Tests', () => {
     expect(buttons[2].getAttribute('aria-pressed')).toBe('false');
 
     expect(buttons[0].getAttribute('aria-label')).toBe(
-      'Select Sony Alpha A7 IV Camera Body, status Live'
+      'Select Toyota Innova Crysta 7-Seater, status Live'
     );
     expect(buttons[1].getAttribute('aria-label')).toBe(
-      'Select DJI Ronin RS3 Pro Gimbal, status Paused'
+      'Select Force Urbania 10-Seater, status Paused'
     );
     expect(buttons[2].getAttribute('aria-label')).toBe(
-      'Select Aputure 300d II Light Kit, status Draft'
+      'Select BharatBenz 36-Seater Coach, status Draft'
     );
   });
 
@@ -193,13 +193,13 @@ describe('Tier 1: InventorySwitcher Component Tests', () => {
       />
     );
 
-    const img = screen.getByAltText('Sony Alpha A7 IV Camera Body');
+    const img = screen.getByAltText('Toyota Innova Crysta 7-Seater');
     expect(img).toBeDefined();
 
     // Trigger image error
     fireEvent.error(img);
 
     // Image is replaced by package fallback icon
-    expect(screen.queryByAltText('Sony Alpha A7 IV Camera Body')).toBeNull();
+    expect(screen.queryByAltText('Toyota Innova Crysta 7-Seater')).toBeNull();
   });
 });

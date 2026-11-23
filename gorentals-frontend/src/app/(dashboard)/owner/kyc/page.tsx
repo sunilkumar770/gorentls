@@ -28,10 +28,10 @@ import { cn } from '@/lib/utils';
 const LOCAL_STORE_DRAFT_KEY = 'gorentls_kyc_store_draft_backup';
 
 const STORE_TYPES = [
-  { value: 'CAR_BIKE_STORE', label: 'Car & Bike Rental Store' },
-  { value: 'CAMERA_STORE', label: 'Camera Rental Store' },
-  { value: 'EVENT_STORE', label: 'Parties & Events Store' },
-  { value: 'OTHER', label: 'Other Rental Store' },
+  { value: 'CAR_BIKE_STORE', label: 'Car & Bike Rental Fleet' },
+  { value: 'TRAVEL_AGENCY', label: 'Travel Agency & Tour Operator' },
+  { value: 'COMMERCIAL_FLEET', label: 'Commercial Fleet Operator (Bus & Tempo)' },
+  { value: 'OTHER', label: 'Other Fleet / Vehicle Rental Provider' },
 ];
 
 interface StoreKYCApplication {
@@ -650,7 +650,7 @@ export default function OwnerKYCPage() {
                 Store KYC Verified & Approved!
               </Typography>
               <p className="mt-3 text-text-secondary max-w-lg leading-relaxed text-sm font-sans mx-auto">
-                Your store details, physical address, and documents have been verified. Your gear listings are active and discoverable to customers across your service areas.
+                Your store details, physical address, and documents have been verified. Your vehicle listings are active and discoverable to customers across your service areas.
               </p>
             </div>
 
@@ -906,7 +906,7 @@ export default function OwnerKYCPage() {
                     value={productsQuantitySummary} 
                     onChange={(e) => setProductsQuantitySummary(e.target.value)}
                     className="w-full h-11 px-4 bg-background border border-border rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition text-sm text-text-primary"
-                    placeholder="e.g. Total Units: 25 (DSLRs: 10, Lenses: 15)" 
+                    placeholder="e.g. Total Vehicles: 12 (Cars: 6, Tempo Travellers: 4, Buses: 2)" 
                   />
                 </div>
               </div>

@@ -16,8 +16,8 @@ describe('Tier 1: BlockedPeriodsList Component Tests (Manual vs Booking Segregat
     },
     {
       id: 'block-1',
-      startDate: '2026-11-01',
-      endDate: '2026-11-05',
+      startDate: '2026-11-15',
+      endDate: '2026-11-19',
       reason: 'MANUAL',
       reasonLabel: 'Maintenance & Servicing',
     },
@@ -32,10 +32,13 @@ describe('Tier 1: BlockedPeriodsList Component Tests (Manual vs Booking Segregat
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-01T10:00:00Z'));
   });
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
   });
 
   it('1.4.1: renders blocked periods sorted in chronological order with formatted date ranges and days', () => {
@@ -52,8 +55,8 @@ describe('Tier 1: BlockedPeriodsList Component Tests (Manual vs Booking Segregat
     const items = screen.getAllByRole('listitem');
     expect(items.length).toBe(3);
 
-    // Item 1: 2026-11-01 to 2026-11-05 (5 days)
-    expect(items[0].textContent).toContain('Nov 1, 2026 — Nov 5, 2026');
+    // Item 1: 2026-11-15 to 2026-11-19 (5 days)
+    expect(items[0].textContent).toContain('Nov 15, 2026 — Nov 19, 2026');
     expect(items[0].textContent).toContain('5 days');
     expect(items[0].textContent).toContain('Maintenance & Servicing');
 
@@ -135,7 +138,7 @@ describe('Tier 1: BlockedPeriodsList Component Tests (Manual vs Booking Segregat
     expect(screen.getByText('All dates available')).toBeDefined();
     expect(
       screen.getByText(
-        'No dates are currently blocked. Your gear is fully open for renter reservations.'
+        'No dates are currently blocked. Your vehicle is fully open for renter reservations.'
       )
     ).toBeDefined();
 

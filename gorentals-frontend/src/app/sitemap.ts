@@ -30,7 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   // --- Category Hub Pages --------------------------------------------
-  const coreCategories = ['cars', 'bikes', 'cameras', 'electronics', 'event-equipment'];
+  const coreCategories = ['cars', 'bikes', 'vans', 'tempo-travellers', 'mini-buses', 'buses'];
   for (const category of coreCategories) {
     entries.push({
       url: `${baseUrl}/rent/${category}`,

@@ -29,10 +29,10 @@ export function InventorySwitcher({
         </div>
         <div className="space-y-1">
           <h3 className="text-xs sm:text-sm font-bold text-text-primary">
-            No gear in inventory
+            No vehicles in fleet
           </h3>
           <p className="text-xs text-text-secondary max-w-sm mx-auto">
-            Add your first rental listing to unlock availability and date blocking controls.
+            Add your first vehicle listing to unlock availability and date blocking controls.
           </p>
         </div>
         <Link
@@ -40,7 +40,7 @@ export function InventorySwitcher({
           className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-primary hover:bg-brand-hover text-white text-xs font-bold rounded-xl shadow-sm transition-all min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <PlusCircle className="w-4 h-4" />
-          Add Your First Item
+          Add Your First Vehicle
         </Link>
       </div>
     );
@@ -91,16 +91,16 @@ export function InventorySwitcher({
     <div className={`space-y-2.5 ${className}`}>
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold uppercase tracking-wider text-text-muted">
-          Select Gear ({listings.length})
+          Select Vehicle ({listings.length})
         </span>
         <span className="text-xs text-text-muted hidden sm:inline">
-          Tap an item to manage calendar dates
+          Tap a vehicle to manage calendar dates
         </span>
       </div>
 
       <div
         role="region"
-        aria-label="Gear inventory selector"
+        aria-label="Vehicle inventory selector"
         className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin snap-x focus-visible:outline-none"
       >
         {orderedListings.map((listing: ListingSummary, idx: number) => {

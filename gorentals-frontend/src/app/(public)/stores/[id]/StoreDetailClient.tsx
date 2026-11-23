@@ -106,12 +106,19 @@ export default function StoreDetailPage() {
         setTrustScore(scoreData);
         setOwnerReviews(reviewsData.filter(r => r.moderationStatus === 'APPROVED'));
 
-        // Fetch owner user details
-        const { data: userData } = await supabase
-          .from('users')
-          .select('email, phone, user_profiles(kyc_status)')
-          .eq('id', uuid)
-          .maybeSingle();
+        // Fetch owner user details and canonical store profile
+        const [{ data: userData }, { data: storeDirectory }] = await Promise.all([
+          supabase
+            .from('users')
+            .select('email, phone, user_profiles(kyc_status)')
+            .eq('id', uuid)
+            .maybeSingle(),
+          supabase
+            .from('v_public_store_directory')
+            .select('onboarding_status, payment_status')
+            .eq('owner_user_id', uuid)
+            .maybeSingle(),
+        ]);
 
         // Fetch owner payout account details
         const { data: payoutData } = await supabase
@@ -125,8 +132,12 @@ export default function StoreDetailPage() {
           ? userData.user_profiles[0]
           : (userData?.user_profiles || {})) as any;
 
+        const isCanonicalKycVerified =
+          storeDirectory?.onboarding_status === 'APPROVED' ||
+          profileDetails?.kyc_status === 'APPROVED';
+
         setOwnerVerifications({
-          kycVerified: profileDetails?.kyc_status === 'APPROVED',
+          kycVerified: isCanonicalKycVerified,
           emailVerified: !!userData?.email,
           phoneVerified: !!userData?.phone,
           paymentVerified: !!payoutData,

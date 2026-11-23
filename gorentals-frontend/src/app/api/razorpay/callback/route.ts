@@ -137,7 +137,7 @@ export async function POST(req: NextRequest) {
     // Insert authoritative notifications for owner and renter
     try {
       const listingObj = Array.isArray(booking.listing) ? booking.listing[0] : booking.listing;
-      const listingTitle = listingObj?.title || 'Rental Gear';
+      const listingTitle = listingObj?.title || 'Rental Vehicle';
       const ownerId = listingObj?.owner_id;
       const formattedAmount = Number(paymentAmount).toLocaleString('en-IN');
 

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { VerifiedBaseLocation } from '@/types';
 import { checkRateLimit } from '@/utils/rateLimiter';
+import { isPrivateIp, isPrivateHostOrIp } from '@/lib/network/ssrf';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,34 +12,6 @@ const ALLOWED_HOSTS = new Set([
   'www.google.com',
   'google.com',
 ]);
-
-function isPrivateIpOrHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  if (
-    host === 'localhost' ||
-    host === '127.0.0.1' ||
-    host === '::1' ||
-    host === '169.254.169.254' ||
-    host.endsWith('.internal') ||
-    host.endsWith('.local')
-  ) {
-    return true;
-  }
-  // Check private IP ranges
-  const ipv4Regex = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-  const match = host.match(ipv4Regex);
-  if (match) {
-    const octet1 = parseInt(match[1], 10);
-    const octet2 = parseInt(match[2], 10);
-    if (octet1 === 10) return true; // 10.0.0.0/8
-    if (octet1 === 172 && octet2 >= 16 && octet2 <= 31) return true; // 172.16.0.0/12
-    if (octet1 === 192 && octet2 === 168) return true; // 192.168.0.0/16
-    if (octet1 === 169 && octet2 === 254) return true; // 169.254.0.0/16
-    if (octet1 === 127) return true; // 127.0.0.0/8
-    if (octet1 === 0) return true;
-  }
-  return false;
-}
 
 export async function POST(req: Request) {
   try {
@@ -71,7 +44,7 @@ export async function POST(req: Request) {
     }
 
     const host = parsedUrl.hostname.toLowerCase();
-    if (isPrivateIpOrHost(host) || !ALLOWED_HOSTS.has(host)) {
+    if (isPrivateIp(host) || await isPrivateHostOrIp(host) || !ALLOWED_HOSTS.has(host)) {
       return NextResponse.json(
         { error: 'Untrusted domain. Only official Google Maps URLs are allowed.' },
         { status: 403 }
@@ -80,55 +53,77 @@ export async function POST(req: Request) {
 
     let finalUrl = trimmed;
 
-    // Follow HTTP redirects safely with timeout
-    if (host === 'maps.app.goo.gl' || host === 'goo.gl') {
+    // Follow HTTP redirects safely with manual inspection and SSRF defense
+    const MAX_REDIRECTS = 5;
+    let redirectCount = 0;
+    let currentUrl = trimmed;
+
+    while (redirectCount < MAX_REDIRECTS) {
+      const currentParsed = new URL(currentUrl);
+      const currentHost = currentParsed.hostname.toLowerCase();
+
+      // Check protocol
+      if (currentParsed.protocol !== 'http:' && currentParsed.protocol !== 'https:') {
+        return NextResponse.json({ error: 'Only HTTP/HTTPS URLs are allowed' }, { status: 400 });
+      }
+
+      // Check domain allowlist & SSRF IP
+      if (!ALLOWED_HOSTS.has(currentHost) || isPrivateIp(currentHost) || await isPrivateHostOrIp(currentHost)) {
+        return NextResponse.json(
+          { error: 'Blocked: Redirect to untrusted domain or private/metadata IP address.' },
+          { status: 403 }
+        );
+      }
+
+      // If current host is not a shortening domain, we arrived at destination
+      if (currentHost !== 'maps.app.goo.gl' && currentHost !== 'goo.gl') {
+        finalUrl = currentUrl;
+        break;
+      }
+
       try {
-        const redirectRes = await fetch(parsedUrl.toString(), {
+        const response = await fetch(currentUrl, {
           method: 'HEAD',
-          redirect: 'follow',
+          redirect: 'manual',
           signal: AbortSignal.timeout(4000),
           headers: {
             'User-Agent': 'GoRentls-AddressVerifier/1.0',
           },
         });
 
-        if (redirectRes.url) {
-          const targetParsed = new URL(redirectRes.url);
-          const targetHost = targetParsed.hostname.toLowerCase();
-          if (isPrivateIpOrHost(targetHost) || !ALLOWED_HOSTS.has(targetHost)) {
+        const isRedirect = response.status >= 300 && response.status < 400;
+        const location = response.headers.get('location');
+
+        if (isRedirect && location) {
+          redirectCount++;
+          // Resolve relative redirects against currentUrl
+          const nextUrl = new URL(location, currentUrl).toString();
+          const nextParsed = new URL(nextUrl);
+          const nextHost = nextParsed.hostname.toLowerCase();
+
+          // Immediate SSRF filter on redirect target
+          if (isPrivateIp(nextHost) || await isPrivateHostOrIp(nextHost) || !ALLOWED_HOSTS.has(nextHost)) {
             return NextResponse.json(
-              { error: 'Redirected to untrusted domain.' },
+              { error: 'Blocked: Redirect target points to untrusted domain or private IP.' },
               { status: 403 }
             );
           }
-          finalUrl = redirectRes.url;
+
+          currentUrl = nextUrl;
+          finalUrl = nextUrl;
+        } else {
+          // No redirect returned
+          finalUrl = currentUrl;
+          break;
         }
-      } catch (err) {
-        console.warn('[resolve-link] Redirect follow HEAD failed, trying GET:', err);
-        try {
-          const getRes = await fetch(parsedUrl.toString(), {
-            method: 'GET',
-            redirect: 'follow',
-            signal: AbortSignal.timeout(4000),
-            headers: {
-              'User-Agent': 'GoRentls-AddressVerifier/1.0',
-            },
-          });
-          if (getRes.url) {
-            const targetParsed = new URL(getRes.url);
-            const targetHost = targetParsed.hostname.toLowerCase();
-            if (isPrivateIpOrHost(targetHost) || !ALLOWED_HOSTS.has(targetHost)) {
-              return NextResponse.json(
-                { error: 'Redirected to untrusted domain.' },
-                { status: 403 }
-              );
-            }
-            finalUrl = getRes.url;
-          }
-        } catch (getErr) {
-          console.error('[resolve-link] Failed to follow redirects:', getErr);
-        }
+      } catch (err: any) {
+        console.warn('[resolve-link] Redirect inspection error:', err.message || err);
+        break;
       }
+    }
+
+    if (redirectCount >= MAX_REDIRECTS) {
+      return NextResponse.json({ error: 'Too many redirects' }, { status: 400 });
     }
 
     // Extract coordinates from final URL using standard URL parsing and regex fallback

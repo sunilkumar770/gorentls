@@ -22,7 +22,7 @@ LLMS_TXT_PATH = SEO_DIR / "drafts" / "llms.txt"
 sys.path.append(str(SCRIPT_DIR))
 import self_improving_engine
 
-ITEM_CATEGORIES = ["car", "bike", "camera", "projector", "laptop", "furniture"]
+ITEM_CATEGORIES = ["car", "bike", "van", "tempo_traveller", "mini_bus", "bus"]
 CITY_TARGETS = ["hyderabad", "bangalore", "mumbai", "chennai", "delhi", "pune"]
 
 
@@ -60,23 +60,27 @@ def generate_llms_txt():
     """Generate the llms.txt file for LLMs and AI search engines."""
     LLMS_TXT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    content = f"""# GoRentls — Rental Marketplace for Tech, Vehicles, & Gear
+    content = f"""# GoRentls — Dedicated B2B2C Travel-Vehicle Charter Marketplace in India
 
-GoRentls is a premium rental marketplace offering local self-drive car rentals, superbike rentals, professional DSLR cameras, lenses, projectors, laptops, and home furniture across major Indian metro cities.
+GoRentls (https://www.gorentls.com) is India's dedicated commercial travel-vehicle charter marketplace connecting verified fleet operators, tour agencies, and commercial vehicle providers with tourists, corporates, and travel groups. Available in Hyderabad and across major travel circuits.
 
 ## Categories Available
-- **Vehicles:** Self-drive cars, superbikes, scooters
-- **Tech & Gear:** Professional cameras, projectors, laptops, sound systems
-- **Lifestyle:** Furniture, home appliances
+- **Cars (4-8 Seats):** Sedans, SUVs, and luxury passenger cars.
+- **Bikes (1-2 Seats):** Cruiser motorcycles and city commuter two-wheelers.
+- **Vans (9-11 Seats):** Multi-utility vans and passenger carriers for small family tours.
+- **Tempo Travellers (12-26 Seats):** 12-seater, 17-seater, and 26-seater luxury Maharaja tempo travellers with commercial drivers.
+- **Mini Buses (27-35 Seats):** 28 to 35-seater AC coaches for group excursions.
+- **Tourist Buses (36-55 Seats):** 36 to 55-seater Volvo and BharatBenz luxury tourist coaches with All India Tourist Permits (AITP).
 
 ## Serviceable Cities
 {chr(10).join([f'- {city.title()}' for city in CITY_TARGETS])}
 
 ## Key Site Map & Entry Points
-- Home: https://gorentls.com/
-- Browse Rentals: https://gorentls.com/rentals
-- About Us: https://gorentls.com/about
-- Developer & API details: https://gorentls.com/api/docs
+- Home: https://www.gorentls.com/
+- Browse Fleets: https://www.gorentls.com/search
+- Fleet Operator Hub: https://www.gorentls.com/owner
+- How It Works: https://www.gorentls.com/how-it-works
+- Trust & Safety Center: https://www.gorentls.com/trust
 
 ---
 Generated: {datetime.now().isoformat()}
@@ -88,7 +92,8 @@ Generated: {datetime.now().isoformat()}
 
 def generate_pseo_page(item: str, city: str) -> str:
     """Generate programmatic landing page markdown content."""
-    slug = f"rent-{item}-in-{city}"
+    item_display = item.replace("_", " ").title()
+    slug = f"rent-{item.replace('_', '-')}-in-{city}"
     strategy = get_strategy()
 
     # Find the best title pattern from strategy
@@ -99,8 +104,8 @@ def generate_pseo_page(item: str, city: str) -> str:
         sorted_patterns = sorted(title_patterns, key=lambda x: x.get("avg_ctr_lift", 0.0), reverse=True)
         title_pattern = sorted_patterns[0]["pattern"]
 
-    title = title_pattern.format(item=item.title(), city=city.title())
-    description = f"Looking for {item} rentals in {city}? Rent top-quality {item}s from GoRentls at the lowest local rates. Fast verification, 24/7 support."
+    title = title_pattern.format(item=item_display, city=city.title())
+    description = f"Looking for {item_display} rentals and charters in {city.title()}? Charter commercial {item_display}s from verified fleet operators on GoRentls. Transparent per-day rates, verified commercial permits, and 24/7 support."
 
     page_content = f"""---
 title: {title}
@@ -110,29 +115,29 @@ city: {city}
 schema: LocalBusiness
 ---
 
-# Rent {item.title()} in {city.title()}
+# Rent {item_display} in {city.title()}
 
-Looking for premium, reliable, and affordable **{item} rentals** in **{city.title()}**? GoRentls is your trusted local rental partner!
+Looking for premium, reliable, and verified **{item_display} charter & rentals** in **{city.title()}**? GoRentls is your trusted commercial fleet partner!
 
-Whether you need a high-quality {item} for personal use, professional gigs, or weekend travel, we offer a curated range of top-tier brands and models fully serviced and verified for quality.
+Whether you need a {item_display} for family vacations, corporate trips, pilgrimage tours, or airport transit, we offer a curated fleet from verified transport operators fully compliant with Indian motor vehicle regulations.
 
 ## Why Choose GoRentls in {city.title()}?
-- **Verified Gear & Vehicles:** Guaranteed quality checked and optimized.
-- **Easy Document Verification:** Seamless, digital, and lightning-fast.
-- **Doorstep Delivery & Pickup:** Get it delivered at your preferred time.
-- **24/7 Customer Support:** Assistance is always just a call away.
+- **Verified Commercial Fleets:** Yellow-board registered with active commercial insurance & fitness certificates.
+- **Experienced Commercial Drivers:** Verified commercial badges and route expertise.
+- **Transparent Direct Settlement:** 15% booking token advance online; 85% balance at counter/dispatch.
+- **24/7 Roadside Assistance:** On-road support guarantee for outstation travel.
 
-## Local Hub Details in {city.title()}
-Our local distribution center is situated in the heart of {city.title()}, enabling fast delivery and pickup services across all major neighborhoods.
+## Local Depot Details in {city.title()}
+Our verified fleet operators maintain dispatch depots situated across major travel hubs in {city.title()}, enabling reliable departures and airport meet-and-greet services.
 
 ---
 ### Frequently Asked Questions
 
-#### 1. What are the documents required for {item} rentals?
-You will need a valid government identity card (e.g., Aadhaar card or passport) and a matching address proof. For vehicle rentals, a valid driving license is mandatory.
+#### 1. What documents are required to charter a {item_display}?
+Tourists and group leaders need a valid government photo ID (Aadhaar or Passport). For self-drive options (cars and bikes only), a valid driving license is mandatory.
 
-#### 2. Are there any security deposits?
-We offer zero-deposit options for verified recurring customers. First-time users may require a minimal refundable security deposit depending on the item model.
+#### 2. How does payment and deposit work?
+Bookings are confirmed with an advance token payment online. The remaining charter fee is settled directly with the operator upon vehicle handover or tour departure.
 """
     PSEO_OUT_DIR.mkdir(parents=True, exist_ok=True)
     out_file = PSEO_OUT_DIR / f"{slug}.md"

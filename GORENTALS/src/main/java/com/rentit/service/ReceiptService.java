@@ -41,7 +41,7 @@ public class ReceiptService {
     // ── Brand palette ──────────────────────────────────────────────────────────
     private static final Color BRAND_INDIGO   = new Color(79, 70, 229);   // #4f46e5
     private static final Color BRAND_INDIGO_BG= new Color(238, 242, 255); // indigo-50
-    private static final Color SUCCESS_GREEN  = new Color(22, 163, 74);   // #16a34a
+    private static final Color SUCCESS_GREEN  = new Color(13, 148, 136);   // #0d9488
     private static final Color SUCCESS_BG     = new Color(240, 253, 244); // green-50
     private static final Color TEXT_PRIMARY   = new Color(15, 23, 42);    // #0f172a
     private static final Color TEXT_SECONDARY = new Color(100, 116, 139); // #64748b

@@ -12,9 +12,9 @@ const FAQ_SECTIONS = [
     color: 'var(--primary)',
     bg: 'rgba(1, 105, 111, 0.1)',
     faqs: [
-      { q: 'What is GoRentls?', a: 'GoRentls is a peer-to-peer rental marketplace where you can rent professional-grade gear, equipment, and electronics from KYC-verified owners near you in Hyderabad and other major cities.' },
-      { q: 'How do I rent an item?', a: 'Browse the directory, select your item, choose your rental dates, and click "Reserve." The owner will confirm your booking within 24 hours.' },
-      { q: 'How do I list my items?', a: 'Create an account and select "List Equipment" during signup — or upgrade from your dashboard. Use the "Deploy Asset" button to list items for rent.' },
+      { q: 'What is GoRentls?', a: 'GoRentls is a peer-to-peer rental marketplace where you can rent commercial travel vehicles, tourist coaches, tempo travellers, and cars from KYC-verified owners near you in Hyderabad and other major cities.' },
+      { q: 'How do I rent a vehicle?', a: 'Browse the directory, select your vehicle, choose your rental dates, and click "Reserve." The owner will confirm your booking within 24 hours.' },
+      { q: 'How do I list my vehicles?', a: 'Create an account and select "List Vehicles" during signup — or upgrade from your dashboard. Use the "List Fleet" button to list vehicles for rent.' },
       { q: 'How long can I rent for?', a: 'Rental durations are flexible — from 1 day to several months, depending on availability set by the owner.' },
     ],
   },
@@ -24,9 +24,9 @@ const FAQ_SECTIONS = [
     color: 'var(--primary)',
     bg: 'rgba(1, 105, 111, 0.08)',
     faqs: [
-      { q: 'How does payment work?', a: 'We use Razorpay for secure payments. You pay the rental cost upfront, and the security deposit is held in escrow until you return the item in good condition.' },
+      { q: 'How does payment work?', a: 'We use Razorpay for secure payments. You pay the rental cost upfront, and the security deposit is held in escrow until you return the vehicle in good condition.' },
       { q: 'What is the platform fee?', a: 'Owners pay 0% listing and commission fees (owners keep 100% of listed prices). Renters pay a transparent 5% platform fee at checkout which funds escrow protection, dispute resolution, and secure payment processing.' },
-      { q: 'When do I get the security deposit back?', a: 'Your security deposit is released within 48 hours after the owner confirms the item was returned undamaged.' },
+      { q: 'When do I get the security deposit back?', a: 'Your security deposit is released within 48 hours after the owner confirms the vehicle was returned undamaged.' },
       { q: 'Can I cancel a booking?', a: 'Yes — pending bookings can be cancelled from your dashboard before owner confirmation. Policies may vary for already-confirmed bookings.' },
     ],
   },
@@ -37,7 +37,7 @@ const FAQ_SECTIONS = [
     bg: 'rgba(1, 105, 111, 0.12)',
     faqs: [
       { q: 'Are owners verified?', a: 'Yes. All owners complete KYC (Know Your Customer) identity verification before they can publish any listings.' },
-      { q: 'What if an item is damaged?', a: 'All rentals include deposit protection. Security deposits are held in escrow to cover any damage claims assessed by the owner.' },
+      { q: 'What if a vehicle is damaged?', a: 'All rentals include deposit protection. Security deposits are held in escrow to cover any damage claims assessed by the owner.' },
       { q: 'What if I have a dispute?', a: 'Contact our support team through the Help Center and we will mediate the dispute within 3 business days of receiving all evidence.' },
     ],
   },
@@ -47,7 +47,7 @@ const FAQ_SECTIONS = [
     color: 'var(--primary)',
     bg: 'rgba(1, 105, 111, 0.06)',
     faqs: [
-      { q: 'How do I become an owner?', a: 'Choose "List Equipment" when signing up, or switch roles from your dashboard settings after completing KYC verification.' },
+      { q: 'How do I become an owner?', a: 'Choose "List Vehicles" when signing up, or switch roles from your dashboard settings after completing KYC verification.' },
       { q: 'How do I contact support?', a: 'Email us at support@gorentls.com. We respond within 4 hours during business hours (9am–6pm IST, Monday–Saturday).' },
       { q: 'Is my data secure?', a: 'Yes. We use industry-standard encryption and never store payment card details. See our Privacy Policy for full details.' },
     ],

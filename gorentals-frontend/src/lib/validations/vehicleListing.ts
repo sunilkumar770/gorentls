@@ -1,0 +1,164 @@
+import { z } from 'zod';
+
+export const VEHICLE_CATEGORIES = [
+  'cars',
+  'bikes',
+  'vans',
+  'tempo_travellers',
+  'mini_buses',
+  'buses',
+] as const;
+
+export type VehicleCategory = (typeof VEHICLE_CATEGORIES)[number];
+
+export const DRIVER_OPTIONS = ['self_drive', 'with_driver', 'both'] as const;
+export type DriverOption = (typeof DRIVER_OPTIONS)[number];
+
+export const FUEL_TYPES = ['PETROL', 'DIESEL', 'CNG', 'EV'] as const;
+export type FuelType = (typeof FUEL_TYPES)[number];
+
+export const TRANSMISSIONS = ['MANUAL', 'AUTOMATIC'] as const;
+export type Transmission = (typeof TRANSMISSIONS)[number];
+
+export const PERMIT_TYPES = [
+  'ALL_INDIA_TOURIST_PERMIT',
+  'STATE_PERMIT',
+  'RENT_A_CAB',
+  'RENT_A_MOTORCYCLE',
+  'CONTRACT_CARRIAGE',
+  'NOT_APPLICABLE',
+] as const;
+export type PermitType = (typeof PERMIT_TYPES)[number];
+
+export const VERIFICATION_STATUSES = ['PENDING', 'VERIFIED', 'REJECTED'] as const;
+export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
+
+/**
+ * Non-overlapping seating capacity boundaries per category.
+ */
+export const CATEGORY_SEATING_LIMITS = {
+  bikes: { min: 1, max: 2 },
+  cars: { min: 4, max: 8 },
+  vans: { min: 9, max: 11 },
+  tempo_travellers: { min: 12, max: 26 },
+  mini_buses: { min: 27, max: 35 },
+  buses: { min: 36, max: 60 },
+} as const;
+
+/**
+ * Zod schema for vehicle listing payload validation (Form & API route).
+ */
+export const vehicleListingSchema = z
+  .object({
+    title: z.string().trim().min(3, 'Title must be at least 3 characters').max(120),
+    description: z.string().trim().min(10, 'Description must be at least 10 characters').max(2000),
+    category: z.enum(['cars', 'bikes', 'vans', 'tempo_travellers', 'mini_buses', 'buses']),
+    vehicle_subtype: z.string().trim().min(2).max(50).optional().nullable(),
+    seating_capacity: z
+      .number()
+      .int()
+      .positive('Seating capacity must be greater than 0'),
+    has_ac: z.boolean().default(true),
+    driver_option: z.enum(['self_drive', 'with_driver', 'both']),
+    daily_km_limit: z.number().int().positive().nullable().optional(),
+    extra_km_rate: z.number().positive().nullable().optional(),
+    fuel_type: z.enum(['PETROL', 'DIESEL', 'CNG', 'EV']).optional().nullable(),
+    transmission: z.enum(['MANUAL', 'AUTOMATIC']).optional().nullable(),
+    registration_number: z.string().trim().min(4).max(20).optional().nullable(),
+    permit_type: z.enum([
+      'ALL_INDIA_TOURIST_PERMIT',
+      'STATE_PERMIT',
+      'RENT_A_CAB',
+      'RENT_A_MOTORCYCLE',
+      'CONTRACT_CARRIAGE',
+      'NOT_APPLICABLE',
+    ]).default('NOT_APPLICABLE'),
+    permit_expiry: z.string().datetime().nullable().optional(),
+    insurance_expiry: z.string().datetime().nullable().optional(),
+    fitness_expiry: z.string().datetime().nullable().optional(),
+    price_per_day: z.number().positive('Daily rental rate must be positive'),
+    security_deposit: z.number().nonnegative('Security deposit cannot be negative').default(0),
+    location: z.string().trim().min(2, 'Location is required'),
+    city: z.string().trim().min(2, 'City is required'),
+    images: z.array(z.string().url()).min(1, 'At least one image is required'),
+  })
+  .superRefine((data, ctx) => {
+    // 1. Validate seating capacity within category non-overlapping bracket
+    const limits = CATEGORY_SEATING_LIMITS[data.category];
+    if (limits && (data.seating_capacity < limits.min || data.seating_capacity > limits.max)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['seating_capacity'],
+        message: `${data.category} must have a seating capacity between ${limits.min} and ${limits.max} seats`,
+      });
+    }
+
+    // 2. Validate driver options per category
+    if (data.category === 'bikes' && data.driver_option !== 'self_drive') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['driver_option'],
+        message: 'Bikes and two-wheelers are available for self_drive only',
+      });
+    }
+
+    if (
+      (data.category === 'tempo_travellers' ||
+        data.category === 'mini_buses' ||
+        data.category === 'buses') &&
+      data.driver_option !== 'with_driver'
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['driver_option'],
+        message: `${data.category} requires commercial driver badge (with_driver only)`,
+      });
+    }
+
+    // 3. Require RENT_A_CAB / RENT_A_MOTORCYCLE permit for self-drive commercial agency listings
+    if (
+      (data.category === 'cars' || data.category === 'vans') &&
+      (data.driver_option === 'self_drive' || data.driver_option === 'both')
+    ) {
+      if (data.permit_type !== 'RENT_A_CAB' && data.permit_type !== 'NOT_APPLICABLE') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['permit_type'],
+          message: 'Self-drive passenger cars and vans require RENT_A_CAB scheme permit',
+        });
+      }
+    }
+
+    if (data.category === 'bikes' && data.driver_option === 'self_drive') {
+      if (data.permit_type !== 'RENT_A_MOTORCYCLE' && data.permit_type !== 'NOT_APPLICABLE') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['permit_type'],
+          message: 'Commercial two-wheeler rentals require RENT_A_MOTORCYCLE scheme permit',
+        });
+      }
+    }
+
+    // 4. Require commercial passenger transport permit for with-driver listings
+    if (
+      data.driver_option === 'with_driver' ||
+      data.category === 'tempo_travellers' ||
+      data.category === 'mini_buses' ||
+      data.category === 'buses'
+    ) {
+      const validWithDriverPermits = [
+        'ALL_INDIA_TOURIST_PERMIT',
+        'CONTRACT_CARRIAGE',
+        'STATE_PERMIT',
+      ];
+      if (!validWithDriverPermits.includes(data.permit_type)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['permit_type'],
+          message: `${data.category} with driver requires commercial passenger transport permit (AITP, Contract Carriage, or State Permit)`,
+        });
+      }
+    }
+  });
+
+export type VehicleListingInput = z.infer<typeof vehicleListingSchema>;

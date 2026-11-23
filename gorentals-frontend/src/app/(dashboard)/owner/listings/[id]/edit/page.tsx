@@ -209,8 +209,8 @@ export default function EditListingPage() {
     }
 
     const depositAmount = Number(form.securityDeposit) || 0;
-    if (form.category?.toLowerCase() === 'cameras' && depositAmount <= 0) {
-      toast.error('Camera listings require a security deposit greater than ₹0 when damage protection is active.');
+    if (form.offersSelfDrive && depositAmount <= 0) {
+      toast.error('Self-drive listings require a security deposit greater than ₹0.');
       document.getElementById('securityDeposit')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -374,7 +374,7 @@ export default function EditListingPage() {
               name="title"
               value={form.title}
               onChange={handleChange}
-              placeholder="e.g. Canon EOS R5 Camera Body"
+              placeholder="e.g. Toyota Innova Crysta (7-Seater)"
               required
             />
           </div>

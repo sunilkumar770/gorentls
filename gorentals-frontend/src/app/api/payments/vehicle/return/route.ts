@@ -1,22 +1,18 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase';
-import { verifyAndParseToken } from '@/utils/jwt';
+import { verifyHybridRequestAuth } from '@/lib/auth/verifyHybridRequestAuth';
 import { assertBalancedPostings, LedgerPosting } from '@/lib/payments/money';
 import { razorpayRouteClient } from '@/lib/payments/razorpayClient';
 
 export async function POST(req: Request) {
   try {
-    // 1. Authenticate store owner
-    const authHeader = req.headers.get('Authorization');
-    const token = authHeader?.split(' ')[1];
-    if (!token) {
-      return NextResponse.json({ error: 'Unauthorized', message: 'Missing Authorization header' }, { status: 401 });
+    // 1. Authenticate store owner via hybrid auth (Bearer token or cookie)
+    const { auth, errorResponse } = await verifyHybridRequestAuth(req);
+    if (errorResponse || !auth) {
+      return errorResponse || NextResponse.json({ error: 'Unauthorized', message: 'Missing Authorization header' }, { status: 401 });
     }
 
-    const userClaims = await verifyAndParseToken(token);
-    if (!userClaims) {
-      return NextResponse.json({ error: 'Unauthorized', message: 'Invalid or expired token' }, { status: 401 });
-    }
+    const userClaims = { sub: auth.user.id, role: auth.role };
 
     // 2. Parse request payload
     const body = await req.json();
@@ -55,20 +51,58 @@ export async function POST(req: Request) {
 
     const deposit = booking.security_deposit_paise;
 
+async function resolveBookingPaymentId(supabase: any, booking: any): Promise<string | null> {
+  if (booking.payment_id && typeof booking.payment_id === 'string' && !booking.payment_id.startsWith('order_')) {
+    return booking.payment_id;
+  }
+  const { data: paymentRecord } = await supabase
+    .from('payments')
+    .select('razorpay_payment_id')
+    .eq('booking_id', booking.id)
+    .in('status', ['captured', 'authorized', 'SUCCESS', 'PAID', 'COMPLETED'])
+    .order('created_at', { ascending: false })
+    .maybeSingle();
+
+  if (paymentRecord?.razorpay_payment_id && !paymentRecord.razorpay_payment_id.startsWith('order_')) {
+    return paymentRecord.razorpay_payment_id;
+  }
+
+  if (booking.payment_id && typeof booking.payment_id === 'string' && !booking.payment_id.startsWith('order_')) {
+    return booking.payment_id;
+  }
+  return null;
+}
+
     // 4. Scenario A: Clean Return (No damage claim)
     if (!claimRaised) {
       // Initiate 100% refund of security deposit via Payment Aggregator
       let refundRef = 'rfnd_simulated';
-      if (deposit > 0 && booking.payment_order_id) {
+      if (deposit > 0) {
+        const paymentId = await resolveBookingPaymentId(supabase, booking);
+        if (!paymentId) {
+          console.error('[vehicle-return-api] Cannot process clean return refund: No valid payment ID found for booking', booking.id);
+          return NextResponse.json({
+            error: 'Payment ID Not Found',
+            message: 'Unable to process deposit refund: No valid payment transaction found for this booking.'
+          }, { status: 500 });
+        }
+
         try {
           const rfnd = await razorpayRouteClient.initiateRefund({
-            paymentId: booking.payment_order_id,
+            paymentId,
             amountPaise: deposit,
             notes: { bookingId: booking.id, type: 'CLEAN_RETURN_DEPOSIT_REFUND' },
           });
+          if (!rfnd || !rfnd.refundId) {
+            throw new Error('Payment gateway failed to issue refund');
+          }
           refundRef = rfnd.refundId;
         } catch (err: any) {
-          console.error('[vehicle-return-api] Deposit refund warning:', err);
+          console.error('[vehicle-return-api] Deposit refund failed:', err);
+          return NextResponse.json({
+            error: 'Refund Failed',
+            message: `Deposit refund via payment aggregator failed: ${err.message || 'Gateway error'}`
+          }, { status: 500 });
         }
       }
 
@@ -137,15 +171,31 @@ export async function POST(req: Request) {
     const undisputedRefund = deposit - claimAmount;
 
     // Refund undisputed portion immediately to renter
-    if (undisputedRefund > 0 && booking.payment_order_id) {
+    if (undisputedRefund > 0) {
+      const paymentId = await resolveBookingPaymentId(supabase, booking);
+      if (!paymentId) {
+        console.error('[vehicle-return-api] Cannot process partial refund: No valid payment ID found for booking', booking.id);
+        return NextResponse.json({
+          error: 'Payment ID Not Found',
+          message: 'Unable to process partial deposit refund: No valid payment transaction found for this booking.'
+        }, { status: 500 });
+      }
+
       try {
-        await razorpayRouteClient.initiateRefund({
-          paymentId: booking.payment_order_id,
+        const rfnd = await razorpayRouteClient.initiateRefund({
+          paymentId,
           amountPaise: undisputedRefund,
           notes: { bookingId: booking.id, type: 'UNDISPUTED_PARTIAL_DEPOSIT_REFUND' },
         });
+        if (!rfnd || !rfnd.refundId) {
+          throw new Error('Payment gateway failed to issue partial refund');
+        }
       } catch (err: any) {
-        console.error('[vehicle-return-api] Partial refund warning:', err);
+        console.error('[vehicle-return-api] Partial refund failed:', err);
+        return NextResponse.json({
+          error: 'Refund Failed',
+          message: `Undisputed partial deposit refund failed: ${err.message || 'Gateway error'}`
+        }, { status: 500 });
       }
     }
 

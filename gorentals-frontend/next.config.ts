@@ -36,6 +36,7 @@ if (missingVars.length > 0) {
 }
 
 const nextConfig: NextConfig = {
+  transpilePackages: ['@gorentals/booking-core'],
   images: {
     // Hardened Protection: Restrict resource lookups exclusively to trusted cloud locations
     remotePatterns: [
@@ -66,6 +67,79 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   async redirects() {
     return [
+      // Decommissioned Category Query Redirects to active travel vehicle search
+      {
+        source: '/search',
+        has: [{ type: 'query', key: 'category', value: 'cameras' }],
+        destination: '/search?category=cars',
+        permanent: true,
+      },
+      {
+        source: '/search',
+        has: [{ type: 'query', key: 'category', value: 'electronics' }],
+        destination: '/search?category=cars',
+        permanent: true,
+      },
+      {
+        source: '/search',
+        has: [{ type: 'query', key: 'category', value: 'event-equipment' }],
+        destination: '/search?category=tempo_travellers',
+        permanent: true,
+      },
+      {
+        source: '/search',
+        has: [{ type: 'query', key: 'category', value: 'drones' }],
+        destination: '/search?category=cars',
+        permanent: true,
+      },
+      {
+        source: '/search',
+        has: [{ type: 'query', key: 'category', value: 'laptops' }],
+        destination: '/search?category=cars',
+        permanent: true,
+      },
+      {
+        source: '/search',
+        has: [{ type: 'query', key: 'category', value: 'furniture' }],
+        destination: '/search?category=vans',
+        permanent: true,
+      },
+      // [P1-01 & F-12] Canonical Onboarding Route 308 Permanent Redirects
+      {
+        source: '/owner-verification',
+        destination: '/owner/verification',
+        permanent: true,
+      },
+      {
+        source: '/owner-verification/:path*',
+        destination: '/owner/verification',
+        permanent: true,
+      },
+      {
+        source: '/owner/kyc',
+        destination: '/owner/verification',
+        permanent: true,
+      },
+      {
+        source: '/owner/kyc/:path*',
+        destination: '/owner/verification',
+        permanent: true,
+      },
+      {
+        source: '/dashboard/kyc',
+        destination: '/owner/verification',
+        permanent: true,
+      },
+      {
+        source: '/dashboard/kyc/:path*',
+        destination: '/owner/verification',
+        permanent: true,
+      },
+      {
+        source: '/owner/onboarding/kyc',
+        destination: '/owner/verification',
+        permanent: true,
+      },
       {
         source: '/listings',
         destination: '/search',
@@ -99,11 +173,6 @@ const nextConfig: NextConfig = {
       {
         source: '/owner/payouts',
         destination: '/dashboard/payouts',
-        permanent: false,
-      },
-      {
-        source: '/owner/kyc',
-        destination: '/dashboard/kyc',
         permanent: false,
       },
       {

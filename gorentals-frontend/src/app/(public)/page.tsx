@@ -10,10 +10,10 @@ import { supabase } from '@/lib/supabase'
 // ── SEO: Homepage Metadata ────────────────────────────────────────────
 export const metadata: Metadata = {
   title: {
-    absolute: 'Rent Cars, Bikes, Cameras & Event Gear in India | GoRentls',
+    absolute: 'Rent Travel Vehicles in India — Cars, Bikes, Vans, Tempo Travellers & Buses | GoRentls',
   },
   description:
-    'India\'s premier peer-to-peer rental marketplace. Rent verified cars, bikes, cameras, and event equipment from trusted local owners. Secure escrow.',
+    'India\'s dedicated marketplace for travel agencies and tourists. Rent verified commercial cars, bikes, vans, tempo travellers, and buses with trusted drivers or self-drive.',
   alternates: { canonical: 'https://www.gorentls.com' },
 }
 

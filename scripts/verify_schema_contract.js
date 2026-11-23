@@ -42,8 +42,20 @@ loadEnvFile(frontendEnvPath);
 loadEnvFile(path.resolve(process.cwd(), '.env.local'));
 loadEnvFile(path.resolve(process.cwd(), '.env'));
 
-const supabaseModulePath = path.resolve(__dirname, '../gorentals-frontend/node_modules/@supabase/supabase-js');
-const { createClient } = require(supabaseModulePath);
+let createClient;
+try {
+  createClient = require('@supabase/supabase-js').createClient;
+} catch (e1) {
+  try {
+    createClient = require(path.resolve(__dirname, '../node_modules/@supabase/supabase-js')).createClient;
+  } catch (e2) {
+    try {
+      createClient = require(path.resolve(__dirname, '../gorentals-frontend/node_modules/@supabase/supabase-js')).createClient;
+    } catch (e3) {
+      // Handled when initialize client
+    }
+  }
+}
 
 // Parse CLI arguments (e.g. custom scan directory or test file or specific tables or remote url/key)
 const args = process.argv.slice(2);
@@ -70,7 +82,7 @@ const supabaseUrl = cliUrl || process.env.NEXT_PUBLIC_SUPABASE_URL || process.en
 const supabaseKey = cliKey || (cliUrl ? (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY) : (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY));
 
 let supabase = null;
-if (supabaseUrl && supabaseKey) {
+if (supabaseUrl && supabaseKey && typeof createClient === 'function') {
   supabase = createClient(supabaseUrl, supabaseKey);
 }
 

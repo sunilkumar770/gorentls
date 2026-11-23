@@ -187,14 +187,14 @@ public class CarRentalModeTest {
     }
 
     @Test
-    @DisplayName("Non-car listing ignores car rental mode fields and requires pricePerDay")
+    @DisplayName("Bikes listing ignores car rental mode fields and requires pricePerDay")
     void nonCarListingIgnoresCarFields() {
         ListingRequest req = new ListingRequest();
-        req.setTitle("Sony A7 IV Camera");
-        req.setCategory("cameras");
-        req.setType("Mirrorless");
+        req.setTitle("Royal Enfield Classic 350");
+        req.setCategory("bikes");
+        req.setType("Cruiser");
         req.setPricePerDay(new BigDecimal("1500.00"));
-        req.setOffersSelfDrive(true); // Should be cleared
+        req.setOffersSelfDrive(true);
         req.setSelfDrivePricePerDay(new BigDecimal("9999.00"));
 
         ListingResponse resp = listingService.createListing(req, "owner@test.com");

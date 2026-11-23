@@ -10,7 +10,7 @@ describe('Tier 2: Feature 10 Boundaries (How It Works Edge Cases & Structure on 
   // F10-B1: Canonical URL & SEO Property Integrity
   it('F10-B1: should strictly define canonical tag and title matching production SEO specification', () => {
     expect(metadata.alternates?.canonical).toBe('https://www.gorentls.com/how-it-works');
-    expect(metadata.title).toBe('How It Works — Transparent Peer-to-Peer Rentals | GoRentls');
+    expect(metadata.title).toBe('How It Works — Travel Vehicle Charter Marketplace | GoRentls');
     expect(metadata.description).toContain('Hyderabad');
   });
 
@@ -54,8 +54,8 @@ describe('Tier 2: Feature 10 Boundaries (How It Works Edge Cases & Structure on 
     render(ui);
 
     expect(screen.getByText(/Fee Guarantee:/i)).not.toBeNull();
-    expect(screen.getByText(/Owners always keep 100% of listed rental earnings with ₹0 commissions/i)).not.toBeNull();
-    expect(screen.getByText(/transparent 5% platform fee paid by renters at checkout/i)).not.toBeNull();
+    expect(screen.getByText(/Fleet operators always keep 100% of listed rental earnings with ₹0 commissions/i)).not.toBeNull();
+    expect(screen.getByText(/transparent platform fee paid by tourists at checkout/i)).not.toBeNull();
   });
 
   // F10-B5: Dual Conversion Footprint CTA Banner
@@ -68,8 +68,8 @@ describe('Tier 2: Feature 10 Boundaries (How It Works Edge Cases & Structure on 
     const ctaContainer = container.querySelector('.bg-gradient-to-br');
     expect(ctaContainer).not.toBeNull();
 
-    const browseBtn = screen.getByRole('link', { name: 'Browse All Equipment' });
-    const listBtn = screen.getByRole('link', { name: 'List Gear Free & Earn' });
+    const browseBtn = screen.getByRole('link', { name: 'Browse All Vehicles' });
+    const listBtn = screen.getByRole('link', { name: 'List Fleet Free & Earn' });
 
     expect(browseBtn.getAttribute('href')).toBe('/search');
     expect(listBtn.getAttribute('href')).toBe('/owner');
