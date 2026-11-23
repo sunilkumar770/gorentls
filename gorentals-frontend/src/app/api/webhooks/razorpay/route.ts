@@ -117,13 +117,13 @@ export async function POST(req: Request) {
         // ── Security Check: Verify paid amount in paise is >= expected advance amount (VULN-08 & R3.4) ──
         let expectedPaise = 0;
         if (paymentKind === 'ADVANCE') {
-          expectedPaise = Math.round(Number(booking.advance_amount || 0) * 100);
+          expectedPaise = Number(booking.advance_amount_paise ?? Math.round(Number(booking.advance_amount || 0) * 100));
         } else if (paymentKind === 'FINAL') {
-          expectedPaise = Math.round(Number(booking.remaining_amount || 0) * 100);
+          expectedPaise = Number(booking.balance_handover_paise ?? Math.round(Number(booking.remaining_amount || 0) * 100));
         } else if (paymentKind === 'SECURITY_DEPOSIT') {
-          expectedPaise = Math.round(Number(booking.security_deposit || 0) * 100);
+          expectedPaise = Number(booking.deposit_paise ?? Math.round(Number(booking.security_deposit || 0) * 100));
         } else {
-          expectedPaise = Math.round(Number(booking.advance_amount || booking.total_amount || 0) * 100);
+          expectedPaise = Number(booking.advance_amount_paise ?? Math.round(Number(booking.advance_amount || booking.total_amount || 0) * 100));
         }
 
         const paidPaise = Number(paymentEntity.amount);
@@ -182,11 +182,17 @@ export async function POST(req: Request) {
         const autoApprove = ownerSettings ? ownerSettings.auto_approve_bookings : false;
 
         if (paymentKind === 'ADVANCE') {
+          // If remaining amount is 0 or payment covers the full invoice amount, then booking is paid in full
           const remainingAmount = booking.balance_handover_paise != null
             ? Number(booking.balance_handover_paise) / 100
             : Number(booking.remaining_amount || 0);
+          const totalInvoicePaise = Number(booking.total_trip_paise ?? 0) > 0
+            ? Number(booking.total_trip_paise) + Number(booking.deposit_paise ?? 0)
+            : Math.round(Number(booking.total_amount || 0) * 100);
+          const isPaidInFull = remainingAmount <= 0 || (totalInvoicePaise > 0 && (amount * 100) >= (totalInvoicePaise - 100));
+
           bookingStatus = 'CONFIRMED';
-          if (remainingAmount <= 0) {
+          if (isPaidInFull) {
             paymentStatus = 'PAID';
             escrowStatus = 'FULL_HELD';
           } else {

@@ -1,7 +1,9 @@
 import React from 'react';
+import crypto from 'crypto';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { createOrderAction } from '@/app/actions/payments';
+import { POST as razorpayWebhookHandler } from '@/app/api/webhooks/razorpay/route';
 import { BookingWidget, BookingWidgetListing } from '@/components/booking/BookingWidget';
 import { computeTripAdvancePct } from '@gorentals/booking-core/pricing';
 import { getCurrentUser } from '@/lib/auth';
@@ -60,7 +62,8 @@ vi.mock('react-hot-toast', () => ({
 // 5. Mock Supabase clients
 const mockAdminMaybeSingle = vi.fn();
 const mockAdminUpdate = vi.fn();
-const mockAdminInsert = vi.fn();
+const mockAdminInsert = vi.fn().mockResolvedValue({ error: null });
+const mockAdminRpc = vi.fn();
 
 vi.mock('@/lib/supabase', () => {
   const mockAdmin = {
@@ -81,10 +84,11 @@ vi.mock('@/lib/supabase', () => {
         select: vi.fn().mockReturnThis(),
         eq: vi.fn().mockReturnThis(),
         maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-        insert: mockAdminInsert.mockResolvedValue({ error: null }),
+        insert: mockAdminInsert,
         update: vi.fn().mockReturnThis(),
       };
     }),
+    rpc: vi.fn((...args: any[]) => mockAdminRpc(...args)),
   };
 
   const mockClientRpc = vi.fn();
@@ -387,6 +391,170 @@ describe('Drop 1 Unit Tests: Booking Engine & Payment Flow Wiring', () => {
     it('falls back cleanly to listing advance_pct or 0.20 default when trip total is 0 or missing', () => {
       expect(computeTripAdvancePct(null, { advance_pct: 0.25 })).toBe(0.25);
       expect(computeTripAdvancePct({ total_trip_paise: 0 }, null)).toBe(0.20);
+    });
+  });
+
+  describe('Unit Test 4: Webhook Full Payment Confirmation (Zero Handover Balance)', () => {
+    const originalSecret = process.env.RAZORPAY_WEBHOOK_SECRET_PRIMARY;
+
+    beforeEach(() => {
+      process.env.RAZORPAY_WEBHOOK_SECRET_PRIMARY = 'test_webhook_secret_xyz';
+      mockAdminRpc.mockResolvedValue({ data: { success: true }, error: null });
+    });
+
+    afterEach(() => {
+      process.env.RAZORPAY_WEBHOOK_SECRET_PRIMARY = originalSecret;
+    });
+
+    it('passes PAID and FULL_HELD to confirm_payment_and_booking RPC when 100% upfront payment is captured via webhook', async () => {
+      const bookingData = {
+        id: 'booking-webhook-full-1',
+        razorpay_order_id: 'order_webhook_full_1',
+        booking_status: 'PENDING_PAYMENT',
+        total_trip_paise: 378000,
+        deposit_paise: 300000,
+        advance_amount_paise: 678000,
+        balance_handover_paise: 0,
+        remaining_amount: 0,
+        total_amount: 6780,
+        advance_amount: 6780,
+        listing: {
+          owner_id: 'owner-777',
+          title: 'Mahindra Thar 4x4',
+        },
+      };
+
+      mockAdminMaybeSingle.mockResolvedValueOnce({
+        data: bookingData,
+        error: null,
+      });
+
+      const payload = {
+        event: 'payment.captured',
+        created_at: 1700000000,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_webhook_full_999',
+              order_id: 'order_webhook_full_1',
+              amount: 678000, // ₹6,780 in paise (100% full invoice)
+              notes: {
+                booking_id: 'booking-webhook-full-1',
+                payment_kind: 'ADVANCE',
+              },
+            },
+          },
+        },
+      };
+
+      const rawBody = JSON.stringify(payload);
+      const signature = crypto
+        .createHmac('sha256', 'test_webhook_secret_xyz')
+        .update(rawBody)
+        .digest('hex');
+
+      const req = new Request('http://localhost:3000/api/webhooks/razorpay', {
+        method: 'POST',
+        headers: {
+          'x-razorpay-signature': signature,
+          'x-razorpay-event-id': 'evt_full_123',
+        },
+        body: rawBody,
+      });
+
+      const response = await razorpayWebhookHandler(req);
+      const resJson = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(resJson).toEqual({ success: true });
+
+      // Verifies webhook passed PAID and FULL_HELD into atomic procedure
+      expect(mockAdminRpc).toHaveBeenCalledWith('confirm_payment_and_booking', {
+        p_booking_id: 'booking-webhook-full-1',
+        p_payment_id: 'pay_webhook_full_999',
+        p_razorpay_order_id: 'order_webhook_full_1',
+        p_amount: 6780,
+        p_payment_kind: 'ADVANCE',
+        p_escrow_status: 'FULL_HELD',
+        p_payment_status: 'PAID',
+        p_status: 'CONFIRMED',
+        p_booking_status: 'CONFIRMED',
+      });
+    });
+
+    it('passes PARTIALLY_PAID and ADVANCE_HELD when payment only covers partial advance', async () => {
+      const bookingData = {
+        id: 'booking-webhook-part-1',
+        razorpay_order_id: 'order_webhook_part_1',
+        booking_status: 'PENDING_PAYMENT',
+        total_trip_paise: 378000,
+        deposit_paise: 300000,
+        advance_amount_paise: 375600, // ₹3,756 (20% advance + deposit)
+        balance_handover_paise: 302400, // ₹3,024 remaining
+        remaining_amount: 3024,
+        total_amount: 6780,
+        advance_amount: 3756,
+        listing: {
+          owner_id: 'owner-777',
+          title: 'Mahindra Thar 4x4',
+        },
+      };
+
+      mockAdminMaybeSingle.mockResolvedValueOnce({
+        data: bookingData,
+        error: null,
+      });
+
+      const payload = {
+        event: 'payment.captured',
+        created_at: 1700000000,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_webhook_part_888',
+              order_id: 'order_webhook_part_1',
+              amount: 375600, // ₹3,756 in paise
+              notes: {
+                booking_id: 'booking-webhook-part-1',
+                payment_kind: 'ADVANCE',
+              },
+            },
+          },
+        },
+      };
+
+      const rawBody = JSON.stringify(payload);
+      const signature = crypto
+        .createHmac('sha256', 'test_webhook_secret_xyz')
+        .update(rawBody)
+        .digest('hex');
+
+      const req = new Request('http://localhost:3000/api/webhooks/razorpay', {
+        method: 'POST',
+        headers: {
+          'x-razorpay-signature': signature,
+          'x-razorpay-event-id': 'evt_part_123',
+        },
+        body: rawBody,
+      });
+
+      const response = await razorpayWebhookHandler(req);
+      const resJson = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(resJson).toEqual({ success: true });
+
+      expect(mockAdminRpc).toHaveBeenCalledWith('confirm_payment_and_booking', {
+        p_booking_id: 'booking-webhook-part-1',
+        p_payment_id: 'pay_webhook_part_888',
+        p_razorpay_order_id: 'order_webhook_part_1',
+        p_amount: 3756,
+        p_payment_kind: 'ADVANCE',
+        p_escrow_status: 'ADVANCE_HELD',
+        p_payment_status: 'PARTIALLY_PAID',
+        p_status: 'CONFIRMED',
+        p_booking_status: 'CONFIRMED',
+      });
     });
   });
 });
