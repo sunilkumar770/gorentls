@@ -246,6 +246,46 @@ describe('Drop 1 Unit Tests: Booking Engine & Payment Flow Wiring', () => {
       );
       expect(res).toHaveProperty('amount', 500000);
     });
+
+    it('charges 100% full payment (total_trip_paise + deposit_paise) when advancePct is 1.0', async () => {
+      vi.mocked(getCurrentUser).mockResolvedValue(mockUser as any);
+
+      const futureTime = new Date(Date.now() + 8 * 60 * 1000).toISOString();
+      mockAdminMaybeSingle.mockResolvedValueOnce({
+        data: {
+          id: 'booking-full-pay-1',
+          renter_id: mockUser.id,
+          status: 'PENDING_PAYMENT',
+          lock_expires_at: futureTime,
+          advance_amount_paise: 375600, // 20% advance + deposit
+          total_trip_paise: 378000,     // ₹3,780 trip total
+          deposit_paise: 300000,        // ₹3,000 deposit
+          listing_id: 'vehicle-full-1',
+        },
+        error: null,
+      });
+
+      mockRazorpayCreate.mockResolvedValueOnce({
+        id: 'order_rzp_full_6780',
+        amount: 678000,
+        currency: 'INR',
+        status: 'created',
+      });
+
+      const res = await createOrderAction({
+        bookingId: 'booking-full-pay-1',
+        paymentKind: 'ADVANCE',
+        advancePct: 1.0,
+      });
+
+      expect(mockRazorpayCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: 678000, // ₹6,780 full invoice (trip ₹3,780 + deposit ₹3,000)
+          currency: 'INR',
+        })
+      );
+      expect(res).toHaveProperty('amount', 678000);
+    });
   });
 
   describe('Unit Test 2: BookingWidget Rate Display, Atomic Lock RPC & Routing', () => {

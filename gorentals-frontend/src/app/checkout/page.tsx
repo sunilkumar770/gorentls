@@ -417,11 +417,15 @@ function CheckoutContent() {
     : quote ? Number(quote.total_amount) : (rentalCost + platformFee + gstAmount + deposit);
 
   const totalToday = lockedBooking
-    ? Number(lockedBooking.advance_amount_paise) / 100
+    ? (advancePct >= 0.99
+        ? totalInvoiceAmount
+        : Number(lockedBooking.advance_amount_paise) / 100)
     : quote ? Number(quote.advance_due) : (tripTotal * advancePct + deposit);
 
   const remainingDue = lockedBooking
-    ? Number(lockedBooking.balance_handover_paise) / 100
+    ? (advancePct >= 0.99
+        ? 0
+        : Number(lockedBooking.balance_handover_paise) / 100)
     : quote ? Number(quote.remaining_due) : (tripTotal * (1 - advancePct));
 
   const handleBookingSubmit = async () => {

@@ -82,7 +82,16 @@ export async function createOrderAction(data: CreateOrderInput) {
     // Resolve amount to charge in paise with dual paise/rupee support
     let amountPaise = 0;
     if (data.paymentKind === 'ADVANCE') {
-      if (booking.advance_amount_paise != null) {
+      if (data.advancePct && data.advancePct >= 0.99) {
+        // Full 100% payment selected: charge full trip total + deposit
+        const tripPaise = Number(booking.total_trip_paise ?? 0);
+        const depPaise = Number(booking.deposit_paise ?? 0);
+        if (tripPaise > 0) {
+          amountPaise = tripPaise + depPaise;
+        } else {
+          amountPaise = Math.round(Number(booking.total_amount || 0) * 100);
+        }
+      } else if (booking.advance_amount_paise != null) {
         amountPaise = Number(booking.advance_amount_paise);
       } else {
         amountPaise = Math.round(Number(booking.advance_amount || 0) * 100);
@@ -242,12 +251,17 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
     const autoApprove = ownerSettings ? ownerSettings.auto_approve_bookings : false;
 
     if (data.paymentKind === 'ADVANCE') {
-      // If remaining amount is 0, then booking is paid in full
+      // If remaining amount is 0 or payment covers the full invoice amount, then booking is paid in full
       const remainingAmount = booking.balance_handover_paise != null
         ? Number(booking.balance_handover_paise) / 100
         : Number(booking.remaining_amount || 0);
+      const totalInvoicePaise = Number(booking.total_trip_paise ?? 0) > 0
+        ? Number(booking.total_trip_paise) + Number(booking.deposit_paise ?? 0)
+        : Math.round(Number(booking.total_amount || 0) * 100);
+      const isPaidInFull = remainingAmount <= 0 || (totalInvoicePaise > 0 && (paymentAmount * 100) >= (totalInvoicePaise - 100));
+
       bookingStatus = 'CONFIRMED';
-      if (remainingAmount <= 0) {
+      if (isPaidInFull) {
         paymentStatus = 'PAID';
         escrowStatus = 'FULL_HELD';
       } else {
