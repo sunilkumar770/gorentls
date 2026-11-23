@@ -20,7 +20,7 @@ describe('Milestone 1: Database Security Hardening Suite', () => {
   );
   const rollbackMigrationPath = path.resolve(
     __dirname,
-    '../../../supabase/migrations/20261029120000_security_audit_hardening.rollback.sql'
+    '../../../supabase/rollbacks/20261029120000_security_audit_hardening.rollback.sql'
   );
 
   // ───────────────────────────────────────────────────────────────────────────
