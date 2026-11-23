@@ -64,6 +64,7 @@ const SCANNED_EXTENSIONS = new Set([
   '.java',
   '.sql',
   '.json',
+  '.dart',
 ]);
 
 // Explicitly allowlisted file paths (normalized with forward slashes)
@@ -128,8 +129,8 @@ function isAllowlistedLine(relPath, line, termId) {
   // Permissions-Policy camera=()
   if (line.includes('camera=()') || line.includes('camera=self') || line.includes('camera=*')) return true;
 
-  // Mobile app device camera hardware for 4-corner vehicle inspection photos
-  if (relPath.startsWith('mobile/') && termId === 'cameras') {
+  // Mobile app device camera hardware for 4-corner vehicle inspection photos (React Native & Flutter)
+  if ((relPath.startsWith('mobile/') || relPath.startsWith('mobile_flutter/')) && termId === 'cameras') {
     return true;
   }
 

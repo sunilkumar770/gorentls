@@ -87,6 +87,11 @@ function mapListingResponse(data: any): Listing {
       permit_type: data.permitType ?? data.permit_type ?? null,
       verification_status: data.verificationStatus ?? data.verification_status ?? null,
       previous_status: data.previousStatus ?? data.previous_status ?? null,
+      advance_pct: data.advancePct !== undefined && data.advancePct !== null ? Number(data.advancePct) : (data.advance_pct !== undefined && data.advance_pct !== null ? Number(data.advance_pct) : 0.20),
+      self_drive_rate_paise: data.selfDriveRatePaise !== undefined && data.selfDriveRatePaise !== null ? Number(data.selfDriveRatePaise) : (data.self_drive_rate_paise !== undefined && data.self_drive_rate_paise !== null ? Number(data.self_drive_rate_paise) : null),
+      with_driver_rate_paise: data.withDriverRatePaise !== undefined && data.withDriverRatePaise !== null ? Number(data.withDriverRatePaise) : (data.with_driver_rate_paise !== undefined && data.with_driver_rate_paise !== null ? Number(data.with_driver_rate_paise) : null),
+      deposit_paise: data.depositPaise !== undefined && data.depositPaise !== null ? Number(data.depositPaise) : (data.deposit_paise !== undefined && data.deposit_paise !== null ? Number(data.deposit_paise) : null),
+      min_rental_days: data.minRentalDays !== undefined && data.minRentalDays !== null ? Number(data.minRentalDays) : (data.min_rental_days !== undefined && data.min_rental_days !== null ? Number(data.min_rental_days) : 1),
     };
   }
 
@@ -180,6 +185,11 @@ function mapListingResponse(data: any): Listing {
     blocked_dates: data.blocked_dates || [],
     total_ratings: Number(data.total_ratings) || 0,
     rating_count: Number(data.rating_count) || 0,
+    advance_pct: data.advance_pct !== undefined && data.advance_pct !== null ? Number(data.advance_pct) : (data.advancePct !== undefined && data.advancePct !== null ? Number(data.advancePct) : 0.20),
+    self_drive_rate_paise: data.self_drive_rate_paise !== undefined && data.self_drive_rate_paise !== null ? Number(data.self_drive_rate_paise) : (data.selfDriveRatePaise !== undefined && data.selfDriveRatePaise !== null ? Number(data.selfDriveRatePaise) : null),
+    with_driver_rate_paise: data.with_driver_rate_paise !== undefined && data.with_driver_rate_paise !== null ? Number(data.with_driver_rate_paise) : (data.withDriverRatePaise !== undefined && data.withDriverRatePaise !== null ? Number(data.withDriverRatePaise) : null),
+    deposit_paise: data.deposit_paise !== undefined && data.deposit_paise !== null ? Number(data.deposit_paise) : (data.depositPaise !== undefined && data.depositPaise !== null ? Number(data.depositPaise) : null),
+    min_rental_days: data.min_rental_days !== undefined && data.min_rental_days !== null ? Number(data.min_rental_days) : (data.minRentalDays !== undefined && data.minRentalDays !== null ? Number(data.minRentalDays) : 1),
   };
 }
 

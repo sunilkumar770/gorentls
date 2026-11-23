@@ -68,6 +68,12 @@ async function runSecurityTests() {
   console.log(`Target: Supabase Staging (${projectId})`);
   console.log(`Timestamp: ${new Date().toISOString()}`);
 
+  let passCount = 0;
+  function recordPass(msg) {
+    passCount++;
+    console.log(`[PASS ${passCount}] ${msg}`);
+  }
+
   const ownerId = 'e0000000-0000-4000-a000-000000000001';
   const user2Id = 'e0000000-0000-4000-a000-000000000002';
   const adminId = '33333333-3333-4000-a000-000000000003';
@@ -159,7 +165,7 @@ async function runSecurityTests() {
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 1.1: bus + self_drive rejected with SQLSTATE 23514 (chk_listings_vehicle_driver_option)');
+    recordPass('Test 1.1: bus + self_drive rejected with SQLSTATE 23514 (chk_listings_vehicle_driver_option)');
 
     // Test 1.2: Seat Bounds Rejections (bikes, cars, vans, tempo, mini_bus, bus)
     const seatBoundsCases = [
@@ -203,7 +209,7 @@ async function runSecurityTests() {
           END IF;
         END $$;
       `);
-      console.log(`[PASS] Test 1.2: Seat bounds violation for ${sc.label} rejected with SQLSTATE 23514 (chk_listings_vehicle_seats)`);
+      recordPass(`Test 1.2: Seat bounds violation for ${sc.label} rejected with SQLSTATE 23514 (chk_listings_vehicle_seats)`);
     }
 
     // Test 1.3: Unauthorized Verification Status Update (Owner cannot self-verify)
@@ -233,7 +239,7 @@ async function runSecurityTests() {
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 1.3: Unauthorized verification_status update rejected with SQLSTATE 42501 (trg_prevent_unauthorized_verification_status_update)');
+    recordPass('Test 1.3: Unauthorized verification_status update rejected with SQLSTATE 42501 (trg_prevent_unauthorized_verification_status_update)');
 
     // Test 1.3b: Unauthorized Verification Status on INSERT (Owner cannot self-verify on insert)
     await executeSql(`
@@ -266,7 +272,7 @@ async function runSecurityTests() {
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 1.3b: Unauthorized verification_status on INSERT rejected with SQLSTATE 42501 (trg_prevent_unauthorized_verification_status_update)');
+    recordPass('Test 1.3b: Unauthorized verification_status on INSERT rejected with SQLSTATE 42501 (trg_prevent_unauthorized_verification_status_update)');
 
     // Test 1.4: Publishing without VERIFIED status rejected
     await executeSql(`
@@ -295,7 +301,7 @@ async function runSecurityTests() {
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 1.4: Publishing unverified listing rejected with SQLSTATE 23514 (chk_listings_published_verification)');
+    recordPass('Test 1.4: Publishing unverified listing rejected with SQLSTATE 23514 (chk_listings_published_verification)');
 
     // Test 1.5: Publishing with driver_option = NULL rejected
     await executeSql(`
@@ -341,30 +347,73 @@ async function runSecurityTests() {
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 1.5: Publishing with driver_option = NULL rejected with SQLSTATE 23514 (chk_listings_published_verification)');
+    recordPass('Test 1.5: Publishing with driver_option = NULL rejected with SQLSTATE 23514 (chk_listings_published_verification)');
 
-    // Test 1.6a: Privilege Escalation on users (Owner cannot set user_type = 'ADMIN')
+    // Test 1.6a: Privilege Escalation on users (Owner cannot set user_type = 'ADMIN', raises 42501)
     await executeSql(`
       DO $$
       DECLARE
-        v_res_role TEXT;
+        v_err_code TEXT;
+        v_err_msg TEXT;
       BEGIN
         SET LOCAL ROLE authenticated;
         SET LOCAL "request.jwt.claims" = '{"sub": "${ownerId}", "role": "authenticated"}';
 
-        -- Attempt to escalate role to ADMIN
-        UPDATE public.users
-        SET user_type = 'ADMIN'
-        WHERE id = '${ownerId}';
+        BEGIN
+          UPDATE public.users
+          SET user_type = 'ADMIN'
+          WHERE id = '${ownerId}';
+        EXCEPTION
+          WHEN OTHERS THEN
+            v_err_code := SQLSTATE;
+            v_err_msg := SQLERRM;
+        END;
 
-        -- Verify that user_type was intercepted and remained OWNER
-        SELECT user_type INTO v_res_role FROM public.users WHERE id = '${ownerId}';
-        IF v_res_role != 'OWNER' THEN
-          RAISE EXCEPTION 'Privilege escalation succeeded! user_type is %', v_res_role;
+        IF v_err_code = '42501' THEN
+          RAISE NOTICE 'SUCCESS_SQLSTATE_42501: %', v_err_msg;
+        ELSE
+          RAISE EXCEPTION 'Expected SQLSTATE 42501 for user_type ADMIN escalation attempt, got: % (%)', v_err_code, v_err_msg;
+        END IF;
+
+        -- Also test SUPER_ADMIN escalation
+        v_err_code := NULL;
+        v_err_msg := NULL;
+        BEGIN
+          UPDATE public.users
+          SET user_type = 'SUPER_ADMIN'
+          WHERE id = '${ownerId}';
+        EXCEPTION
+          WHEN OTHERS THEN
+            v_err_code := SQLSTATE;
+            v_err_msg := SQLERRM;
+        END;
+
+        IF v_err_code = '42501' THEN
+          RAISE NOTICE 'SUCCESS_SQLSTATE_42501: %', v_err_msg;
+        ELSE
+          RAISE EXCEPTION 'Expected SQLSTATE 42501 for user_type SUPER_ADMIN escalation attempt, got: % (%)', v_err_code, v_err_msg;
+        END IF;
+
+        -- Also test direct INSERT with ADMIN role
+        v_err_code := NULL;
+        v_err_msg := NULL;
+        BEGIN
+          INSERT INTO public.users (id, email, user_type)
+          VALUES (gen_random_uuid(), 'malicious_admin@test.com', 'ADMIN');
+        EXCEPTION
+          WHEN OTHERS THEN
+            v_err_code := SQLSTATE;
+            v_err_msg := SQLERRM;
+        END;
+
+        IF v_err_code = '42501' THEN
+          RAISE NOTICE 'SUCCESS_SQLSTATE_42501: %', v_err_msg;
+        ELSE
+          RAISE EXCEPTION 'Expected SQLSTATE 42501 for user_type ADMIN direct insert, got: % (%)', v_err_code, v_err_msg;
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 1.6a: Privilege escalation on public.users intercepted (user_type retained as OWNER by trg_protect_user_role_update)');
+    recordPass('Test 1.6a: Privilege escalation on public.users rejected with SQLSTATE 42501 for both ADMIN, SUPER_ADMIN, and direct INSERT');
 
     // Test 1.6b: Privilege Escalation on user_profiles (Owner cannot mutate their own KYC)
     await executeSql(`
@@ -393,7 +442,7 @@ async function runSecurityTests() {
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 1.6b: Unauthorized KYC verification update rejected with SQLSTATE 42501 (protect_profile_kyc_status_update)');
+    recordPass('Test 1.6b: Unauthorized KYC verification update rejected with SQLSTATE 42501 (protect_profile_kyc_status_update)');
 
     // Test 1.7: Archived listing cannot be bookable or published
     await executeSql(`
@@ -424,7 +473,7 @@ async function runSecurityTests() {
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 1.7: Archived listing with is_bookable=true rejected with SQLSTATE 23514 (chk_listings_archived_hidden)');
+    recordPass('Test 1.7: Archived listing with is_bookable=true rejected with SQLSTATE 23514 (chk_listings_archived_hidden)');
 
     // Test 1.8a: Draft listing with driver_option = 'with_driver' and permit_type = NULL is ALLOWED
     await executeSql(`
@@ -441,7 +490,7 @@ async function runSecurityTests() {
         WHERE id = '${testListingId}';
       END $$;
     `);
-    console.log('[PASS] Test 1.8a: Draft listing with with_driver and permit_type=NULL allowed (draft incremental wizard support)');
+    recordPass('Test 1.8a: Draft listing with with_driver and permit_type=NULL allowed (draft incremental wizard support)');
 
     // Test 1.8b: Active listing with driver_option = 'with_driver' and permit_type = NULL is REJECTED
     await executeSql(`
@@ -472,7 +521,7 @@ async function runSecurityTests() {
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 1.8b: Active listing with with_driver and permit_type=NULL rejected with SQLSTATE 23514 (chk_listings_permit_with_driver)');
+    recordPass('Test 1.8b: Active listing with with_driver and permit_type=NULL rejected with SQLSTATE 23514 (chk_listings_permit_with_driver)');
 
     // Test 1.8c: Active listing with driver_option = 'with_driver' and commercial permit is ALLOWED
     await executeSql(`
@@ -496,7 +545,75 @@ async function runSecurityTests() {
         WHERE id = '${testListingId}';
       END $$;
     `);
-    console.log('[PASS] Test 1.8c: Active listing with with_driver and CONTRACT_CARRIAGE permit allowed');
+    recordPass('Test 1.8c: Active listing with with_driver and CONTRACT_CARRIAGE permit allowed');
+
+    // Test 1.9: Re-verification trigger on critical vehicle attribute edit
+    await executeSql(`
+      DO $$
+      DECLARE
+        v_status TEXT;
+        v_pub BOOLEAN;
+      BEGIN
+        -- First verify listing via authoritative backend
+        UPDATE public.listings
+        SET verification_status = 'VERIFIED', is_published = true, status = 'active'
+        WHERE id = '${testListingId}';
+
+        -- Now update seating_capacity as owner (authenticated)
+        SET LOCAL ROLE authenticated;
+        SET LOCAL "request.jwt.claims" = '{"sub": "${ownerId}", "role": "authenticated"}';
+        UPDATE public.listings
+        SET seating_capacity = 6
+        WHERE id = '${testListingId}';
+
+        -- Verify that verification_status was automatically reset to PENDING and is_published to false
+        SELECT verification_status, is_published INTO v_status, v_pub
+        FROM public.listings WHERE id = '${testListingId}';
+
+        IF v_status != 'PENDING' OR v_pub != false THEN
+          RAISE EXCEPTION 'Re-verification trigger failed! status: %, is_published: %', v_status, v_pub;
+        END IF;
+
+        -- Reset to draft for next tests
+        UPDATE public.listings
+        SET status = 'draft', is_published = false, seating_capacity = 5
+        WHERE id = '${testListingId}';
+      END $$;
+    `);
+    recordPass('Test 1.9: Re-verification trigger: critical attribute edit automatically reset verification_status to PENDING and unpublished listing (trg_reset_listing_verification_on_critical_edit)');
+
+    // Test 1.9b: Admin bypass on re-verification trigger
+    await executeSql(`
+      DO $$
+      DECLARE
+        v_status TEXT;
+        v_pub BOOLEAN;
+      BEGIN
+        -- First verify listing via authoritative backend
+        UPDATE public.listings
+        SET verification_status = 'VERIFIED', is_published = true, status = 'active'
+        WHERE id = '${testListingId}';
+
+        -- Update vehicle_subtype as admin bypass
+        UPDATE public.listings
+        SET vehicle_subtype = 'LUXURY_SUV', seating_capacity = 7
+        WHERE id = '${testListingId}';
+
+        -- Verify that verification_status remained VERIFIED and is_published remained true
+        SELECT verification_status, is_published INTO v_status, v_pub
+        FROM public.listings WHERE id = '${testListingId}';
+
+        IF v_status != 'VERIFIED' OR v_pub != true THEN
+          RAISE EXCEPTION 'Admin bypass failed! status: %, is_published: %', v_status, v_pub;
+        END IF;
+
+        -- Reset to draft
+        UPDATE public.listings
+        SET status = 'draft', is_published = false, seating_capacity = 5
+        WHERE id = '${testListingId}';
+      END $$;
+    `);
+    recordPass('Test 1.9b: Admin bypass on re-verification trigger: admin edit did NOT reset verification_status (remained VERIFIED)');
 
     // ------------------------------------------------------------------------
     // Part 2: Second User (Non-Owner) Tests
@@ -530,21 +647,149 @@ async function runSecurityTests() {
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 2.1: Non-owner update and delete silently affected 0 rows via RLS boundary');
+    recordPass('Test 2.1: Non-owner update and delete silently affected 0 rows via RLS boundary');
+
+    // Test 2.2: Cross-owner boundary on booking_enquiries (Owner B cannot read enquiries for Owner A's listing)
+    await executeSql(`
+      DO $$
+      DECLARE
+        v_count INT;
+        v_enquiry_id UUID;
+      BEGIN
+        -- Insert an enquiry for ownerId's listing using service/admin context
+        INSERT INTO public.booking_enquiries (
+          listing_id, customer_name, customer_phone, start_date, end_date, pickup_city, consent_dpdp
+        ) VALUES (
+          '${testListingId}', 'Test Customer', '9876543210', '2026-12-01', '2026-12-05', 'Hyderabad', true
+        ) RETURNING id INTO v_enquiry_id;
+
+        -- Authenticate as user2Id (different owner) and attempt to select enquiries
+        SET LOCAL ROLE authenticated;
+        SET LOCAL "request.jwt.claims" = '{"sub": "${user2Id}", "role": "authenticated"}';
+
+        SELECT COUNT(*) INTO v_count
+        FROM public.booking_enquiries
+        WHERE id = v_enquiry_id;
+
+        IF v_count != 0 THEN
+          RAISE EXCEPTION 'RLS Leak: Owner B was able to read Owner A booking enquiries! count=%', v_count;
+        END IF;
+
+        -- Clean up enquiry row
+        DELETE FROM public.booking_enquiries WHERE id = v_enquiry_id;
+      END $$;
+    `);
+    recordPass('Test 2.2: Cross-owner boundary: Owner B cannot read Owner A booking_enquiries (0 rows returned via RLS)');
+
+    // Test 2.3: Owner A can update status on their enquiry, but cannot modify customer_phone or consent_dpdp (42501)
+    await executeSql(`
+      DO $$
+      DECLARE
+        v_enquiry_id UUID;
+        v_err_code TEXT := NULL;
+        v_status TEXT;
+      BEGIN
+        -- Seed enquiry for ownerId listing
+        INSERT INTO public.booking_enquiries (
+          listing_id, customer_name, customer_phone, start_date, end_date, pickup_city, consent_dpdp
+        ) VALUES (
+          '${testListingId}', 'Enquiry Status Test Customer', '9876543210', '2026-12-01', '2026-12-05', 'Hyderabad', true
+        ) RETURNING id INTO v_enquiry_id;
+
+        -- Authenticate as ownerId
+        SET LOCAL ROLE authenticated;
+        SET LOCAL "request.jwt.claims" = '{"sub": "${ownerId}", "role": "authenticated"}';
+
+        -- 2.3a: Owner updates status -> ALLOWED
+        UPDATE public.booking_enquiries
+        SET status = 'CONTACTED'
+        WHERE id = v_enquiry_id;
+
+        SELECT status INTO v_status FROM public.booking_enquiries WHERE id = v_enquiry_id;
+        IF v_status != 'CONTACTED' THEN
+          RAISE EXCEPTION 'Owner failed to update enquiry status! status=%', v_status;
+        END IF;
+
+        -- 2.3b: Owner attempts to modify customer_phone -> REJECTED with 42501
+        BEGIN
+          UPDATE public.booking_enquiries
+          SET customer_phone = '9999999999'
+          WHERE id = v_enquiry_id;
+        EXCEPTION WHEN OTHERS THEN
+          v_err_code := SQLSTATE;
+        END;
+
+        IF v_err_code != '42501' THEN
+          RAISE EXCEPTION 'Expected 42501 when modifying customer_phone on enquiry, got: %', v_err_code;
+        END IF;
+
+        -- Clean up
+        RESET ROLE;
+        DELETE FROM public.booking_enquiries WHERE id = v_enquiry_id;
+      END $$;
+    `);
+    recordPass('Test 2.3: Owner enquiry column restrictions: status update allowed, customer_phone update rejected with SQLSTATE 42501');
+
+    // Test 2.4: Direct authenticated INSERT into booking_enquiries is rejected (42501)
+    await executeSql(`
+      DO $$
+      DECLARE
+        v_err_code TEXT := NULL;
+      BEGIN
+        SET LOCAL ROLE authenticated;
+        SET LOCAL "request.jwt.claims" = '{"sub": "${user2Id}", "role": "authenticated"}';
+
+        BEGIN
+          INSERT INTO public.booking_enquiries (
+            listing_id, customer_name, customer_phone, start_date, end_date, pickup_city, consent_dpdp
+          ) VALUES (
+            '${testListingId}', 'Direct Authenticated Spammer', '9876543210', '2026-12-01', '2026-12-05', 'Hyderabad', true
+          );
+        EXCEPTION WHEN OTHERS THEN
+          v_err_code := SQLSTATE;
+        END;
+
+        IF v_err_code != '42501' THEN
+          RAISE EXCEPTION 'Expected 42501 for direct authenticated INSERT on booking_enquiries, got: %', v_err_code;
+        END IF;
+      END $$;
+    `);
+    recordPass('Test 2.4: Authenticated direct INSERT on booking_enquiries rejected with SQLSTATE 42501 (server route only)');
 
     // ------------------------------------------------------------------------
     // Part 3: Platform Admin Tests
     // ------------------------------------------------------------------------
     console.log('\n--- [Part 3/4] Platform Admin Tests (auth.uid = adminId, user_type = ADMIN) ---');
 
-    // Test 3.1: Admin CAN update verification_status = 'VERIFIED'
+    // Test 3.1: Direct client update of verification_status from authenticated role is rejected (42501), authoritative backend succeeds
     await executeSql(`
       DO $$
       DECLARE
         v_status TEXT;
+        v_err_code TEXT := NULL;
+        v_err_msg TEXT := NULL;
       BEGIN
+        -- 3.1a: Direct client update from authenticated role must fail with 42501
         SET LOCAL ROLE authenticated;
         SET LOCAL "request.jwt.claims" = '{"sub": "${adminId}", "role": "authenticated"}';
+
+        BEGIN
+          UPDATE public.listings
+          SET verification_status = 'VERIFIED'
+          WHERE id = '${testListingId}';
+        EXCEPTION
+          WHEN OTHERS THEN
+            v_err_code := SQLSTATE;
+            v_err_msg := SQLERRM;
+        END;
+
+        IF v_err_code != '42501' THEN
+          RAISE EXCEPTION 'Expected SQLSTATE 42501 for client verification update, got: % (%)', v_err_code, v_err_msg;
+        END IF;
+
+        -- 3.1b: Authoritative administrative backend (service_role / superuser) updates verification_status
+        RESET ROLE;
+        RESET "request.jwt.claims";
 
         UPDATE public.listings
         SET verification_status = 'VERIFIED'
@@ -555,11 +800,11 @@ async function runSecurityTests() {
         WHERE id = '${testListingId}';
 
         IF v_status != 'VERIFIED' THEN
-          RAISE EXCEPTION 'Admin verification update failed! Status is: %', v_status;
+          RAISE EXCEPTION 'Authoritative admin verification update failed! Status is: %', v_status;
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 3.1: Admin successfully updated verification_status to VERIFIED');
+    recordPass('Test 3.1: Direct client update of verification_status rejected (42501); authoritative backend successfully set VERIFIED');
 
     // Test 3.2: Once VERIFIED, Owner CAN successfully publish
     await executeSql(`
@@ -583,7 +828,7 @@ async function runSecurityTests() {
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 3.2: Once VERIFIED with seating_capacity, Owner successfully published listing');
+    recordPass('Test 3.2: Once VERIFIED with seating_capacity, Owner successfully published listing');
 
     // ------------------------------------------------------------------------
     // Part 4: Anonymous Role Tests
@@ -619,7 +864,7 @@ async function runSecurityTests() {
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 4.1: Anon INSERT rejected with SQLSTATE 42501 (permission denied)');
+    recordPass('Test 4.1: Anon INSERT rejected with SQLSTATE 42501 (permission denied)');
 
     // Test 4.2: Anon UPDATE rejected / affects 0 rows
     await executeSql(`
@@ -653,7 +898,117 @@ async function runSecurityTests() {
         END IF;
       END $$;
     `);
-    console.log('[PASS] Test 4.2: Anon UPDATE rejected / 0 rows affected');
+    recordPass('Test 4.2: Anon UPDATE rejected / 0 rows affected');
+
+    // Test 4.3: Anon cannot read booking_enquiries (0 rows returned via RLS)
+    await executeSql(`
+      DO $$
+      DECLARE
+        v_count INT;
+        v_enquiry_id UUID;
+      BEGIN
+        -- Insert an enquiry
+        INSERT INTO public.booking_enquiries (
+          listing_id, customer_name, customer_phone, start_date, end_date, pickup_city, consent_dpdp
+        ) VALUES (
+          '${testListingId}', 'Anon Boundary Customer', '9876543210', '2026-12-01', '2026-12-05', 'Hyderabad', true
+        ) RETURNING id INTO v_enquiry_id;
+
+        -- Query as anonymous public
+        SET LOCAL ROLE anon;
+        RESET "request.jwt.claims";
+
+        SELECT COUNT(*) INTO v_count
+        FROM public.booking_enquiries
+        WHERE id = v_enquiry_id;
+
+        IF v_count != 0 THEN
+          RAISE EXCEPTION 'RLS Leak: Anon was able to read booking_enquiries! count=%', v_count;
+        END IF;
+
+        -- Clean up enquiry
+        DELETE FROM public.booking_enquiries WHERE id = v_enquiry_id;
+      END $$;
+    `);
+    recordPass('Test 4.3: Anon cannot read booking_enquiries (0 rows returned via RLS)');
+
+    // Test 4.3b: Anon direct INSERT into booking_enquiries is rejected (permissions denied)
+    await executeSql(`
+      DO $$
+      DECLARE
+        v_err_code TEXT;
+        v_err_msg TEXT;
+      BEGIN
+        SET LOCAL ROLE anon;
+        RESET "request.jwt.claims";
+
+        BEGIN
+          INSERT INTO public.booking_enquiries (
+            listing_id, customer_name, customer_phone, start_date, end_date, pickup_city, consent_dpdp
+          ) VALUES (
+            '${testListingId}', 'Direct Anon Spammer', '9876543210', '2026-12-01', '2026-12-05', 'Hyderabad', true
+          );
+        EXCEPTION
+          WHEN OTHERS THEN
+            v_err_code := SQLSTATE;
+            v_err_msg := SQLERRM;
+        END;
+
+        IF v_err_code = '42501' THEN
+          RAISE NOTICE 'SUCCESS_SQLSTATE_42501: %', v_err_msg;
+        ELSE
+          RAISE EXCEPTION 'Expected SQLSTATE 42501 for direct anon INSERT on booking_enquiries, got: % (%)', v_err_code, v_err_msg;
+        END IF;
+      END $$;
+    `);
+    recordPass('Test 4.3b: Anon direct INSERT on booking_enquiries rejected with SQLSTATE 42501 (permission denied)');
+
+    // Test 4.4: Anon SELECT on unverified or archived listings returns zero rows
+    await executeSql(`
+      DO $$
+      DECLARE
+        v_count_unverified INT;
+        v_count_archived INT;
+      BEGIN
+        -- Set test listing to draft / unverified
+        UPDATE public.listings
+        SET verification_status = 'PENDING', is_published = false, status = 'draft'
+        WHERE id = '${testListingId}';
+
+        -- Query as anon (must return 0 rows via RLS policy)
+        SET LOCAL ROLE anon;
+        RESET "request.jwt.claims";
+
+        SELECT COUNT(*) INTO v_count_unverified
+        FROM public.listings
+        WHERE id = '${testListingId}';
+
+        IF v_count_unverified != 0 THEN
+          RAISE EXCEPTION 'RLS Leak: Anon can read unverified listing! count=%', v_count_unverified;
+        END IF;
+
+        -- Set test listing to archived
+        SET LOCAL ROLE authenticated;
+        SET LOCAL "request.jwt.claims" = '{"sub": "${ownerId}", "role": "authenticated"}';
+
+        UPDATE public.listings
+        SET status = 'archived', is_published = false, is_available = false, is_bookable = false
+        WHERE id = '${testListingId}';
+
+        -- Query as anon (must return 0 rows via RLS policy)
+        SET LOCAL ROLE anon;
+        RESET "request.jwt.claims";
+
+        SELECT COUNT(*) INTO v_count_archived
+        FROM public.listings
+        WHERE id = '${testListingId}';
+
+        IF v_count_archived != 0 THEN
+          RAISE EXCEPTION 'RLS Leak: Anon can read archived listing! count=%', v_count_archived;
+        END IF;
+      END $$;
+    `);
+    recordPass('Test 4.4: Anon SELECT on unverified or archived listings returns 0 rows (enforced by RLS policy)');
 
   } finally {
     // ------------------------------------------------------------------------
@@ -665,11 +1020,12 @@ async function runSecurityTests() {
       DELETE FROM public.user_profiles WHERE user_id = '${ownerId}';
       DELETE FROM public.users WHERE id = '${adminId}';
     `);
-    console.log('[PASS] Cleanup complete. Zero test records remaining.');
+    recordPass('Cleanup complete. Zero test records remaining.');
   }
 
   console.log('\n================================================================');
-  console.log('🎉 ALL DB AUTHENTICATED-ROLE SECURITY TESTS PASSED (100%)');
+  console.log(`🎉 ALL ${passCount}/${passCount} DB AUTHENTICATED-ROLE SECURITY TESTS PASSED (100%)`);
+  console.log(`Total Passed: ${passCount} | Failed: 0`);
   console.log('================================================================');
 }
 

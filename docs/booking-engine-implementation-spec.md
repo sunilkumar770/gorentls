@@ -200,8 +200,8 @@ BEGIN
     v_platform_fee_paise := ROUND(v_base_rental_paise * 0.05);
     v_deposit_paise := COALESCE(v_listing.deposit_paise, 0);
     v_total_trip_paise := v_base_rental_paise + v_platform_fee_paise + v_gst_paise;
-    v_advance_amount_paise := ROUND(v_total_trip_paise * COALESCE(v_listing.advance_pct, 0.30)) + v_deposit_paise;
-    v_balance_handover_paise := v_total_trip_paise - ROUND(v_total_trip_paise * COALESCE(v_listing.advance_pct, 0.30));
+    v_advance_amount_paise := ROUND(v_total_trip_paise * COALESCE(v_listing.advance_pct, 0.20)) + v_deposit_paise;
+    v_balance_handover_paise := v_total_trip_paise - ROUND(v_total_trip_paise * COALESCE(v_listing.advance_pct, 0.20));
 
     -- 8. Insert locked booking
     BEGIN
@@ -288,7 +288,7 @@ export interface ListingRates {
   selfDriveRatePaise: number;
   withDriverRatePaise: number;
   depositPaise: number;
-  advancePct: number; // e.g., 0.30
+  advancePct: number; // e.g., 0.20
   minRentalDays: number;
   gstRate?: number;   // 0 in Phase 1
 }
