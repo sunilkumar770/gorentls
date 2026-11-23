@@ -58,20 +58,40 @@ export async function PATCH(
       );
     }
 
-    // 3. Category Restriction: Hard block Vehicles
-    const rawCategory = (listing.category || '').toLowerCase();
-    if (['cars', 'car', 'bikes', 'bike'].includes(rawCategory)) {
+    // 3. Category Restriction: Reject any non-travel category
+    const ALLOWED_TRAVEL_CATEGORIES = new Set([
+      'cars',
+      'bikes',
+      'vans',
+      'tempo_travellers',
+      'mini_buses',
+      'buses',
+    ]);
+    const normalizedCategory = (listing.category || '').toLowerCase().trim().replace(/-/g, '_');
+    if (!ALLOWED_TRAVEL_CATEGORIES.has(normalizedCategory)) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Vehicle listings cannot be activated pending Telangana transport regulatory clearance.',
-          reason: 'Vehicle listings cannot be activated pending Telangana transport regulatory clearance.',
+          error: `Category '${listing.category}' is not a permitted travel vehicle category. Allowed categories: cars, bikes, vans, tempo_travellers, mini_buses, buses.`,
+          reason: 'Non-travel categories cannot be published.',
         },
         { status: 403 }
       );
     }
 
-    // 4. Server-Side Activation Gate Evaluation
+    // 4. Verification Guard: Owners cannot self-publish unverified listings
+    if (listing.verification_status !== 'VERIFIED') {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Vehicle listing requires administrative document verification before it can be published live.',
+          reason: 'Vehicle listing requires administrative document verification before it can be published live.',
+        },
+        { status: 403 }
+      );
+    }
+
+    // 5. Server-Side Activation Gate Evaluation
     const stateCode = resolveListingStateCode(listing.state || listing.location || '36');
     const gateResult = await evaluateListingActivationGate(owner.id, stateCode);
 
@@ -87,11 +107,12 @@ export async function PATCH(
       );
     }
 
-    // 5. Update Listing to Published/Active
+    // 6. Update Listing to Published/Active
     const { data: updatedListing, error: updateErr } = await supabase
       .from('listings')
       .update({
         is_published: true,
+        is_available: true,
         status: 'active',
         is_bookable: true,
         archived_at: null,

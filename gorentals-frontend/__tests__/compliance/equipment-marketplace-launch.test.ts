@@ -11,6 +11,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST as postListingHandler } from '@/app/api/owner/listings/route';
 import { PATCH as patchPublishHandler } from '@/app/api/owner/listings/[id]/publish/route';
+import { approveListingAction } from '@/app/actions/admin';
 
 // Mocks
 const APPROVED_OWNER_ID = '11111111-1111-1111-1111-111111111111';
@@ -24,6 +25,20 @@ let mockStore: {
 
 let currentAuthenticatedOwner: { id: string; email: string; role: string } | null = null;
 
+// Mock next/cache
+vi.mock('next/cache', () => ({
+  revalidatePath: vi.fn(),
+}));
+
+// Mock @/lib/auth
+vi.mock('@/lib/auth', () => ({
+  getCurrentUser: vi.fn(async () => ({
+    id: 'admin-1111-1111-1111-111111111111',
+    email: 'admin@gorentls.com',
+    role: 'ADMIN',
+  })),
+}));
+
 // Mock requireOwner
 vi.mock('@/lib/requireOwner', () => ({
   requireOwner: vi.fn(async () => currentAuthenticatedOwner),
@@ -35,7 +50,7 @@ vi.mock('@/lib/compliance/gates', async () => {
   return {
     ...actual,
     evaluateListingActivationGate: vi.fn(async (ownerId: string) => {
-      if (ownerId === APPROVED_OWNER_ID) {
+      if (ownerId === APPROVED_OWNER_ID || ownerId === 'admin-1111-1111-1111-111111111111') {
         return { allowed: true };
       }
       return {
@@ -55,10 +70,16 @@ vi.mock('@supabase/supabase-js', () => ({
         select: vi.fn((columns?: string) => ({
           eq: vi.fn((col: string, val: any) => ({
             maybeSingle: vi.fn(async () => {
+              if (table === 'users') {
+                return { data: { id: val, user_type: 'ADMIN' }, error: null };
+              }
               const found = mockStore.listings.find((l) => l[col] === val);
               return { data: found || null, error: null };
             }),
             single: vi.fn(async () => {
+              if (table === 'users') {
+                return { data: { id: val, user_type: 'ADMIN' }, error: null };
+              }
               const found = mockStore.listings.find((l) => l[col] === val);
               return { data: found || null, error: found ? null : { message: 'Not found' } };
             }),
@@ -79,18 +100,23 @@ vi.mock('@supabase/supabase-js', () => ({
           })),
         })),
         update: vi.fn((updates: any) => ({
-          eq: vi.fn((col: string, val: any) => ({
-            select: vi.fn(() => ({
-              single: vi.fn(async () => {
-                const idx = mockStore.listings.findIndex((l) => l[col] === val);
-                if (idx >= 0) {
-                  mockStore.listings[idx] = { ...mockStore.listings[idx], ...updates };
-                  return { data: mockStore.listings[idx], error: null };
-                }
-                return { data: null, error: { message: 'Not found' } };
-              }),
-            })),
-          })),
+          eq: vi.fn((col: string, val: any) => {
+            const idx = mockStore.listings.findIndex((l) => l[col] === val);
+            if (idx >= 0) {
+              mockStore.listings[idx] = { ...mockStore.listings[idx], ...updates };
+            }
+            return {
+              error: null,
+              select: vi.fn(() => ({
+                single: vi.fn(async () => {
+                  if (idx >= 0) {
+                    return { data: mockStore.listings[idx], error: null };
+                  }
+                  return { data: null, error: { message: 'Not found' } };
+                }),
+              })),
+            };
+          }),
         })),
       };
     }),
@@ -114,6 +140,9 @@ const validBaseCarPayload = {
 
 describe('Equipment Marketplace Production Launch Gating & Security', () => {
   beforeEach(() => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-anon-key';
     mockStore = {
       listings: [
         {
@@ -127,6 +156,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
           is_published: false,
           status: 'draft',
           is_bookable: false,
+          verification_status: 'VERIFIED',
           state: '36',
           location: 'Hyderabad, Telangana',
         },
@@ -141,6 +171,37 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
           is_published: false,
           status: 'draft',
           is_bookable: false,
+          verification_status: 'VERIFIED',
+          state: '36',
+          location: 'Hyderabad, Telangana',
+        },
+        {
+          id: '55555555-5555-5555-5555-555555555555',
+          owner_id: APPROVED_OWNER_ID,
+          title: 'Sony FX3 Cinema Camera Kit',
+          description: 'Professional cinema camera kit with lenses.',
+          category: 'cameras',
+          price_per_day: 3500,
+          security_deposit: 10000,
+          is_published: false,
+          status: 'draft',
+          is_bookable: false,
+          verification_status: 'VERIFIED',
+          state: '36',
+          location: 'Hyderabad, Telangana',
+        },
+        {
+          id: '66666666-6666-6666-6666-666666666666',
+          owner_id: APPROVED_OWNER_ID,
+          title: 'Mahindra Thar 4x4 Petrol',
+          description: 'Rugged SUV for city and outstation road trips.',
+          category: 'cars',
+          price_per_day: 3000,
+          security_deposit: 5000,
+          is_published: false,
+          status: 'draft',
+          is_bookable: false,
+          verification_status: 'PENDING',
           state: '36',
           location: 'Hyderabad, Telangana',
         },
@@ -324,7 +385,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
       expect(data.listing.is_bookable).toBe(true);
     });
 
-    it('PATCH /api/owner/listings/[id]/publish hard blocks vehicle listings with 403', async () => {
+    it('PATCH /api/owner/listings/[id]/publish allows verified travel vehicles (bikes, cars) to be published', async () => {
       currentAuthenticatedOwner = { id: APPROVED_OWNER_ID, email: 'approved@gorentls.com', role: 'OWNER' };
 
       const req = new NextRequest(`http://localhost:3000/api/owner/listings/${VEHICLE_LISTING_ID}/publish`, {
@@ -334,9 +395,58 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
       const res = await patchPublishHandler(req, { params: Promise.resolve({ id: VEHICLE_LISTING_ID }) });
       const data = await res.json();
 
+      expect(res.status).toBe(200);
+      expect(data.success).toBe(true);
+      expect(data.listing.is_published).toBe(true);
+      expect(data.listing.status).toBe('active');
+      expect(data.listing.is_bookable).toBe(true);
+    });
+
+    it('PATCH /api/owner/listings/[id]/publish blocks unverified listings with 403', async () => {
+      currentAuthenticatedOwner = { id: APPROVED_OWNER_ID, email: 'approved@gorentls.com', role: 'OWNER' };
+
+      const req = new NextRequest(`http://localhost:3000/api/owner/listings/66666666-6666-6666-6666-666666666666/publish`, {
+        method: 'PATCH',
+      });
+
+      const res = await patchPublishHandler(req, { params: Promise.resolve({ id: '66666666-6666-6666-6666-666666666666' }) });
+      const data = await res.json();
+
       expect(res.status).toBe(403);
       expect(data.success).toBe(false);
-      expect(data.error).toContain('Vehicle listings cannot be activated pending Telangana transport regulatory clearance');
+      expect(data.error).toContain('requires administrative document verification');
+    });
+
+    it('PATCH /api/owner/listings/[id]/publish rejects non-travel legacy categories with 403', async () => {
+      currentAuthenticatedOwner = { id: APPROVED_OWNER_ID, email: 'approved@gorentls.com', role: 'OWNER' };
+
+      const req = new NextRequest(`http://localhost:3000/api/owner/listings/55555555-5555-5555-5555-555555555555/publish`, {
+        method: 'PATCH',
+      });
+
+      const res = await patchPublishHandler(req, { params: Promise.resolve({ id: '55555555-5555-5555-5555-555555555555' }) });
+      const data = await res.json();
+
+      expect(res.status).toBe(403);
+      expect(data.success).toBe(false);
+      expect(data.error).toContain('is not a permitted travel vehicle category');
+    });
+
+    it('approveListingAction sets status: active, is_bookable: true, is_published: true, verification_status: VERIFIED', async () => {
+      const result = await approveListingAction('66666666-6666-6666-6666-666666666666');
+      expect(result.success).toBe(true);
+
+      const listing = mockStore.listings.find((l) => l.id === '66666666-6666-6666-6666-666666666666');
+      expect(listing.is_published).toBe(true);
+      expect(listing.is_available).toBe(true);
+      expect(listing.status).toBe('active');
+      expect(listing.is_bookable).toBe(true);
+      expect(listing.verification_status).toBe('VERIFIED');
+    });
+
+    it('approveListingAction rejects non-travel legacy categories', async () => {
+      const result = await approveListingAction('55555555-5555-5555-5555-555555555555');
+      expect(result.error).toContain('Cannot approve non-travel listing category');
     });
   });
 

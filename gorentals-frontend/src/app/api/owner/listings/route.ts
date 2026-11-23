@@ -226,11 +226,23 @@ export async function POST(req: NextRequest) {
       verification_status: 'PENDING', // Security: owners cannot self-verify
       price_per_day: validData.price_per_day,
       security_deposit: validData.security_deposit,
-      self_drive_rate_paise: Math.round(Number(validData.price_per_day) * 100),
-      with_driver_rate_paise: Math.round(Number(validData.price_per_day) * 135),
-      deposit_paise: Math.round(Number(validData.security_deposit || 0) * 100),
-      min_rental_days: 1,
-      advance_pct: 0.30,
+      self_drive_rate_paise:
+        body.self_drive_rate_paise !== undefined && !isNaN(Number(body.self_drive_rate_paise))
+          ? Number(body.self_drive_rate_paise)
+          : Math.round(Number(validData.price_per_day) * 100),
+      with_driver_rate_paise:
+        body.with_driver_rate_paise !== undefined && !isNaN(Number(body.with_driver_rate_paise))
+          ? Number(body.with_driver_rate_paise)
+          : Math.round(Number(validData.price_per_day) * 135),
+      deposit_paise:
+        body.deposit_paise !== undefined && !isNaN(Number(body.deposit_paise))
+          ? Number(body.deposit_paise)
+          : Math.round(Number(validData.security_deposit || 0) * 100),
+      min_rental_days:
+        body.min_rental_days !== undefined && !isNaN(Number(body.min_rental_days)) && Number(body.min_rental_days) >= 1
+          ? Number(body.min_rental_days)
+          : 1,
+      advance_pct: 0.20,
       is_available: true,
       is_published: isPublished,
       status,
