@@ -69,6 +69,7 @@
     "@babel/core": "^7.29.7"
   },
   "optionalDependencies": {
+    "@rollup/rollup-linux-x64-gnu": "4.60.3",
     "@tailwindcss/oxide-darwin-arm64": "^4.2.2",
     "@tailwindcss/oxide-darwin-x64": "^4.2.2",
     "@tailwindcss/oxide-linux-x64-gnu": "^4.2.2",
