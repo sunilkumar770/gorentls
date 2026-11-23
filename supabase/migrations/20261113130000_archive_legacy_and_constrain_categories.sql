@@ -184,16 +184,10 @@ ON CONFLICT (listing_id) DO UPDATE SET
   previous_is_available = EXCLUDED.previous_is_available,
   previous_is_bookable = EXCLUDED.previous_is_bookable;
 
--- Also store previous_status on listings for backward compatibility with existing rollback helpers
+-- 6. Soft-archive verified non-vehicle categories (including NULL category) & record previous_status
 UPDATE public.listings
-SET previous_status = status
-WHERE previous_status IS NULL
-  AND status NOT IN ('archived', 'deleted')
-  AND (category IS NULL OR LOWER(category) NOT IN ('cars', 'bikes', 'vans', 'tempo_travellers', 'mini_buses', 'buses'));
-
--- 6. Soft-archive verified non-vehicle categories (including NULL category)
-UPDATE public.listings
-SET status = 'archived',
+SET previous_status = status,
+    status = 'archived',
     is_published = false,
     is_available = false,
     is_bookable = false,

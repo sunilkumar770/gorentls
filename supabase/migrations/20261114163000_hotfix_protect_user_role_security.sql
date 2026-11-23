@@ -148,6 +148,17 @@ REVOKE UPDATE ON public.users FROM authenticated, anon;
 REVOKE UPDATE ON public.user_profiles FROM authenticated, anon;
 REVOKE UPDATE ON public.listings FROM authenticated, anon;
 
+-- Ensure required address and banking columns exist before granting column-level UPDATE
+ALTER TABLE public.user_profiles
+  ADD COLUMN IF NOT EXISTS postal_code TEXT,
+  ADD COLUMN IF NOT EXISTS unit_number TEXT,
+  ADD COLUMN IF NOT EXISTS building_name TEXT,
+  ADD COLUMN IF NOT EXISTS bank_account_last4 TEXT;
+
+ALTER TABLE public.listings
+  ADD COLUMN IF NOT EXISTS unit_number TEXT,
+  ADD COLUMN IF NOT EXISTS building_name TEXT;
+
 -- Grant UPDATE ONLY on safe, non-sensitive columns to authenticated role
 GRANT UPDATE (full_name, phone) ON public.users TO authenticated;
 

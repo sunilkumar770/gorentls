@@ -149,8 +149,10 @@ BEGIN
     SELECT 1 FROM information_schema.tables
     WHERE table_schema = 'public' AND table_name = 'reviews'
   ) THEN
-    -- Ensure dispute tracking columns exist
+    -- Ensure dispute tracking columns and owner_id exist
     ALTER TABLE public.reviews
+      ADD COLUMN IF NOT EXISTS owner_id UUID REFERENCES public.users(id) ON DELETE CASCADE,
+      ADD COLUMN IF NOT EXISTS comment TEXT,
       ADD COLUMN IF NOT EXISTS dispute_status TEXT,
       ADD COLUMN IF NOT EXISTS dispute_reason TEXT,
       ADD COLUMN IF NOT EXISTS disputed_at TIMESTAMPTZ;

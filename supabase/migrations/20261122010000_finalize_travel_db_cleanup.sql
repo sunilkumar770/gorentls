@@ -13,8 +13,8 @@ BEGIN;
 DO $$
 BEGIN
     IF EXISTS (
-        SELECT 1 FROM information_schema.tables 
-        WHERE table_schema = 'public' AND table_name = 'feature_flags'
+        SELECT 1 FROM information_schema.columns 
+        WHERE table_schema = 'public' AND table_name = 'feature_flags' AND column_name = 'key'
     ) THEN
         UPDATE public.feature_flags
         SET enabled = false,
