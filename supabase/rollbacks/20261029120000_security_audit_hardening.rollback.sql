@@ -1,6 +1,6 @@
 -- ============================================================================
 -- GoRentls — Database Security Audit Hardening Rollback Script
--- File: supabase/rollbacks/20261029120000_security_audit_hardening.rollback.sql
+-- File: supabase/migrations/20261029120000_security_audit_hardening.rollback.sql
 -- Description:
 --   Symmetrically rolls back all changes introduced in 20261029120000_security_audit_hardening.sql:
 --   1. Drop zero plaintext constraints (chk_user_profiles_pan_null, chk_business_owners_pan_null)

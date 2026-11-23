@@ -13,6 +13,11 @@ CREATE TABLE IF NOT EXISTS public.booking_enquiries (
   end_date DATE NOT NULL,
   pickup_city TEXT NOT NULL,
   notes TEXT,
+  consent_dpdp BOOLEAN NOT NULL DEFAULT true,
+  consent_timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  consent_text TEXT NOT NULL DEFAULT 'I consent to sharing my contact details with the vehicle operator for booking coordination in accordance with the Digital Personal Data Protection Act, 2023.',
+  ip_address TEXT,
+  user_agent TEXT,
   status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'CONTACTED', 'CONVERTED', 'REJECTED')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
