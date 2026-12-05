@@ -379,17 +379,41 @@ function UnifiedBookingsContent() {
     return () => clearTimeout(timer);
   }, [bookingIdParam, ownerBookings, isExpired, isEnded, ownerTab]);
 
-  // Filtered Renter Bookings
-  const filteredRenterBookings = useMemo(() => {
+  // Deduplicated Renter Bookings & Tab Counts
+  const uniqueRenterBookings = useMemo(() => {
     const seen = new Set();
-    const unique = (renterBookings || []).filter((b: any) => {
+    return (renterBookings || []).filter((b: any) => {
       const key = `${b.listing?.id || b.listing_id}-${b.startDate || b.start_date}-${b.endDate || b.end_date}-${b.status}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
+  }, [renterBookings]);
 
-    return unique.filter((b: any) => {
+  const renterTabCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      ALL: 0,
+      UPCOMING: 0,
+      PENDING: 0,
+      COMPLETED: 0,
+      EXPIRED: 0,
+      CANCELLED: 0,
+    };
+    for (const b of uniqueRenterBookings) {
+      const isPast = b.endDate ? new Date(b.endDate + 'T23:59:59') < new Date() : false;
+      if (b.status !== 'EXPIRED') counts.ALL += 1;
+      if (['CONFIRMED', 'IN_USE', 'RETURNED'].includes(b.status) && !isPast) counts.UPCOMING += 1;
+      if (['PENDING', 'PENDING_PAYMENT'].includes(b.status) && !isPast) counts.PENDING += 1;
+      if (b.status === 'COMPLETED' || (['CONFIRMED', 'IN_USE', 'RETURNED'].includes(b.status) && isPast)) counts.COMPLETED += 1;
+      if (b.status === 'EXPIRED' || (['PENDING', 'PENDING_PAYMENT'].includes(b.status) && isPast)) counts.EXPIRED += 1;
+      if (['CANCELLED', 'REJECTED'].includes(b.status)) counts.CANCELLED += 1;
+    }
+    return counts;
+  }, [uniqueRenterBookings]);
+
+  // Filtered Renter Bookings
+  const filteredRenterBookings = useMemo(() => {
+    return uniqueRenterBookings.filter((b: any) => {
       const isPast = b.endDate ? new Date(b.endDate + 'T23:59:59') < new Date() : false;
       if (renterFilter === 'ALL') return b.status !== 'EXPIRED';
       if (renterFilter === 'UPCOMING') return ['CONFIRMED', 'IN_USE', 'RETURNED'].includes(b.status) && !isPast;
@@ -399,7 +423,7 @@ function UnifiedBookingsContent() {
       if (renterFilter === 'CANCELLED') return ['CANCELLED', 'REJECTED'].includes(b.status);
       return true;
     });
-  }, [renterBookings, renterFilter]);
+  }, [uniqueRenterBookings, renterFilter]);
 
   if (authLoading || (!user && !authLoading)) {
     return <BookingsLoadingSkeleton />;
@@ -539,6 +563,11 @@ function UnifiedBookingsContent() {
             role="tab"
           >
             History & Closed
+            {historyList.length > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-surface-subtle text-text-secondary text-xs font-black">
+                {historyList.length}
+              </span>
+            )}
           </button>
         </div>
 
@@ -1262,13 +1291,24 @@ function UnifiedBookingsContent() {
               key={tab.key}
               type="button"
               onClick={() => setRenterFilter(tab.key)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all uppercase tracking-wider whitespace-nowrap min-h-[40px] ${
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all uppercase tracking-wider whitespace-nowrap min-h-[40px] inline-flex items-center gap-1.5 ${
                 renterFilter === tab.key
                   ? 'bg-brand-primary text-white shadow-lg shadow-brand-500/20'
                   : 'text-text-secondary hover:text-text-primary'
               }`}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              {(renterTabCounts[tab.key] || 0) > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                    renterFilter === tab.key
+                      ? 'bg-white/20 text-white'
+                      : 'bg-surface-subtle text-text-secondary'
+                  }`}
+                >
+                  {renterTabCounts[tab.key]}
+                </span>
+              )}
             </button>
           ))}
         </div>

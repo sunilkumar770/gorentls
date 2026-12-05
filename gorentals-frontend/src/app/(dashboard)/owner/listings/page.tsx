@@ -308,21 +308,21 @@ export default function OwnerListingsPage() {
       </div>
 
       {/* Top Summary Cards - Always Visible */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 border border-border-subtle bg-surface-lowest dark:bg-surface-subtle rounded-3xl p-5 divide-y sm:divide-y-0 sm:divide-x divide-border-subtle text-text-primary gap-4 sm:gap-0 shadow-sm">
+      <div className="grid grid-cols-2 sm:grid-cols-4 border border-border-subtle bg-surface-lowest dark:bg-surface-subtle rounded-3xl p-5 gap-y-4 sm:gap-y-0 sm:divide-x divide-border-subtle text-text-primary shadow-sm">
         <div className="space-y-1 pr-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Total Listings</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-text-muted whitespace-nowrap">Total Listings</p>
           <p className="text-2xl font-black">{counts.total}</p>
         </div>
-        <div className="space-y-1 pl-0 sm:pl-4 pr-2 pt-3 sm:pt-0">
-          <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Live Listings</p>
+        <div className="space-y-1 pl-3 sm:pl-4 pr-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-text-muted whitespace-nowrap">Live Listings</p>
           <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{counts.live}</p>
         </div>
-        <div className="space-y-1 pl-0 sm:pl-4 pr-2 pt-3 sm:pt-0">
-          <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Offline Listings</p>
+        <div className="space-y-1 pl-0 sm:pl-4 pr-2 pt-3 sm:pt-0 border-t sm:border-t-0 border-border-subtle">
+          <p className="text-xs font-bold uppercase tracking-wider text-text-muted whitespace-nowrap">Offline Listings</p>
           <p className="text-2xl font-black text-slate-600 dark:text-slate-300">{counts.offline}</p>
         </div>
-        <div className="space-y-1 pl-0 sm:pl-4 pt-3 sm:pt-0">
-          <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Draft Listings</p>
+        <div className="space-y-1 pl-3 sm:pl-4 pt-3 sm:pt-0 border-t sm:border-t-0 border-border-subtle">
+          <p className="text-xs font-bold uppercase tracking-wider text-text-muted whitespace-nowrap">Draft Listings</p>
           <p className="text-2xl font-black text-amber-600 dark:text-amber-400">{counts.draft}</p>
         </div>
       </div>

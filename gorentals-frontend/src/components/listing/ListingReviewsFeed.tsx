@@ -164,6 +164,7 @@ export default function ListingReviewsFeed({
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',
+                        timeZone: 'Asia/Kolkata',
                       })}
                     </span>
                   </div>

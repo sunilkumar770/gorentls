@@ -756,6 +756,9 @@ export default function CreateListingPage() {
                     onChange={(e) => updateForm({ seating_capacity: Number(e.target.value) })}
                     className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface-raised text-sm text-text-primary focus:ring-2 focus:ring-brand-primary outline-none"
                   />
+                  {fieldErrors.seating_capacity && (
+                    <p className="text-xs text-rose-500 font-medium mt-1">{fieldErrors.seating_capacity}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-text-primary mb-1">Air Conditioning (AC) *</label>
@@ -858,8 +861,11 @@ export default function CreateListingPage() {
                     value={form.registration_number}
                     onChange={(e) => updateForm({ registration_number: e.target.value.toUpperCase() })}
                     placeholder="e.g. TS09UB1234 (Yellow Plate)"
-                    className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface-base text-sm text-text-primary focus:ring-2 focus:ring-brand-primary outline-none uppercase font-mono"
+                    className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface-base text-sm text-text-primary focus:ring-2 focus:ring-brand-primary outline-none uppercase placeholder:normal-case font-mono"
                   />
+                  {fieldErrors.registration_number && (
+                    <p className="text-xs text-rose-500 font-medium mt-1">{fieldErrors.registration_number}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-text-primary mb-1">Tourist Permit Scheme *</label>
