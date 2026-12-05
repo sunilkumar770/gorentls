@@ -21,6 +21,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized: invalid token' }, { status: 401 });
     }
 
+    const role = String(payload.role || '').replace(/^ROLE_/, '').toUpperCase();
+    if (!['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
+      return NextResponse.json({ error: 'Forbidden: owner privileges required' }, { status: 403 });
+    }
+
     const userId = payload.sub;
 
     const supabase = createClient(
@@ -138,7 +143,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 5. Update user_profiles
-    await supabase
+    const { error: profileUpdateErr } = await supabase
       .from('user_profiles')
       .update({
         razorpayx_contact_id: contactId,
@@ -146,6 +151,11 @@ export async function POST(req: NextRequest) {
         updated_at: new Date().toISOString(),
       })
       .eq('user_id', userId);
+
+    if (profileUpdateErr) {
+      console.error('[setup-fund-account] Failed to update user_profiles:', profileUpdateErr);
+      return NextResponse.json({ error: 'Failed to update owner profile' }, { status: 500 });
+    }
 
     // 6. Upsert into owner_payout_accounts (masked account number and reversible ciphertext vaulting - no plaintext)
     const vaultHashKey = process.env.VAULT_HASH_KEY || process.env.ENCRYPTION_KEY;

@@ -5,6 +5,7 @@ import { BottomNav } from "@/components/layout/BottomNav";
 import { Navbar } from '@/components/layout/Navbar';
 import { getLightweightUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
+import { NotificationsProvider } from '@/components/providers/NotificationsProvider';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -28,19 +29,21 @@ export default async function ProtectedLayout({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <div className="hidden md:block">
-        <Navbar />
-      </div>
-      <MobileTopBar showBack isAuthenticated={!!user} />
-      <main className="flex-1 pb-20 md:pb-0">
-        <ErrorBoundary>
-          {children}
+    <NotificationsProvider userId={user.id}>
+      <div className="flex min-h-screen flex-col bg-background">
+        <div className="hidden md:block">
+          <Navbar />
+        </div>
+        <MobileTopBar showBack isAuthenticated={!!user} />
+        <main className="flex-1 pb-20 md:pb-0">
+          <ErrorBoundary>
+            {children}
+          </ErrorBoundary>
+        </main>
+        <ErrorBoundary fallback={null}>
+          <BottomNav userRole={user.role} />
         </ErrorBoundary>
-      </main>
-      <ErrorBoundary fallback={null}>
-        <BottomNav userRole={user.role} />
-      </ErrorBoundary>
-    </div>
+      </div>
+    </NotificationsProvider>
   );
 }

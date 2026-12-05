@@ -140,6 +140,7 @@ export function DashboardNav({
             {/* Notifications Bell */}
             <Link
               href="/notifications"
+              prefetch={false}
               className="relative p-2 text-text-secondary hover:text-brand-500 hover:bg-surface-subtle rounded-full transition-colors flex items-center justify-center min-h-[40px] min-w-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               aria-label="Notifications"
             >

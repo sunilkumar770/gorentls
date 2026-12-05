@@ -24,6 +24,11 @@ export async function GET() {
       return Response.json({ error: 'Invalid or expired credentials token context' }, { status: 401 });
     }
 
+    const role = String(payload.role || '').replace(/^ROLE_/, '').toUpperCase();
+    if (!['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
+      return Response.json({ error: 'Forbidden: owner privileges required' }, { status: 403 });
+    }
+
     const ownerId = payload.sub;
 
     // Fetch the unified owner analytics stats
@@ -31,11 +36,16 @@ export async function GET() {
 
     // Fetch owner listings for calendar & inventory control
     const adminSupabase = getSupabaseAdminClient();
-    const { data: listingsData } = await adminSupabase
+    const { data: listingsData, error: listingsErr } = await adminSupabase
       .from('listings')
       .select('id, title, is_published, price_per_day, images, is_available')
       .eq('owner_id', ownerId)
       .order('created_at', { ascending: false });
+
+    if (listingsErr) {
+      console.error('[GET /api/owner/metrics] Failed to fetch listings:', listingsErr);
+      return Response.json({ error: 'Failed to load owner metrics' }, { status: 500 });
+    }
 
     // Separate published live listings from drafts
     const publishedListings = (listingsData || []).filter((l) => l.is_published !== false);
@@ -58,7 +68,7 @@ export async function GET() {
 
     // 1. Authoritative pending bookings query for owner action center
     if (listingIds.length > 0) {
-      const { data: pendingData } = await adminSupabase
+      const { data: pendingData, error: pendingErr } = await adminSupabase
         .from('bookings')
         .select(`
           id, listing_id, renter_id, start_date, end_date, total_days,
@@ -68,6 +78,10 @@ export async function GET() {
         .in('listing_id', listingIds)
         .in('status', ['PENDING', 'PENDING_OWNER_REVIEW'])
         .order('created_at', { ascending: false });
+
+      if (pendingErr) {
+        console.error('[GET /api/owner/metrics] Failed to fetch pending bookings:', pendingErr);
+      }
 
       if (pendingData) {
         pendingReviewCount = pendingData.length;

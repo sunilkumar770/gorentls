@@ -238,16 +238,16 @@ export async function POST(req: NextRequest) {
       price_per_day: effectivePrice,
       security_deposit: effectiveDeposit,
       self_drive_rate_paise:
-        body.self_drive_rate_paise !== undefined && !isNaN(Number(body.self_drive_rate_paise))
-          ? Number(body.self_drive_rate_paise)
+        validData.self_drive_rate_paise != null
+          ? validData.self_drive_rate_paise
           : Math.round(effectivePrice * 100),
       with_driver_rate_paise:
-        body.with_driver_rate_paise !== undefined && !isNaN(Number(body.with_driver_rate_paise))
-          ? Number(body.with_driver_rate_paise)
+        validData.with_driver_rate_paise != null
+          ? validData.with_driver_rate_paise
           : Math.round(effectivePrice * 135),
       deposit_paise:
-        body.deposit_paise !== undefined && !isNaN(Number(body.deposit_paise))
-          ? Number(body.deposit_paise)
+        validData.deposit_paise != null
+          ? validData.deposit_paise
           : Math.round(effectiveDeposit * 100),
       min_rental_days:
         body.min_rental_days !== undefined && !isNaN(Number(body.min_rental_days)) && Number(body.min_rental_days) >= 1
@@ -307,7 +307,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('[POST /api/owner/listings] Unexpected error:', err);
     return NextResponse.json(
-      { success: false, message: err?.message || 'Internal server error' },
+      { success: false, message: 'Internal server error' },
       { status: 500 }
     );
   }

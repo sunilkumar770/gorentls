@@ -91,6 +91,7 @@ export function MobileTopBar({ title: propTitle, showBack: propShowBack, rightAc
           {rightAction || ((isAuthenticated !== undefined ? isAuthenticated : !!user) && (
             <Link
               href="/notifications"
+              prefetch={false}
               className="relative p-2 -mr-2 text-text-secondary hover:text-brand-500 transition-colors"
               aria-label="Notifications"
             >

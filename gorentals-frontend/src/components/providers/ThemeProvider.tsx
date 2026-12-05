@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { ThemeProvider as NextThemesProvider, ThemeProviderProps } from 'next-themes'
 
-export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
+export function ThemeProvider({ children, nonce, ...props }: ThemeProviderProps & { nonce?: string }) {
   return (
     <NextThemesProvider
       attribute="class"
@@ -11,6 +11,7 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
       enableSystem={false}
       storageKey="gorentals-theme"
       disableTransitionOnChange={false}
+      nonce={nonce}
       {...props}
     >
       {children}
