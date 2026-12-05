@@ -24,18 +24,27 @@ export async function GET() {
       return Response.json({ error: 'Invalid or expired credentials token context' }, { status: 401 });
     }
 
-    const role = String(payload.role || '').replace(/^ROLE_/, '').toUpperCase();
-    if (!['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
-      return Response.json({ error: 'Forbidden: owner privileges required' }, { status: 403 });
+    const ownerId = payload.sub;
+    const adminSupabase = getSupabaseAdminClient();
+
+    let effectiveRole = String(payload.role || '').replace(/^ROLE_/, '').toUpperCase();
+    if (effectiveRole === 'AUTHENTICATED' || !effectiveRole) {
+      const { data: dbUser } = await adminSupabase
+        .from('users')
+        .select('user_type')
+        .eq('id', ownerId)
+        .maybeSingle();
+      effectiveRole = String(dbUser?.user_type || '').replace(/^ROLE_/, '').toUpperCase();
     }
 
-    const ownerId = payload.sub;
+    if (!['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(effectiveRole)) {
+      return Response.json({ error: 'Forbidden: owner privileges required' }, { status: 403 });
+    }
 
     // Fetch the unified owner analytics stats
     const analytics = await getOwnerAnalytics(ownerId);
 
     // Fetch owner listings for calendar & inventory control
-    const adminSupabase = getSupabaseAdminClient();
     const { data: listingsData, error: listingsErr } = await adminSupabase
       .from('listings')
       .select('id, title, is_published, price_per_day, images, is_available')

@@ -21,17 +21,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized: invalid token' }, { status: 401 });
     }
 
-    const role = String(payload.role || '').replace(/^ROLE_/, '').toUpperCase();
-    if (!['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
-      return NextResponse.json({ error: 'Forbidden: owner privileges required' }, { status: 403 });
-    }
-
     const userId = payload.sub;
 
     const supabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
+
+    let effectiveRole = String(payload.role || '').replace(/^ROLE_/, '').toUpperCase();
+    if (effectiveRole === 'AUTHENTICATED' || !effectiveRole) {
+      const { data: dbUser } = await supabase
+        .from('users')
+        .select('user_type')
+        .eq('id', userId)
+        .maybeSingle();
+      effectiveRole = String(dbUser?.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+    }
+
+    if (!['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(effectiveRole)) {
+      return NextResponse.json({ error: 'Forbidden: owner privileges required' }, { status: 403 });
+    }
 
     // 2. Verify KYC is APPROVED across store and user profiles before allowing fund account creation
     const { data: storeProfile } = await supabase
