@@ -117,6 +117,18 @@ export async function POST(req: Request) {
       .eq('id', listing.owner_id)
       .maybeSingle();
 
+    // Cross-check canonical KYC tables when owner_accounts status is missing
+    let resolvedOnboardingStatus = ownerAccount?.onboarding_status || null;
+    if (!resolvedOnboardingStatus) {
+      const [{ data: kycApp }, { data: userProfile }] = await Promise.all([
+        supabase.from('owner_kyc_applications').select('status').eq('user_id', listing.owner_id).maybeSingle(),
+        supabase.from('user_profiles').select('kyc_status').eq('user_id', listing.owner_id).maybeSingle(),
+      ]);
+      if (kycApp?.status === 'APPROVED' || userProfile?.kyc_status === 'APPROVED') {
+        resolvedOnboardingStatus = 'APPROVED';
+      }
+    }
+
     const posStateCode = placeOfSupplyStateCode || listing.state_code || '36';
 
     const { data: taxProfile } = await supabase
@@ -147,10 +159,11 @@ export async function POST(req: Request) {
       listing.inventory_category === 'GENERAL_GEAR_ONLY' ||
       specs.inventory_category === 'GENERAL_GEAR_ONLY';
 
+    const effectiveOnboardingStatus = resolvedOnboardingStatus ?? 'NOT_STARTED';
     const storeRecord = {
       storeId: listing.owner_id,
-      onboardingStatus: ownerAccount?.onboarding_status || 'APPROVED',
-      kycVerified: Boolean(ownerAccount?.onboarding_status === 'APPROVED'),
+      onboardingStatus: effectiveOnboardingStatus,
+      kycVerified: effectiveOnboardingStatus === 'APPROVED',
       paymentStatus: (ownerAccount?.marketplace_status === 'ACTIVE' ? 'PAYMENT_ENABLED' : 'PAYMENT_DISABLED') as any,
       subMerchantAccountId: specs.sub_merchant_account_id || 'acc_mock_verified',
     };
@@ -292,32 +305,63 @@ export async function POST(req: Request) {
       }
 
       console.error('[vehicle-checkout-api] Booking insert failed:', bookingErr);
-      return NextResponse.json({ error: 'Database Error', message: bookingErr.message }, { status: 500 });
+      return NextResponse.json({ error: 'Database Error', message: 'Failed to create booking reservation' }, { status: 500 });
     }
 
     // 9. Invoke Payment Aggregator to create order with Route on_hold = true
     const storeSubMerchantId = listing.specifications?.sub_merchant_account_id;
-    const order = await razorpayRouteClient.createOrder({
-      amountPaise: finalGrossPaymentPaise,
-      currency: 'INR',
-      receipt: booking.id,
-      transferSubMerchantId: storeSubMerchantId,
-      onHold: true,
-      notes: {
-        bookingId: booking.id,
-        vehicleId: listing.id,
-        renterId: userClaims.sub,
-        idempotencyKey: idempotencyKey || '',
-      },
-    });
+    let order: { orderId: string; amountPaise: number; currency: string };
+    try {
+      order = await razorpayRouteClient.createOrder({
+        amountPaise: finalGrossPaymentPaise,
+        currency: 'INR',
+        receipt: booking.id,
+        transferSubMerchantId: storeSubMerchantId,
+        onHold: true,
+        notes: {
+          bookingId: booking.id,
+          vehicleId: listing.id,
+          renterId: userClaims.sub,
+          idempotencyKey: idempotencyKey || '',
+        },
+      });
+    } catch (orderErr: any) {
+      console.error('[vehicle-checkout-api] Payment order creation failed, cancelling orphan booking:', orderErr);
+      await supabase
+        .from('vehicle_bookings')
+        .update({
+          booking_status: 'CANCELLED',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', booking.id);
+      return NextResponse.json(
+        { error: 'PaymentGatewayError', message: 'Failed to initialize payment order. Please try again.' },
+        { status: 502 }
+      );
+    }
 
     // 10. Attach order ID to vehicle booking
-    await supabase
+    const { error: orderUpdateErr } = await supabase
       .from('vehicle_bookings')
       .update({
         payment_order_id: order.orderId,
       })
       .eq('id', booking.id);
+
+    if (orderUpdateErr) {
+      console.error('[vehicle-checkout-api] Failed to attach payment_order_id to booking:', orderUpdateErr);
+      await supabase
+        .from('vehicle_bookings')
+        .update({
+          booking_status: 'CANCELLED',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', booking.id);
+      return NextResponse.json(
+        { error: 'Database Error', message: 'Failed to link payment order to booking' },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json(
       {
@@ -333,6 +377,6 @@ export async function POST(req: Request) {
     );
   } catch (err: any) {
     console.error('[vehicle-checkout-api] Unexpected error:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error', message: 'Checkout processing failed' }, { status: 500 });
   }
 }

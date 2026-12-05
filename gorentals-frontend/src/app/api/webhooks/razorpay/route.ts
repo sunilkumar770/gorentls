@@ -7,6 +7,28 @@ import Razorpay from 'razorpay';
 import { getRazorpayKeys } from '@/lib/razorpay';
 
 export async function POST(req: Request) {
+  let supabaseAdminRef: ReturnType<typeof getSupabaseAdminClient> | null = null;
+  let lockedWebhookEventId: string | null = null;
+  let lockedProcessedPaymentId: string | null = null;
+
+  const releaseIdempotencyLocks = async () => {
+    if (!supabaseAdminRef) return;
+    if (lockedProcessedPaymentId) {
+      await supabaseAdminRef
+        .from('processed_events')
+        .delete()
+        .eq('razorpay_payment_id', lockedProcessedPaymentId);
+      lockedProcessedPaymentId = null;
+    }
+    if (lockedWebhookEventId) {
+      await supabaseAdminRef
+        .from('webhook_events')
+        .delete()
+        .eq('event_id', lockedWebhookEventId);
+      lockedWebhookEventId = null;
+    }
+  };
+
   try {
     const rawBody = await req.text();
     const signature = req.headers.get('x-razorpay-signature');
@@ -60,6 +82,7 @@ export async function POST(req: Request) {
     console.info(`[webhook] Received event: ${eventType} (ID: ${actualEventId})`);
 
     const supabase = getSupabaseAdminClient();
+    supabaseAdminRef = supabase;
 
     // 2. Uniqueness / Idempotency Check using webhook_events table
     // Save event directly to leverage PostgreSQL UNIQUE constraint to prevent TOCTOU race conditions.
@@ -79,6 +102,7 @@ export async function POST(req: Request) {
       console.error('[webhook] Failed to register event idempotency:', insertErr);
       return NextResponse.json({ success: false, error: 'Database error' }, { status: 500 });
     }
+    lockedWebhookEventId = actualEventId;
 
     // 3. Event Dispatcher
     switch (eventType) {
@@ -147,6 +171,8 @@ export async function POST(req: Request) {
             break;
           }
           console.warn('[webhook] processed_events insert warning:', processedEventErr.message);
+        } else {
+          lockedProcessedPaymentId = rpPaymentId;
         }
 
         // Check if this specific payment ID has already been recorded in payments table
@@ -443,6 +469,11 @@ export async function POST(req: Request) {
 
   } catch (err: any) {
     console.error('[CRITICAL_ALERT] Webhook crash: Unexpected crash in handler:', err);
-    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+    try {
+      await releaseIdempotencyLocks();
+    } catch (releaseErr) {
+      console.error('[webhook] Failed to release idempotency locks after failure:', releaseErr);
+    }
+    return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 });
   }
 }
