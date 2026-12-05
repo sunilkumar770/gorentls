@@ -147,7 +147,7 @@ export default function PayoutsPage() {
           Payouts
         </Typography>
         <p className="text-text-secondary mt-1 font-medium text-sm">
-          Track your rental earnings, escrow status, and withdraw funds
+          Track your rental earnings, escrow status, and RazorpayX bank settlement account
         </p>
       </div>
 
@@ -186,17 +186,33 @@ export default function PayoutsPage() {
       {/* Bank Account Status Card */}
       <Card className="p-6 md:p-8 rounded-3xl border border-border-subtle/50 space-y-4">
         {isLinked ? (
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-6 h-6" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <Typography variant="h4" className="font-bold text-text-primary">Bank Account Linked</Typography>
+                <p className="text-sm text-text-secondary">
+                  {maskedAccount && <span>Account: <strong className="text-text-primary font-mono">{maskedAccount}</strong></span>}
+                  {payoutAccount?.ifsc && <span className="ml-3">IFSC: <strong className="text-text-primary font-mono">{payoutAccount.ifsc}</strong></span>}
+                </p>
+                <p className="text-xs text-emerald-600 font-medium">Payouts will be auto-settled to this account</p>
+              </div>
             </div>
-            <div className="space-y-1">
-              <Typography variant="h4" className="font-bold text-text-primary">Bank Account Linked</Typography>
-              <p className="text-sm text-text-secondary">
-                {maskedAccount && <span>Account: <strong className="text-text-primary font-mono">{maskedAccount}</strong></span>}
-                {payoutAccount?.ifsc && <span className="ml-3">IFSC: <strong className="text-text-primary font-mono">{payoutAccount.ifsc}</strong></span>}
-              </p>
-              <p className="text-xs text-emerald-600 font-medium">Payouts will be auto-settled to this account</p>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowModal(true)}
+                disabled={linking}
+                className="rounded-full font-bold min-h-[40px]"
+              >
+                Update Bank Account
+              </Button>
+              <Button asChild variant="outline" className="rounded-full font-bold min-h-[40px]">
+                <Link href="/dashboard/kyc/payout">UPI Settings</Link>
+              </Button>
             </div>
           </div>
         ) : (
@@ -221,7 +237,7 @@ export default function PayoutsPage() {
                 <ExternalLink className="w-4 h-4 mr-2" /> Enter Bank Account Details
               </Button>
               <Button asChild variant="outline" className="rounded-full font-bold px-6 min-h-[44px]">
-                <Link href="/owner/verification">
+                <Link href="/dashboard/kyc">
                   Complete Verification Flow <ArrowRight className="w-4 h-4 ml-1.5" />
                 </Link>
               </Button>
@@ -324,7 +340,7 @@ export default function PayoutsPage() {
       )}
 
       <Button asChild variant="outline" className="rounded-full font-bold">
-        <Link href="/owner">
+        <Link href="/dashboard">
           Return to Command Center <ArrowRight className="w-4 h-4 ml-1.5" />
         </Link>
       </Button>

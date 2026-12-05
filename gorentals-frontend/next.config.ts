@@ -126,16 +126,6 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
-        source: '/dashboard/kyc',
-        destination: '/owner/verification',
-        permanent: true,
-      },
-      {
-        source: '/dashboard/kyc/:path*',
-        destination: '/owner/verification',
-        permanent: true,
-      },
-      {
         source: '/owner/onboarding/kyc',
         destination: '/owner/verification',
         permanent: true,
@@ -178,11 +168,6 @@ const nextConfig: NextConfig = {
       {
         source: '/owner/overview',
         destination: '/dashboard',
-        permanent: false,
-      },
-      {
-        source: '/owner/profile',
-        destination: '/dashboard/profile',
         permanent: false,
       },
     ];

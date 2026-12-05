@@ -147,6 +147,9 @@ export interface AdminListing {
   city?: string;
   category?: string;
   approvalStatus?: string;
+  verification_status?: string | null;
+  registration_number?: string | null;
+  permit_type?: string | null;
   is_published?: boolean;
   isPublished?: boolean;
   pricePerDay?: number;
@@ -346,6 +349,10 @@ export const adminService = {
       category: l.category || '',
       isPublished: l.is_published === true,
       is_published: l.is_published === true,
+      verification_status: l.verification_status ?? null,
+      registration_number: l.registration_number ?? null,
+      permit_type: l.permit_type ?? null,
+      approvalStatus: l.is_published === true ? 'LIVE' : (l.verification_status || 'DRAFT'),
       pricePerDay: Number(l.price_per_day || 0),
       price_per_day: Number(l.price_per_day || 0),
       rentalPricePerDay: Number(l.price_per_day || 0),
@@ -371,6 +378,7 @@ export const adminService = {
       .from('listings')
       .select('*, owner:users!listings_owner_id_fkey(full_name)', { count: 'exact' })
       .eq('is_published', false)
+      .eq('verification_status', 'PENDING')
       .order('created_at', { ascending: false })
       .range(from, to);
 
@@ -386,6 +394,10 @@ export const adminService = {
       category: l.category || '',
       isPublished: l.is_published === true,
       is_published: l.is_published === true,
+      verification_status: l.verification_status ?? null,
+      registration_number: l.registration_number ?? null,
+      permit_type: l.permit_type ?? null,
+      approvalStatus: l.is_published === true ? 'LIVE' : (l.verification_status || 'DRAFT'),
       pricePerDay: Number(l.price_per_day || 0),
       price_per_day: Number(l.price_per_day || 0),
       rentalPricePerDay: Number(l.price_per_day || 0),

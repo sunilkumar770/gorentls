@@ -1,7 +1,7 @@
 // File: src/components/onboarding/StoreOnboardingWizard.tsx
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useState, useEffect, useTransition } from 'react';
 import {
   ShieldCheck,
   Building2,
@@ -45,6 +45,7 @@ export function StoreOnboardingWizard({
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isComplete, setIsComplete] = useState<boolean>(false);
+  const [forceEdit, setForceEdit] = useState<boolean>(false);
 
   // Form State
   const [formData, setFormData] = useState<StoreOnboardingInput>(() => ({
@@ -77,6 +78,19 @@ export function StoreOnboardingWizard({
       consentSha256Hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
     },
   }));
+
+  // Sync formData when async initialData resolves after mount
+  useEffect(() => {
+    if (!initialData) return;
+    setFormData((prev) => ({
+      ...prev,
+      ...initialData,
+      storeName: initialData.storeName || prev.storeName,
+      legalEntityName: initialData.legalEntityName || prev.legalEntityName,
+      city: initialData.city || prev.city,
+      pincode: initialData.pincode || prev.pincode,
+    }));
+  }, [initialData]);
 
   const updateField = <K extends keyof StoreOnboardingInput>(
     field: K,
@@ -231,6 +245,52 @@ export function StoreOnboardingWizard({
     });
   };
 
+  const normalizedStatus = (onboardingStatus || '').toUpperCase().trim();
+  const isAlreadyVerifiedOrSubmitted =
+    !forceEdit &&
+    ['APPROVED', 'VERIFIED', 'SUBMITTED', 'KYC_SUBMITTED', 'VIDEO_CALL_SCHEDULED'].includes(normalizedStatus);
+
+  if (isAlreadyVerifiedOrSubmitted) {
+    const isApproved = normalizedStatus === 'APPROVED' || normalizedStatus === 'VERIFIED';
+    return (
+      <div className="bg-slate-900 border border-emerald-500/30 rounded-3xl p-8 sm:p-12 text-center max-w-2xl mx-auto space-y-6 shadow-2xl">
+        <div className="w-20 h-20 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto text-3xl">
+          <CheckCircle2 className="w-10 h-10" />
+        </div>
+        <div className="space-y-3">
+          <span className="inline-block px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-full text-xs font-bold uppercase tracking-widest">
+            {isApproved ? 'Store KYC Verified & Active' : 'Verification Under Review'}
+          </span>
+          <h2 className="text-3xl font-black text-white tracking-tight">
+            {formData.storeName ? `${formData.storeName} — ` : ''}
+            {isApproved ? 'Verification Complete' : 'Application Submitted'}
+          </h2>
+          <p className="text-slate-300 text-sm leading-relaxed max-w-lg mx-auto">
+            {isApproved
+              ? 'Your store identity and compliance records are verified. You can manage your fleet, bookings, and payout settings from your dashboard.'
+              : 'Your verification application has been submitted and is currently being reviewed by our compliance team.'}
+          </p>
+        </div>
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => (window.location.href = '/dashboard')}
+            className="w-full sm:w-auto px-8 py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-full text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95"
+          >
+            Go to Command Center
+          </button>
+          <button
+            type="button"
+            onClick={() => setForceEdit(true)}
+            className="w-full sm:w-auto px-6 py-3.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-full text-xs uppercase tracking-widest transition-all border border-slate-700"
+          >
+            Update Verification Details
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (isComplete) {
     return (
       <div className="bg-slate-900 border border-emerald-500/30 rounded-3xl p-8 sm:p-12 text-center max-w-2xl mx-auto space-y-6 shadow-2xl">
@@ -313,7 +373,7 @@ export function StoreOnboardingWizard({
       </div>
 
       {/* Step Progress Indicators */}
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {[
           { num: 1, label: 'Identity & PAN', icon: Building2 },
           { num: 2, label: 'Tax & Category', icon: FileText },
@@ -335,7 +395,7 @@ export function StoreOnboardingWizard({
               }`}
             >
               <Icon className="w-5 h-5 mx-auto mb-1" />
-              <span className="block text-[11px] font-bold truncate">{s.label}</span>
+              <span className="block text-[11px] font-bold leading-tight">{s.label}</span>
             </div>
           );
         })}

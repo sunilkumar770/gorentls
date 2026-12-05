@@ -460,6 +460,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...validBaseCarPayload,
+          publish: true,
           title: 'Go',
         }),
       });
@@ -477,6 +478,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...validBaseCarPayload,
+          publish: true,
           description: 'Short.', // 6 characters
         }),
       });
@@ -494,6 +496,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...validBaseCarPayload,
+          publish: true,
           price_per_day: 0,
         }),
       });
@@ -502,7 +505,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
       const data = await res.json();
 
       expect(res.status).toBe(400);
-      expect(data.message).toContain('Daily rental rate must be positive');
+      expect(data.message).toContain('Daily charter rental rate must be greater than ₹0');
     });
 
     it('rejects listing with empty images array', async () => {
@@ -511,6 +514,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...validBaseCarPayload,
+          publish: true,
           images: [],
         }),
       });
@@ -519,7 +523,7 @@ describe('Equipment Marketplace Production Launch Gating & Security', () => {
       const data = await res.json();
 
       expect(res.status).toBe(400);
-      expect(data.message).toContain('At least one image is required');
+      expect(data.message).toContain('At least one vehicle photo is required');
     });
   });
 

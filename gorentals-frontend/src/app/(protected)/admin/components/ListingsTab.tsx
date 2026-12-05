@@ -64,7 +64,7 @@ export default function ListingsTab() {
     }
   };
 
-  const getStatus = (l: AdminListing) => l.approvalStatus || (l.is_published ? 'LIVE' : 'PENDING');
+  const getStatus = (l: AdminListing) => l.approvalStatus || (l.is_published ? 'LIVE' : (l.verification_status || 'DRAFT'));
 
   return (
     <div className="space-y-4">
@@ -106,6 +106,11 @@ export default function ListingsTab() {
                 <tr key={l.id} className="hover:bg-[#251913]/[0.02] transition-colors">
                   <Td>
                     <span className="font-semibold text-[#251913] block max-w-[160px] truncate">{l.title}</span>
+                    {((l as any).registration_number || (l as any).permit_type) && (
+                      <span className="block text-[11px] text-[#8c7164] font-mono truncate max-w-[180px]">
+                        {(l as any).registration_number || 'No Reg#'} • {(l as any).permit_type || 'N/A'}
+                      </span>
+                    )}
                   </Td>
                   <Td><span className="text-[#8c7164]">{l.category || '—'}</span></Td>
                   <Td><span className="text-[#8c7164]">{l.city || '—'}</span></Td>
@@ -121,7 +126,7 @@ export default function ListingsTab() {
                   <Td><StatusBadge status={getStatus(l)} /></Td>
                   <Td>
                     <div className="flex gap-1.5 flex-wrap">
-                      {(getStatus(l) === 'PENDING' || l.approvalStatus === 'PENDING' || l.isPublished === false || l.is_published === false) && (
+                      {(getStatus(l) === 'PENDING' || l.approvalStatus === 'PENDING') && (
                         <>
                           <ActionBtn label="Approve" variant="success"
                             disabled={busy === l.id}

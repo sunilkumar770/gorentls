@@ -383,8 +383,9 @@ export async function rejectListingAction(listingId: string) {
       .update({
         is_published: false,
         is_available: false,
-        status: 'REJECTED',
-        deleted_at: new Date().toISOString()
+        status: 'draft',
+        verification_status: 'REJECTED',
+        updated_at: new Date().toISOString()
       })
       .eq('id', listingId);
 
