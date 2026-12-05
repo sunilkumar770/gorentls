@@ -4,7 +4,8 @@ import { headers } from 'next/headers';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/context/AuthContext';
 import { ChatProvider } from '@/context/ChatContext';
-import { ThemeProvider } from '@/components/providers/ThemeProvider';
+import { ThemeProvider } from '@/components/providers/ThemeProvider'
+import { NotificationsProvider } from '@/components/providers/NotificationsProvider';
 import { PwaRegister } from '@/components/providers/PwaRegister';
 import { AnalyticsTracker } from '@/components/providers/AnalyticsTracker';
 import { CookieConsent } from '@/components/layout/CookieConsent';
@@ -187,7 +188,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <PwaRegister />
           <AnalyticsTracker />
           <AuthProvider initialUser={null}>
-            <ChatProvider>
+            <NotificationsProvider>
+              <ChatProvider>
               {/* Global Mode Banner */}
               {activeMode === 'sandbox' && (
                 <div className="bg-amber-500 text-slate-950 text-center py-2 px-4 font-bold text-xs uppercase tracking-wider select-none z-50">
@@ -211,6 +213,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 }}
               />
             </ChatProvider>
+            </NotificationsProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>
