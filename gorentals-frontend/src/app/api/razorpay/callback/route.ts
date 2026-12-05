@@ -50,10 +50,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.redirect(`${baseUrl}/payment/failed?reason=booking_not_found`, 303);
     }
 
-    // If the booking is already confirmed, redirect to success
+    // If the booking is already transitioned past PENDING_PAYMENT, route strictly by terminal/confirmed state
     if (booking.status !== 'PENDING_PAYMENT') {
-      console.info(`[razorpay-callback] Booking ${booking.id} already processed, redirecting.`);
-      return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`, 303);
+      console.info(`[razorpay-callback] Booking ${booking.id} already in status ${booking.status}, redirecting.`);
+      if (booking.status === 'CONFIRMED' || booking.status === 'IN_USE' || booking.status === 'COMPLETED') {
+        return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`, 303);
+      }
+      const failReason = booking.status === 'CANCELLED' ? 'booking_cancelled' : 'payment_failed';
+      return NextResponse.redirect(`${baseUrl}/payment/failed?bookingId=${booking.id}&reason=${failReason}`, 303);
     }
 
     // Atomic deduplication via processed_events table keyed on razorpay_payment_id (BUG-05)
@@ -85,10 +89,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`, 303);
     }
 
-    // 3. Fetch payment from Razorpay to get the exact captured amount
+    // 3. Fetch payment from Razorpay to verify captured status and authoritative amount
     const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
     const rzpPayment = await rzp.payments.fetch(razorpay_payment_id);
-    const paymentAmount = Number(rzpPayment.amount) / 100; // convert paise to INR
+    const paidPaise = Number(rzpPayment.amount);
+    const expectedAmountPaise = Number(
+      booking.advance_amount_paise ??
+        Math.round(Number(booking.advance_amount || booking.total_amount || 0) * 100)
+    );
+
+    if (rzpPayment.status !== 'captured') {
+      console.warn(`[razorpay-callback] Payment ${razorpay_payment_id} not captured (status=${rzpPayment.status})`);
+      await supabase.from('processed_events').delete().eq('razorpay_payment_id', razorpay_payment_id);
+      return NextResponse.redirect(`${baseUrl}/payment/failed?bookingId=${booking.id}&reason=payment_not_captured`, 303);
+    }
+
+    if (expectedAmountPaise > 0 && (!Number.isFinite(paidPaise) || paidPaise < expectedAmountPaise)) {
+      console.error(`[razorpay-callback] Underpayment detected for ${booking.id}: paid=${paidPaise}, expected=${expectedAmountPaise}`);
+      await supabase.from('processed_events').delete().eq('razorpay_payment_id', razorpay_payment_id);
+      return NextResponse.redirect(`${baseUrl}/payment/failed?bookingId=${booking.id}&reason=amount_mismatch`, 303);
+    }
+
+    const paymentAmount = paidPaise / 100; // convert paise to INR
 
     // Determine splits and target statuses
     let bookingStatus = 'PENDING';
@@ -129,6 +151,7 @@ export async function POST(req: NextRequest) {
 
     if (rpcError || (rpcResult && !rpcResult.success)) {
       console.error('[razorpay-callback] confirm_payment_and_booking RPC failed:', rpcError || rpcResult);
+      await supabase.from('processed_events').delete().eq('razorpay_payment_id', razorpay_payment_id);
       return NextResponse.redirect(`${baseUrl}/payment/failed?reason=db_error`, 303);
     }
 

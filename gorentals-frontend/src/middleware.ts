@@ -296,6 +296,7 @@ export async function baseMiddleware(request: NextRequest) {
           // Synchronize token cookie
           response.cookies.set('gorentals_token', session.access_token, {
             path: '/',
+            httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',
             domain: request.nextUrl.hostname.endsWith('gorentls.com') ? 'gorentls.com' : undefined,
@@ -332,9 +333,27 @@ export async function baseMiddleware(request: NextRequest) {
         { status: 403 }
       );
     }
-    response.headers.set('x-user-id', userId);
-    response.headers.set('x-user-role', role);
-    return response;
+    const apiRequestHeaders = new Headers(request.headers);
+    apiRequestHeaders.set('x-user-id', userId);
+    apiRequestHeaders.set('x-user-role', role);
+
+    const apiResponse = NextResponse.next({
+      request: {
+        headers: apiRequestHeaders,
+      },
+    });
+    response.cookies.getAll().forEach((cookie) => {
+      apiResponse.cookies.set(cookie.name, cookie.value, {
+        path: cookie.path,
+        domain: cookie.domain,
+        expires: cookie.expires,
+        httpOnly: cookie.httpOnly,
+        maxAge: cookie.maxAge,
+        sameSite: cookie.sameSite as 'lax' | 'strict' | 'none' | undefined,
+        secure: cookie.secure,
+      });
+    });
+    return apiResponse;
   }
 
   // 4. Enforce Access Guards and Inject Headers

@@ -13,6 +13,12 @@ const REQUIRED_ENV_VARS = [
   'CRON_SECRET'
 ] as const;
 
+if (!process.env.VAULT_HASH_KEY && !process.env.ENCRYPTION_KEY) {
+  console.warn(
+    '[GoRentals] Warning: Neither VAULT_HASH_KEY nor ENCRYPTION_KEY is set. Bank account vault hashing requires one of these at runtime.'
+  );
+}
+
 const missingVars = REQUIRED_ENV_VARS.filter(v => !process.env[v]);
 if (missingVars.length > 0) {
   if (

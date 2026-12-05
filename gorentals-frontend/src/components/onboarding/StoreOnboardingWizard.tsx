@@ -58,7 +58,10 @@ export function StoreOnboardingWizard({
     stateCode: initialData?.stateCode || '36',
     city: initialData?.city || 'Hyderabad',
     pincode: initialData?.pincode || '500081',
-    inventoryCategory: initialData?.inventoryCategory || 'GENERAL_GEAR_ONLY',
+    inventoryCategory:
+      initialData?.inventoryCategory && initialData.inventoryCategory !== 'GENERAL_GEAR_ONLY'
+        ? initialData.inventoryCategory
+        : 'COMMERCIAL_VEHICLES',
     rentACabOrMotorcycleLicenceNumber: initialData?.rentACabOrMotorcycleLicenceNumber || '',
     rentACabOrMotorcycleLicenceExpiryIso: initialData?.rentACabOrMotorcycleLicenceExpiryIso || '',
     bankAccountHolderName: initialData?.bankAccountHolderName || '',
@@ -66,14 +69,14 @@ export function StoreOnboardingWizard({
     bankIfscCode: initialData?.bankIfscCode || '',
     rawAadhaarNumberProvided: false,
     consents: initialData?.consents || {
-      d1BusinessIdentity: true,
-      d2GstUnregistered: true,
+      d1BusinessIdentity: false,
+      d2GstUnregistered: false,
       d3GstRegistered: false,
       d4CommercialVehicleCompliance: false,
-      d5PaymentAndTdsAuthorisation: true,
-      d6MarketplaceIntermediaryRole: true,
-      d7RefundAndDamageRules: true,
-      d8DpdpPrivacyNoticeUnbundled: true,
+      d5PaymentAndTdsAuthorisation: false,
+      d6MarketplaceIntermediaryRole: false,
+      d7RefundAndDamageRules: false,
+      d8DpdpPrivacyNoticeUnbundled: false,
       consentVersion: 'v1.0-2026-10-22',
       consentSha256Hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
     },
@@ -101,23 +104,6 @@ export function StoreOnboardingWizard({
       // Auto sync bank holder with legal name if empty
       if (field === 'legalEntityName' && (!prev.bankAccountHolderName || prev.bankAccountHolderName === prev.legalEntityName)) {
         next.bankAccountHolderName = String(val);
-      }
-      // Auto sync D2 / D3 when taxStatus changes
-      if (field === 'taxStatus') {
-        const isReg = val === 'GST_REGULAR_ACTIVE' || val === 'GST_COMPOSITION_ACTIVE';
-        next.consents = {
-          ...next.consents,
-          d2GstUnregistered: !isReg,
-          d3GstRegistered: isReg,
-        };
-      }
-      // Auto sync D4 when inventoryCategory changes
-      if (field === 'inventoryCategory') {
-        const isVeh = val === 'COMMERCIAL_VEHICLES' || val === 'BOTH';
-        next.consents = {
-          ...next.consents,
-          d4CommercialVehicleCompliance: isVeh,
-        };
       }
       return next;
     });
@@ -210,10 +196,15 @@ export function StoreOnboardingWizard({
     setValidationErrors([]);
     setSubmitError(null);
 
-    // Run full validator
+    // Run full validator + ensure all explicit DPDP opt-in checkboxes are checked
     const result = validateStoreOnboardingSubmission(formData);
-    if (!result.ok) {
-      setValidationErrors(result.errors);
+    const missingOptIns: string[] = [];
+    if (!formData.consents.d5PaymentAndTdsAuthorisation) missingOptIns.push('CONSENT_D5_REQUIRED');
+    if (!formData.consents.d6MarketplaceIntermediaryRole) missingOptIns.push('CONSENT_D6_REQUIRED');
+    if (!formData.consents.d7RefundAndDamageRules) missingOptIns.push('CONSENT_D7_REQUIRED');
+
+    if (!result.ok || missingOptIns.length > 0) {
+      setValidationErrors([...result.errors, ...missingOptIns]);
       return;
     }
 
@@ -535,7 +526,7 @@ export function StoreOnboardingWizard({
             <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
               Primary Rental Inventory Category *
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
                 {
                   id: 'COMMERCIAL_VEHICLES' as StoreInventoryCategory,
@@ -544,16 +535,10 @@ export function StoreOnboardingWizard({
                   icon: Car,
                 },
                 {
-                  id: 'GENERAL_GEAR_ONLY' as StoreInventoryCategory,
-                  label: 'Vans & Tourist Coaches',
-                  desc: 'Vans, tempo travellers, mini buses, and buses',
-                  icon: Bus,
-                },
-                {
                   id: 'BOTH' as StoreInventoryCategory,
                   label: 'Full Commercial Fleet',
-                  desc: 'Complete travel vehicle & passenger fleet',
-                  icon: Building2,
+                  desc: 'Cars, bikes, vans, tempo travellers, mini buses & coaches',
+                  icon: Bus,
                 },
               ].map((cat) => {
                 const Icon = cat.icon;
@@ -727,6 +712,26 @@ export function StoreOnboardingWizard({
                 id: 'd1BusinessIdentity' as const,
                 title: 'D1: Business Identity & Legal Authority',
                 desc: 'I declare that all business names, PAN, and identity details provided belong to my authorized entity.',
+              },
+              ...(formData.taxStatus === 'GST_REGULAR_ACTIVE' || formData.taxStatus === 'GST_COMPOSITION_ACTIVE'
+                ? [
+                    {
+                      id: 'd3GstRegistered' as const,
+                      title: 'D3: GST Registration & Tax Invoice Compliance',
+                      desc: 'I confirm my GSTIN is active and authorize GoRentls to reflect GST details on booking tax records.',
+                    },
+                  ]
+                : [
+                    {
+                      id: 'd2GstUnregistered' as const,
+                      title: 'D2: Unregistered GST Threshold Declaration',
+                      desc: 'I declare that my aggregate annual turnover does not require mandatory GST registration.',
+                    },
+                  ]),
+              {
+                id: 'd4CommercialVehicleCompliance' as const,
+                title: 'D4: Commercial Vehicle Permit & Licence Compliance',
+                desc: 'I confirm all listed fleet vehicles hold valid commercial insurance, fitness, PUC, and Rent-a-Cab/Motorcycle permits.',
               },
               {
                 id: 'd5PaymentAndTdsAuthorisation' as const,

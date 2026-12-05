@@ -74,15 +74,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Not Found', message: 'Booking reservation not found' }, { status: 404 });
     }
 
+    // SEC-01: Order-to-Booking Binding — assert razorpay_order_id matches booking.payment_order_id
+    if (bookingId && booking.payment_order_id !== razorpay_order_id) {
+      console.warn('[vehicle-verify-api] Order mismatch for booking:', {
+        bookingId,
+        expectedOrderId: booking.payment_order_id,
+        receivedOrderId: razorpay_order_id,
+      });
+      return NextResponse.json(
+        { error: 'Order does not match booking', code: 'ORDER_MISMATCH' },
+        { status: 400 }
+      );
+    }
+
     // Ensure caller is either the renter, store owner, or admin
     if (booking.renter_id !== auth.user.id && booking.store_id !== auth.user.id && auth.role !== 'ADMIN' && auth.role !== 'SUPER_ADMIN') {
       return NextResponse.json({ error: 'Forbidden', message: 'Access denied for this booking' }, { status: 403 });
     }
 
-    // 5. If booking awaiting payment, transition to CONFIRMED
+    // 5. If booking awaiting payment, transition atomically to CONFIRMED
     let updatedBooking = { ...booking };
     if (booking.booking_status === 'AWAITING_PAYMENT') {
-      const handoverOtp = booking.handover_otp || String(Math.floor(100000 + Math.random() * 900000));
+      const handoverOtp = booking.handover_otp || crypto.randomInt(100000, 1000000).toString();
 
       const { data: updated, error: updateErr } = await supabase
         .from('vehicle_bookings')
@@ -93,33 +106,46 @@ export async function POST(req: Request) {
           updated_at: new Date().toISOString(),
         })
         .eq('id', booking.id)
+        .eq('booking_status', 'AWAITING_PAYMENT')
         .select('*')
-        .single();
+        .maybeSingle();
 
       if (updateErr) {
         console.error('[vehicle-verify-api] Failed to update booking:', updateErr);
-        return NextResponse.json({ error: 'Database Error', message: updateErr.message }, { status: 500 });
+        return NextResponse.json({ error: 'Database Error', message: 'Failed to confirm booking payment' }, { status: 500 });
       }
 
-      updatedBooking = updated || updatedBooking;
+      if (updated) {
+        updatedBooking = updated;
 
-      // Idempotently enqueue / process outbox ledger event
-      try {
-        await processPaymentCapturedEvent(`manual_verify_${booking.id}`, {
-          bookingId: booking.id,
-          paymentOrderId: razorpay_order_id,
-          payload: {
-            payment: {
-              entity: {
-                id: razorpay_payment_id,
-                order_id: razorpay_order_id,
-                amount: booking.gross_payment_paise,
+        // Idempotently enqueue / process outbox ledger event
+        try {
+          await processPaymentCapturedEvent(`manual_verify_${booking.id}`, {
+            bookingId: booking.id,
+            paymentOrderId: razorpay_order_id,
+            payload: {
+              payment: {
+                entity: {
+                  id: razorpay_payment_id,
+                  order_id: razorpay_order_id,
+                  amount: booking.gross_payment_paise,
+                },
               },
             },
-          },
-        });
-      } catch (err: any) {
-        console.warn('[vehicle-verify-api] Outbox event processing notice:', err.message);
+          });
+        } catch (err: any) {
+          console.warn('[vehicle-verify-api] Outbox event processing notice:', err?.message);
+        }
+      } else {
+        // Concurrent request already transitioned the booking; re-read authoritative state
+        const { data: currentBooking } = await supabase
+          .from('vehicle_bookings')
+          .select('*')
+          .eq('id', booking.id)
+          .maybeSingle();
+        if (currentBooking) {
+          updatedBooking = currentBooking;
+        }
       }
     }
 
@@ -137,6 +163,6 @@ export async function POST(req: Request) {
     });
   } catch (err: any) {
     console.error('[vehicle-verify-api] Unexpected error:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error', message: 'Failed to verify payment' }, { status: 500 });
   }
 }

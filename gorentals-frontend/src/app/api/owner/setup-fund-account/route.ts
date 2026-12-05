@@ -148,8 +148,16 @@ export async function POST(req: NextRequest) {
       .eq('user_id', userId);
 
     // 6. Upsert into owner_payout_accounts (masked account number and reversible ciphertext vaulting - no plaintext)
+    const vaultHashKey = process.env.VAULT_HASH_KEY || process.env.ENCRYPTION_KEY;
+    if (!vaultHashKey) {
+      console.error('[CRITICAL_SECURITY] Neither VAULT_HASH_KEY nor ENCRYPTION_KEY is configured in the server environment.');
+      return NextResponse.json(
+        { error: 'Server vault configuration error' },
+        { status: 500 }
+      );
+    }
+
     const maskedAccountNumber = `••••${cleanAccount.slice(-4)}`;
-    const vaultHashKey = process.env.VAULT_HASH_KEY || process.env.ENCRYPTION_KEY || 'default_vault_hash_key';
     const accountNumberHash = crypto.createHmac('sha256', vaultHashKey).update(cleanAccount).digest('hex');
     const encryptedAccount = encryptSensitiveField(cleanAccount);
 
