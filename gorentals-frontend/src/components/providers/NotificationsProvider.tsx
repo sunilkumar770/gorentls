@@ -4,6 +4,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { notificationService } from '@/services/notifications';
+import { useAuth } from '@/hooks/useAuth';
 import type { Notification } from '@/types';
 
 export interface NotificationsContextValue {
@@ -18,18 +19,21 @@ export interface NotificationsContextValue {
 export const NotificationsContext = createContext<NotificationsContextValue | null>(null);
 
 export function NotificationsProvider({
-  userId,
+  userId: userIdProp,
   children,
 }: {
   userId?: string;
   children: React.ReactNode;
 }) {
+  const { user } = useAuth();
+  const userId = userIdProp || user?.id;
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const channelRef = useRef<any>(null);
   const inFlightCountRef = useRef<Promise<void> | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const fetchedForUserRef = useRef<string | null>(null);
 
   const fetchUnreadCountDirect = useCallback(async () => {
     if (!userId) return;
@@ -85,23 +89,31 @@ export function NotificationsProvider({
 
   useEffect(() => {
     if (!userId) {
+      fetchedForUserRef.current = null;
       setNotifications([]);
       setUnreadCount(0);
       setLoading(false);
       return;
     }
 
-    fetchUnreadCountDirect().finally(() => {
+    if (fetchedForUserRef.current !== userId) {
+      fetchedForUserRef.current = userId;
+      fetchUnreadCountDirect().finally(() => {
+        setLoading(false);
+      });
+    } else {
       setLoading(false);
-    });
+    }
 
     const handleReadEvent = () => {
       fetchUnreadCountDirect();
     };
 
     window.addEventListener('notifications_read', handleReadEvent);
+    window.addEventListener('notifications:read', handleReadEvent);
     return () => {
       window.removeEventListener('notifications_read', handleReadEvent);
+      window.removeEventListener('notifications:read', handleReadEvent);
       abortControllerRef.current?.abort();
       inFlightCountRef.current = null;
     };

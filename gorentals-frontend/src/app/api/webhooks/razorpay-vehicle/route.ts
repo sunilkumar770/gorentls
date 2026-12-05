@@ -75,6 +75,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ received: true, eventId }, { status: 200 });
   } catch (err: any) {
     console.error('[razorpay-vehicle-webhook] Unexpected error:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

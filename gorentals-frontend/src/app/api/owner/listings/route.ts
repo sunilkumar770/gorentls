@@ -134,7 +134,7 @@ export async function GET(req: NextRequest) {
   } catch (err: any) {
     console.error('[GET /api/owner/listings] Unexpected error:', err);
     return NextResponse.json(
-      { success: false, message: err?.message || 'Internal server error' },
+      { success: false, message: 'Internal server error' },
       { status: 500 }
     );
   }
