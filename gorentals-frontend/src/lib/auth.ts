@@ -397,7 +397,7 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
         .from('listings')
         .select('id', { count: 'exact', head: true })
         .eq('owner_id', payload.sub)
-        .eq('is_published', true);
+        .neq('status', 'deleted');
       listingCount = count ?? 0;
     } catch {
       // non-blocking fallback

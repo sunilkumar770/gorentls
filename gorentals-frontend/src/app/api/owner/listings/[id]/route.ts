@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
 import { requireOwner } from '@/lib/requireOwner';
 import { checkListingHasFutureBookings } from '@/lib/listingBookings';
+import { draftListingSchema, formatZodIssueMessage, vehicleListingSchema } from '@/lib/validations/vehicleListing';
 
 export const dynamic = 'force-dynamic';
 
@@ -150,6 +151,208 @@ export async function DELETE(
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (err: any) {
     console.error('[DELETE /api/owner/listings/:id] Unexpected error:', err);
+    return NextResponse.json(
+      { success: false, message: err?.message || 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const owner = await requireOwner(req);
+    if (!owner) {
+      return NextResponse.json(
+        { success: false, message: 'Unauthenticated or unauthorized context' },
+        { status: 401 }
+      );
+    }
+
+    const resolvedParams = await Promise.resolve(context.params);
+    const listingId = resolvedParams.id;
+    if (!listingId) {
+      return NextResponse.json(
+        { success: false, message: 'Listing ID is required' },
+        { status: 400 }
+      );
+    }
+
+    let body: any = {};
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, message: 'Invalid JSON request payload' },
+        { status: 400 }
+      );
+    }
+
+    const supabase = getSupabaseAdmin();
+    const { data: existing, error: fetchErr } = await supabase
+      .from('listings')
+      .select('*')
+      .eq('id', listingId)
+      .maybeSingle();
+
+    if (fetchErr || !existing) {
+      return NextResponse.json(
+        { success: false, message: 'Listing not found' },
+        { status: 404 }
+      );
+    }
+
+    const isAdmin = owner.role === 'ADMIN' || owner.role === 'SUPER_ADMIN';
+    if (existing.owner_id !== owner.id && !isAdmin) {
+      return NextResponse.json(
+        { success: false, message: 'You do not own this listing' },
+        { status: 403 }
+      );
+    }
+
+    const submitForVerification = body.submitForVerification === true;
+    const mergedCandidate = {
+      title: body.title ?? existing.title,
+      description: body.description !== undefined ? body.description : existing.description,
+      category: body.category ?? existing.category,
+      vehicle_subtype: body.vehicle_subtype !== undefined ? body.vehicle_subtype : existing.vehicle_subtype,
+      seating_capacity: body.seating_capacity !== undefined ? body.seating_capacity : existing.seating_capacity,
+      has_ac: body.has_ac !== undefined ? body.has_ac : existing.has_ac,
+      driver_option: body.driver_option !== undefined ? body.driver_option : existing.driver_option,
+      daily_km_limit: body.daily_km_limit !== undefined ? body.daily_km_limit : existing.daily_km_limit,
+      extra_km_rate: body.extra_km_rate !== undefined ? body.extra_km_rate : existing.extra_km_rate,
+      fuel_type: body.fuel_type !== undefined ? body.fuel_type : existing.fuel_type,
+      transmission: body.transmission !== undefined ? body.transmission : existing.transmission,
+      registration_number: body.registration_number !== undefined ? body.registration_number : existing.registration_number,
+      permit_type: body.permit_type !== undefined ? body.permit_type : existing.permit_type,
+      permit_expiry: body.permit_expiry !== undefined ? body.permit_expiry : existing.permit_expiry,
+      insurance_expiry: body.insurance_expiry !== undefined ? body.insurance_expiry : existing.insurance_expiry,
+      fitness_expiry: body.fitness_expiry !== undefined ? body.fitness_expiry : existing.fitness_expiry,
+      price_per_day: body.price_per_day !== undefined ? Number(body.price_per_day) : Number(existing.price_per_day ?? 0),
+      security_deposit: body.security_deposit !== undefined ? Number(body.security_deposit) : Number(existing.security_deposit ?? 0),
+      location: body.location !== undefined ? body.location : existing.location,
+      city: body.city !== undefined ? body.city : existing.city,
+      images: body.images !== undefined ? body.images : existing.images,
+    };
+
+    const schema = submitForVerification ? vehicleListingSchema : draftListingSchema;
+    const validationResult = schema.safeParse(mergedCandidate);
+    if (!validationResult.success) {
+      const fieldErrors: Record<string, string[]> = {};
+      for (const issue of validationResult.error.issues) {
+        const key = issue.path.join('.') || '_form';
+        if (!fieldErrors[key]) fieldErrors[key] = [];
+        fieldErrors[key].push(formatZodIssueMessage(issue));
+      }
+      const firstErrorMessage = validationResult.error.issues?.[0]
+        ? formatZodIssueMessage(validationResult.error.issues[0])
+        : 'Please complete all required vehicle details before submitting for verification.';
+      return NextResponse.json(
+        {
+          success: false,
+          message: firstErrorMessage,
+          errors: fieldErrors,
+        },
+        { status: 400 }
+      );
+    }
+
+    const validData = validationResult.data;
+    const effectivePrice = Number(validData.price_per_day ?? existing.price_per_day ?? 0);
+    const effectiveDeposit = Number(validData.security_deposit ?? existing.security_deposit ?? 0);
+
+    const nextVerificationStatus = submitForVerification
+      ? existing.verification_status === 'VERIFIED'
+        ? 'VERIFIED'
+        : 'PENDING'
+      : existing.verification_status ?? null;
+
+    const updatePayload: Record<string, unknown> = {
+      title: validData.title,
+      description: validData.description ?? null,
+      category: validData.category,
+      type: validData.vehicle_subtype || validData.category,
+      vehicle_subtype: validData.vehicle_subtype || null,
+      seating_capacity: validData.seating_capacity ?? null,
+      has_ac: validData.has_ac ?? true,
+      driver_option: validData.driver_option ?? null,
+      daily_km_limit: validData.daily_km_limit ?? null,
+      extra_km_rate: validData.extra_km_rate ?? null,
+      fuel_type: validData.fuel_type || null,
+      transmission: validData.transmission || null,
+      registration_number: validData.registration_number || null,
+      permit_type: validData.permit_type || 'NOT_APPLICABLE',
+      permit_expiry: validData.permit_expiry || null,
+      insurance_expiry: validData.insurance_expiry || null,
+      fitness_expiry: validData.fitness_expiry || null,
+      price_per_day: effectivePrice,
+      security_deposit: effectiveDeposit,
+      self_drive_rate_paise: Math.round(effectivePrice * 100),
+      with_driver_rate_paise: Math.round(effectivePrice * 135),
+      deposit_paise: Math.round(effectiveDeposit * 100),
+      location: validData.location ?? null,
+      city: validData.city ?? null,
+      images: validData.images ?? [],
+      verification_status: nextVerificationStatus,
+      updated_at: new Date().toISOString(),
+    };
+
+    const optionalFields = [
+      'state',
+      'map_url',
+      'latitude',
+      'longitude',
+      'formatted_address',
+      'place_id',
+      'locality',
+      'postal_code',
+      'landmark',
+      'address_source',
+      'is_address_verified',
+    ] as const;
+    for (const field of optionalFields) {
+      if (body[field] !== undefined) {
+        updatePayload[field] = body[field];
+      }
+    }
+
+    const { data: updatedListing, error: updateErr } = await supabase
+      .from('listings')
+      .update(updatePayload)
+      .eq('id', listingId)
+      .select('*')
+      .single();
+
+    if (updateErr) {
+      console.error('[PATCH /api/owner/listings/[id]] Update error:', updateErr);
+      return NextResponse.json(
+        { success: false, message: updateErr.message || 'Failed to update listing' },
+        { status: 500 }
+      );
+    }
+
+    try {
+      revalidatePath('/owner/listings');
+      revalidatePath('/owner/drafts');
+      revalidatePath(`/listings/${listingId}`);
+    } catch {
+      // Non-blocking
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        listing: updatedListing,
+        message: submitForVerification
+          ? 'Submitted for verification! Our compliance team will review your vehicle details.'
+          : 'Draft updated successfully.',
+      },
+      { status: 200 }
+    );
+  } catch (err: any) {
+    console.error('[PATCH /api/owner/listings/[id]] Unexpected error:', err);
     return NextResponse.json(
       { success: false, message: err?.message || 'Internal server error' },
       { status: 500 }

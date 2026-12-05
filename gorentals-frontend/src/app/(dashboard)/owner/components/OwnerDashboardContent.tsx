@@ -70,7 +70,10 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
         setAnalytics(json.analytics);
         setPendingRequests(json.pendingRequests || []);
 
-        const loadedListings: ListingSummary[] = json.listings || [];
+        const loadedListings: ListingSummary[] = [
+          ...(json.listings || []),
+          ...(json.drafts || []),
+        ];
         setListings(loadedListings);
         if (loadedListings.length > 0) {
           setSelectedListingId((prev) => prev || loadedListings[0].id);

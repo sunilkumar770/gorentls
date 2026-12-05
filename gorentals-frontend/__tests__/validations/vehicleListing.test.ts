@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { vehicleListingSchema } from '@/lib/validations/vehicleListing';
+import { draftListingSchema, formatZodIssueMessage, vehicleListingSchema } from '@/lib/validations/vehicleListing';
 
 describe('Vehicle Listing Validation Schema', () => {
   const validBasePayload = {
@@ -113,5 +113,79 @@ describe('Vehicle Listing Validation Schema', () => {
       expect(issue).toBeDefined();
       expect(issue?.message).toContain('Self-drive passenger cars and vans require RENT_A_CAB scheme permit');
     }
+  });
+
+  it('allows 0 or null for daily_km_limit (Unlimited KM) and 0 for extra_km_rate', () => {
+    const unlimitedResult = vehicleListingSchema.safeParse({
+      ...validBasePayload,
+      daily_km_limit: null,
+      extra_km_rate: 0,
+    });
+    expect(unlimitedResult.success).toBe(true);
+
+    const zeroLimitResult = vehicleListingSchema.safeParse({
+      ...validBasePayload,
+      daily_km_limit: 0,
+      extra_km_rate: null,
+    });
+    expect(zeroLimitResult.success).toBe(true);
+  });
+
+  it('allows 0 or omitted security_deposit across all vehicle categories', () => {
+    const zeroDepositCar = vehicleListingSchema.safeParse({
+      ...validBasePayload,
+      security_deposit: 0,
+    });
+    expect(zeroDepositCar.success).toBe(true);
+
+    const bikeNoDeposit = vehicleListingSchema.safeParse({
+      ...validBasePayload,
+      category: 'bikes' as const,
+      vehicle_subtype: 'Scooter',
+      seating_capacity: 2,
+      driver_option: 'self_drive' as const,
+      permit_type: 'RENT_A_MOTORCYCLE' as const,
+      security_deposit: 0,
+    });
+    expect(bikeNoDeposit.success).toBe(true);
+  });
+
+  it('rejects negative values with human-friendly messages instead of raw Zod errors', () => {
+    const negResult = vehicleListingSchema.safeParse({
+      ...validBasePayload,
+      daily_km_limit: -10,
+      extra_km_rate: -5,
+      price_per_day: 0,
+      security_deposit: -100,
+    });
+    expect(negResult.success).toBe(false);
+    if (!negResult.success) {
+      const messages = negResult.error.issues.map(formatZodIssueMessage);
+      expect(messages.some((m) => m.includes('Too small:'))).toBe(false);
+      expect(messages).toContain('Daily KM limit cannot be negative');
+      expect(messages).toContain('Extra KM rate cannot be negative');
+      expect(messages).toContain('Daily charter rental rate must be greater than ₹0');
+      expect(messages).toContain('Security deposit cannot be negative');
+    }
+  });
+
+  it('validates partial draft with only title and category via draftListingSchema', () => {
+    const draftResult = draftListingSchema.safeParse({
+      title: 'My New Ertiga',
+      category: 'cars',
+      description: null,
+      price_per_day: 0,
+      images: [],
+      permit_type: 'ALL_INDIA_TOURIST_PERMIT',
+    });
+    expect(draftResult.success).toBe(true);
+  });
+
+  it('rejects partial draft missing title or too short title', () => {
+    const shortTitle = draftListingSchema.safeParse({
+      title: 'A',
+      category: 'cars',
+    });
+    expect(shortTitle.success).toBe(false);
   });
 });

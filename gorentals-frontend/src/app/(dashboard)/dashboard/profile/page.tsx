@@ -818,6 +818,13 @@ export default function ProfilePage() {
                   Open Command Center
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
+                <Link
+                  href="/dashboard/payouts"
+                  className="inline-flex h-10 items-center justify-center rounded-xl border border-border-default bg-surface-lowest px-4 text-xs font-bold text-text-primary transition hover:bg-surface-subtle shadow-xs gap-1.5"
+                >
+                  Payout & Bank Settings
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
                 {canSwitchToRenter && (
                   <button
                     type="button"

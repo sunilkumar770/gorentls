@@ -68,9 +68,10 @@ export function AvailabilityManager({
       fetch('/api/owner/metrics')
         .then((res) => res.json())
         .then((json) => {
-          if (json.success && json.listings && json.listings.length > 0) {
-            setInternalListings(json.listings);
-            setSelectedListingId((prev) => prev || json.listings[0].id);
+          const merged = [...(json.listings || []), ...(json.drafts || [])];
+          if (json.success && merged.length > 0) {
+            setInternalListings(merged);
+            setSelectedListingId((prev) => prev || merged[0].id);
           }
         })
         .catch(() => {

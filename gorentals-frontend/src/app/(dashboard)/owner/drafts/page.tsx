@@ -9,16 +9,19 @@ import { Typography } from '@/components/ui/Typography'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Loader2, Rocket, Trash2, AlertCircle, FileText, Car } from 'lucide-react'
+import { Loader2, Rocket, Trash2, AlertCircle, FileText, Car, ShieldCheck, Clock } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 
 export default function OwnerDraftsPage() {
+  const router = useRouter()
   const { user } = useAuth()
   const [drafts, setDrafts] = useState<any[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isPublishing, setIsPublishing] = useState<string | null>(null)
+  const [isSubmittingId, setIsSubmittingId] = useState<string | null>(null)
 
   const fetchDrafts = async () => {
     try {
@@ -63,6 +66,29 @@ export default function OwnerDraftsPage() {
       toast.error(msg)
     } finally {
       setIsPublishing(null)
+    }
+  }
+
+  const handleSubmitForVerification = async (id: string) => {
+    try {
+      setIsSubmittingId(id)
+      const res = await fetch(`/api/owner/listings/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ submitForVerification: true }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        toast.error(data.message || 'Please complete vehicle details before submitting for verification.')
+        router.push(`/owner/listings/${id}/edit`)
+        return
+      }
+      toast.success(data.message || 'Submitted for verification!')
+      setDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, verification_status: 'PENDING' } : d)))
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to submit for verification')
+    } finally {
+      setIsSubmittingId(null)
     }
   }
 
@@ -147,7 +173,15 @@ export default function OwnerDraftsPage() {
                   </div>
                 )}
                 <div className="absolute top-3 right-3">
-                  <Badge variant="warning" size="sm">DRAFT</Badge>
+                  {draft.verification_status === 'VERIFIED' ? (
+                    <Badge variant="success" size="sm">VERIFIED — READY</Badge>
+                  ) : draft.verification_status === 'PENDING' ? (
+                    <Badge variant="warning" size="sm">IN VERIFICATION</Badge>
+                  ) : draft.verification_status === 'REJECTED' ? (
+                    <Badge variant="error" size="sm">ACTION REQUIRED</Badge>
+                  ) : (
+                    <Badge variant="warning" size="sm">DRAFT</Badge>
+                  )}
                 </div>
               </div>
               
@@ -163,20 +197,54 @@ export default function OwnerDraftsPage() {
 
                 <div className="mt-6 pt-4 border-t border-border-subtle flex items-center justify-between gap-4">
                   <div className="flex items-center gap-2">
-                    <Button 
-                      variant="primary" 
-                      size="sm"
-                      disabled={!isKycApproved || isPublishing === draft.id}
-                      onClick={() => handlePublish(draft.id)}
-                      className="flex-1 sm:flex-none min-h-[44px]"
-                    >
-                      {isPublishing === draft.id ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Rocket className="w-4 h-4" />
-                      )}
-                      <span>Publish</span>
-                    </Button>
+                    {draft.verification_status === 'VERIFIED' ? (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={!isKycApproved || isPublishing === draft.id}
+                        onClick={() => handlePublish(draft.id)}
+                        className="flex-1 sm:flex-none min-h-[44px]"
+                      >
+                        {isPublishing === draft.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Rocket className="w-4 h-4" />
+                        )}
+                        <span>Publish</span>
+                      </Button>
+                    ) : draft.verification_status === 'PENDING' ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled
+                        className="flex-1 sm:flex-none min-h-[44px] opacity-80"
+                      >
+                        <Clock className="w-4 h-4" />
+                        <span>Awaiting Review</span>
+                      </Button>
+                    ) : draft.verification_status === 'REJECTED' ? (
+                      <Button asChild variant="primary" size="sm" className="flex-1 sm:flex-none min-h-[44px]">
+                        <Link href={`/owner/listings/${draft.id}/edit`}>
+                          <ShieldCheck className="w-4 h-4" />
+                          <span>Fix &amp; Resubmit</span>
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={isSubmittingId === draft.id}
+                        onClick={() => handleSubmitForVerification(draft.id)}
+                        className="flex-1 sm:flex-none min-h-[44px]"
+                      >
+                        {isSubmittingId === draft.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <ShieldCheck className="w-4 h-4" />
+                        )}
+                        <span>Submit for Verification</span>
+                      </Button>
+                    )}
                     <Button asChild variant="secondary" size="sm" className="min-h-[44px]">
                       <Link href={`/owner/listings/${draft.id}/edit`}>Edit</Link>
                     </Button>

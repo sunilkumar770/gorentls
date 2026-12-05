@@ -56,15 +56,30 @@ export const vehicleListingSchema = z
     vehicle_subtype: z.string().trim().min(2).max(50).optional().nullable(),
     seating_capacity: z
       .number()
-      .int()
+      .int('Seating capacity must be a whole number')
       .positive('Seating capacity must be greater than 0'),
     has_ac: z.boolean().default(true),
     driver_option: z.enum(['self_drive', 'with_driver', 'both']),
-    daily_km_limit: z.number().int().positive().nullable().optional(),
-    extra_km_rate: z.number().positive().nullable().optional(),
+    daily_km_limit: z
+      .number()
+      .int('Daily KM limit must be a whole number')
+      .nonnegative('Daily KM limit cannot be negative')
+      .nullable()
+      .optional(),
+    extra_km_rate: z
+      .number()
+      .nonnegative('Extra KM rate cannot be negative')
+      .nullable()
+      .optional(),
     fuel_type: z.enum(['PETROL', 'DIESEL', 'CNG', 'EV']).optional().nullable(),
     transmission: z.enum(['MANUAL', 'AUTOMATIC']).optional().nullable(),
-    registration_number: z.string().trim().min(4).max(20).optional().nullable(),
+    registration_number: z
+      .string()
+      .trim()
+      .min(4, 'Registration number must be at least 4 characters')
+      .max(20, 'Registration number cannot exceed 20 characters')
+      .optional()
+      .nullable(),
     permit_type: z.enum([
       'ALL_INDIA_TOURIST_PERMIT',
       'STATE_PERMIT',
@@ -76,11 +91,11 @@ export const vehicleListingSchema = z
     permit_expiry: z.string().datetime().nullable().optional(),
     insurance_expiry: z.string().datetime().nullable().optional(),
     fitness_expiry: z.string().datetime().nullable().optional(),
-    price_per_day: z.number().positive('Daily rental rate must be positive'),
+    price_per_day: z.number().positive('Daily charter rental rate must be greater than ₹0'),
     security_deposit: z.number().nonnegative('Security deposit cannot be negative').default(0),
     location: z.string().trim().min(2, 'Location is required'),
     city: z.string().trim().min(2, 'City is required'),
-    images: z.array(z.string().url()).min(1, 'At least one image is required'),
+    images: z.array(z.string().url('Each image must be a valid URL')).min(1, 'At least one vehicle photo is required'),
   })
   .superRefine((data, ctx) => {
     // 1. Validate seating capacity within category non-overlapping bracket
@@ -162,3 +177,155 @@ export const vehicleListingSchema = z
   });
 
 export type VehicleListingInput = z.infer<typeof vehicleListingSchema>;
+
+/**
+ * Relaxed Zod schema for partial draft saving (publish: false).
+ * Only requires title (min 2 chars) and category; all publish-only fields are optional/nullable.
+ */
+export const draftListingSchema = z
+  .object({
+    title: z.string().trim().min(2, 'Title must be at least 2 characters to save a draft').max(120),
+    category: z.enum(['cars', 'bikes', 'vans', 'tempo_travellers', 'mini_buses', 'buses']),
+    description: z.string().trim().max(2000).optional().nullable(),
+    vehicle_subtype: z.string().trim().max(50).optional().nullable(),
+    seating_capacity: z
+      .number()
+      .int('Seating capacity must be a whole number')
+      .positive('Seating capacity must be greater than 0')
+      .optional()
+      .nullable(),
+    has_ac: z.boolean().optional().default(true),
+    driver_option: z.enum(['self_drive', 'with_driver', 'both']).optional().nullable(),
+    daily_km_limit: z
+      .number()
+      .int('Daily KM limit must be a whole number')
+      .nonnegative('Daily KM limit cannot be negative')
+      .nullable()
+      .optional(),
+    extra_km_rate: z
+      .number()
+      .nonnegative('Extra KM rate cannot be negative')
+      .nullable()
+      .optional(),
+    fuel_type: z.enum(['PETROL', 'DIESEL', 'CNG', 'EV']).optional().nullable(),
+    transmission: z.enum(['MANUAL', 'AUTOMATIC']).optional().nullable(),
+    registration_number: z.string().trim().max(20).optional().nullable(),
+    permit_type: z
+      .enum([
+        'ALL_INDIA_TOURIST_PERMIT',
+        'STATE_PERMIT',
+        'RENT_A_CAB',
+        'RENT_A_MOTORCYCLE',
+        'CONTRACT_CARRIAGE',
+        'NOT_APPLICABLE',
+      ])
+      .optional()
+      .nullable(),
+    permit_expiry: z.string().datetime().nullable().optional(),
+    insurance_expiry: z.string().datetime().nullable().optional(),
+    fitness_expiry: z.string().datetime().nullable().optional(),
+    price_per_day: z
+      .number()
+      .nonnegative('Daily charter rental rate cannot be negative')
+      .optional()
+      .nullable(),
+    security_deposit: z
+      .number()
+      .nonnegative('Security deposit cannot be negative')
+      .optional()
+      .nullable(),
+    location: z.string().trim().optional().nullable(),
+    city: z.string().trim().optional().nullable(),
+    images: z.array(z.string().url('Each image must be a valid URL')).optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.seating_capacity !== undefined && data.seating_capacity !== null) {
+      const limits = CATEGORY_SEATING_LIMITS[data.category];
+      if (limits && (data.seating_capacity < limits.min || data.seating_capacity > limits.max)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['seating_capacity'],
+          message: `${data.category} must have a seating capacity between ${limits.min} and ${limits.max} seats`,
+        });
+      }
+    }
+    if (data.driver_option !== undefined && data.driver_option !== null) {
+      if (data.category === 'bikes' && data.driver_option !== 'self_drive') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['driver_option'],
+          message: 'Bikes and two-wheelers are available for self_drive only',
+        });
+      }
+      if (
+        (data.category === 'tempo_travellers' ||
+          data.category === 'mini_buses' ||
+          data.category === 'buses') &&
+        data.driver_option !== 'with_driver'
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['driver_option'],
+          message: `${data.category} requires commercial driver badge (with_driver only)`,
+        });
+      }
+    }
+  });
+
+export type DraftListingInput = z.infer<typeof draftListingSchema>;
+
+const FIELD_LABELS: Record<string, string> = {
+  title: 'Vehicle title',
+  description: 'Description',
+  category: 'Vehicle category',
+  vehicle_subtype: 'Fleet subtype',
+  seating_capacity: 'Seating capacity',
+  driver_option: 'Driver option',
+  daily_km_limit: 'Daily KM limit',
+  extra_km_rate: 'Extra KM rate',
+  registration_number: 'Registration number',
+  permit_type: 'Tourist permit scheme',
+  price_per_day: 'Daily charter rate',
+  security_deposit: 'Refundable security deposit',
+  location: 'Garage / depot location',
+  city: 'City',
+  images: 'Vehicle photos',
+};
+
+/**
+ * Translates raw Zod issues into user-friendly, field-labelled messages so raw
+ * library strings (e.g. "Too small: expected number to be >0") never reach the UI.
+ */
+export function formatZodIssueMessage(issue: z.ZodIssue): string {
+  const rawField = issue.path.join('.');
+  const label = FIELD_LABELS[rawField] || rawField || 'Field';
+
+  if (issue.message && !issue.message.startsWith('Too small:') && !issue.message.startsWith('Too big:') && !issue.message.startsWith('Invalid input:')) {
+    return issue.message;
+  }
+
+  if (issue.code === 'too_small') {
+    if (issue.origin === 'number') {
+      return issue.inclusive === false
+        ? `${label} must be greater than ${issue.minimum}`
+        : `${label} must be at least ${issue.minimum}`;
+    }
+    if (issue.origin === 'string') {
+      return `${label} must be at least ${issue.minimum} characters`;
+    }
+    if (issue.origin === 'array') {
+      return `${label} requires at least ${issue.minimum} item(s)`;
+    }
+  }
+
+  if (issue.code === 'too_big') {
+    if (issue.origin === 'number') {
+      return `${label} must not exceed ${issue.maximum}`;
+    }
+    if (issue.origin === 'string') {
+      return `${label} cannot exceed ${issue.maximum} characters`;
+    }
+  }
+
+  return issue.message || `${label} is invalid`;
+}

@@ -30,6 +30,12 @@ export interface RawKycSourceData {
   payoutMethod?: {
     upi_id?: string | null;
   } | null;
+  payoutAccount?: {
+    fund_account_id?: string | null;
+    bank_account_number_masked?: string | null;
+    ifsc?: string | null;
+    status?: string | null;
+  } | null;
   profileKycStatus?: string | null;
   storeProfile?: {
     onboarding_status?: string | null;
@@ -43,10 +49,15 @@ export interface RawKycSourceData {
  * Tested extensively against all edge cases.
  */
 export function resolveOwnerKycStateFromData(data: RawKycSourceData): OwnerKycStateResult {
-  const { app, draft, payoutMethod, profileKycStatus, storeProfile } = data;
+  const { app, draft, payoutMethod, payoutAccount, profileKycStatus, storeProfile } = data;
 
-  const hasUpi = Boolean(payoutMethod?.upi_id && payoutMethod.upi_id.trim().length > 0);
-  const payoutUpiId = payoutMethod?.upi_id?.trim() || null;
+  const hasBankAccount = Boolean(payoutAccount?.fund_account_id && payoutAccount.fund_account_id.trim().length > 0);
+  const hasUpi = Boolean(payoutMethod?.upi_id && payoutMethod.upi_id.trim().length > 0) || hasBankAccount;
+  const payoutUpiId =
+    payoutMethod?.upi_id?.trim() ||
+    (hasBankAccount
+      ? `Bank ${payoutAccount?.bank_account_number_masked || 'Linked'}`
+      : null);
 
   // 1. Check if application has an authoritative review or submission status
   const rawStatus = (app?.status || '').toUpperCase().trim();
@@ -112,7 +123,7 @@ export async function getOwnerKycState(userId: string): Promise<OwnerKycStateRes
   try {
     const admin = getSupabaseAdminClient();
 
-    const [appRes, draftRes, payoutRes, profileRes, storeRes] = await Promise.all([
+    const [appRes, draftRes, payoutRes, payoutAccountRes, profileRes, storeRes] = await Promise.all([
       admin
         .from('owner_kyc_applications')
         .select('status, submitted_at, created_at, reviewed_at, admin_notes, rejection_reason')
@@ -128,6 +139,11 @@ export async function getOwnerKycState(userId: string): Promise<OwnerKycStateRes
         .select('upi_id, is_primary')
         .eq('user_id', userId)
         .eq('is_primary', true)
+        .maybeSingle(),
+      admin
+        .from('owner_payout_accounts')
+        .select('fund_account_id, bank_account_number_masked, ifsc, status')
+        .eq('owner_id', userId)
         .maybeSingle(),
       admin
         .from('user_profiles')
@@ -147,6 +163,7 @@ export async function getOwnerKycState(userId: string): Promise<OwnerKycStateRes
       app: appRes.data,
       draft: draftRes.data,
       payoutMethod: payoutRes.data,
+      payoutAccount: payoutAccountRes.data,
       profileKycStatus: profileRes.data?.kyc_status,
       storeProfile: storeRes.data,
     });

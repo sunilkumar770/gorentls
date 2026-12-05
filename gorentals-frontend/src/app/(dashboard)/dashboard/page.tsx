@@ -466,7 +466,12 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button asChild variant="outline" size="sm" className="rounded-full shrink-0 min-h-[44px] gap-1.5 font-bold">
+              <Link href="/dashboard/listings">
+                <Package className="w-4 h-4" /> My Inventory
+              </Link>
+            </Button>
             <Button asChild variant="primary" size="sm" className="bg-brand-primary hover:bg-brand-hover text-white rounded-full shadow-md active:scale-95 duration-100 shrink-0 min-h-[44px]">
               <Link href="/create-listing">+ Create Listing</Link>
             </Button>

@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { CATEGORIES, VEHICLE_SUBTYPES, PERMIT_TYPES } from "@/constants";
-import { CATEGORY_SEATING_LIMITS } from "@/lib/validations/vehicleListing";
+import { CATEGORY_SEATING_LIMITS, draftListingSchema, formatZodIssueMessage, vehicleListingSchema } from "@/lib/validations/vehicleListing";
 import { compressImage } from "@/lib/image-compressor";
 import {
   Car, Bike, Truck, Bus, ImagePlus, MapPin, CheckCircle2,
@@ -14,7 +14,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { VerifiedAddressField } from "@/components/maps/VerifiedAddressField";
 import { validateVerifiedAddress } from "@/lib/addressValidation";
 import type { VerifiedAddress } from "@/types";
-import { uploadFile } from "@/services/storage";
+import { deleteFile, uploadFile } from "@/services/storage";
 import { PageContainer } from "@/components/layout/PageContainer";
 import Link from "next/link";
 import { trackEvent } from "@/lib/analytics";
@@ -63,6 +63,7 @@ type FormData = {
   seating_capacity: number;
   has_ac: boolean;
   driver_option: 'self_drive' | 'with_driver' | 'both';
+  unlimited_km: boolean;
   daily_km_limit: string;
   extra_km_rate: string;
   fuel_type: string;
@@ -95,12 +96,13 @@ const INITIAL_FORM: FormData = {
   seating_capacity: 7,
   has_ac: true,
   driver_option: "both",
+  unlimited_km: false,
   daily_km_limit: "300",
   extra_km_rate: "15",
   fuel_type: "DIESEL",
   transmission: "MANUAL",
   registration_number: "",
-  permit_type: "ALL_INDIA_TOURIST_PERMIT",
+  permit_type: "RENT_A_CAB",
   pricePerDay: "",
   securityDeposit: "",
   location: "",
@@ -127,6 +129,13 @@ const STEPS = [
 ] as const;
 
 const TOTAL = STEPS.length;
+const DRAFT_STORAGE_KEY = "gorentals_create_listing_draft_v1";
+
+type SavedLocalDraft = {
+  form: Partial<FormData>;
+  step: number;
+  savedAt?: string;
+};
 
 export default function CreateListingPage() {
   const router = useRouter();
@@ -135,8 +144,11 @@ export default function CreateListingPage() {
   const [loading, setLoading] = useState(false);
   const [images, setImages] = useState<File[]>([]);
   const [form, setForm] = useState<FormData>(INITIAL_FORM);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [addressError, setAddressError] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [pendingLocalDraft, setPendingLocalDraft] = useState<SavedLocalDraft | null>(null);
+  const [hasHydratedDraftCheck, setHasHydratedDraftCheck] = useState(false);
 
   const isOwner = user?.userType === "OWNER" || user?.userType === "ADMIN" || user?.role === "OWNER" || user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
 
@@ -146,9 +158,83 @@ export default function CreateListingPage() {
     }
   }, [user, isOwner, router]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as SavedLocalDraft;
+        if (parsed && parsed.form && typeof parsed.form === "object") {
+          setPendingLocalDraft(parsed);
+        }
+      }
+    } catch {
+      // Ignore malformed draft
+    } finally {
+      setHasHydratedDraftCheck(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hasHydratedDraftCheck || pendingLocalDraft) return;
+    if (typeof window === "undefined") return;
+    const hasUserInput =
+      form.title.trim().length > 0 ||
+      form.description.trim().length > 0 ||
+      form.pricePerDay.trim().length > 0 ||
+      form.location.trim().length > 0 ||
+      step > 1;
+    if (!hasUserInput) return;
+
+    const timer = window.setTimeout(() => {
+      try {
+        const payload: SavedLocalDraft = {
+          form,
+          step,
+          savedAt: new Date().toISOString(),
+        };
+        window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payload));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }, 500);
+
+    return () => window.clearTimeout(timer);
+  }, [form, step, hasHydratedDraftCheck, pendingLocalDraft]);
+
+  const handleResumeDraft = () => {
+    if (!pendingLocalDraft) return;
+    setForm((prev) => ({ ...prev, ...pendingLocalDraft.form }));
+    if (typeof pendingLocalDraft.step === "number" && pendingLocalDraft.step >= 1 && pendingLocalDraft.step <= TOTAL) {
+      setStep(pendingLocalDraft.step);
+    }
+    setPendingLocalDraft(null);
+    toast.success("Draft restored");
+  };
+
+  const handleDiscardDraft = () => {
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+    }
+    setPendingLocalDraft(null);
+    setForm(INITIAL_FORM);
+    setStep(1);
+    setFieldErrors({});
+  };
+
   if (!isOwner) return null;
 
   const updateForm = (updates: Partial<FormData>) => {
+    setFieldErrors((prev) => {
+      const nextErrors = { ...prev };
+      for (const key of Object.keys(updates)) {
+        delete nextErrors[key];
+        if (key === 'pricePerDay') delete nextErrors.price_per_day;
+        if (key === 'securityDeposit') delete nextErrors.security_deposit;
+        if (key === 'unlimited_km') delete nextErrors.daily_km_limit;
+      }
+      return nextErrors;
+    });
     setForm((prev) => {
       const next = { ...prev, ...updates };
       // Enforce category driver_option constraints
@@ -171,6 +257,30 @@ export default function CreateListingPage() {
           next.vehicle_subtype = subtypes[0];
         }
       }
+
+      // Keep permit_type aligned with category & driver_option rules
+      if (updates.category || updates.driver_option) {
+        if (next.category === 'bikes') {
+          if (next.permit_type !== 'RENT_A_MOTORCYCLE' && next.permit_type !== 'NOT_APPLICABLE') {
+            next.permit_type = 'RENT_A_MOTORCYCLE';
+          }
+        } else if (
+          next.driver_option === 'with_driver' ||
+          next.category === 'tempo_travellers' ||
+          next.category === 'mini_buses' ||
+          next.category === 'buses'
+        ) {
+          const validWithDriver = ['ALL_INDIA_TOURIST_PERMIT', 'CONTRACT_CARRIAGE', 'STATE_PERMIT'];
+          if (!validWithDriver.includes(next.permit_type)) {
+            next.permit_type = 'ALL_INDIA_TOURIST_PERMIT';
+          }
+        } else if (next.category === 'cars' || next.category === 'vans') {
+          if (next.permit_type !== 'RENT_A_CAB' && next.permit_type !== 'NOT_APPLICABLE') {
+            next.permit_type = 'RENT_A_CAB';
+          }
+        }
+      }
+
       return next;
     });
   };
@@ -216,8 +326,9 @@ export default function CreateListingPage() {
     setUploadError(null);
   };
 
-  const uploadImages = async (): Promise<string[]> => {
+  const uploadImages = async (): Promise<{ urls: string[]; paths: string[] }> => {
     const urls: string[] = [];
+    const paths: string[] = [];
     setUploadError(null);
 
     for (const file of images) {
@@ -227,34 +338,81 @@ export default function CreateListingPage() {
         const fileName = `listings/${user?.id || 'owner'}/${Date.now()}-${uuid}.webp`;
         const url = await uploadFile(compressedFile, "listing-images", fileName);
         urls.push(url);
+        paths.push(fileName);
       } catch (err: any) {
         console.error("Failed to upload image:", file.name, err);
+        if (paths.length > 0) {
+          await Promise.allSettled(paths.map((p) => deleteFile("listing-images", p)));
+        }
         const errMsg = `Failed to upload image ${file.name}. Please re-select or try again.`;
         setUploadError(errMsg);
         toast.error(errMsg);
         throw new Error(errMsg);
       }
     }
-    return urls;
+    return { urls, paths };
   };
 
   const handleNextStep = () => {
     if (step === 1) {
+      const stepErrors: Record<string, string> = {};
       const trimmedTitle = form.title.trim();
       if (trimmedTitle.length < 3 || trimmedTitle.length > 120) {
-        toast.error("Vehicle title must be between 3 and 120 characters.");
-        return;
+        stepErrors.title = "Vehicle title must be between 3 and 120 characters.";
       }
       const trimmedDesc = form.description.trim();
       if (trimmedDesc.length < 10) {
-        toast.error("Description must be at least 10 characters to describe vehicle condition.");
-        return;
+        stepErrors.description = "Description must be at least 10 characters to describe vehicle condition.";
       }
       const limits = CATEGORY_SEATING_LIMITS[form.category];
       if (limits && (form.seating_capacity < limits.min || form.seating_capacity > limits.max)) {
-        toast.error(`${form.category} seating capacity must be between ${limits.min} and ${limits.max} seats.`);
+        stepErrors.seating_capacity = `${form.category} seating capacity must be between ${limits.min} and ${limits.max} seats.`;
+      }
+      if (!form.unlimited_km && form.daily_km_limit.trim() !== "") {
+        const kmLimit = Number(form.daily_km_limit);
+        if (!Number.isFinite(kmLimit) || !Number.isInteger(kmLimit) || kmLimit < 0) {
+          stepErrors.daily_km_limit = "Daily KM limit must be a non-negative whole number (or select Unlimited KM).";
+        }
+      }
+      if (form.extra_km_rate.trim() !== "") {
+        const extraRate = Number(form.extra_km_rate);
+        if (!Number.isFinite(extraRate) || extraRate < 0) {
+          stepErrors.extra_km_rate = "Extra KM rate cannot be negative.";
+        }
+      }
+      const trimmedReg = form.registration_number.trim();
+      if (trimmedReg.length > 0 && (trimmedReg.length < 4 || trimmedReg.length > 20)) {
+        stepErrors.registration_number = "Registration number must be between 4 and 20 characters.";
+      }
+      if (
+        (form.category === 'cars' || form.category === 'vans') &&
+        (form.driver_option === 'self_drive' || form.driver_option === 'both') &&
+        form.permit_type !== 'RENT_A_CAB' &&
+        form.permit_type !== 'NOT_APPLICABLE'
+      ) {
+        stepErrors.permit_type = "Self-drive passenger cars and vans require RENT_A_CAB scheme permit.";
+      } else if (
+        form.category === 'bikes' &&
+        form.permit_type !== 'RENT_A_MOTORCYCLE' &&
+        form.permit_type !== 'NOT_APPLICABLE'
+      ) {
+        stepErrors.permit_type = "Commercial two-wheeler rentals require RENT_A_MOTORCYCLE scheme permit.";
+      } else if (
+        (form.driver_option === 'with_driver' ||
+          form.category === 'tempo_travellers' ||
+          form.category === 'mini_buses' ||
+          form.category === 'buses') &&
+        !['ALL_INDIA_TOURIST_PERMIT', 'CONTRACT_CARRIAGE', 'STATE_PERMIT'].includes(form.permit_type)
+      ) {
+        stepErrors.permit_type = "With-driver commercial vehicles require AITP, Contract Carriage, or State Permit.";
+      }
+
+      if (Object.keys(stepErrors).length > 0) {
+        setFieldErrors(stepErrors);
+        toast.error(Object.values(stepErrors)[0]);
         return;
       }
+      setFieldErrors({});
     } else if (step === 2) {
       const validation = validateVerifiedAddress({
         addressLine: form.location,
@@ -283,54 +441,106 @@ export default function CreateListingPage() {
   };
 
   const handleSubmit = async (isDraft: boolean = false) => {
-    if (images.length === 0) {
-      toast.error("At least one vehicle photo is required.");
-      return;
+    const submitErrors: Record<string, string> = {};
+    const sanitizedDailyKm =
+      form.unlimited_km || form.daily_km_limit.trim() === ""
+        ? null
+        : Number(form.daily_km_limit);
+    const sanitizedExtraKm =
+      form.extra_km_rate.trim() === "" ? null : Number(form.extra_km_rate);
+
+    const rawPrice = form.pricePerDay.trim();
+    const price = rawPrice !== "" ? Number(rawPrice) : isDraft ? 0 : NaN;
+    const deposit = form.securityDeposit.trim() !== "" ? Number(form.securityDeposit) : 0;
+
+    if (!isDraft) {
+      if (images.length === 0) {
+        toast.error("At least one vehicle photo is required.");
+        return;
+      }
+      if (images.length > 5) {
+        toast.error("Maximum 5 photos allowed.");
+        return;
+      }
+      if (!rawPrice || !Number.isFinite(price) || price <= 0 || price > 10_000_000) {
+        submitErrors.price_per_day = "Daily charter rental rate must be greater than ₹0.";
+      }
+    } else if (rawPrice !== "" && (!Number.isFinite(price) || price < 0 || price > 10_000_000)) {
+      submitErrors.price_per_day = "Daily charter rental rate cannot be negative.";
     }
-    if (images.length > 5) {
-      toast.error("Maximum 5 photos allowed.");
+
+    if (!Number.isFinite(deposit) || deposit < 0 || deposit > 10_000_000) {
+      submitErrors.security_deposit = "Security deposit cannot be negative.";
+    }
+
+    if (Object.keys(submitErrors).length > 0) {
+      setFieldErrors((prev) => ({ ...prev, ...submitErrors }));
+      toast.error(Object.values(submitErrors)[0]);
       return;
     }
 
-    const price = Number(form.pricePerDay);
-    if (!price || price <= 0 || price > 10_000_000) {
-      toast.error("Daily rental rate must be a valid positive amount.");
+    const basePayload = {
+      title: form.title.trim(),
+      description: form.description.trim() || null,
+      category: form.category,
+      vehicle_subtype: form.vehicle_subtype || null,
+      seating_capacity: Number(form.seating_capacity) || null,
+      has_ac: form.has_ac,
+      driver_option: form.driver_option,
+      daily_km_limit: sanitizedDailyKm,
+      extra_km_rate: sanitizedExtraKm,
+      fuel_type: form.fuel_type || null,
+      transmission: form.transmission || null,
+      registration_number: form.registration_number.trim() || null,
+      permit_type: form.permit_type || 'NOT_APPLICABLE',
+      price_per_day: price,
+      security_deposit: deposit,
+      location: form.location.trim() || null,
+      city: form.city.trim() || null,
+    };
+
+    const preflight = isDraft
+      ? draftListingSchema.safeParse(basePayload)
+      : vehicleListingSchema.safeParse({
+          ...basePayload,
+          description: form.description.trim(),
+          location: form.location,
+          city: form.city,
+          images: ['https://example.com/preflight-check.webp'],
+        });
+
+    if (!preflight.success) {
+      const mappedErrors: Record<string, string> = {};
+      for (const issue of preflight.error.issues) {
+        const key = issue.path.join('.') || '_form';
+        if (!mappedErrors[key]) {
+          mappedErrors[key] = formatZodIssueMessage(issue);
+        }
+      }
+      setFieldErrors(mappedErrors);
+      toast.error(formatZodIssueMessage(preflight.error.issues[0]));
       return;
     }
 
-    const deposit = form.securityDeposit ? Number(form.securityDeposit) : 0;
-    if (deposit < 0 || deposit > 10_000_000) {
-      toast.error("Security deposit cannot be negative.");
-      return;
-    }
-
+    setFieldErrors({});
     setLoading(true);
     setUploadError(null);
 
+    let uploadedUrls: string[] = [];
+    let uploadedPaths: string[] = [];
+
     try {
-      const imageUrls = await uploadImages();
-      if (imageUrls.length === 0) {
-        throw new Error("No images were successfully uploaded.");
+      if (images.length > 0) {
+        const uploadResult = await uploadImages();
+        uploadedUrls = uploadResult.urls;
+        uploadedPaths = uploadResult.paths;
+        if (!isDraft && uploadedUrls.length === 0) {
+          throw new Error("No images were successfully uploaded.");
+        }
       }
 
       const payload = {
-        title: form.title.trim(),
-        description: form.description.trim(),
-        category: form.category,
-        vehicle_subtype: form.vehicle_subtype || null,
-        seating_capacity: Number(form.seating_capacity),
-        has_ac: form.has_ac,
-        driver_option: form.driver_option,
-        daily_km_limit: form.daily_km_limit ? Number(form.daily_km_limit) : null,
-        extra_km_rate: form.extra_km_rate ? Number(form.extra_km_rate) : null,
-        fuel_type: form.fuel_type || null,
-        transmission: form.transmission || null,
-        registration_number: form.registration_number || null,
-        permit_type: form.permit_type || 'NOT_APPLICABLE',
-        price_per_day: price,
-        security_deposit: deposit,
-        location: form.location,
-        city: form.city,
+        ...basePayload,
         state: form.state,
         pincode: form.pincode,
         map_url: form.map_url || null,
@@ -343,7 +553,7 @@ export default function CreateListingPage() {
         landmark: form.landmark,
         address_source: form.address_source,
         is_address_verified: form.is_address_verified,
-        images: imageUrls,
+        images: uploadedUrls,
         publish: !isDraft,
       };
 
@@ -355,8 +565,24 @@ export default function CreateListingPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
+        if (data?.errors && typeof data.errors === 'object') {
+          const serverFieldErrors: Record<string, string> = {};
+          for (const [k, v] of Object.entries(data.errors)) {
+            if (Array.isArray(v) && v.length > 0 && typeof v[0] === 'string') {
+              serverFieldErrors[k] = v[0];
+            }
+          }
+          if (Object.keys(serverFieldErrors).length > 0) {
+            setFieldErrors(serverFieldErrors);
+          }
+        }
         throw new Error(data.message || data.error || 'Failed to save listing');
       }
+
+      if (typeof window !== "undefined") {
+        window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      }
+      setPendingLocalDraft(null);
 
       trackEvent('listing_creation', {
         category: form.category,
@@ -365,9 +591,17 @@ export default function CreateListingPage() {
         published: data.published,
       });
 
-      toast.success(data.message || "Vehicle listing saved successfully!");
-      router.push("/owner/listings");
+      if (isDraft) {
+        toast.success("Draft saved");
+        router.push("/owner/drafts");
+      } else {
+        toast.success(data.message || "Vehicle listing submitted for verification!");
+        router.push("/owner/listings");
+      }
     } catch (err: any) {
+      if (uploadedPaths.length > 0) {
+        await Promise.allSettled(uploadedPaths.map((p) => deleteFile("listing-images", p)));
+      }
       console.error("Listing submission failed:", err);
       toast.error(err.message || "An unexpected error occurred.");
     } finally {
@@ -391,6 +625,37 @@ export default function CreateListingPage() {
             Publish tourist cars, tempo travellers, and coaches directly to tourists and group travelers.
           </p>
         </div>
+
+        {/* Unsaved Local Draft Banner */}
+        {pendingLocalDraft && (
+          <div className="mb-6 p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <FileText className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-bold text-text-primary">You have an unsaved listing draft.</p>
+                <p className="text-[11px] text-text-secondary mt-0.5">
+                  {pendingLocalDraft.form?.title ? `"${pendingLocalDraft.form.title}" — ` : ''}Resume where you left off or discard to start fresh.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleDiscardDraft}
+                className="px-3 py-1.5 rounded-lg border border-border-subtle text-xs font-semibold text-text-secondary hover:bg-surface-raised transition"
+              >
+                Discard & Start Fresh
+              </button>
+              <button
+                type="button"
+                onClick={handleResumeDraft}
+                className="px-3.5 py-1.5 rounded-lg bg-brand-primary text-white text-xs font-bold hover:bg-brand-hover transition shadow-sm"
+              >
+                Resume Draft
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Steps indicator */}
         <div className="flex items-center justify-between mb-8 pb-4 border-b border-border-subtle">
@@ -459,6 +724,9 @@ export default function CreateListingPage() {
                     placeholder="e.g. Force Tempo Traveller 17-Seater Maharaja"
                     className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface-raised text-sm text-text-primary focus:ring-2 focus:ring-brand-primary outline-none"
                   />
+                  {fieldErrors.title && (
+                    <p className="text-xs text-rose-500 font-medium mt-1">{fieldErrors.title}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-text-primary mb-1">Fleet Subtype *</label>
@@ -545,21 +813,39 @@ export default function CreateListingPage() {
                   <label className="block text-xs font-bold text-text-primary mb-1">Daily KM Limit</label>
                   <input
                     type="number"
-                    value={form.daily_km_limit}
+                    min={0}
+                    disabled={form.unlimited_km}
+                    value={form.unlimited_km ? "" : form.daily_km_limit}
                     onChange={(e) => updateForm({ daily_km_limit: e.target.value })}
-                    placeholder="e.g. 300 km"
-                    className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface-raised text-sm text-text-primary focus:ring-2 focus:ring-brand-primary outline-none"
+                    placeholder={form.unlimited_km ? "Unlimited KM" : "e.g. 300 km"}
+                    className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface-raised text-sm text-text-primary focus:ring-2 focus:ring-brand-primary outline-none disabled:opacity-60 disabled:cursor-not-allowed"
                   />
+                  <label className="mt-1.5 inline-flex items-center gap-2 text-xs text-text-secondary cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={form.unlimited_km}
+                      onChange={(e) => updateForm({ unlimited_km: e.target.checked })}
+                      className="rounded border-border-subtle text-brand-primary focus:ring-brand-primary"
+                    />
+                    Unlimited KM
+                  </label>
+                  {fieldErrors.daily_km_limit && (
+                    <p className="text-xs text-rose-500 font-medium mt-1">{fieldErrors.daily_km_limit}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-text-primary mb-1">Extra KM Rate (₹/km)</label>
                   <input
                     type="number"
+                    min={0}
                     value={form.extra_km_rate}
                     onChange={(e) => updateForm({ extra_km_rate: e.target.value })}
-                    placeholder="e.g. ₹15/km"
+                    placeholder="e.g. 15 (0 if none)"
                     className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface-raised text-sm text-text-primary focus:ring-2 focus:ring-brand-primary outline-none"
                   />
+                  {fieldErrors.extra_km_rate && (
+                    <p className="text-xs text-rose-500 font-medium mt-1">{fieldErrors.extra_km_rate}</p>
+                  )}
                 </div>
               </div>
 
@@ -586,6 +872,15 @@ export default function CreateListingPage() {
                       <option key={p.value} value={p.value}>{p.label}</option>
                     ))}
                   </select>
+                  {(form.category === 'cars' || form.category === 'vans') &&
+                    (form.driver_option === 'self_drive' || form.driver_option === 'both') && (
+                      <p className="text-[11px] text-text-muted mt-1">
+                        Rent-A-Cab scheme license is auto-selected for self-drive passenger cars &amp; vans.
+                      </p>
+                    )}
+                  {fieldErrors.permit_type && (
+                    <p className="text-xs text-rose-500 font-medium mt-1">{fieldErrors.permit_type}</p>
+                  )}
                 </div>
               </div>
 
@@ -599,6 +894,9 @@ export default function CreateListingPage() {
                   placeholder="Detail vehicle condition, tour charter amenities, sound system, luggage boot space, and driver allowance terms."
                   className="w-full p-3.5 rounded-xl border border-border-subtle bg-surface-raised text-sm text-text-primary focus:ring-2 focus:ring-brand-primary outline-none"
                 />
+                {fieldErrors.description && (
+                  <p className="text-xs text-rose-500 font-medium mt-1">{fieldErrors.description}</p>
+                )}
               </div>
             </div>
           )}
@@ -671,21 +969,32 @@ export default function CreateListingPage() {
                     <label className="block text-xs font-bold text-text-primary mb-1">Daily Charter Rate (₹/day) *</label>
                     <input
                       type="number"
+                      min={1}
                       value={form.pricePerDay}
                       onChange={(e) => updateForm({ pricePerDay: e.target.value })}
                       placeholder="e.g. 4500"
                       className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface-raised text-sm text-text-primary focus:ring-2 focus:ring-brand-primary outline-none"
                     />
+                    {fieldErrors.price_per_day && (
+                      <p className="text-xs text-rose-500 font-medium mt-1">{fieldErrors.price_per_day}</p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-text-primary mb-1">Refundable Security Deposit (₹)</label>
                     <input
                       type="number"
+                      min={0}
                       value={form.securityDeposit}
                       onChange={(e) => updateForm({ securityDeposit: e.target.value })}
-                      placeholder="e.g. 5000 (0 for chauffeur trips)"
+                      placeholder="e.g. 0 (optional)"
                       className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface-raised text-sm text-text-primary focus:ring-2 focus:ring-brand-primary outline-none"
                     />
+                    <p className="text-[11px] text-text-muted mt-1">
+                      Optional across all vehicles — enter 0 for chauffeur trips or ID-proof-only rentals.
+                    </p>
+                    {fieldErrors.security_deposit && (
+                      <p className="text-xs text-rose-500 font-medium mt-1">{fieldErrors.security_deposit}</p>
+                    )}
                   </div>
                 </div>
 
@@ -712,24 +1021,24 @@ export default function CreateListingPage() {
               </button>
             ) : <div />}
 
-            {step < TOTAL ? (
+            <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={handleNextStep}
-                className="px-6 py-2.5 rounded-xl bg-brand-primary text-white text-xs font-bold hover:bg-brand-hover transition flex items-center gap-1.5 shadow-sm"
+                disabled={loading}
+                onClick={() => handleSubmit(true)}
+                className="px-5 py-2.5 rounded-xl border border-border-subtle text-xs font-bold text-text-secondary hover:bg-surface-raised transition disabled:opacity-50"
               >
-                Continue <ArrowRight className="w-3.5 h-3.5" />
+                {loading ? 'Saving...' : 'Save as Draft'}
               </button>
-            ) : (
-              <div className="flex items-center gap-3">
+              {step < TOTAL ? (
                 <button
                   type="button"
-                  disabled={loading}
-                  onClick={() => handleSubmit(true)}
-                  className="px-5 py-2.5 rounded-xl border border-border-subtle text-xs font-bold text-text-secondary hover:bg-surface-raised transition"
+                  onClick={handleNextStep}
+                  className="px-6 py-2.5 rounded-xl bg-brand-primary text-white text-xs font-bold hover:bg-brand-hover transition flex items-center gap-1.5 shadow-sm"
                 >
-                  Save as Draft
+                  Continue <ArrowRight className="w-3.5 h-3.5" />
                 </button>
+              ) : (
                 <button
                   type="button"
                   disabled={loading}
@@ -738,8 +1047,8 @@ export default function CreateListingPage() {
                 >
                   {loading ? 'Submitting...' : 'Submit for Verification'}
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </div>

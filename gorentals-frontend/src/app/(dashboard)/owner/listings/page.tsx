@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { getOwnerListings, archiveListing, restoreListing, deleteListing, publishListing } from '@/services/listings'
 import type { Listing } from '@/types'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Typography } from '@/components/ui/Typography'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -29,12 +30,15 @@ import {
   X,
   Loader2,
   Edit3,
-  Rocket
+  Rocket,
+  ShieldCheck,
+  Clock
 } from 'lucide-react'
 
 type InventoryFilterTab = 'all' | 'live' | 'offline' | 'draft';
 
 export default function OwnerListingsPage() {
+  const router = useRouter()
   const { user, loading: authLoading } = useAuth()
   const [listings, setListings] = useState<Listing[]>([])
   const [loading, setLoading] = useState(true)
@@ -242,6 +246,29 @@ export default function OwnerListingsPage() {
     }
   }
 
+  const handleSubmitForVerification = async (listingId: string) => {
+    setActionLoading(true)
+    try {
+      const res = await fetch(`/api/owner/listings/${listingId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ submitForVerification: true }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        toast.error(data.message || 'Please complete vehicle details before submitting for verification.')
+        router.push(`/owner/listings/${listingId}/edit`)
+        return
+      }
+      toast.success(data.message || 'Submitted for verification!')
+      fetchListings()
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to submit for verification')
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
   if (loading || authLoading) {
     return (
       <div className="space-y-6 animate-pulse">
@@ -441,6 +468,18 @@ export default function OwnerListingsPage() {
                       <Badge variant="success" size="sm" className="backdrop-blur-sm">
                         Published
                       </Badge>
+                    ) : item.verification_status === 'VERIFIED' ? (
+                      <Badge variant="success" size="sm" className="backdrop-blur-sm">
+                        Verified — Ready
+                      </Badge>
+                    ) : item.verification_status === 'PENDING' ? (
+                      <Badge variant="warning" size="sm" className="backdrop-blur-sm">
+                        In Verification
+                      </Badge>
+                    ) : item.verification_status === 'REJECTED' ? (
+                      <Badge variant="error" size="sm" className="backdrop-blur-sm">
+                        Action Required
+                      </Badge>
                     ) : (
                       <Badge variant="warning" size="sm" className="backdrop-blur-sm">
                         Draft
@@ -552,16 +591,48 @@ export default function OwnerListingsPage() {
                       )}
 
                       {isDraft && (
-                        <button
-                          type="button"
-                          onClick={() => handlePublishDraft(item.id)}
-                          disabled={actionLoading}
-                          className="min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 rounded-xl border border-emerald-200 dark:border-emerald-800 transition flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                          title="Publish Listing"
-                        >
-                          <Rocket className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Publish</span>
-                        </button>
+                        item.verification_status === 'VERIFIED' ? (
+                          <button
+                            type="button"
+                            onClick={() => handlePublishDraft(item.id)}
+                            disabled={actionLoading}
+                            className="min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 rounded-xl border border-emerald-200 dark:border-emerald-800 transition flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                            title="Publish Listing"
+                          >
+                            <Rocket className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>Publish</span>
+                          </button>
+                        ) : item.verification_status === 'PENDING' ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 opacity-85 cursor-not-allowed flex items-center justify-center gap-1.5"
+                            title="Awaiting Admin Verification"
+                          >
+                            <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <span>Awaiting Review</span>
+                          </button>
+                        ) : item.verification_status === 'REJECTED' ? (
+                          <Link
+                            href={`/owner/listings/${item.id}/edit`}
+                            className="min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 rounded-xl border border-rose-200 dark:border-rose-800 transition flex items-center justify-center gap-1.5"
+                            title="Fix issues and resubmit for verification"
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                            <span>Fix &amp; Resubmit</span>
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleSubmitForVerification(item.id)}
+                            disabled={actionLoading}
+                            className="min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-brand-primary bg-brand-primary/10 hover:bg-brand-primary/20 rounded-xl border border-brand-primary/30 transition flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                            title="Submit Vehicle Details for Document Verification"
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                            <span>Submit for Verification</span>
+                          </button>
+                        )
                       )}
 
                       {/* Delete Action Button */}

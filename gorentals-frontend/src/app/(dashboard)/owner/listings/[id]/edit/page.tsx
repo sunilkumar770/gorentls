@@ -8,12 +8,13 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { ChevronLeft, Loader2, Save, Eye, EyeOff, ImagePlus, Trash2, CheckCircle2, RotateCcw } from 'lucide-react';
+import { ChevronLeft, Loader2, Save, Eye, EyeOff, ImagePlus, Trash2, CheckCircle2, RotateCcw, ShieldCheck, Rocket } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { getListing, updateListing, archiveListing, restoreListing, deleteListing } from '@/services/listings';
+import { getListing, publishListing, archiveListing, restoreListing, deleteListing } from '@/services/listings';
 import { supabase } from '@/lib/supabase';
 import type { Listing } from '@/types';
-import { CATEGORIES } from '@/constants';
+import { CATEGORIES, PERMIT_TYPES, VEHICLE_SUBTYPES } from '@/constants';
+import { CATEGORY_SEATING_LIMITS } from '@/lib/validations/vehicleListing';
 import { PRICING_CONFIG } from '@/lib/pricing';
 import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField';
 import { validateVerifiedAddress } from '@/lib/addressValidation';
@@ -61,6 +62,17 @@ export default function EditListingPage() {
     selfDrivePricePerDay: number | null;
     withDriverPricePerDay: number | null;
     driverNotes: string | null;
+    vehicle_subtype: string;
+    seating_capacity: number;
+    has_ac: boolean;
+    driver_option: 'self_drive' | 'with_driver' | 'both';
+    unlimited_km: boolean;
+    daily_km_limit: string;
+    extra_km_rate: string;
+    fuel_type: string;
+    transmission: string;
+    registration_number: string;
+    permit_type: string;
   }>({
     title:           '',
     description:     '',
@@ -88,6 +100,17 @@ export default function EditListingPage() {
     selfDrivePricePerDay: null,
     withDriverPricePerDay: null,
     driverNotes:     null,
+    vehicle_subtype: '',
+    seating_capacity: 5,
+    has_ac:          true,
+    driver_option:   'both',
+    unlimited_km:    false,
+    daily_km_limit:  '300',
+    extra_km_rate:   '15',
+    fuel_type:       'DIESEL',
+    transmission:    'MANUAL',
+    registration_number: '',
+    permit_type:     'RENT_A_CAB',
   });
 
   // ── Load listing ──────────────────────────────────────────────
@@ -103,6 +126,15 @@ export default function EditListingPage() {
         }
         setListing(data);
         const isCar = (data.category || '').toLowerCase() === 'cars' || (data.category || '').toLowerCase() === 'car';
+        const cat = (data.category ?? 'cars').toLowerCase() as keyof typeof CATEGORY_SEATING_LIMITS;
+        const defaultDriver =
+          data.driver_option === 'self_drive' || data.driver_option === 'with_driver' || data.driver_option === 'both'
+            ? data.driver_option
+            : isCar
+            ? 'both'
+            : cat === 'bikes'
+            ? 'self_drive'
+            : 'with_driver';
         setForm({
           title:           data.title           ?? '',
           description:     data.description     ?? '',
@@ -130,6 +162,17 @@ export default function EditListingPage() {
           selfDrivePricePerDay: data.self_drive_price_per_day ?? data.selfDrivePricePerDay ?? (isCar ? data.price_per_day : null),
           withDriverPricePerDay: data.with_driver_price_per_day ?? data.withDriverPricePerDay ?? null,
           driverNotes:     data.driver_notes ?? data.driverNotes ?? null,
+          vehicle_subtype: data.vehicle_subtype ?? (VEHICLE_SUBTYPES[cat]?.[0] || ''),
+          seating_capacity: data.seating_capacity ?? (CATEGORY_SEATING_LIMITS[cat]?.min || 5),
+          has_ac:          data.has_ac !== undefined ? Boolean(data.has_ac) : true,
+          driver_option:   defaultDriver,
+          unlimited_km:    data.daily_km_limit === null || data.daily_km_limit === undefined,
+          daily_km_limit:  data.daily_km_limit !== null && data.daily_km_limit !== undefined ? String(data.daily_km_limit) : '',
+          extra_km_rate:   data.extra_km_rate !== null && data.extra_km_rate !== undefined ? String(data.extra_km_rate) : '',
+          fuel_type:       data.fuel_type ?? 'DIESEL',
+          transmission:    data.transmission ?? 'MANUAL',
+          registration_number: data.registration_number ?? '',
+          permit_type:     data.permit_type ?? (defaultDriver === 'with_driver' ? 'ALL_INDIA_TOURIST_PERMIT' : 'RENT_A_CAB'),
         });
       } catch {
         toast.error('Could not load listing. Please try again.');
@@ -175,8 +218,7 @@ export default function EditListingPage() {
     }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveListingUpdate = async (submitForVerification: boolean) => {
     if (!form.title.trim()) {
       toast.error('Title is required');
       document.getElementById('title')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -184,101 +226,123 @@ export default function EditListingPage() {
     }
 
     const isCar = form.category?.toLowerCase() === 'cars' || form.category?.toLowerCase() === 'car';
-    if (isCar) {
-      if (!form.offersSelfDrive && !form.offersWithDriver) {
+    const effectivePrice = isCar
+      ? Number(form.selfDrivePricePerDay || form.withDriverPricePerDay || form.pricePerDay || 0)
+      : Number(form.pricePerDay || 0);
+
+    if (submitForVerification) {
+      if (isCar && !form.offersSelfDrive && !form.offersWithDriver) {
         toast.error('Please enable at least one driving option (Self Drive or With Driver).');
         document.getElementById('driving-options-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
-      if (form.offersSelfDrive && (!form.selfDrivePricePerDay || form.selfDrivePricePerDay <= 0)) {
-        toast.error('Self drive daily rate must be greater than ₹0');
-        document.getElementById('self-drive-price')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return;
-      }
-      if (form.offersWithDriver && (!form.withDriverPricePerDay || form.withDriverPricePerDay <= 0)) {
-        toast.error('With driver daily rate must be greater than ₹0');
-        document.getElementById('with-driver-price')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return;
-      }
-    } else {
-      if (form.pricePerDay <= 0) {
-        toast.error('Price must be greater than ₹0');
+      if (effectivePrice <= 0) {
+        toast.error('Daily charter rate must be greater than ₹0');
         document.getElementById('pricePerDay')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+
+      const validation = validateVerifiedAddress({
+        addressLine: form.location,
+        city: form.city,
+        state: form.state,
+        postalCode: form.postal_code,
+        lat: form.latitude || 0,
+        lng: form.longitude || 0,
+        isVerified: form.is_address_verified,
+      }, { requirePostalCode: false, allowManualFallback: false });
+
+      if (!validation.isValid) {
+        toast.error(validation.error || 'Please select a verified pickup location from map or suggestions');
+        document.getElementById('verified-address-field')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
     }
 
     const depositAmount = Number(form.securityDeposit) || 0;
-    if (form.offersSelfDrive && depositAmount <= 0) {
-      toast.error('Self-drive listings require a security deposit greater than ₹0.');
+    if (depositAmount < 0) {
+      toast.error('Security deposit cannot be negative.');
       document.getElementById('securityDeposit')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-
-    const validation = validateVerifiedAddress({
-      addressLine: form.location,
-      city: form.city,
-      state: form.state,
-      postalCode: form.postal_code,
-      lat: form.latitude || 0,
-      lng: form.longitude || 0,
-      isVerified: form.is_address_verified,
-    }, { requirePostalCode: false, allowManualFallback: false });
-
-    if (!validation.isValid) {
-      toast.error(validation.error || 'Please select a verified pickup location from map or suggestions');
-      document.getElementById('verified-address-field')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 
     try {
       setIsSaving(true);
       setSaveSuccess(false);
-      await updateListing(id, {
-        title: form.title,
-        description: form.description || null,
-        category: form.category,
-        subcategory: form.subcategory || null,
-        price_per_day: form.pricePerDay,
-        security_deposit: form.securityDeposit,
-        offers_self_drive: isCar ? form.offersSelfDrive : undefined,
-        offers_with_driver: isCar ? form.offersWithDriver : undefined,
-        self_drive_price_per_day: isCar ? form.selfDrivePricePerDay : undefined,
-        with_driver_price_per_day: isCar ? form.withDriverPricePerDay : undefined,
-        driver_notes: isCar ? form.driverNotes : undefined,
-        is_available: form.isAvailable,
-        location: form.location,
-        city: form.city,
-        state: form.state,
-        map_url: form.map_url || null,
-        latitude: form.latitude ?? null,
-        longitude: form.longitude ?? null,
-        formatted_address: form.formatted_address || null,
-        place_id: form.place_id || null,
-        locality: form.locality || null,
-        postal_code: form.postal_code || null,
-        landmark: form.landmark || null,
-        address_source: form.address_source || 'manual',
-        is_address_verified: form.is_address_verified,
-        listing_images: listing?.listing_images || [],
-      } as Partial<Listing>);
-      setSaveSuccess(true);
-      toast.success('Listing updated successfully!');
-      setTimeout(() => setSaveSuccess(false), 3000);
-     
-    } catch (err: any) {
-      console.error('[edit-listing] Update failed:', {
-        code: err?.code,
-        message: err?.message,
-        details: err?.details,
-        hint: err?.hint,
+
+      const res = await fetch(`/api/owner/listings/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: form.title.trim(),
+          description: form.description.trim() || null,
+          category: form.category,
+          vehicle_subtype: form.vehicle_subtype || null,
+          seating_capacity: Number(form.seating_capacity) || null,
+          has_ac: form.has_ac,
+          driver_option: form.driver_option,
+          daily_km_limit: form.unlimited_km || !form.daily_km_limit.trim() ? null : Number(form.daily_km_limit),
+          extra_km_rate: form.extra_km_rate.trim() ? Number(form.extra_km_rate) : null,
+          fuel_type: form.fuel_type || null,
+          transmission: form.transmission || null,
+          registration_number: form.registration_number.trim() || null,
+          permit_type: form.permit_type || 'NOT_APPLICABLE',
+          price_per_day: effectivePrice,
+          security_deposit: depositAmount,
+          is_available: form.isAvailable,
+          location: form.location || null,
+          city: form.city || null,
+          state: form.state || null,
+          map_url: form.map_url || null,
+          latitude: form.latitude ?? null,
+          longitude: form.longitude ?? null,
+          formatted_address: form.formatted_address || null,
+          place_id: form.place_id || null,
+          locality: form.locality || null,
+          postal_code: form.postal_code || null,
+          landmark: form.landmark || null,
+          address_source: form.address_source || 'manual',
+          is_address_verified: form.is_address_verified,
+          images: listing?.images || [],
+          submitForVerification,
+        }),
       });
-      const msg = err?.code === 'PGRST204'
-        ? 'Listing service is updating. Please refresh the page or contact support.'
-        : err?.response?.data?.message || err?.message || 'Failed to save changes';
-      toast.error(msg);
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Failed to save changes');
+      }
+
+      if (data.listing) {
+        setListing((prev) => (prev ? { ...prev, ...data.listing } : data.listing));
+      }
+      setSaveSuccess(true);
+      toast.success(data.message || (submitForVerification ? 'Submitted for verification!' : 'Draft saved!'));
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } catch (err: any) {
+      console.error('[edit-listing] Update failed:', err);
+      toast.error(err?.message || 'Failed to save changes');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveListingUpdate(false);
+  };
+
+  const handlePublishLive = async () => {
+    if (!listing) return;
+    try {
+      setIsLifecycleLoading(true);
+      await publishListing(listing.id);
+      setListing((prev) => (prev ? { ...prev, is_published: true, status: 'active', is_bookable: true } : null));
+      toast.success('Listing published live!');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to publish listing');
+    } finally {
+      setIsLifecycleLoading(false);
     }
   };
 
@@ -359,6 +423,29 @@ export default function EditListingPage() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
 
+        {/* Verification Lifecycle Banner */}
+        <Card className="p-4 border-l-4 border-l-amber-500 bg-amber-500/5">
+          <div className="flex items-start gap-3">
+            <ShieldCheck className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-text-secondary leading-relaxed">
+              <span className="font-bold text-text-primary block">
+                {listing?.verification_status === 'VERIFIED'
+                  ? 'Verified — Ready to Publish'
+                  : listing?.verification_status === 'PENDING'
+                  ? 'In Verification — Under Compliance Review'
+                  : listing?.verification_status === 'REJECTED'
+                  ? 'Verification Rejected — Action Required'
+                  : 'Unsubmitted Draft — Complete & Submit for Verification'}
+              </span>
+              {listing?.verification_status === 'VERIFIED'
+                ? 'Your vehicle documents are verified. You can publish this listing live anytime.'
+                : listing?.verification_status === 'PENDING'
+                ? 'Our compliance team is reviewing your vehicle details and permit information.'
+                : 'Complete the vehicle specifications, commercial registration, and permit details below, then click Submit for Verification.'}
+            </div>
+          </div>
+        </Card>
+
         {/* Core Details */}
         <Card className="p-6 space-y-6">
           <Typography variant="h4" className="text-foreground border-b border-border pb-3">
@@ -427,6 +514,118 @@ export default function EditListingPage() {
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>
+            </div>
+          </div>
+        </Card>
+
+        {/* Vehicle Compliance & Fleet Specs */}
+        <Card className="p-6 space-y-6">
+          <Typography variant="h4" className="text-foreground border-b border-border pb-3">
+            Vehicle Compliance &amp; Fleet Specs
+          </Typography>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-foreground/80">Seating Capacity</label>
+              <Input
+                type="number"
+                min={1}
+                max={60}
+                value={form.seating_capacity}
+                onChange={(e) => setForm((prev) => ({ ...prev, seating_capacity: Number(e.target.value) }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-foreground/80">Driver Option</label>
+              <select
+                value={form.driver_option}
+                onChange={(e) => {
+                  const val = e.target.value as 'self_drive' | 'with_driver' | 'both';
+                  setForm((prev) => {
+                    let permit = prev.permit_type;
+                    if ((prev.category === 'cars' || prev.category === 'vans') && (val === 'self_drive' || val === 'both')) {
+                      if (permit !== 'RENT_A_CAB' && permit !== 'NOT_APPLICABLE') permit = 'RENT_A_CAB';
+                    } else if (val === 'with_driver') {
+                      if (!['ALL_INDIA_TOURIST_PERMIT', 'CONTRACT_CARRIAGE', 'STATE_PERMIT'].includes(permit)) {
+                        permit = 'ALL_INDIA_TOURIST_PERMIT';
+                      }
+                    }
+                    return { ...prev, driver_option: val, permit_type: permit };
+                  });
+                }}
+                className="w-full h-11 px-4 rounded-xl border border-border bg-background text-foreground text-sm"
+              >
+                <option value="with_driver">With Driver (Commercial Chauffeur)</option>
+                <option value="self_drive">Self Drive Only</option>
+                <option value="both">Both Available</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-foreground/80">Air Conditioning</label>
+              <select
+                value={form.has_ac ? 'true' : 'false'}
+                onChange={(e) => setForm((prev) => ({ ...prev, has_ac: e.target.value === 'true' }))}
+                className="w-full h-11 px-4 rounded-xl border border-border bg-background text-foreground text-sm"
+              >
+                <option value="true">AC</option>
+                <option value="false">Non-AC</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-foreground/80">Commercial Registration Number</label>
+              <Input
+                value={form.registration_number}
+                onChange={(e) => setForm((prev) => ({ ...prev, registration_number: e.target.value.toUpperCase() }))}
+                placeholder="e.g. TS09UB1234"
+                className="uppercase font-mono"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-foreground/80">Tourist Permit Scheme</label>
+              <select
+                value={form.permit_type}
+                onChange={(e) => setForm((prev) => ({ ...prev, permit_type: e.target.value }))}
+                className="w-full h-11 px-4 rounded-xl border border-border bg-background text-foreground text-sm"
+              >
+                {PERMIT_TYPES.map((p) => (
+                  <option key={p.value} value={p.value}>{p.label}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-foreground/80">Daily KM Limit</label>
+              <Input
+                type="number"
+                min={0}
+                disabled={form.unlimited_km}
+                value={form.unlimited_km ? '' : form.daily_km_limit}
+                onChange={(e) => setForm((prev) => ({ ...prev, daily_km_limit: e.target.value }))}
+                placeholder={form.unlimited_km ? 'Unlimited KM' : 'e.g. 300'}
+              />
+              <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.unlimited_km}
+                  onChange={(e) => setForm((prev) => ({ ...prev, unlimited_km: e.target.checked }))}
+                />
+                Unlimited KM
+              </label>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-foreground/80">Extra KM Rate (₹/km)</label>
+              <Input
+                type="number"
+                min={0}
+                value={form.extra_km_rate}
+                onChange={(e) => setForm((prev) => ({ ...prev, extra_km_rate: e.target.value }))}
+                placeholder="e.g. 15 (0 if none)"
+              />
             </div>
           </div>
         </Card>
@@ -773,24 +972,61 @@ export default function EditListingPage() {
           </div>
         </Card>
 
-        {/* Save Actions */}
-        <div className="flex items-center justify-between gap-4 pt-2">
+        {/* Save & Verification Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
           <Button type="button" variant="secondary" onClick={() => router.back()}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            disabled={isSaving}
-            className="min-w-[140px]"
-          >
-            {isSaving ? (
-              <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</>
-            ) : saveSuccess ? (
-              <><CheckCircle2 className="w-4 h-4" /> Saved!</>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={isSaving || isLifecycleLoading}
+              className="min-w-[130px]"
+            >
+              {isSaving ? (
+                <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</>
+              ) : saveSuccess ? (
+                <><CheckCircle2 className="w-4 h-4" /> Saved!</>
+              ) : (
+                <><Save className="w-4 h-4" /> Save Draft</>
+              )}
+            </Button>
+
+            {listing?.verification_status === 'VERIFIED' ? (
+              !listing?.is_published && (
+                <Button
+                  type="button"
+                  disabled={isLifecycleLoading || isSaving}
+                  onClick={handlePublishLive}
+                  className="min-w-[160px]"
+                >
+                  {isLifecycleLoading ? (
+                    <><Loader2 className="w-4 h-4 animate-spin" /> Publishing...</>
+                  ) : (
+                    <><Rocket className="w-4 h-4" /> Publish Live</>
+                  )}
+                </Button>
+              )
+            ) : listing?.verification_status === 'PENDING' ? (
+              <Button type="button" disabled variant="secondary" className="min-w-[160px] opacity-80">
+                <ShieldCheck className="w-4 h-4" /> Awaiting Review
+              </Button>
             ) : (
-              <><Save className="w-4 h-4" /> Save Changes</>
+              <Button
+                type="button"
+                disabled={isSaving || isLifecycleLoading}
+                onClick={() => saveListingUpdate(true)}
+                className="min-w-[180px]"
+              >
+                {isSaving ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> Submitting...</>
+                ) : (
+                  <><ShieldCheck className="w-4 h-4" /> {listing?.verification_status === 'REJECTED' ? 'Resubmit for Verification' : 'Submit for Verification'}</>
+                )}
+              </Button>
             )}
-          </Button>
+          </div>
         </div>
 
       </form>

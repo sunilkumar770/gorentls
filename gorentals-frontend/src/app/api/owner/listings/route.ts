@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { requireOwner } from '@/lib/requireOwner';
 import { getTodayIST } from '@/utils/dateIST';
 import { evaluateListingActivationGate, resolveListingStateCode } from '@/lib/compliance/gates';
-import { vehicleListingSchema } from '@/lib/validations/vehicleListing';
+import { draftListingSchema, formatZodIssueMessage, vehicleListingSchema } from '@/lib/validations/vehicleListing';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -160,17 +160,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Validate payload against Travel Vehicle Zod Schema
-    const validationResult = vehicleListingSchema.safeParse(body);
+    // 1. Determine intent (partial draft vs submission for verification) and validate
+    const requestedPublish = body.publish === true || body.is_published === true;
+    const schema = requestedPublish ? vehicleListingSchema : draftListingSchema;
+    const validationResult = schema.safeParse(body);
     if (!validationResult.success) {
-      const errorDetails = validationResult.error.flatten();
-      const firstErrorMessage =
-        validationResult.error.issues?.[0]?.message || 'Invalid vehicle listing data';
+      const fieldErrors: Record<string, string[]> = {};
+      for (const issue of validationResult.error.issues) {
+        const key = issue.path.join('.') || '_form';
+        if (!fieldErrors[key]) fieldErrors[key] = [];
+        fieldErrors[key].push(formatZodIssueMessage(issue));
+      }
+      const firstErrorMessage = validationResult.error.issues?.[0]
+        ? formatZodIssueMessage(validationResult.error.issues[0])
+        : 'Invalid vehicle listing data';
       return NextResponse.json(
         {
           success: false,
           message: firstErrorMessage,
-          errors: errorDetails.fieldErrors,
+          errors: fieldErrors,
         },
         { status: 400 }
       );
@@ -180,7 +188,6 @@ export async function POST(req: NextRequest) {
 
     // 2. Publication Gate & Verification Guard
     // Under platform rules, vehicles require administrative document verification before publishing
-    const requestedPublish = body.publish === true || body.is_published === true;
     const stateCode = resolveListingStateCode(validData.city || validData.location || '36');
 
     let isPublished = false;
@@ -203,19 +210,23 @@ export async function POST(req: NextRequest) {
     }
 
     // 3. Assemble Authoritative Listing Record
+    // Partial drafts (requestedPublish === false) keep verification_status = null so they do not
+    // pollute the admin verification queue until explicitly submitted for verification.
+    const effectivePrice = Number(validData.price_per_day ?? 0);
+    const effectiveDeposit = Number(validData.security_deposit ?? 0);
     const supabase = getSupabaseAdmin();
     const payload: Record<string, unknown> = {
       owner_id: owner.id,
       title: validData.title,
-      description: validData.description,
+      description: validData.description ?? null,
       category: validData.category,
       type: validData.vehicle_subtype || validData.category,
       vehicle_subtype: validData.vehicle_subtype || null,
-      seating_capacity: validData.seating_capacity,
-      has_ac: validData.has_ac,
-      driver_option: validData.driver_option,
-      daily_km_limit: validData.daily_km_limit || null,
-      extra_km_rate: validData.extra_km_rate || null,
+      seating_capacity: validData.seating_capacity ?? null,
+      has_ac: validData.has_ac ?? true,
+      driver_option: validData.driver_option ?? null,
+      daily_km_limit: validData.daily_km_limit ?? null,
+      extra_km_rate: validData.extra_km_rate ?? null,
       fuel_type: validData.fuel_type || null,
       transmission: validData.transmission || null,
       registration_number: validData.registration_number || null,
@@ -223,21 +234,21 @@ export async function POST(req: NextRequest) {
       permit_expiry: validData.permit_expiry || null,
       insurance_expiry: validData.insurance_expiry || null,
       fitness_expiry: validData.fitness_expiry || null,
-      verification_status: 'PENDING', // Security: owners cannot self-verify
-      price_per_day: validData.price_per_day,
-      security_deposit: validData.security_deposit,
+      verification_status: requestedPublish ? 'PENDING' : null, // Security: owners cannot self-verify; drafts stay out of admin queue
+      price_per_day: effectivePrice,
+      security_deposit: effectiveDeposit,
       self_drive_rate_paise:
         body.self_drive_rate_paise !== undefined && !isNaN(Number(body.self_drive_rate_paise))
           ? Number(body.self_drive_rate_paise)
-          : Math.round(Number(validData.price_per_day) * 100),
+          : Math.round(effectivePrice * 100),
       with_driver_rate_paise:
         body.with_driver_rate_paise !== undefined && !isNaN(Number(body.with_driver_rate_paise))
           ? Number(body.with_driver_rate_paise)
-          : Math.round(Number(validData.price_per_day) * 135),
+          : Math.round(effectivePrice * 135),
       deposit_paise:
         body.deposit_paise !== undefined && !isNaN(Number(body.deposit_paise))
           ? Number(body.deposit_paise)
-          : Math.round(Number(validData.security_deposit || 0) * 100),
+          : Math.round(effectiveDeposit * 100),
       min_rental_days:
         body.min_rental_days !== undefined && !isNaN(Number(body.min_rental_days)) && Number(body.min_rental_days) >= 1
           ? Number(body.min_rental_days)
@@ -262,7 +273,7 @@ export async function POST(req: NextRequest) {
       is_address_verified: Boolean(body.is_address_verified),
       address_verified_at: body.is_address_verified ? new Date().toISOString() : null,
       specifications: body.specifications && typeof body.specifications === 'object' ? body.specifications : null,
-      images: validData.images,
+      images: validData.images ?? [],
     };
 
     const { data: newListing, error: insertErr } = await supabase
