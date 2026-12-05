@@ -21,6 +21,8 @@ import {
   User,
   Shield,
   Bell,
+  Package,
+  Wallet,
 } from 'lucide-react'
 
 
@@ -92,6 +94,15 @@ export function DashboardNav({
   // Resolve baseNav dynamically based on canonical viewer object
   const nav = useMemo(() => {
     let items = [...DASHBOARD_NAV]
+    if (['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(viewer.accountType)) {
+      items = [
+        items[0],
+        { href: '/dashboard/listings', label: 'Listings', icon: <Package className="w-4 h-4" /> },
+        items[1],
+        { href: '/dashboard/payouts', label: 'Payouts', icon: <Wallet className="w-4 h-4" /> },
+        ...items.slice(2),
+      ]
+    }
     if (['ADMIN', 'SUPER_ADMIN'].includes(viewer.accountType)) {
       items = [
         { href: '/admin', label: 'Control Center', icon: <Shield className="w-4 h-4" /> },

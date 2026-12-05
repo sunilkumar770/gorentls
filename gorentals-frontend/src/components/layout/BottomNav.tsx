@@ -106,8 +106,11 @@ export function BottomNav({
       ];
 
   // Dedicated wizard flows and chat rooms with their own fixed mobile action bars / inputs:
-  // 1. Suppress global BottomNav on KYC wizard routes
-  const isKycWizard = pathname?.startsWith('/dashboard/kyc') || pathname?.startsWith('/owner/kyc');
+  // 1. Suppress global BottomNav on KYC & verification wizard routes
+  const isKycWizard =
+    pathname?.startsWith('/dashboard/kyc') ||
+    pathname?.startsWith('/owner/kyc') ||
+    pathname?.startsWith('/owner/verification');
   
   // 2. Suppress inside active chat conversations
   const isChatConversation = Boolean(pathname?.match(/^\/dashboard\/messages\/[^/]+(?:\/)?$/));

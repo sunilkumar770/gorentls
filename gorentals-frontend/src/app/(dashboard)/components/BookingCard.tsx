@@ -38,26 +38,32 @@ const STATUS_STYLES: Record<string, string> = {
 }
 
 export function BookingCard({ booking }: { booking: BookingCardData }) {
-  const startDate = new Date(booking.startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-  const endDate = new Date(booking.endDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+  const startDate = new Date(booking.startDate).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'Asia/Kolkata',
+  })
+  const endDate = new Date(booking.endDate).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  })
 
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  
+  const istFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' })
+  const todayStr = istFormatter.format(new Date())
+
   let computedStatus = booking.status
   if (booking.endDate && booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED' && booking.status !== 'EXPIRED') {
-    const end = new Date(booking.endDate)
-    end.setHours(0, 0, 0, 0)
-    if (end < today) {
+    const endStr = istFormatter.format(new Date(booking.endDate))
+    if (endStr < todayStr) {
       computedStatus = 'EXPIRED'
     }
   }
 
   let startsToday = false;
   try {
-    const startD = new Date(booking.startDate);
-    const todayStr = today.toISOString().split('T')[0];
-    const startStr = startD.toISOString().split('T')[0];
+    const startStr = istFormatter.format(new Date(booking.startDate));
     startsToday = (computedStatus === 'CONFIRMED' || computedStatus === 'IN_USE') && startStr === todayStr;
   } catch (e) {
     // ignore

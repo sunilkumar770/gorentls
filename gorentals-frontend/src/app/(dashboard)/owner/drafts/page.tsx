@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase } from '@/lib/supabase'
-import { publishListing, deleteListing } from '@/services/listings'
+import { getOwnerListings, publishListing, deleteListing } from '@/services/listings'
+import { resolveImageUrl } from '@/lib/utils'
 import { Card } from '@/components/ui/Card'
 import { Typography } from '@/components/ui/Typography'
 import { Button } from '@/components/ui/Button'
@@ -26,18 +27,12 @@ export default function OwnerDraftsPage() {
   const fetchDrafts = async () => {
     try {
       setIsLoading(true)
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      const { data, error } = await supabase
-        .from('listings')
-        .select('*')
-        .eq('owner_id', user.id)
-        .eq('is_published', false)
-        .neq('status', 'deleted')
-        .neq('status', 'archived')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      setDrafts(data || [])
+      const allListings = await getOwnerListings()
+      const filteredDrafts = (allListings || []).filter((item) => {
+        const rawStatus = (item.status || '').toLowerCase()
+        return !item.is_published && rawStatus !== 'deleted' && rawStatus !== 'archived'
+      })
+      setDrafts(filteredDrafts)
     } catch (err) {
       console.error('Failed to fetch drafts:', err)
       toast.error('Failed to load draft listings')
@@ -156,12 +151,16 @@ export default function OwnerDraftsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {drafts.map((draft) => (
+          {drafts.map((draft) => {
+            const thumbUrl =
+              draft.listing_images?.[0]?.image_url ||
+              (draft.images?.[0] ? resolveImageUrl(draft.images[0]) : '');
+            return (
             <Card key={draft.id} variant="bordered" className="overflow-hidden flex flex-col group">
               <div className="aspect-[16/9] relative overflow-hidden bg-surface-raised">
-                {draft.images?.[0] ? (
+                {thumbUrl ? (
                   <Image 
-                    src={draft.images[0]} 
+                    src={thumbUrl} 
                     alt={draft.title} 
                     fill
                     sizes="(max-width: 768px) 100vw, 50vw"
@@ -260,7 +259,8 @@ export default function OwnerDraftsPage() {
                 </div>
               </div>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

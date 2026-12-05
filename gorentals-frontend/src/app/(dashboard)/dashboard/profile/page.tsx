@@ -449,10 +449,34 @@ export default function ProfilePage() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <StatusBadge tone="success">Email verified</StatusBadge>
-              <StatusBadge tone={formData.phone ? 'success' : 'warning'}>
-                {formData.phone ? 'Phone verified' : 'Phone unverified'}
-              </StatusBadge>
+              {(() => {
+                const emailConfirmed = Boolean(
+                  (profile as any)?.emailConfirmedAt ||
+                  (profile as any)?.email_confirmed_at ||
+                  (profile as any)?.emailVerified ||
+                  (user as any)?.emailConfirmedAt ||
+                  (user as any)?.email_confirmed_at ||
+                  profile?.isVerified
+                );
+                const phoneConfirmed = Boolean(
+                  (profile as any)?.phoneConfirmedAt ||
+                  (profile as any)?.phone_confirmed_at ||
+                  (profile as any)?.phoneVerified ||
+                  (profile as any)?.phone_verified ||
+                  (user as any)?.phoneConfirmedAt ||
+                  (user as any)?.phone_confirmed_at
+                );
+                return (
+                  <>
+                    <StatusBadge tone={emailConfirmed ? 'success' : 'warning'}>
+                      {emailConfirmed ? 'Email verified' : 'Email unverified'}
+                    </StatusBadge>
+                    <StatusBadge tone={phoneConfirmed ? 'success' : 'warning'}>
+                      {phoneConfirmed ? 'Phone verified' : 'Phone unverified'}
+                    </StatusBadge>
+                  </>
+                );
+              })()}
             </div>
           </div>
 
@@ -552,9 +576,17 @@ export default function ProfilePage() {
           {/* Compact Location Summary Metadata Grid */}
           <div className="rounded-xl bg-surface-subtle border border-border-subtle p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700">
-                <MapPin className="w-4 h-4 text-emerald-600" /> Verified ✓
-              </span>
+              {formData.is_address_verified &&
+              (formData.latitude != null && formData.longitude != null ||
+                Boolean(formData.formatted_address || formData.address)) ? (
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+                  <MapPin className="w-4 h-4 text-emerald-600" /> Verified ✓
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-700">
+                  <MapPin className="w-4 h-4 text-amber-600" /> Location unverified
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => setShowAddressPicker(!showAddressPicker)}
