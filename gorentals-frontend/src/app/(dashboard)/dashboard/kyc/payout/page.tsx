@@ -181,18 +181,23 @@ export default function KycPayoutStepPage() {
       });
 
       if (!saveRes.ok) {
-        // Non-blocking fallback: Local draft preserved
-        toast.success('Payout details preserved on this device. Proceeding to Review...');
-        router.push('/dashboard/kyc/review');
+        const errJson = await saveRes.json().catch(() => ({}));
+        const msg =
+          errJson?.message ||
+          errJson?.error ||
+          'Could not save payout details to the server. Your input is preserved locally — please retry.';
+        setFormError(msg);
+        toast.error(msg);
         return;
       }
 
       toast.success('Payout details saved.');
       router.push('/dashboard/kyc/review');
     } catch {
-      // Non-blocking fallback: Local draft preserved
-      toast.success('Payout details preserved on this device. Proceeding to Review...');
-      router.push('/dashboard/kyc/review');
+      const msg =
+        'Network error while saving payout details. Your input is preserved locally — please retry.';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }

@@ -28,6 +28,20 @@ export async function POST(req: NextRequest) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
+    let effectiveRole = String(payload.role || '').replace(/^ROLE_/, '').toUpperCase();
+    if (effectiveRole === 'AUTHENTICATED' || !effectiveRole) {
+      const { data: dbUser } = await supabase
+        .from('users')
+        .select('user_type')
+        .eq('id', userId)
+        .maybeSingle();
+      effectiveRole = String(dbUser?.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+    }
+
+    if (!['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(effectiveRole)) {
+      return NextResponse.json({ error: 'Forbidden: owner privileges required' }, { status: 403 });
+    }
+
     // 2. Verify KYC is APPROVED across store and user profiles before allowing fund account creation
     const { data: storeProfile } = await supabase
       .from('store_onboarding_profiles')
@@ -138,7 +152,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 5. Update user_profiles
-    await supabase
+    const { error: profileUpdateErr } = await supabase
       .from('user_profiles')
       .update({
         razorpayx_contact_id: contactId,
@@ -146,6 +160,11 @@ export async function POST(req: NextRequest) {
         updated_at: new Date().toISOString(),
       })
       .eq('user_id', userId);
+
+    if (profileUpdateErr) {
+      console.error('[setup-fund-account] Failed to update user_profiles:', profileUpdateErr);
+      return NextResponse.json({ error: 'Failed to update owner profile' }, { status: 500 });
+    }
 
     // 6. Upsert into owner_payout_accounts (masked account number and reversible ciphertext vaulting - no plaintext)
     const vaultHashKey = process.env.VAULT_HASH_KEY || process.env.ENCRYPTION_KEY;

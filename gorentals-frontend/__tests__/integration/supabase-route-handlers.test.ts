@@ -252,7 +252,7 @@ describe('Supabase Real Route Handlers & Integration Suite', () => {
   describe('2. Onboarding Submit and Unbundled DPDP Consent Logging', () => {
     it('records all 8 unbundled consents in owner_consent_logs upon submission', async () => {
       const token = generateTestJWT(
-        { sub: TEST_USER_ID, role: 'authenticated', email: 'owner@example.com' },
+        { sub: TEST_USER_ID, userType: 'OWNER', role: 'OWNER', email: 'owner@example.com' },
         TEST_SECRET
       );
 
@@ -348,7 +348,7 @@ describe('Supabase Real Route Handlers & Integration Suite', () => {
   describe('4. Payouts Queries & Fund Account Setup', () => {
     it('rejects fund account setup when KYC is pending (403 Gate)', async () => {
       const token = generateTestJWT(
-        { sub: TEST_USER_ID, role: 'authenticated', email: 'owner@example.com' },
+        { sub: TEST_USER_ID, userType: 'OWNER', role: 'OWNER', email: 'owner@example.com' },
         TEST_SECRET
       );
 

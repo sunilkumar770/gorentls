@@ -183,7 +183,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Skip to main content
         </a>
-        <ThemeProvider>
+        <ThemeProvider nonce={nonce}>
           <PwaRegister />
           <AnalyticsTracker />
           <AuthProvider initialUser={null}>

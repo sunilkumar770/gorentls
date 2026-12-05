@@ -152,6 +152,7 @@ export function BottomNav({
             <Link
               key={item.href}
               href={item.href}
+              prefetch={item.href === "/notifications" ? false : undefined}
               className={cn(
                 "relative flex flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1 text-xs font-semibold transition-all min-h-[44px] min-w-[48px] active:scale-[0.98] duration-100 ease-in-out transform",
                 isActive

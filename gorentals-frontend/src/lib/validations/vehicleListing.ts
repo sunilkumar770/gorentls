@@ -93,6 +93,9 @@ export const vehicleListingSchema = z
     fitness_expiry: z.string().datetime().nullable().optional(),
     price_per_day: z.number().positive('Daily charter rental rate must be greater than ₹0'),
     security_deposit: z.number().nonnegative('Security deposit cannot be negative').default(0),
+    self_drive_rate_paise: z.number().int().min(0, 'Self-drive rate cannot be negative').max(100_000_000).optional().nullable(),
+    with_driver_rate_paise: z.number().int().min(0, 'With-driver rate cannot be negative').max(100_000_000).optional().nullable(),
+    deposit_paise: z.number().int().min(0, 'Deposit cannot be negative').max(100_000_000).optional().nullable(),
     location: z.string().trim().min(2, 'Location is required'),
     city: z.string().trim().min(2, 'City is required'),
     images: z.array(z.string().url('Each image must be a valid URL')).min(1, 'At least one vehicle photo is required'),
@@ -234,6 +237,9 @@ export const draftListingSchema = z
       .nonnegative('Security deposit cannot be negative')
       .optional()
       .nullable(),
+    self_drive_rate_paise: z.number().int().min(0, 'Self-drive rate cannot be negative').max(100_000_000).optional().nullable(),
+    with_driver_rate_paise: z.number().int().min(0, 'With-driver rate cannot be negative').max(100_000_000).optional().nullable(),
+    deposit_paise: z.number().int().min(0, 'Deposit cannot be negative').max(100_000_000).optional().nullable(),
     location: z.string().trim().optional().nullable(),
     city: z.string().trim().optional().nullable(),
     images: z.array(z.string().url('Each image must be a valid URL')).optional().nullable(),

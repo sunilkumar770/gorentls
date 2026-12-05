@@ -528,13 +528,16 @@ export async function middleware(request: NextRequest) {
 
   if (isPage && response) {
     const isCheckout = pathname.startsWith('/checkout') || pathname.startsWith('/book');
-    const scriptCsp = isCheckout 
-      ? `script-src 'self' 'unsafe-eval' 'nonce-${nonce}' https://checkout.razorpay.com https://challenges.cloudflare.com https://maps.googleapis.com`
-      : `script-src 'self' 'nonce-${nonce}' https://checkout.razorpay.com https://challenges.cloudflare.com https://maps.googleapis.com`;
+    const trustedThirdPartyScripts =
+      'https://checkout.razorpay.com https://challenges.cloudflare.com https://maps.googleapis.com https://www.googletagmanager.com https://www.clarity.ms https://connect.facebook.net https://cdnjs.cloudflare.com';
+    const scriptCsp = isCheckout
+      ? `script-src 'self' 'unsafe-eval' 'nonce-${nonce}' ${trustedThirdPartyScripts}`
+      : `script-src 'self' 'nonce-${nonce}' ${trustedThirdPartyScripts}`;
 
     const cspHeader = [
       "default-src 'self'",
       scriptCsp,
+      "worker-src 'self' blob:",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' blob: data: https://res.cloudinary.com https://*.supabase.co https://images.unsplash.com https://*.unsplash.com https://lh3.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://*.ggpht.com",
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://api.gorentls.com https://gorentals-backend.onrender.com https://*.googleapis.com",

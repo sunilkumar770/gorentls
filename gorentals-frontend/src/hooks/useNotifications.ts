@@ -1,34 +1,48 @@
 // src/hooks/useNotifications.ts
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useContext } from 'react';
 import { supabase } from '@/lib/supabase';
 import { notificationService } from '@/services/notifications';
-import type { Notification, NotificationType } from '@/types';
+import { NotificationsContext } from '@/components/providers/NotificationsProvider';
+import type { Notification } from '@/types';
 
 export function useNotifications(userId: string | undefined) {
+  const sharedCtx = useContext(NotificationsContext);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [channelId] = useState(() => Math.random().toString(36).slice(2));
   const channelRef = useRef<any>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // ── Query Supabase directly for unread count (Instant: ~10ms) ──
   const fetchUnreadCountDirect = useCallback(async () => {
-    if (!userId) return;
+    if (sharedCtx || !userId) return;
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     try {
-      const { count, error } = await supabase
+      const query: any = supabase
         .from('notifications')
         .select('*', { count: 'exact', head: true })
         .eq('user_id', userId)
         .eq('is_read', false);
 
+      const { count, error } =
+        typeof query.abortSignal === 'function'
+          ? await query.abortSignal(controller.signal)
+          : await query;
+
+      if (controller.signal.aborted) return;
       if (error) throw error;
       setUnreadCount(count || 0);
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || controller.signal.aborted) return;
       console.warn('[useNotifications] Supabase unread count query failed:', err);
     }
-  }, [userId]);
+  }, [sharedCtx, userId]);
 
   // ── Fetches notifications on demand (direct from Supabase) ──
   const fetchNotifications = useCallback(async () => {
@@ -47,6 +61,7 @@ export function useNotifications(userId: string | undefined) {
 
   // ── Mount Effect: Fetch ONLY the unread count via Supabase ──
   useEffect(() => {
+    if (sharedCtx) return;
     if (!userId) {
       setNotifications([]);
       setUnreadCount(0);
@@ -65,12 +80,13 @@ export function useNotifications(userId: string | undefined) {
     window.addEventListener('notifications_read', handleReadEvent);
     return () => {
       window.removeEventListener('notifications_read', handleReadEvent);
+      abortControllerRef.current?.abort();
     };
-  }, [userId, fetchUnreadCountDirect]);
+  }, [sharedCtx, userId, fetchUnreadCountDirect]);
 
   // ── Real-time Supabase Postgres Changes Channel (Live Badge & Feed Updates) ──
   useEffect(() => {
-    if (!userId) return;
+    if (sharedCtx || !userId) return;
 
     // Use a unique channel name per hook instance to prevent simultaneous mount collisions (e.g. MobileTopBar and BottomNav)
     const channelName = `notifications:${userId}:${channelId}`;
@@ -163,6 +179,10 @@ export function useNotifications(userId: string | undefined) {
       console.error('[useNotifications] markAsRead failed:', err);
     }
   }, []);
+
+  if (sharedCtx) {
+    return sharedCtx;
+  }
 
   return { 
     notifications, 
