@@ -60,9 +60,8 @@ export async function GET() {
         : null,
     });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Internal server error';
     console.error('[GET /api/owner/kyc/draft] Uncaught exception:', err);
-    return NextResponse.json({ success: false, error: msg, code: 'INTERNAL_ERROR' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Internal server error', code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }
 
@@ -119,8 +118,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, draft: data });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Internal server error';
     console.error('[POST /api/owner/kyc/draft] Uncaught exception:', err);
-    return NextResponse.json({ success: false, error: msg, code: 'INTERNAL_ERROR' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Internal server error', code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

@@ -143,7 +143,7 @@ export async function GET(
   } catch (error: any) {
     console.error('[API /api/invoices/[id]/pdf] Error generating PDF:', error);
     return NextResponse.json(
-      { error: error?.message || 'Failed to generate invoice PDF' },
+      { error: 'Failed to generate invoice PDF' },
       { status: 500 }
     );
   }

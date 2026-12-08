@@ -129,7 +129,7 @@ export async function PATCH(
     if (updateErr) {
       console.error('[PATCH /api/owner/listings/:id/restore] Update failed:', updateErr);
       return NextResponse.json(
-        { success: false, message: updateErr.message || 'Failed to restore listing' },
+        { success: false, message: 'Failed to restore listing' },
         { status: 500 }
       );
     }
@@ -153,7 +153,7 @@ export async function PATCH(
   } catch (err: any) {
     console.error('[PATCH /api/owner/listings/:id/restore] Unexpected error:', err);
     return NextResponse.json(
-      { success: false, message: err?.message || 'Internal server error' },
+      { success: false, message: 'Internal server error' },
       { status: 500 }
     );
   }

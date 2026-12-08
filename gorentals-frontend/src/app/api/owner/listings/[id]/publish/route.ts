@@ -125,7 +125,7 @@ export async function PATCH(
     if (updateErr) {
       console.error('[PATCH /api/owner/listings/[id]/publish] Update error:', updateErr);
       return NextResponse.json(
-        { success: false, message: updateErr.message || 'Failed to update listing publication status.' },
+        { success: false, message: 'Failed to update listing publication status.' },
         { status: 500 }
       );
     }
@@ -138,7 +138,7 @@ export async function PATCH(
   } catch (err: any) {
     console.error('[PATCH /api/owner/listings/[id]/publish] Unexpected error:', err);
     return NextResponse.json(
-      { success: false, message: err?.message || 'Internal server error' },
+      { success: false, message: 'Internal server error' },
       { status: 500 }
     );
   }

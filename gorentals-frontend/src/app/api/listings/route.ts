@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase';
-import { verifyHybridRequestAuth } from '@/lib/auth/verifyHybridRequestAuth';
+import { requireSession } from '@/lib/auth/requireSession';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,16 +12,22 @@ export async function GET(req: NextRequest) {
     const minPrice = searchParams.get('minPrice');
     const maxPrice = searchParams.get('maxPrice');
     const search = searchParams.get('search');
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
-    const limit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '20', 10)));
+    const rawPage = Number.parseInt(searchParams.get('page') || '1', 10);
+    const rawLimit = Number.parseInt(searchParams.get('limit') || '20', 10);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
+    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(50, rawLimit) : 20;
     const offset = (page - 1) * limit;
 
     const supabase = getSupabaseAdminClient();
     let query = supabase
       .from('listings')
       .select('id, owner_id, title, description, category, price_per_day, security_deposit, images, city, location, is_published, status, specifications, created_at, updated_at', { count: 'exact' })
+      .eq('status', 'active')
       .eq('is_published', true)
-      .neq('status', 'deleted');
+      .eq('is_available', true)
+      .eq('is_bookable', true)
+      .eq('verification_status', 'VERIFIED')
+      .eq('owner_kyc_eligible', true);
 
     if (category && category !== 'all') {
       query = query.ilike('category', `%${category}%`);
@@ -31,16 +37,19 @@ export async function GET(req: NextRequest) {
       query = query.ilike('city', `%${city}%`);
     }
 
-    if (minPrice && !isNaN(Number(minPrice))) {
+    if (minPrice !== null && minPrice !== '' && Number.isFinite(Number(minPrice))) {
       query = query.gte('price_per_day', Number(minPrice));
     }
 
-    if (maxPrice && !isNaN(Number(maxPrice))) {
+    if (maxPrice !== null && maxPrice !== '' && Number.isFinite(Number(maxPrice))) {
       query = query.lte('price_per_day', Number(maxPrice));
     }
 
     if (search && search.trim().length > 0) {
-      query = query.or(`title.ilike.%${search.trim()}%,description.ilike.%${search.trim()}%`);
+      const sanitizedSearch = search.trim().replace(/[\\,().*%]/g, '');
+      if (sanitizedSearch.length > 0) {
+        query = query.or(`title.ilike.%${sanitizedSearch}%,description.ilike.%${sanitizedSearch}%`);
+      }
     }
 
     query = query.order('created_at', { ascending: false }).range(offset, offset + limit - 1);
@@ -49,7 +58,7 @@ export async function GET(req: NextRequest) {
 
     if (error) {
       console.error('[GET /api/listings] Database query error:', error);
-      return NextResponse.json({ error: 'Database Error', message: error.message }, { status: 500 });
+      return NextResponse.json({ error: 'Database Error', message: 'Failed to fetch listings' }, { status: 500 });
     }
 
     return NextResponse.json({
@@ -61,25 +70,25 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     console.error('[GET /api/listings] Unexpected error:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error', message: 'Internal server error' }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const { auth, errorResponse } = await verifyHybridRequestAuth(req);
-    if (errorResponse || !auth) {
+    const { session, errorResponse } = await requireSession(req, {
+      allowedRoles: ['OWNER', 'ADMIN', 'SUPER_ADMIN'],
+    });
+    if (errorResponse || !session) {
       return errorResponse || NextResponse.json({ error: 'Unauthorized', message: 'Authentication required' }, { status: 401 });
     }
 
-    if (auth.role !== 'OWNER' && auth.role !== 'ADMIN' && auth.role !== 'SUPER_ADMIN') {
-      return NextResponse.json(
-        { error: 'Forbidden', message: 'Only store owners or admins can create listings' },
-        { status: 403 }
-      );
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Bad Request', message: 'Invalid JSON request payload' }, { status: 400 });
     }
-
-    const body = await req.json();
     const title = typeof body.title === 'string' ? body.title.trim() : '';
     const description = typeof body.description === 'string' ? body.description.trim() : '';
     const category = typeof body.category === 'string' ? body.category.trim() : 'other';
@@ -121,7 +130,7 @@ export async function POST(req: Request) {
     const supabase = getSupabaseAdminClient();
 
     const newListing = {
-      owner_id: auth.user.id,
+      owner_id: session.userId,
       title,
       description,
       category,
@@ -145,7 +154,7 @@ export async function POST(req: Request) {
 
     if (insertErr) {
       console.error('[POST /api/listings] Insert failed:', insertErr);
-      return NextResponse.json({ error: 'Database Error', message: insertErr.message }, { status: 500 });
+      return NextResponse.json({ error: 'Database Error', message: 'Failed to create listing' }, { status: 500 });
     }
 
     return NextResponse.json(
@@ -157,6 +166,6 @@ export async function POST(req: Request) {
     );
   } catch (err: any) {
     console.error('[POST /api/listings] Unexpected error:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error', message: 'Internal server error' }, { status: 500 });
   }
 }

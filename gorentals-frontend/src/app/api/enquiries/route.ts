@@ -199,7 +199,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('[Enquiries] Unexpected error:', err);
     return NextResponse.json(
-      { error: 'Internal Server Error', message: err?.message || 'Unexpected server error' },
+      { error: 'Internal Server Error', message: 'Unexpected server error' },
       { status: 500 }
     );
   }
