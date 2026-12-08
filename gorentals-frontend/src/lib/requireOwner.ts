@@ -1,6 +1,6 @@
-import { NextRequest } from 'next/server';
-import { cookies } from 'next/headers';
-import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
+import { NextRequest, NextResponse } from 'next/server';
+import { requireSession } from '@/lib/auth/requireSession';
+import type { UserRole } from '@/types';
 
 export interface AuthenticatedOwner {
   id: string;
@@ -8,55 +8,48 @@ export interface AuthenticatedOwner {
   role?: string;
 }
 
+const OWNER_ALLOWED_ROLES: UserRole[] = ['OWNER', 'ADMIN', 'SUPER_ADMIN'];
+
 /**
- * Validates that the incoming request is from an authenticated owner or user.
- * Supports Bearer token headers and cookie-based sessions.
- * Identity is derived strictly from cryptographically verified tokens.
+ * Validates that the incoming request is from an active authenticated owner or admin,
+ * returning both the resolved owner context and any fail-closed HTTP error response (401/403).
+ */
+export async function requireOwnerWithError(
+  req: Request | NextRequest
+): Promise<{ owner: AuthenticatedOwner | null; errorResponse?: NextResponse }> {
+  try {
+    const { session, errorResponse } = await requireSession(req, {
+      allowedRoles: OWNER_ALLOWED_ROLES,
+    });
+
+    if (!session) {
+      return { owner: null, errorResponse };
+    }
+
+    return {
+      owner: {
+        id: session.userId,
+        email: session.email,
+        role: session.role,
+      },
+    };
+  } catch (err) {
+    console.error('[requireOwnerWithError] Authentication validation error:', err);
+    return {
+      owner: null,
+      errorResponse: NextResponse.json(
+        { success: false, error: 'Unauthorized', message: 'Authentication validation failed' },
+        { status: 401 }
+      ),
+    };
+  }
+}
+
+/**
+ * Validates that the incoming request is from an active authenticated owner or admin.
+ * Delegates to requireSession so RENTER and deactivated accounts are rejected fail-closed.
  */
 export async function requireOwner(req: Request | NextRequest): Promise<AuthenticatedOwner | null> {
-  try {
-    // 1. Check Authorization header
-    const authHeader = req.headers.get('Authorization') || req.headers.get('authorization');
-    let token: string | undefined;
-
-    if (authHeader?.startsWith('Bearer ')) {
-      token = authHeader.substring(7).trim();
-    }
-
-    // 2. Check cookies if token not in Authorization header
-    if (!token) {
-      if ('cookies' in req && typeof (req as NextRequest).cookies?.get === 'function') {
-        token = (req as NextRequest).cookies.get('gorentals_token')?.value || (req as NextRequest).cookies.get('token')?.value;
-      }
-    }
-
-    if (!token) {
-      try {
-        const cookieStore = await cookies();
-        token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
-      } catch {
-        // cookies() may throw outside Next.js request context
-      }
-    }
-
-    // 3. Verify JWT cryptographically
-    if (token) {
-      const payload = await verifyAndParseToken(token);
-      if (payload && !isTokenExpired(payload) && payload.sub) {
-        return {
-          id: payload.sub,
-          email: payload.email,
-          role: payload.role,
-        };
-      }
-    }
-
-    // 4. Strict Cryptographic Identity Enforcement
-    // Never trust client-supplied or proxy x-user-id / x-user-role headers.
-    // Identity must derive strictly from cryptographically verified token or session.
-    return null;
-  } catch (err) {
-    console.error('[requireOwner] Authentication validation error:', err);
-    return null;
-  }
+  const { owner } = await requireOwnerWithError(req);
+  return owner;
 }

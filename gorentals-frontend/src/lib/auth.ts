@@ -2,7 +2,7 @@
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { Profile, UserRole } from '@/types';
-import { getSupabaseServerClientCached } from '@/lib/supabase';
+import { getSupabaseServerClientCached, getSupabaseAdminClient } from '@/lib/supabase';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 
 
@@ -51,56 +51,84 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
       return null;
     }
 
-    let userType: UserRole = (verifiedPayload?.role || 'RENTER') as UserRole;
-    let dbFullName = '';
+    let dbUser: {
+      id?: string;
+      email?: string | null;
+      full_name?: string | null;
+      user_type?: string | null;
+      is_active?: boolean | null;
+    } | null = null;
+    let userLookupFailed = false;
     let kycStatus: 'NOT_SUBMITTED' | 'PENDING' | 'APPROVED' | 'REJECTED' = 'PENDING';
 
     try {
       const supabase = getSupabaseServerClientCached(token || '');
       const [userRes, profileRes] = await Promise.all([
-        supabase.from('users').select('full_name, user_type').eq('id', authUser.id).maybeSingle(),
+        supabase.from('users').select('id, email, full_name, user_type, is_active').eq('id', authUser.id).maybeSingle(),
         supabase.from('user_profiles').select('kyc_status').eq('user_id', authUser.id).maybeSingle()
       ]);
-      const dbUser = userRes?.data;
-      if (dbUser?.full_name) {
-        dbFullName = dbUser.full_name;
-      }
-      if (dbUser?.user_type) {
-        userType = dbUser.user_type.replace(/^ROLE_/, '').toUpperCase() as UserRole;
-      } else if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
-        // Fallback to service role if RLS blocked user token query
-        const { createClient } = await import('@supabase/supabase-js');
-        const adminClient = createClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL,
-          process.env.SUPABASE_SERVICE_ROLE_KEY
-        );
-        const { data: adminUser } = await adminClient
-          .from('users')
-          .select('full_name, user_type')
-          .eq('id', authUser.id)
-          .maybeSingle();
-        if (adminUser?.full_name) dbFullName = adminUser.full_name;
-        if (adminUser?.user_type) userType = adminUser.user_type.replace(/^ROLE_/, '').toUpperCase() as UserRole;
+
+      if (!userRes.error && userRes.data) {
+        dbUser = userRes.data;
+      } else {
+        try {
+          const adminClient = getSupabaseAdminClient();
+          const adminRes = await adminClient
+            .from('users')
+            .select('id, email, full_name, user_type, is_active')
+            .eq('id', authUser.id)
+            .maybeSingle();
+          if (!adminRes.error && adminRes.data) {
+            dbUser = adminRes.data;
+          } else if (adminRes.error) {
+            userLookupFailed = true;
+          }
+        } catch {
+          if (userRes.error) {
+            userLookupFailed = true;
+          }
+        }
       }
 
       if (profileRes?.data?.kyc_status) {
         kycStatus = profileRes.data.kyc_status as any;
+      } else if (!profileRes?.data) {
+        try {
+          const adminClient = getSupabaseAdminClient();
+          const adminProfRes = await adminClient
+            .from('user_profiles')
+            .select('kyc_status')
+            .eq('user_id', authUser.id)
+            .maybeSingle();
+          if (adminProfRes?.data?.kyc_status) {
+            kycStatus = adminProfRes.data.kyc_status as any;
+          }
+        } catch {
+          // Non-blocking profile fallback
+        }
       }
-    } catch (e) {
-      // ignore
+    } catch {
+      userLookupFailed = true;
     }
 
+    if (userLookupFailed || !dbUser || dbUser.is_active === false) {
+      return null;
+    }
+    const isActive = true;
+
+    const userType = String(dbUser.user_type || 'RENTER').replace(/^ROLE_/, '').toUpperCase() as UserRole;
+    const dbFullName = dbUser.full_name || '';
     const isVerified = kycStatus === 'APPROVED';
 
     const profile: Profile = {
-      id:              authUser.id,
+      id:              String(dbUser.id || authUser.id),
       fullName:        dbFullName || verifiedPayload?.fullName || 'GoRentls User',
-      email:           authUser.email || '',
+      email:           dbUser.email || authUser.email || '',
       phone:           '',
       role:            userType,
       userType:        userType,
       kycStatus,
-      isActive:        true,
+      isActive,
       isVerified,
       profilePicture:  '',
       avatarUrl:       '',
@@ -145,59 +173,36 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
 
     const res = await supabase
       .from('users')
-      .select('*, user_profiles(*)')
+      .select('id, email, phone, full_name, user_type, is_active, created_at, updated_at, user_profiles(*)')
       .eq('id', payload.sub)
       .maybeSingle();
     userData = res.data;
     userError = res.error;
 
     if (userError || !userData) {
-      if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
-        try {
-          const { createClient } = await import('@supabase/supabase-js');
-          const adminClient = createClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL,
-            process.env.SUPABASE_SERVICE_ROLE_KEY
-          );
-          const adminRes = await adminClient
-            .from('users')
-            .select('*, user_profiles(*)')
-            .eq('id', payload.sub)
-            .maybeSingle();
-          if (adminRes.data) {
-            userData = adminRes.data;
-            userError = null;
-          }
-        } catch {
-          // ignore
+      try {
+        const adminClient = getSupabaseAdminClient();
+        const adminRes = await adminClient
+          .from('users')
+          .select('id, email, phone, full_name, user_type, is_active, created_at, updated_at, user_profiles(*)')
+          .eq('id', payload.sub)
+          .maybeSingle();
+        if (!adminRes.error && adminRes.data) {
+          userData = adminRes.data;
+          userError = null;
+        } else if (adminRes.error) {
+          userError = adminRes.error;
         }
+      } catch {
+        // ignore admin client fallback errors
       }
     }
 
-    if (userError || !userData) {
-      console.warn('[getCurrentUser] Database query failed or blocked, utilizing safe fallback profile:', userError?.message || userError);
-      const fallbackProfile: Profile = {
-        id:              payload.sub,
-        fullName:        payload.fullName || 'GoRentls User',
-        email:           payload.email || '',
-        phone:           '',
-        role:            (payload.role || 'RENTER') as UserRole,
-        userType:        (payload.role || 'RENTER') as UserRole,
-        kycStatus:       'PENDING',
-        isActive:        true,
-        isVerified:      false,
-        profilePicture:  '',
-        avatarUrl:       '',
-        address:         '',
-        city:            '',
-        state:           '',
-        pincode:         '',
-        createdAt:       new Date().toISOString(),
-        updatedAt:       new Date().toISOString(),
-        subscriptionStatus: 'NONE',
-        autoApproveBookings: false,
-      };
-      return fallbackProfile;
+    if (userError || !userData || userData.is_active === false) {
+      if (userError || !userData) {
+        console.warn('[getCurrentUser] Database query failed or user row missing:', userError?.message || userError);
+      }
+      return null;
     }
 
     const rawType: string = userData.user_type || 'RENTER';
@@ -287,70 +292,53 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
       userErr = res.error;
 
       // If user-token client failed or blocked by RLS, attempt fallback with service role key if available
-      if (!userData && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
-        const { createClient } = await import('@supabase/supabase-js');
-        const adminClient = createClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL,
-          process.env.SUPABASE_SERVICE_ROLE_KEY
-        );
-        const adminRes = await adminClient
-          .from('users')
-          .select(`
-            id,
-            email,
-            phone,
-            full_name,
-            user_type,
-            is_active,
-            created_at,
-            updated_at,
-            user_profiles (
-              address,
-              city,
-              state,
-              pincode,
-              kyc_status,
-              profile_picture
-            )
-          `)
-          .eq('id', payload.sub)
-          .maybeSingle();
-        if (adminRes.data) {
-          userData = adminRes.data;
-          userErr = null;
+      if (!userData) {
+        try {
+          const adminClient = getSupabaseAdminClient();
+          const adminRes = await adminClient
+            .from('users')
+            .select(`
+              id,
+              email,
+              phone,
+              full_name,
+              user_type,
+              is_active,
+              created_at,
+              updated_at,
+              user_profiles (
+                address,
+                city,
+                state,
+                pincode,
+                kyc_status,
+                profile_picture
+              )
+            `)
+            .eq('id', payload.sub)
+            .maybeSingle();
+          if (!adminRes.error && adminRes.data) {
+            userData = adminRes.data;
+            userErr = null;
+          } else if (adminRes.error) {
+            userErr = adminRes.error;
+          }
+        } catch {
+          // ignore admin client fallback errors
         }
       }
     } catch (e: any) {
       userErr = e;
     }
 
-    if (userErr || !userData) {
-      console.warn('[getCurrentUserFull] database query failed or blocked, utilizing safe fallback profile:', userErr?.message || userErr);
-      const fallbackProfile: Profile = {
-        id:              payload.sub,
-        fullName:        payload.fullName || 'GoRentls User',
-        email:           payload.email || '',
-        phone:           '',
-        role:            (payload.role || 'RENTER') as UserRole,
-        userType:        (payload.role || 'RENTER') as UserRole,
-        kycStatus:       'PENDING',
-        isActive:        true,
-        isVerified:      false,
-        profilePicture:  '',
-        avatarUrl:       '',
-        address:         '',
-        city:            '',
-        state:           '',
-        pincode:         '',
-        createdAt:       new Date().toISOString(),
-        updatedAt:       new Date().toISOString(),
-        subscriptionStatus: 'NONE',
-        autoApproveBookings: false,
-      };
-      return fallbackProfile;
+    if (userErr || !userData || userData.is_active === false) {
+      if (userErr || !userData) {
+        console.warn('[getCurrentUserFull] Database query failed or user row missing:', userErr?.message || userErr);
+      }
+      return null;
     }
 
-    const userType = (userData.user_type || payload.role || 'RENTER') as UserRole;
+    const userType = String(userData.user_type || 'RENTER').replace(/^ROLE_/, '').toUpperCase() as UserRole;
     const profileDetails = (userData.user_profiles && Array.isArray(userData.user_profiles) ? userData.user_profiles[0] : userData.user_profiles) || {};
 
     let autoApproveBookings = false;

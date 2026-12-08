@@ -1,20 +1,43 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { cookies, headers } from 'next/headers';
-import { getSupabaseServerClient } from '@/lib/supabase';
-import { verifyAndParseToken } from '@/utils/jwt';
+import { cookies } from 'next/headers';
+import { getSupabaseServerClient, getSupabaseAdminClient } from '@/lib/supabase';
+import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
+import { runReconciliationJob } from '@/services/reconciliationRunner';
 
 async function getAuthToken() {
   const cookieStore = await cookies();
-  return cookieStore.get('gorentals_token')?.value;
+  return cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
 }
 
 async function assertAdminCaller(token?: string): Promise<{ error: string } | { claims: any }> {
   if (!token) return { error: 'UNAUTHORIZED' };
-  const claims = await verifyAndParseToken(token);
-  if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
-  if (claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+  let claims: Awaited<ReturnType<typeof verifyAndParseToken>> = null;
+  try {
+    claims = await verifyAndParseToken(token);
+  } catch {
+    return { error: 'UNAUTHORIZED' };
+  }
+  if (!claims || !claims.sub || isTokenExpired(claims)) {
+    return { error: 'UNAUTHORIZED' };
+  }
+
+  const supabaseAdmin = getSupabaseAdminClient();
+  const { data: dbUser, error: dbErr } = await supabaseAdmin
+    .from('users')
+    .select('id, user_type, is_active')
+    .eq('id', claims.sub)
+    .maybeSingle();
+
+  if (dbErr || !dbUser) {
+    return { error: 'UNAUTHORIZED' };
+  }
+  if (dbUser.is_active === false || dbUser.is_active === null) {
+    return { error: 'FORBIDDEN: Account is inactive' };
+  }
+  const verifiedRole = String(dbUser.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+  if (verifiedRole !== 'ADMIN' && verifiedRole !== 'SUPER_ADMIN') {
     return { error: 'FORBIDDEN: Admin permissions required' };
   }
   return { claims };
@@ -26,30 +49,7 @@ export async function triggerReconciliationAction(): Promise<{ success?: boolean
     const authCheck = await assertAdminCaller(token);
     if ('error' in authCheck) return { error: authCheck.error };
 
-    const cronSecret = process.env.CRON_SECRET;
-    if (!cronSecret) {
-      return { error: 'CRON_SECRET is not configured on the server.' };
-    }
-
-    // Resolve current hostname dynamically to support all environments (dev, preview, prod)
-    const headersList = await headers();
-    const host = headersList.get('host') || 'www.gorentls.com';
-    const protocol = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
-
-    const response = await fetch(`${protocol}://${host}/api/jobs/reconciliation`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Cron-Secret': cronSecret
-      }
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      return { error: errText || 'Failed to trigger reconciliation run' };
-    }
-
-    const data = await response.json();
+    const data = await runReconciliationJob();
     revalidatePath('/admin');
     return { success: true, data };
   } catch (err) {
@@ -84,7 +84,7 @@ export async function getReconciliationRunsAction(): Promise<any[]> {
         id: `run_${idx}`,
         runDate: date,
         status: unresolvedCount > 0 ? 'MISMATCH' : 'SUCCESS',
-        totalRecordsProcessed: totalMismatches + 15, // Mock total records for UI completeness
+        totalRecordsProcessed: totalMismatches,
         totalMismatches
       };
     }).sort((a,b) => new Date(b.runDate).getTime() - new Date(a.runDate).getTime());
