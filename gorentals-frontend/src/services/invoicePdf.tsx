@@ -128,7 +128,7 @@ export function InvoiceDocument({ booking }: { booking: any }) {
         <View style={styles.header}>
           <View>
             <Text style={styles.brand}>GoRentls</Text>
-            <Text style={styles.sub}>India's Trusted P2P Rental Marketplace</Text>
+            <Text style={styles.sub}>India's Commercial Travel Fleet Marketplace</Text>
           </View>
           <View style={styles.right}>
             <Text style={[styles.bold, { fontSize: 13, color: '#0f172a' }]}>RENTAL INVOICE</Text>
@@ -155,7 +155,7 @@ export function InvoiceDocument({ booking }: { booking: any }) {
             {data.owner.name !== (data.owner.storeName || data.owner.name) ? (
               <Text style={{ fontSize: 9, color: '#4b5563', marginTop: 2 }}>Contact: {data.owner.name}</Text>
             ) : null}
-            <Text style={{ fontSize: 9, color: '#4b5563', marginTop: 1 }}>Hyderabad, India</Text>
+            <Text style={{ fontSize: 9, color: '#4b5563', marginTop: 1 }}>{data.owner.city || 'India'}</Text>
           </View>
         </View>
 
@@ -231,7 +231,7 @@ export function InvoiceDocument({ booking }: { booking: any }) {
         {/* Footer */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>
-            GoRentls · India's Trusted P2P Rental Marketplace · support@gorentls.com · www.gorentls.com
+            GoRentls · India's Commercial Travel Fleet Marketplace · support@gorentls.com · www.gorentls.com
           </Text>
           <Text style={styles.footerText}>
             This is a computer-generated tax invoice. No signature required.

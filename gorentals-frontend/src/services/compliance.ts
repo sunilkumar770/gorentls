@@ -135,10 +135,21 @@ export class ComplianceGateService {
     let resolvedMode: EnvMode = 'sandbox';
 
     // 2. Resolve Environment Mode
+    const isKillSwitchActive = process.env.PAYMENTS_KILL_SWITCH === 'true';
+    const launchMode = process.env.LAUNCH_MODE || 'ENQUIRY_ONLY';
+    const isOnlineLaunchMode = launchMode === 'ONLINE_CHECKOUT' || launchMode === 'TRANSACTIONAL';
+
     if (isNodeProd) {
-      if (!canFinalizeProductionPayment) {
+      if (!canFinalizeProductionPayment || isKillSwitchActive) {
         resolvedMode = 'production_locked';
-      } else if (flags.payments_enabled && !flags.sandbox_enabled) {
+      } else if (
+        flags.payments_enabled &&
+        !flags.sandbox_enabled &&
+        flags.settlements_enabled &&
+        flags.kyc_enabled &&
+        flags.enable_ledger &&
+        isOnlineLaunchMode
+      ) {
         resolvedMode = 'production_enabled';
       } else {
         resolvedMode = 'restricted_beta';

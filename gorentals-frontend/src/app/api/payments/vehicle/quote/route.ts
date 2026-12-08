@@ -8,6 +8,16 @@ import { formatPaiseToInr, toPaise } from '@/lib/payments/money';
 
 export async function POST(req: Request) {
   try {
+    if (
+      process.env.ENABLE_VEHICLE_V2_PAYMENTS === 'false' ||
+      (process.env.NODE_ENV !== 'test' && process.env.ENABLE_VEHICLE_V2_PAYMENTS !== 'true')
+    ) {
+      return NextResponse.json(
+        { error: 'Vehicle V2 payments engine is retired/disabled', code: 'VEHICLE_V2_DISABLED' },
+        { status: 410 }
+      );
+    }
+
     // 1. Authenticate user via hybrid auth (Bearer token or cookie)
     const { auth, errorResponse } = await verifyHybridRequestAuth(req);
     if (errorResponse || !auth) {

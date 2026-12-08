@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createApiHandler } from '@/lib/api/createApiHandler';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
+import { getPlatformLaunchState } from '@/lib/compliance/launchState';
 
 const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -57,6 +58,18 @@ export const POST = createApiHandler({
   auth: {},
   bodySchema: lockRequestSchema,
   handler: async ({ session, body }) => {
+    const launchState = await getPlatformLaunchState();
+    if (!launchState.bookingsEnabled && !launchState.paymentsEnabled) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Online booking locks are currently disabled. Please submit a booking enquiry.',
+          code: 'ONLINE_CHECKOUT_DISABLED',
+        },
+        { status: 503 }
+      );
+    }
+
     const userId = session!.userId;
     const supabaseAdmin = getSupabaseAdminClient();
 

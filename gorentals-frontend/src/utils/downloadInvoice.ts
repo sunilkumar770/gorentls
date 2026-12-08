@@ -15,6 +15,7 @@ export interface InvoiceBookingData {
   owner: {
     name: string;
     storeName?: string;
+    city?: string;
   };
   listing: {
     title: string;
@@ -195,6 +196,7 @@ export function formatInvoiceBookingData(raw: any): InvoiceBookingData {
     owner: {
       name: ownerName,
       storeName: ownerStore,
+      city: rawOwner.city || rawListing.city || 'India',
     },
     listing: {
       title: itemTitle,

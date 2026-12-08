@@ -7,6 +7,16 @@ import { processPaymentCapturedEvent } from '@/lib/payments/outboxWorker';
 
 export async function POST(req: Request) {
   try {
+    if (
+      process.env.ENABLE_VEHICLE_V2_PAYMENTS === 'false' ||
+      (process.env.NODE_ENV !== 'test' && process.env.ENABLE_VEHICLE_V2_PAYMENTS !== 'true')
+    ) {
+      return NextResponse.json(
+        { error: 'Vehicle V2 payments engine is retired/disabled', code: 'VEHICLE_V2_DISABLED' },
+        { status: 410 }
+      );
+    }
+
     // Note: Payment verification endpoint intentionally does NOT block on LAUNCH_MODE
     // to ensure in-flight authorized payments can settle and confirm atomically without fund loss.
 

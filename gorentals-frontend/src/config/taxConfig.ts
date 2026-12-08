@@ -45,8 +45,8 @@ export const VEHICLE_TAX_CONFIG = {
   // TCS under Section 52 of CGST Act (1% total: 0.5% CGST + 0.5% SGST)
   TCS_SECTION_52_RATE: 0.01,
 
-  // Online Booking Token Advance: Default 15% platform lock fee
-  TOKEN_ADVANCE_PERCENTAGE: 0.15,
+  // Online Booking Token Advance: Default 20% platform lock fee
+  TOKEN_ADVANCE_PERCENTAGE: 0.20,
 } as const;
 
 /**

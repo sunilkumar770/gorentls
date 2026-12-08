@@ -172,13 +172,13 @@ export function InvoicePdfDocument({ data }: InvoicePdfDocumentProps) {
         <View style={styles.header}>
           <View>
             <Text style={styles.brand}>GoRentls</Text>
-            <Text style={styles.brandSubtitle}>Peer-to-Peer Rental Marketplace</Text>
+            <Text style={styles.brandSubtitle}>Commercial Travel Fleet Marketplace</Text>
           </View>
           <View style={styles.invoiceTitleBlock}>
             <Text style={styles.invoiceTitle}>TAX INVOICE</Text>
             <Text style={styles.invoiceMeta}>Invoice #{data.id}</Text>
             <Text style={styles.invoiceMeta}>Date: {data.paidAt}</Text>
-            <Text style={styles.statusBadge}>Payment Confirmed (Escrow Protected)</Text>
+            <Text style={styles.statusBadge}>Razorpay-Secured Advance Token Booking</Text>
           </View>
         </View>
 

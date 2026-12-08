@@ -96,6 +96,16 @@ describe('Sprint 4B: Schema, RLS Security, Pricing, Booking Lock & PR #21 Follow
       vi.resetModules();
       const userId = '11111111-1111-4111-8111-111111111111';
       const listingId = '22222222-2222-4222-8222-222222222222';
+      vi.doMock('@/lib/compliance/launchState', () => ({
+        getPlatformLaunchState: async () => ({
+          bookingsEnabled: true,
+          paymentsEnabled: true,
+          allGatesPassed: true,
+          paymentsFrozen: false,
+          vehicleCheckoutEnabled: false,
+          launchMode: 'production_enabled',
+        }),
+      }));
       vi.doMock('@/lib/auth/requireSession', () => ({
         requireSession: async () => ({
           session: { userId, email: 'owner@test.com', userType: 'OWNER', isActive: true },
@@ -185,6 +195,35 @@ describe('Sprint 4B: Schema, RLS Security, Pricing, Booking Lock & PR #21 Follow
         'utf8'
       );
       expect(reconSrc).not.toContain('deposit_amount');
+    });
+
+    it('verifies taxConfig, invoicePdf, and vehicle V2 410 quarantine invariants', async () => {
+      const { VEHICLE_TAX_CONFIG } = await import('@/config/taxConfig');
+      expect(VEHICLE_TAX_CONFIG.TOKEN_ADVANCE_PERCENTAGE).toBe(0.2);
+
+      const invoiceSrc = fs.readFileSync(
+        path.join(process.cwd(), 'src', 'services', 'invoicePdf.tsx'),
+        'utf8'
+      );
+      expect(invoiceSrc).not.toContain('P2P');
+      expect(invoiceSrc).not.toContain('Hyderabad, India');
+      expect(invoiceSrc).toContain('Commercial Travel Fleet Marketplace');
+
+      const prevFlag = process.env.ENABLE_VEHICLE_V2_PAYMENTS;
+      process.env.ENABLE_VEHICLE_V2_PAYMENTS = 'false';
+      try {
+        const { POST: vehicleCheckoutPost } = await import('@/app/api/payments/vehicle/checkout/route');
+        const res = await vehicleCheckoutPost(
+          new NextRequest('https://www.gorentls.com/api/payments/vehicle/checkout', {
+            method: 'POST',
+            body: '{}',
+          })
+        );
+        expect(res.status).toBe(410);
+      } finally {
+        if (prevFlag === undefined) delete process.env.ENABLE_VEHICLE_V2_PAYMENTS;
+        else process.env.ENABLE_VEHICLE_V2_PAYMENTS = prevFlag;
+      }
     });
   });
 });
