@@ -1,9 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   formatInvoiceBookingData,
-  populateInvoiceTemplate,
   downloadRenterInvoice,
-  GORENTLS_INVOICE_TEMPLATE_INNER_HTML,
 } from '@/utils/downloadInvoice';
 
 describe('downloadInvoice Boundary & Guardrail Unit Tests', () => {
@@ -13,90 +11,80 @@ describe('downloadInvoice Boundary & Guardrail Unit Tests', () => {
     owner: { name: 'Test Owner', storeName: 'Test Store' },
     listing: { title: 'Test Sony Camera', pricePerDay: 1500 },
     totalDays: 2,
-    startDate: '2026-10-01',
-    endDate: '2026-10-03',
+    startDate: '2027-01-10',
+    endDate: '2027-01-12',
     subtotal: 3000,
     platformFee: 150,
     totalAmount: 3150,
     paymentMethod: 'UPI',
-    paidAt: '2026-09-22',
+    paidAt: '2026-12-08',
   };
 
   beforeEach(() => {
-    document.body.innerHTML = '';
+    vi.restoreAllMocks();
+    global.URL.createObjectURL = vi.fn(() => 'blob:http://localhost/mock-invoice');
+    global.URL.revokeObjectURL = vi.fn();
   });
 
   afterEach(() => {
-    document.body.innerHTML = '';
+    vi.restoreAllMocks();
   });
 
   describe('1. Null / Undefined Payload Boundary Rejections', () => {
-    it('rejects null rawBooking without invoking graphics libraries', async () => {
+    it('rejects null rawBooking without invoking network', async () => {
       await expect(downloadRenterInvoice(null)).rejects.toThrow(
         'Booking data is required to generate an invoice.'
       );
     });
 
-    it('rejects undefined rawBooking without invoking graphics libraries', async () => {
+    it('rejects undefined rawBooking without invoking network', async () => {
       await expect(downloadRenterInvoice(undefined)).rejects.toThrow(
         'Booking data is required to generate an invoice.'
       );
     });
   });
 
-  describe('2. DOM Template Connection Boundary Rejections', () => {
-    it('rejects null templateElement when explicitly provided in options', async () => {
-      await expect(
-        downloadRenterInvoice(validBooking, { templateElement: null })
-      ).rejects.toThrow('Invoice template element cannot be null or undefined.');
-    });
-
-    it('rejects detached templateElement where isConnected === false', async () => {
-      const detachedNode = document.createElement('div');
-      detachedNode.id = 'detached-template';
-      detachedNode.innerHTML = '<div>Sample Content</div>';
-      // Deliberately NOT appended to document.body (isConnected === false)
-      expect(detachedNode.isConnected).toBe(false);
-
-      await expect(
-        downloadRenterInvoice(validBooking, { templateElement: detachedNode })
-      ).rejects.toThrow('Invoice template element is detached from DOM.');
-    });
-
-    it('rejects empty templateElement containing no child nodes or text', async () => {
-      const emptyNode = document.createElement('div');
-      emptyNode.id = 'empty-template';
-      document.body.appendChild(emptyNode);
-      expect(emptyNode.isConnected).toBe(true);
-
-      await expect(
-        downloadRenterInvoice(validBooking, { templateElement: emptyNode })
-      ).rejects.toThrow('Invoice template element has no inner content.');
-    });
-
-    it('rejects empty DOM template found by id when isConnected is true but content is blank', async () => {
-      const domNode = document.createElement('div');
-      domNode.id = 'gorentls-invoice';
-      document.body.appendChild(domNode);
-      expect(domNode.isConnected).toBe(true);
+  describe('2. Server React-PDF Stream Guardrails', () => {
+    it('rejects blank/corrupt PDF blobs under 1000 bytes', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        blob: vi.fn().mockResolvedValue(new Blob(['%PDF-1.4 small'], { type: 'application/pdf' })),
+      });
 
       await expect(downloadRenterInvoice(validBooking)).rejects.toThrow(
-        'Invoice template element has no inner content.'
+        'Generated PDF appears blank or corrupted'
       );
+    });
+
+    it('surfaces server error messages cleanly on HTTP failure', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 403,
+        json: vi.fn().mockResolvedValue({ error: 'Forbidden' }),
+      });
+
+      await expect(downloadRenterInvoice(validBooking)).rejects.toThrow('Forbidden');
     });
   });
 
-  describe('3. Template Data Sanitization & Formatting Boundary', () => {
-    it('successfully populates canonical template with currency and labels', () => {
-      const formatted = formatInvoiceBookingData(validBooking);
-      const populated = populateInvoiceTemplate(GORENTLS_INVOICE_TEMPLATE_INNER_HTML, formatted);
+  describe('3. Dynamic Pricing & Status Normalization', () => {
+    it('normalizes canonical invoice fields with 5% fee, 0% GST, and deposit', () => {
+      const formatted = formatInvoiceBookingData({
+        ...validBooking,
+        securityDeposit: 2000,
+        bookingStatus: 'CONFIRMED',
+        paymentStatus: 'PAID',
+      });
 
-      expect(populated).toContain('BK-TEST-12345');
-      expect(populated).toContain('Test Renter');
-      expect(populated).toContain('Test Sony Camera');
-      expect(populated).toContain('3,000');
-      expect(populated).toContain('3,150');
-      expect(populated).not.toMatch(/\{\{[A-Z_]+\}\}/);
+      expect(formatted.id).toBe('BK-TEST-12345');
+      expect(formatted.renter.name).toBe('Test Renter');
+      expect(formatted.listing.title).toBe('Test Sony Camera');
+      expect(formatted.platformFeePct).toBe(5);
+      expect(formatted.gstPct).toBe(0);
+      expect(formatted.gstAmount).toBe(0);
+      expect(formatted.securityDeposit).toBe(2000);
+      expect(formatted.bookingStatus).toBe('CONFIRMED');
+      expect(formatted.paymentStatus).toBe('PAID');
     });
   });
 });

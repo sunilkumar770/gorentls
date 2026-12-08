@@ -3,9 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import {
   formatInvoiceBookingData,
-  populateInvoiceTemplate,
   downloadRenterInvoice,
-  GORENTLS_INVOICE_TEMPLATE_INNER_HTML,
   type InvoiceBookingData,
 } from '@/utils/downloadInvoice';
 import { InvoiceDownloadButton } from '@/components/InvoiceDownloadButton';
@@ -118,27 +116,21 @@ describe('Direct PDF Invoice Download Suite', () => {
     });
   });
 
-  describe('2. Template Structure & Compliance', () => {
-    it('contains GoRentls green brand color #10b981', () => {
-      expect(GORENTLS_INVOICE_TEMPLATE_INNER_HTML).toContain('#10b981');
-    });
+  describe('2. Dynamic Fee, GST & Deposit Normalization', () => {
+    it('computes dynamic platformFeePct, 0% GST, securityDeposit, and status fields', () => {
+      const formatted = formatInvoiceBookingData({
+        ...sampleBookingData,
+        securityDeposit: 5000,
+        bookingStatus: 'CONFIRMED',
+        paymentStatus: 'PARTIAL_PAID',
+      });
 
-    it('replaces all placeholders with formatted data without leaving unparsed {{TAGS}}', () => {
-      const renderedHtml = populateInvoiceTemplate(GORENTLS_INVOICE_TEMPLATE_INNER_HTML, sampleBookingData);
-
-      expect(renderedHtml).toContain('BK-2026-HYD-9988');
-      expect(renderedHtml).toContain('Sunil Kumar');
-      expect(renderedHtml).toContain('sunil@example.com');
-      expect(renderedHtml).toContain('Ravi Teja');
-      expect(renderedHtml).toContain('Hyderabad Gear Hub');
-      expect(renderedHtml).toContain('Sony Alpha A7 IV Camera Kit');
-      expect(renderedHtml).toContain('2,500');
-      expect(renderedHtml).toContain('7,500');
-      expect(renderedHtml).toContain('375');
-      expect(renderedHtml).toContain('7,875');
-      expect(renderedHtml).toContain('Razorpay UPI');
-
-      expect(renderedHtml).not.toMatch(/\{\{[A-Z_]+\}\}/);
+      expect(formatted.platformFeePct).toBe(5);
+      expect(formatted.gstAmount).toBe(0);
+      expect(formatted.gstPct).toBe(0);
+      expect(formatted.securityDeposit).toBe(5000);
+      expect(formatted.bookingStatus).toBe('CONFIRMED');
+      expect(formatted.paymentStatus).toBe('PARTIAL_PAID');
     });
   });
 

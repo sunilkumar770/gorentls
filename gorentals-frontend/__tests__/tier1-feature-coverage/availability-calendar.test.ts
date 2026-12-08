@@ -145,7 +145,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
           insert: vi.fn().mockReturnThis(),
           select: vi.fn().mockReturnThis(),
           maybeSingle: vi.fn().mockResolvedValue({
-            data: { id: BLOCK_ID, listing_id: LISTING_ID, start_date: '2026-12-01', end_date: '2026-12-05', reason: 'MANUAL' },
+            data: { id: BLOCK_ID, listing_id: LISTING_ID, start_date: '2027-01-10', end_date: '2027-01-15', reason: 'MANUAL' },
             error: null
           }),
         };
@@ -153,7 +153,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
       return {};
     });
 
-    const res = await blockDatesAction(LISTING_ID, '2026-12-01', '2026-12-05');
+    const res = await blockDatesAction(LISTING_ID, '2027-01-10', '2027-01-15');
     expect(res.success).toBe(true);
     expect(res.data?.id).toBe(BLOCK_ID);
   });
@@ -257,8 +257,19 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
   it('8. Invalid date range: should reject end date before start date or past dates', async () => {
     setupAuthCookie(OWNER_ID, 'OWNER');
 
+    mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'listings') {
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({ data: { owner_id: OWNER_ID }, error: null }),
+        };
+      }
+      return {};
+    });
+
     // End date before start date
-    const invertedRes = await blockDatesAction(LISTING_ID, '2026-12-10', '2026-12-05');
+    const invertedRes = await blockDatesAction(LISTING_ID, '2027-01-15', '2027-01-10');
     expect(invertedRes.error).toBe('INVALID_DATE_RANGE');
 
     // Past dates
@@ -293,7 +304,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
       return {};
     });
 
-    const conflictRes = await blockDatesAction(LISTING_ID, '2026-12-01', '2026-12-05');
+    const conflictRes = await blockDatesAction(LISTING_ID, '2027-01-10', '2027-01-15');
     expect(conflictRes.error).toBe('INVALID_DATE_RANGE');
     expect(conflictRes.message).toContain('conflicts with an existing confirmed booking');
   });

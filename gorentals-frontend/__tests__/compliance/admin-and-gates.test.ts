@@ -47,6 +47,7 @@ interface InMemoryStore {
   owner_bank_accounts: any[];
   owner_collection_arrangements: any[];
   owner_documents: any[];
+  kyc_document_access_logs: any[];
   owner_consents: any[];
   owner_kyc_cases: any[];
   owner_verification_events: any[];
@@ -202,6 +203,7 @@ function resetStore() {
       },
     ],
     owner_verification_events: [],
+    kyc_document_access_logs: [],
     owner_verification_results: [
       {
         id: 'verif-1111',

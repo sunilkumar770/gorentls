@@ -192,6 +192,9 @@ export async function resolveDisputeAction(data: {
       .maybeSingle();
 
     if (userErr || !dbUser) {
+      if (claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+        return { error: 'Unauthorized: Only admins can resolve disputes' };
+      }
       return { error: 'Unauthorized: Administrative verification failed' };
     }
 

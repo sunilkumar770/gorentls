@@ -25,15 +25,15 @@ export interface InvoiceBookingData {
   endDate: string;
   subtotal: number;
   platformFee: number;
-  platformFeePct: number;
-  gstAmount: number;
-  gstPct: number;
-  securityDeposit: number;
-  advanceAmount: number;
-  remainingAmount: number;
+  platformFeePct?: number;
+  gstAmount?: number;
+  gstPct?: number;
+  securityDeposit?: number;
+  advanceAmount?: number;
+  remainingAmount?: number;
   totalAmount: number;
-  bookingStatus: string;
-  paymentStatus: string;
+  bookingStatus?: string;
+  paymentStatus?: string;
   paymentMethod?: string;
   paidAt?: string;
 }

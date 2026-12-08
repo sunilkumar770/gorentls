@@ -17,7 +17,7 @@ describe('Health & KYC Readiness Endpoints', () => {
   });
 
   describe('GET /api/health/kyc', () => {
-    it('returns healthy 200 when all 5 wizard tables exist', async () => {
+    it('returns healthy 200 when all 6 wizard tables exist', async () => {
       mockFrom.mockReturnValue({
         select: vi.fn().mockResolvedValue({ error: null }),
       });
@@ -30,15 +30,16 @@ describe('Health & KYC Readiness Endpoints', () => {
       expect(json.allTablesReady).toBe(true);
       expect(json.missingTables).toEqual([]);
       expect(json.tables.kyc_drafts.exists).toBe(true);
-      expect(json.tables.owner_tax_profile.exists).toBe(true);
+      expect(json.tables.owner_tax_profiles.exists).toBe(true);
       expect(json.tables.kyc_declarations.exists).toBe(true);
       expect(json.tables.payout_methods.exists).toBe(true);
       expect(json.tables.owner_kyc_applications.exists).toBe(true);
+      expect(json.tables.owner_consents.exists).toBe(true);
     });
 
     it('returns degraded 503 with missingTables list when tables are not yet migrated', async () => {
       mockFrom.mockImplementation((table: string) => {
-        if (table === 'kyc_drafts' || table === 'owner_tax_profile') {
+        if (table === 'kyc_drafts' || table === 'owner_tax_profiles') {
           return {
             select: vi.fn().mockResolvedValue({
               error: { code: 'PGRST205', message: `relation "public.${table}" does not exist` },
@@ -57,7 +58,7 @@ describe('Health & KYC Readiness Endpoints', () => {
       expect(json.status).toBe('degraded');
       expect(json.allTablesReady).toBe(false);
       expect(json.missingTables).toContain('kyc_drafts');
-      expect(json.missingTables).toContain('owner_tax_profile');
+      expect(json.missingTables).toContain('owner_tax_profiles');
     });
 
     it('returns degraded 503 when a database connectivity error occurs on table check', async () => {
@@ -73,7 +74,7 @@ describe('Health & KYC Readiness Endpoints', () => {
       expect(response.status).toBe(503);
       expect(json.status).toBe('degraded');
       expect(json.allTablesReady).toBe(false);
-      expect(json.missingTables.length).toBe(5);
+      expect(json.missingTables.length).toBe(6);
     });
   });
 

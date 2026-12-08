@@ -419,13 +419,13 @@ describe('Milestone 4: Sensitive Data Vaulting, Storage, Workers & CI/CD Hardeni
       expect(fnContent).toContain("'Vary': 'Origin'");
     });
 
-    it('verifies downloadInvoice.ts includes Subresource Integrity (SRI) hash on dynamic script', () => {
+    it('verifies downloadInvoice.ts uses server-side PDF rendering with zero external CDN scripts', () => {
       const utilPath = path.resolve(__dirname, '../../src/utils/downloadInvoice.ts');
       const utilContent = fs.readFileSync(utilPath, 'utf8');
 
-      // Subresource Integrity hash present
-      expect(utilContent).toContain('script.integrity =');
-      expect(utilContent).toContain('sha512-');
+      expect(utilContent).toContain('/api/invoices/');
+      expect(utilContent).not.toContain('html2pdf');
+      expect(utilContent).not.toContain('cdnjs.cloudflare.com');
     });
   });
 });
