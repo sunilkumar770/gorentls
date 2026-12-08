@@ -1,0 +1,112 @@
+pipeline:
+  id: pipeline_sunilkumar770_gorentls_build_80c3
+  name: pipeline_sunilkumar770_gorentls_build_80c3
+  stages:
+    - name: Frontend
+      id: frontend
+      runtime: cloud
+      platform:
+        os: linux
+        arch: amd64
+      clone:
+        enabled: true
+      cache:
+        enabled: true
+      steps:
+        - name: Setup Node
+          id: setup_node
+          run:
+            shell: bash
+            script: |-
+              set -e
+              NODE_VERSION=20
+              wget -q "https://nodejs.org/dist/latest-v${NODE_VERSION}.x/SHASUMS256.txt" -O /tmp/SHASUMS256.txt
+              NODE_FILE=$(grep 'linux-x64.tar.xz' /tmp/SHASUMS256.txt | awk '{print $2}')
+              wget -q "https://nodejs.org/dist/latest-v${NODE_VERSION}.x/${NODE_FILE}" -O /tmp/node.tar.xz
+              sudo rm -rf /opt/node
+              sudo mkdir -p /opt/node
+              sudo tar -xJf /tmp/node.tar.xz -C /opt/node --strip-components=1
+              export PATH="/opt/node/bin:$PATH"
+              node --version
+              npm --version
+        - name: Install Dependencies
+          id: install_deps
+          run:
+            shell: bash
+            script: |-
+              export PATH="/opt/node/bin:$PATH"
+              cd gorentals-frontend
+              npm install --legacy-peer-deps
+        - name: TypeScript Check
+          id: tsc_check
+          run:
+            shell: bash
+            script: |-
+              export PATH="/opt/node/bin:$PATH"
+              cd gorentals-frontend
+              npx tsc --noEmit
+        - name: Run Tests
+          id: run_tests
+          run:
+            shell: bash
+            script: |-
+              export PATH="/opt/node/bin:$PATH"
+              cd gorentals-frontend
+              mkdir -p .harness/reports .harness/coverage
+              CI=true npm run test -- --run --reporter=default --reporter=junit --outputFile=.harness/reports/junit.xml --coverage --coverage.reporter=lcov --coverage.reportsDirectory=.harness/coverage
+            report:
+              type: junit
+              paths:
+                - gorentals-frontend/.harness/reports/junit.xml
+        - name: Upload Coverage
+          id: upload_coverage
+          run:
+            shell: bash
+            script: |-
+              test -s "gorentals-frontend/.harness/coverage/lcov.info"
+              hcli cov upload --file="gorentals-frontend/.harness/coverage/lcov.info"
+    - name: Backend
+      id: backend
+      runtime: cloud
+      platform:
+        os: linux
+        arch: amd64
+      clone:
+        enabled: true
+      cache:
+        enabled: true
+      build-intelligence:
+        enabled: true
+      steps:
+        - name: Setup Java and Maven
+          id: setup_java_maven
+          run:
+            shell: bash
+            script: |-
+              set -e
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq openjdk-21-jdk maven
+              export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+              export PATH="$JAVA_HOME/bin:$PATH"
+              java -version
+              mvn --version
+        - name: Build Backend
+          id: build_backend
+          run:
+            shell: bash
+            script: |-
+              export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+              export PATH="$JAVA_HOME/bin:$PATH"
+              cd GORENTALS
+              mvn -B compile -DskipTests=true
+            env:
+              JWT_SECRET: test-secret-value-for-ci-minimum-32-chars
+              DB_URL: jdbc:h2:mem:test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+              DB_USERNAME: sa
+              DB_PASSWORD: sa
+              RAZORPAY_KEY_ID: rzp_test_fake
+              RAZORPAY_KEY_SECRET: fake_secret_for_tests
+              RAZORPAY_WEBHOOK_SECRET: fake_webhook_secret_32chars_padded
+              CORS_ALLOWED_ORIGINS: http://localhost:3000
+  tags:
+    onboarding: "true"
