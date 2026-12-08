@@ -86,7 +86,7 @@ export function KYCStatusBadge({ userId }: { userId?: string }) {
           You must verify your store details to publish items and accept rentals.
         </p>
         <Button asChild size="sm" variant="primary" className="rounded-full min-h-[44px] px-5 text-xs font-semibold mt-1">
-          <Link href="/owner/kyc">Verify Store Now</Link>
+          <Link href="/dashboard/kyc">Verify Store Now</Link>
         </Button>
       </div>
     );
@@ -167,7 +167,7 @@ export function KYCStatusBadge({ userId }: { userId?: string }) {
           Reason: <span className="text-text-primary font-semibold font-sans">{kyc.rejection_reason || 'Verification criteria not met.'}</span>
         </p>
         <Button asChild size="sm" variant="outline" className="rounded-full min-h-[44px] px-5 text-xs font-semibold mt-1 border-red-200 text-red-600 hover:bg-red-50">
-          <Link href="/owner/kyc">Reapply Store KYC</Link>
+          <Link href="/dashboard/kyc">Reapply Store KYC</Link>
         </Button>
       </div>
     );

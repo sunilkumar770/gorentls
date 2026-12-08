@@ -96,7 +96,7 @@ export default function AdminKYCReviewPage() {
         .in('user_id', userIds);
 
       const { data: taxProfiles } = await supabase
-        .from('owner_tax_profile')
+        .from('owner_tax_profiles')
         .select('user_id, gst_status, gstin, tax_collection')
         .in('user_id', userIds);
 

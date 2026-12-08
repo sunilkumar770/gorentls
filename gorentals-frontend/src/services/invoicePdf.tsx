@@ -185,26 +185,46 @@ export function InvoiceDocument({ booking }: { booking: any }) {
         {/* Totals Breakdown */}
         <View style={styles.totalsBox}>
           <View style={styles.totalRow}>
-            <Text style={{ color: '#6b7280' }}>Subtotal</Text>
+            <Text style={{ color: '#6b7280' }}>Rental Subtotal</Text>
             <Text style={[styles.bold, { color: '#111827' }]}>₹{data.subtotal.toLocaleString('en-IN')}</Text>
           </View>
           <View style={styles.totalRow}>
-            <Text style={{ color: '#6b7280' }}>Platform Fee (5%)</Text>
+            <Text style={{ color: '#6b7280' }}>Platform Fee ({data.platformFeePct}%)</Text>
             <Text style={[styles.bold, { color: '#111827' }]}>₹{data.platformFee.toLocaleString('en-IN')}</Text>
           </View>
+          <View style={styles.totalRow}>
+            <Text style={{ color: '#6b7280' }}>GST ({data.gstPct}%)</Text>
+            <Text style={[styles.bold, { color: '#111827' }]}>₹{data.gstAmount.toLocaleString('en-IN')}</Text>
+          </View>
+          <View style={styles.totalRow}>
+            <Text style={{ color: '#6b7280' }}>Security Deposit (Refundable)</Text>
+            <Text style={[styles.bold, { color: '#111827' }]}>₹{data.securityDeposit.toLocaleString('en-IN')}</Text>
+          </View>
+          {data.advanceAmount > 0 ? (
+            <View style={styles.totalRow}>
+              <Text style={{ color: '#6b7280' }}>Advance Paid</Text>
+              <Text style={[styles.bold, { color: '#111827' }]}>₹{data.advanceAmount.toLocaleString('en-IN')}</Text>
+            </View>
+          ) : null}
+          {data.remainingAmount > 0 ? (
+            <View style={styles.totalRow}>
+              <Text style={{ color: '#6b7280' }}>Balance Due at Handover</Text>
+              <Text style={[styles.bold, { color: '#111827' }]}>₹{data.remainingAmount.toLocaleString('en-IN')}</Text>
+            </View>
+          ) : null}
           <View style={styles.totalFinal}>
-            <Text>Total Paid</Text>
+            <Text>Total Invoice</Text>
             <Text>₹{data.totalAmount.toLocaleString('en-IN')}</Text>
           </View>
         </View>
 
-        {/* Escrow Badge */}
+        {/* Booking & Payment Status Badge */}
         <View style={styles.badge}>
           <Text style={[styles.bold, { color: '#065f46', fontSize: 10 }]}>
-            Payment Confirmed (Escrow Protected)
+            Payment Status: {data.paymentStatus}
           </Text>
           <Text style={{ color: '#4b5563', fontSize: 8, marginTop: 3 }}>
-            Booking ID: {data.id} | Status: CONFIRMED | Method: {data.paymentMethod}
+            Booking ID: {data.id} | Booking Status: {data.bookingStatus} | Method: {data.paymentMethod}
           </Text>
         </View>
 
