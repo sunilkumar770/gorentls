@@ -9,6 +9,24 @@ import { getToken } from '@/lib/cookies';
 import { safeStorage } from '@/lib/safeStorage';
 import type { Profile } from '@/types';
 
+function hasStaleClientSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (getToken()) return true;
+  if (safeStorage.getItem('gorentals_user')) return true;
+  if (typeof document !== 'undefined' && /(?:^|;\s*)token=[^;]+/.test(document.cookie)) {
+    return true;
+  }
+  return false;
+}
+
+function isLoginClearRedirect(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.location.pathname === '/login' &&
+    new URLSearchParams(window.location.search).get('clear') === 'true'
+  );
+}
+
 interface AuthContextType {
   user: any;
   token: string | null;
@@ -35,15 +53,44 @@ export function AuthProvider({
   const [token, setTokenState] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(!initialUser);
   const tokenRef = React.useRef<string | null>(null);
+  const clearInFlightRef = React.useRef<boolean>(false);
 
   useEffect(() => {
     tokenRef.current = token;
   }, [token]);
 
   useEffect(() => {
+    let isMounted = true;
+
+    const clearStaleSession = (force = false) => {
+      if (clearInFlightRef.current) return;
+      if (!force && !hasStaleClientSession()) return;
+
+      clearInFlightRef.current = true;
+      safeStorage.removeItem('gorentals_user');
+      Promise.resolve(clearToken())
+        .catch((err) => {
+          console.warn('[AuthContext] clearToken warning:', err);
+        })
+        .finally(() => {
+          clearInFlightRef.current = false;
+        });
+    };
+
     async function initAuthSessionPipeline() {
       try {
+        if (isLoginClearRedirect()) {
+          if (isMounted) {
+            tokenRef.current = null;
+            setUser(null);
+            setTokenState(null);
+          }
+          return;
+        }
+
         const { data: { session }, error } = await supabase.auth.getSession();
+        if (!isMounted) return;
+
         let supabaseToken = session?.access_token || null;
 
         if (error || !supabaseToken) {
@@ -58,14 +105,18 @@ export function AuthProvider({
         }
 
         if (!supabaseToken) {
+          tokenRef.current = null;
           setUser(null);
           setTokenState(null);
-          clearToken();
+          clearStaleSession();
           return;
         }
 
+        tokenRef.current = supabaseToken;
         setTokenState(supabaseToken);
-        setToken(supabaseToken);
+        Promise.resolve(setToken(supabaseToken)).catch((err) => {
+          console.warn('[AuthContext] setToken warning:', err);
+        });
         
         // Authenticate Realtime WebSocket for owner alert sync
         supabase.realtime.setAuth(supabaseToken);
@@ -113,12 +164,19 @@ export function AuthProvider({
 
       } catch (globalFault) {
         console.error('[AUTH CONTEXT EXCEPTION] Critical initialization failure:', globalFault);
-        setUser(null);
-        setTokenState(null);
-        clearToken();
+        if (isMounted) {
+          tokenRef.current = null;
+          setUser(null);
+          setTokenState(null);
+          if (!isLoginClearRedirect()) {
+            clearStaleSession();
+          }
+        }
       } finally {
         // P0 Fix: Enforce compilation unblocking under ALL execution pathways to clear hydration stalls
-        setIsLoading(false);
+        if (isMounted) {
+          setIsLoading(false);
+        }
       }
     }
 
@@ -127,11 +185,21 @@ export function AuthProvider({
     // Bind clean listener channel for active token authentication mutations
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_OUT') {
+        const hadClientSession = Boolean(tokenRef.current) || hasStaleClientSession();
+        tokenRef.current = null;
         setUser(null);
         setTokenState(null);
-        clearToken();
-        safeStorage.removeItem('gorentals_user');
+        if (hadClientSession && !clearInFlightRef.current && !isLoginClearRedirect()) {
+          clearStaleSession(true);
+        } else {
+          safeStorage.removeItem('gorentals_user');
+        }
       } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
+        if (isLoginClearRedirect()) {
+          setIsLoading(false);
+          return;
+        }
+
         const newToken = session.access_token;
         
         // Prevent redundant token write loops (Vector B)
@@ -140,8 +208,11 @@ export function AuthProvider({
           return;
         }
 
+        tokenRef.current = newToken;
         setTokenState(newToken);
-        setToken(newToken);
+        Promise.resolve(setToken(newToken)).catch((err) => {
+          console.warn('[AuthContext] onAuthStateChange setToken warning:', err);
+        });
         
         // Authenticate Realtime WebSocket for owner alert sync
         supabase.realtime.setAuth(newToken);
@@ -191,42 +262,56 @@ export function AuthProvider({
     });
 
     return () => {
+      isMounted = false;
       subscription.unsubscribe();
     };
   }, []);
 
   const login = (newToken: string, newUser: any, refreshToken?: string) => {
+    clearInFlightRef.current = false;
     tokenRef.current = newToken;
     setTokenState(newToken);
     setUser(newUser);
     safeStorage.setItem('gorentals_user', JSON.stringify(newUser));
     setIsLoading(false);
-    setToken(newToken).catch((err) => {
+    Promise.resolve(setToken(newToken)).catch((err) => {
       console.warn('[AuthContext] login setToken warning:', err);
     });
     if (newToken && refreshToken) {
-      supabase.auth.setSession({
-        access_token: newToken,
-        refresh_token: refreshToken,
-      }).catch((err) => {
+      Promise.resolve(
+        supabase.auth.setSession({
+          access_token: newToken,
+          refresh_token: refreshToken,
+        })
+      ).catch((err) => {
         console.warn('[AuthContext] login setSession warning:', err);
       });
     }
   };
 
   const logout = async () => {
-    clearToken();
+    clearInFlightRef.current = true;
+    tokenRef.current = null;
     setTokenState(null);
     setUser(null);
     safeStorage.removeItem('gorentals_user');
 
     try {
       await Promise.race([
-        supabase.auth.signOut(),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('SignOut Timeout')), 1000))
+        Promise.all([
+          Promise.resolve(clearToken()).catch((err) => {
+            console.warn('[AuthContext] clearToken warning during logout:', err);
+          }),
+          Promise.resolve(supabase.auth.signOut()).catch((err) => {
+            console.warn('[AuthContext] Supabase signOut timed out or failed:', err);
+          }),
+        ]),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('SignOut Timeout')), 1500))
       ]);
     } catch (err) {
-      console.warn('[AuthContext] Supabase signOut timed out or failed:', err);
+      console.warn('[AuthContext] Logout timed out or failed:', err);
+    } finally {
+      clearInFlightRef.current = false;
     }
     
     if (typeof window !== 'undefined') {
