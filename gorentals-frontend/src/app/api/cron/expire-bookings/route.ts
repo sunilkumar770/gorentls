@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     console.error('[cron/expire-bookings] Unexpected failure:', err);
-    return NextResponse.json({ error: err.message || 'Internal cron error' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal cron error' }, { status: 500 });
   }
 }
 

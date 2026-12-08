@@ -2,11 +2,18 @@ import { differenceInCalendarDays, parseISO } from 'date-fns';
 
 export type RentalMode = 'SELF_DRIVE' | 'WITH_DRIVER';
 
+export const CANONICAL_PRICING = {
+  ADVANCE_PCT: 0.20,
+  PLATFORM_FEE_RATE: 0.05,
+  OWNER_COMMISSION_RATE: 0.00,
+  GST_RATE: 0.00,
+} as const;
+
 export interface ListingRates {
   selfDriveRatePaise: number;
   withDriverRatePaise: number;
   depositPaise: number;
-  advancePct: number; // e.g., 0.30
+  advancePct: number; // Canonical Phase 1 default: 0.20 (20%)
   minRentalDays: number;
   gstRate?: number;   // 0 in Phase 1
 }
@@ -32,10 +39,14 @@ export function calculatePricing(
   const days = Math.max(1, differenceInCalendarDays(parseISO(endDateIso), parseISO(startDateIso)));
   const dailyRatePaise = mode === 'WITH_DRIVER' ? rates.withDriverRatePaise : rates.selfDriveRatePaise;
   const baseRentalPaise = days * dailyRatePaise;
-  const platformFeePaise = Math.round(baseRentalPaise * 0.05);
-  const gstPaise = rates.gstRate ? Math.round(baseRentalPaise * rates.gstRate) : 0;
+  const platformFeePaise = Math.round(baseRentalPaise * CANONICAL_PRICING.PLATFORM_FEE_RATE);
+  const gstRate = rates.gstRate ?? CANONICAL_PRICING.GST_RATE;
+  const gstPaise = gstRate ? Math.round(baseRentalPaise * gstRate) : 0;
   const tripTotalPaise = baseRentalPaise + platformFeePaise + gstPaise;
-  const tripAdvancePaise = Math.round(tripTotalPaise * rates.advancePct);
+  const advancePct = Number.isFinite(rates.advancePct) && rates.advancePct > 0
+    ? rates.advancePct
+    : CANONICAL_PRICING.ADVANCE_PCT;
+  const tripAdvancePaise = Math.round(tripTotalPaise * advancePct);
   const advanceDueTodayPaise = tripAdvancePaise + rates.depositPaise;
   const balanceAtHandoverPaise = tripTotalPaise - tripAdvancePaise;
 
@@ -62,6 +73,19 @@ export function computeTripAdvancePct(
     const derived = Math.round((advanceWithoutDepositPaise / totalTripPaise) * 100) / 100;
     if (derived > 0) return derived;
   }
-  return Number(listing?.advance_pct) || 0.20;
+  return Number(listing?.advance_pct) || CANONICAL_PRICING.ADVANCE_PCT;
+}
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+/**
+ * Returns the Indian Financial Year (April 1 - March 31 IST) as "YYYY-YYYY".
+ */
+export function getIndianFinancialYear(date: Date = new Date()): string {
+  const ist = new Date(date.getTime() + IST_OFFSET_MS);
+  const year = ist.getUTCFullYear();
+  const month = ist.getUTCMonth(); // 0=Jan, 3=Apr
+  const startYear = month >= 3 ? year : year - 1;
+  return `${startYear}-${startYear + 1}`;
 }
 

@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
     if (listingsErr) {
       console.error('[GET /api/owner/listings] Failed to fetch listings:', listingsErr);
       return NextResponse.json(
-        { success: false, message: listingsErr.message || 'Failed to fetch inventory' },
+        { success: false, message: 'Failed to fetch inventory' },
         { status: 500 }
       );
     }
@@ -285,7 +285,7 @@ export async function POST(req: NextRequest) {
     if (insertErr) {
       console.error('[POST /api/owner/listings] Insert error:', insertErr);
       return NextResponse.json(
-        { success: false, message: insertErr.message || 'Failed to create listing in database.' },
+        { success: false, message: 'Failed to create listing in database.' },
         { status: 500 }
       );
     }

@@ -110,30 +110,55 @@ const nextConfig: NextConfig = {
         destination: '/search?category=vans',
         permanent: true,
       },
-      // [P1-01 & F-12] Canonical Onboarding Route 308 Permanent Redirects
+      // [P1-01 & F-12] Canonical Onboarding Route 308 Permanent Redirects -> /dashboard/kyc
       {
         source: '/owner-verification',
-        destination: '/owner/verification',
+        destination: '/dashboard/kyc',
         permanent: true,
       },
       {
         source: '/owner-verification/:path*',
-        destination: '/owner/verification',
+        destination: '/dashboard/kyc',
+        permanent: true,
+      },
+      {
+        source: '/owner/verification',
+        destination: '/dashboard/kyc',
+        permanent: true,
+      },
+      {
+        source: '/owner/verification/:path*',
+        destination: '/dashboard/kyc',
         permanent: true,
       },
       {
         source: '/owner/kyc',
-        destination: '/owner/verification',
+        destination: '/dashboard/kyc',
         permanent: true,
       },
       {
         source: '/owner/kyc/:path*',
-        destination: '/owner/verification',
+        destination: '/dashboard/kyc',
         permanent: true,
       },
       {
-        source: '/owner/onboarding/kyc',
-        destination: '/owner/verification',
+        source: '/owner/onboarding',
+        destination: '/dashboard/kyc',
+        permanent: true,
+      },
+      {
+        source: '/owner/onboarding/:path*',
+        destination: '/dashboard/kyc',
+        permanent: true,
+      },
+      {
+        source: '/owner/compliance',
+        destination: '/dashboard/kyc',
+        permanent: true,
+      },
+      {
+        source: '/owner/compliance/:path*',
+        destination: '/dashboard/kyc',
         permanent: true,
       },
       {

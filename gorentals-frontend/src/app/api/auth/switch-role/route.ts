@@ -172,7 +172,7 @@ export async function POST(req: Request) {
 
     if (dbError) {
       console.error('[switch-role] Database update failed:', dbError.message);
-      return NextResponse.json({ error: dbError.message || 'Failed to update role' }, { status: 500 });
+      return NextResponse.json({ error: 'Failed to update role' }, { status: 500 });
     }
 
     if (!updatedDbUser) {
@@ -195,11 +195,11 @@ export async function POST(req: Request) {
 
         if (upsertError) {
           console.error('[switch-role] Database upsert failed:', upsertError.message);
-          return NextResponse.json({ error: upsertError.message || 'Failed to update role' }, { status: 500 });
+          return NextResponse.json({ error: 'Failed to update role' }, { status: 500 });
         }
       } catch (upsertErr: any) {
         console.error('[switch-role] Database upsert exception:', upsertErr?.message || upsertErr);
-        return NextResponse.json({ error: upsertErr.message || 'Failed to update role' }, { status: 500 });
+        return NextResponse.json({ error: 'Failed to update role' }, { status: 500 });
       }
     }
 
@@ -320,6 +320,6 @@ export async function POST(req: Request) {
     return response;
   } catch (err: any) {
     console.error('[switch-role] Unexpected route error:', err);
-    return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

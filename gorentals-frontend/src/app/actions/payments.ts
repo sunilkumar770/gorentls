@@ -260,7 +260,7 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
         : Math.round(Number(booking.total_amount || 0) * 100);
       const isPaidInFull = remainingAmount <= 0 || (totalInvoicePaise > 0 && (paymentAmount * 100) >= (totalInvoicePaise - 100));
 
-      bookingStatus = 'CONFIRMED';
+      bookingStatus = autoApprove ? 'CONFIRMED' : 'PENDING';
       if (isPaidInFull) {
         paymentStatus = 'PAID';
         escrowStatus = 'FULL_HELD';
@@ -309,11 +309,15 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
       const bookingShortId = data.bookingId.slice(0, 8);
 
       const renterMsg = data.paymentKind === 'ADVANCE'
-        ? `Your advance payment of ₹${formattedAmount} for booking #${bookingShortId} was received. Awaiting owner approval.`
+        ? (autoApprove
+            ? `Your advance payment of ₹${formattedAmount} for booking #${bookingShortId} was received and your booking is confirmed.`
+            : `Your advance payment of ₹${formattedAmount} for booking #${bookingShortId} was received. Awaiting owner approval.`)
         : `Your ${kindLabel} payment of ₹${formattedAmount} for booking #${bookingShortId} was received.`;
 
       const ownerMsg = data.paymentKind === 'ADVANCE'
-        ? `Advance payment of ₹${formattedAmount} received for "${listingTitle}". Please accept or decline within 24 hours.`
+        ? (autoApprove
+            ? `Advance payment of ₹${formattedAmount} received for "${listingTitle}". Booking was auto-confirmed.`
+            : `Advance payment of ₹${formattedAmount} received for "${listingTitle}". Please accept or decline within 24 hours.`)
         : `${kindLabel.charAt(0).toUpperCase() + kindLabel.slice(1)} payment of ₹${formattedAmount} received for "${listingTitle}".`;
 
       await notifClient.from('notifications').insert([
@@ -326,7 +330,7 @@ export async function confirmPaymentAction(data: ConfirmPaymentInput) {
         },
         {
           user_id: booking.listing.owner_id,
-          title: 'Payment Received — Action Required',
+          title: autoApprove ? 'Booking Auto-Confirmed' : 'Payment Received — Action Required',
           message: ownerMsg,
           type: 'BOOKING',
           is_read: false,

@@ -6,6 +6,16 @@ import { razorpayRouteClient } from '@/lib/payments/razorpayClient';
 
 export async function POST(req: Request) {
   try {
+    if (
+      process.env.ENABLE_VEHICLE_V2_PAYMENTS === 'false' ||
+      (process.env.NODE_ENV !== 'test' && process.env.ENABLE_VEHICLE_V2_PAYMENTS !== 'true')
+    ) {
+      return NextResponse.json(
+        { error: 'Vehicle V2 payments engine is retired/disabled', code: 'VEHICLE_V2_DISABLED' },
+        { status: 410 }
+      );
+    }
+
     // 1. Authenticate store owner via hybrid auth (Bearer token or cookie)
     const { auth, errorResponse } = await verifyHybridRequestAuth(req);
     if (errorResponse || !auth) {
@@ -49,8 +59,8 @@ export async function POST(req: Request) {
       );
     }
 
-    // 4. Verify caller is store owner
-    if (booking.store_id !== userClaims.sub && userClaims.role !== 'ADMIN') {
+    // 4. Verify caller is store owner or admin
+    if (booking.store_id !== userClaims.sub && userClaims.role !== 'ADMIN' && userClaims.role !== 'SUPER_ADMIN') {
       return NextResponse.json({ error: 'Forbidden', message: 'Only the vehicle owner can execute handover' }, { status: 403 });
     }
 
@@ -76,8 +86,9 @@ export async function POST(req: Request) {
       .single();
 
     if (journalErr || !journal) {
+      console.error('[vehicle-handover-api] Failed to create handover journal:', journalErr);
       return NextResponse.json(
-        { error: 'Database Error', message: `Failed to create handover journal: ${journalErr?.message}` },
+        { error: 'Database Error', message: 'Failed to create handover journal' },
         { status: 500 }
       );
     }
@@ -148,8 +159,9 @@ export async function POST(req: Request) {
 
     const { error: postingErr } = await supabase.from('ledger_postings').insert(postingRows);
     if (postingErr) {
+      console.error('[vehicle-handover-api] Failed to insert handover postings:', postingErr);
       return NextResponse.json(
-        { error: 'Database Error', message: `Failed to insert handover postings: ${postingErr.message}` },
+        { error: 'Database Error', message: 'Failed to insert handover postings' },
         { status: 500 }
       );
     }
@@ -190,6 +202,6 @@ export async function POST(req: Request) {
     );
   } catch (err: any) {
     console.error('[vehicle-handover-api] Unexpected error:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error', message: 'Handover processing failed' }, { status: 500 });
   }
 }

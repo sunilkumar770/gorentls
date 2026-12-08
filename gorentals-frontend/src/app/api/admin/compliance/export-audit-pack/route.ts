@@ -129,6 +129,12 @@ export async function GET(req: NextRequest) {
       `)
       .order('consented_at', { ascending: false });
 
+    // 3b. Fetch canonical owner_consents records
+    const { data: ownerConsents } = await adminClient
+      .from('owner_consents')
+      .select('id, owner_id, consent_type, document_version, document_hash, agreed_at')
+      .order('agreed_at', { ascending: false });
+
     // 4. Fetch KYC document access logs
     const { data: accessLogs } = await adminClient
       .from('kyc_document_access_logs')
@@ -139,11 +145,13 @@ export async function GET(req: NextRequest) {
     // 5. Strict PII Scrubbing Invariant
     const scrubbedStores = scrubSensitiveData(rawStores || []);
     const scrubbedConsents = scrubSensitiveData(consentLogs || []);
+    const scrubbedOwnerConsents = scrubSensitiveData(ownerConsents || []);
     const scrubbedAccessLogs = scrubSensitiveData(accessLogs || []);
 
     const payloadData = {
       stores: scrubbedStores,
       consentLogs: scrubbedConsents,
+      ownerConsents: scrubbedOwnerConsents,
       kycAccessLogs: scrubbedAccessLogs,
     };
 

@@ -10,6 +10,16 @@ import { isPlatformCollectionEnabled } from '@/lib/compliance/featureFlags';
 
 export async function POST(req: Request) {
   try {
+    if (
+      process.env.ENABLE_VEHICLE_V2_PAYMENTS === 'false' ||
+      (process.env.NODE_ENV !== 'test' && process.env.ENABLE_VEHICLE_V2_PAYMENTS !== 'true')
+    ) {
+      return NextResponse.json(
+        { error: 'Vehicle V2 payments engine is retired/disabled', code: 'VEHICLE_V2_DISABLED' },
+        { status: 410 }
+      );
+    }
+
     // 0. Launch Mode Check: Fail-closed (explicit opt-in to ONLINE_CHECKOUT or TRANSACTIONAL required)
     if (process.env.LAUNCH_MODE !== 'ONLINE_CHECKOUT' && process.env.LAUNCH_MODE !== 'TRANSACTIONAL') {
       return NextResponse.json(

@@ -968,7 +968,7 @@ export default function CreateListingPage() {
               <div>
                 <h3 className="text-lg font-bold text-text-primary mb-1">Commercial Charter Rates & Advance</h3>
                 <p className="text-xs text-text-secondary mb-4">
-                  Set the daily charter rental rate. A 15% booking token is collected online to lock reservations, and the balance is paid at dispatch.
+                  Set the daily charter rental rate. A 20% booking advance + 5% platform fee is collected online to lock reservations, and the balance is paid at dispatch.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>

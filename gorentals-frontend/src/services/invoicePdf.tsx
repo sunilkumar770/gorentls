@@ -128,7 +128,7 @@ export function InvoiceDocument({ booking }: { booking: any }) {
         <View style={styles.header}>
           <View>
             <Text style={styles.brand}>GoRentls</Text>
-            <Text style={styles.sub}>India's Trusted P2P Rental Marketplace</Text>
+            <Text style={styles.sub}>India's Commercial Travel Fleet Marketplace</Text>
           </View>
           <View style={styles.right}>
             <Text style={[styles.bold, { fontSize: 13, color: '#0f172a' }]}>RENTAL INVOICE</Text>
@@ -155,7 +155,7 @@ export function InvoiceDocument({ booking }: { booking: any }) {
             {data.owner.name !== (data.owner.storeName || data.owner.name) ? (
               <Text style={{ fontSize: 9, color: '#4b5563', marginTop: 2 }}>Contact: {data.owner.name}</Text>
             ) : null}
-            <Text style={{ fontSize: 9, color: '#4b5563', marginTop: 1 }}>Hyderabad, India</Text>
+            <Text style={{ fontSize: 9, color: '#4b5563', marginTop: 1 }}>{data.owner.city || 'India'}</Text>
           </View>
         </View>
 
@@ -185,33 +185,53 @@ export function InvoiceDocument({ booking }: { booking: any }) {
         {/* Totals Breakdown */}
         <View style={styles.totalsBox}>
           <View style={styles.totalRow}>
-            <Text style={{ color: '#6b7280' }}>Subtotal</Text>
+            <Text style={{ color: '#6b7280' }}>Rental Subtotal</Text>
             <Text style={[styles.bold, { color: '#111827' }]}>₹{data.subtotal.toLocaleString('en-IN')}</Text>
           </View>
           <View style={styles.totalRow}>
-            <Text style={{ color: '#6b7280' }}>Platform Fee (5%)</Text>
+            <Text style={{ color: '#6b7280' }}>Platform Fee ({data.platformFeePct ?? 5}%)</Text>
             <Text style={[styles.bold, { color: '#111827' }]}>₹{data.platformFee.toLocaleString('en-IN')}</Text>
           </View>
+          <View style={styles.totalRow}>
+            <Text style={{ color: '#6b7280' }}>GST ({data.gstPct ?? 0}%)</Text>
+            <Text style={[styles.bold, { color: '#111827' }]}>₹{(data.gstAmount ?? 0).toLocaleString('en-IN')}</Text>
+          </View>
+          <View style={styles.totalRow}>
+            <Text style={{ color: '#6b7280' }}>Security Deposit (Refundable)</Text>
+            <Text style={[styles.bold, { color: '#111827' }]}>₹{(data.securityDeposit ?? 0).toLocaleString('en-IN')}</Text>
+          </View>
+          {(data.advanceAmount ?? 0) > 0 ? (
+            <View style={styles.totalRow}>
+              <Text style={{ color: '#6b7280' }}>Advance Paid</Text>
+              <Text style={[styles.bold, { color: '#111827' }]}>₹{(data.advanceAmount ?? 0).toLocaleString('en-IN')}</Text>
+            </View>
+          ) : null}
+          {(data.remainingAmount ?? 0) > 0 ? (
+            <View style={styles.totalRow}>
+              <Text style={{ color: '#6b7280' }}>Balance Due at Handover</Text>
+              <Text style={[styles.bold, { color: '#111827' }]}>₹{(data.remainingAmount ?? 0).toLocaleString('en-IN')}</Text>
+            </View>
+          ) : null}
           <View style={styles.totalFinal}>
-            <Text>Total Paid</Text>
+            <Text>Total Invoice</Text>
             <Text>₹{data.totalAmount.toLocaleString('en-IN')}</Text>
           </View>
         </View>
 
-        {/* Escrow Badge */}
+        {/* Booking & Payment Status Badge */}
         <View style={styles.badge}>
           <Text style={[styles.bold, { color: '#065f46', fontSize: 10 }]}>
-            Payment Confirmed (Escrow Protected)
+            Payment Status: {data.paymentStatus ?? 'PAID'}
           </Text>
           <Text style={{ color: '#4b5563', fontSize: 8, marginTop: 3 }}>
-            Booking ID: {data.id} | Status: CONFIRMED | Method: {data.paymentMethod}
+            Booking ID: {data.id} | Booking Status: {data.bookingStatus ?? 'CONFIRMED'} | Method: {data.paymentMethod}
           </Text>
         </View>
 
         {/* Footer */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>
-            GoRentls · India's Trusted P2P Rental Marketplace · support@gorentls.com · www.gorentls.com
+            GoRentls · India's Commercial Travel Fleet Marketplace · support@gorentls.com · www.gorentls.com
           </Text>
           <Text style={styles.footerText}>
             This is a computer-generated tax invoice. No signature required.

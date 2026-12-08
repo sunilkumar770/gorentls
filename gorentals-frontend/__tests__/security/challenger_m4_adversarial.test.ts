@@ -617,12 +617,13 @@ describe('EMPIRICAL ADVERSARIAL CHALLENGE: Milestone 4 Security & Hardening', ()
       expect(content).toContain("'Vary': 'Origin'");
     });
 
-    it('verifies downloadInvoice.ts includes valid SHA-512 SRI integrity hash', () => {
+    it('verifies downloadInvoice.ts routes through server React-PDF endpoint without dynamic CDN scripts', () => {
       const utilPath = path.resolve(__dirname, '../../src/utils/downloadInvoice.ts');
       const content = fs.readFileSync(utilPath, 'utf8');
 
-      expect(content).toContain("script.integrity = 'sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==';");
-      expect(content).toContain("script.crossOrigin = 'anonymous';");
+      expect(content).toContain('/api/invoices/');
+      expect(content).not.toContain('html2pdf');
+      expect(content).not.toContain('cdnjs.cloudflare.com');
     });
   });
 });

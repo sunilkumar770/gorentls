@@ -9,6 +9,8 @@ export const revalidate = 0;
 const CANONICAL_COMPLIANCE_TABLES = [
   'store_onboarding_profiles',
   'owner_payout_accounts',
+  'owner_tax_profiles',
+  'owner_consents',
   'owner_consent_logs',
   'owner_verification_results',
   'kyc_document_access_logs',

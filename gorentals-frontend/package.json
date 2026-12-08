@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "vitest",
     "test:coverage": "vitest --coverage",
-    "verify:schema": "node ../scripts/verify_schema_contract.js --table=listings,user_profiles"
+    "verify:schema": "node ../scripts/verify_schema_contract.js"
   },
   "dependencies": {
     "@gorentals/booking-core": "file:../packages/booking-core",
@@ -26,7 +26,6 @@
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",
     "framer-motion": "^12.38.0",
-    "html2pdf.js": "^0.14.0",
     "jose": "^6.2.3",
     "js-cookie": "^3.0.7",
     "lucide-react": "^1.7.0",

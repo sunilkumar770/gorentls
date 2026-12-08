@@ -295,6 +295,6 @@ export async function GET(req: Request) {
 
   } catch (err: any) {
     console.error('[quote-api] Unexpected error:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message || 'An unexpected error occurred' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error', message: 'An unexpected error occurred' }, { status: 500 });
   }
 }

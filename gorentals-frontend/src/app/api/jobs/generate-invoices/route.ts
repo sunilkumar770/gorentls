@@ -55,6 +55,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: true, processed: jobs.length });
   } catch (err: any) {
     console.error('[CRITICAL_ALERT] generate-invoices crash:', err);
-    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

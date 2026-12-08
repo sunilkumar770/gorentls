@@ -57,6 +57,25 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }));
 
+vi.mock('@/lib/supabase', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/supabase')>();
+  return {
+    ...actual,
+    getSupabaseAdminClient: vi.fn(() => ({
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            maybeSingle: vi.fn(async () => ({
+              data: { id: 'user-renter-1', user_type: 'RENTER', is_active: true },
+              error: null,
+            })),
+          })),
+        })),
+      })),
+    })),
+  };
+});
+
 vi.mock('@/utils/rateLimiter', () => ({
   checkRateLimit: vi.fn(async () => ({ isBlocked: false, retryAfterSeconds: 0 })),
 }));
@@ -488,13 +507,13 @@ describe('Milestone 4 Adversarial Stress Challenge (Challenger 2)', () => {
       expect(content).toContain('getAllowedOrigin');
     });
 
-    it('verifies downloadInvoice.ts has Subresource Integrity (SRI) on dynamic script injection', () => {
+    it('verifies downloadInvoice.ts routes through server React-PDF endpoint without dynamic CDN script injection', () => {
       const utilPath = path.resolve(__dirname, '../../src/utils/downloadInvoice.ts');
       const content = fs.readFileSync(utilPath, 'utf8');
 
-      expect(content).toContain('script.integrity =');
-      expect(content).toContain('sha512-');
-      expect(content).toContain("script.crossOrigin = 'anonymous'");
+      expect(content).toContain('/api/invoices/');
+      expect(content).not.toContain('html2pdf');
+      expect(content).not.toContain('cdnjs.cloudflare.com');
     });
   });
 });

@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveAuthenticatedAdmin } from '@/lib/compliance/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
+import { POST as complianceDocumentUrlPost } from '@/app/api/admin/compliance/document-url/route';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -32,14 +33,25 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Parse & Validate Request Body
+    const rawBodyText = await req.text();
     let body: any;
     try {
-      body = await req.json();
+      body = rawBodyText ? JSON.parse(rawBodyText) : {};
     } catch {
       return NextResponse.json(
         { success: false, error: 'Invalid JSON body' },
         { status: 400 }
       );
+    }
+
+    // Delegate documentId-based compliance document requests to the shared compliance endpoint
+    if (body?.documentId && !body?.object_path && !body?.objectPath) {
+      const delegatedReq = new NextRequest(req.url, {
+        method: 'POST',
+        headers: req.headers,
+        body: rawBodyText,
+      });
+      return complianceDocumentUrlPost(delegatedReq);
     }
 
     const objectPath = (body?.object_path || body?.objectPath || '').trim();
@@ -50,8 +62,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Path traversal prevention: reject '..' or leading '/'
-    if (objectPath.includes('..') || objectPath.startsWith('/') || objectPath.startsWith('\\')) {
+    let decodedObjectPath: string;
+    try {
+      decodedObjectPath = decodeURIComponent(objectPath);
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Invalid object_path: malformed URL encoding' },
+        { status: 400 }
+      );
+    }
+
+    // Path traversal prevention (raw + URL-decoded): reject '..' or leading '/' or null bytes
+    if (
+      objectPath.includes('..') || objectPath.startsWith('/') || objectPath.startsWith('\\') ||
+      decodedObjectPath.includes('..') || decodedObjectPath.includes('\0') || decodedObjectPath.startsWith('/') || decodedObjectPath.startsWith('\\')
+    ) {
       return NextResponse.json(
         { success: false, error: 'Invalid object_path: path traversal detected' },
         { status: 400 }
@@ -78,21 +103,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 5. Insert Immutable Audit Log Row into public.kyc_document_access_logs
+    // 5. Insert Immutable Audit Log Row into public.kyc_document_access_logs (fail-closed)
     const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
     const userAgent = req.headers.get('user-agent') || 'unknown';
 
-    try {
-      await adminClient.from('kyc_document_access_logs').insert({
-        admin_user_id: admin.userId,
-        store_id: storeId,
-        object_path: objectPath,
-        signed_url_ttl_seconds: effectiveTtl,
-        ip_address: ip,
-        user_agent: userAgent,
-      });
-    } catch (auditErr) {
-      console.warn('[kyc/document-url] Warning recording document access audit log:', auditErr);
+    const { error: auditErr } = await adminClient.from('kyc_document_access_logs').insert({
+      admin_user_id: admin.userId,
+      store_id: storeId,
+      object_path: objectPath,
+      signed_url_ttl_seconds: effectiveTtl,
+      ip_address: ip,
+      user_agent: userAgent,
+    });
+
+    if (auditErr) {
+      console.error('[kyc/document-url] Fail-closed audit log insert error:', auditErr);
+      return NextResponse.json(
+        { success: false, error: 'Failed to record document access audit log' },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({

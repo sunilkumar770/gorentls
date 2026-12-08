@@ -595,6 +595,7 @@ export async function upgradeToOwnerAction() {
       const host = headersList.get('host') || '';
       cookieStore.set('gorentals_token', refreshData.session.access_token, {
         path: '/',
+        httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
         domain: host.includes('gorentls.com') ? 'gorentls.com' : undefined,

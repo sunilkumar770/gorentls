@@ -632,6 +632,17 @@ export async function acknowledgeCollectionAction(input: AcknowledgeCollectionIn
     }
 
     const adminClient = getSupabaseAdminClient();
+    const { data: callerUser } = await adminClient
+      .from('users')
+      .select('id, user_type, is_active')
+      .eq('id', claims.sub)
+      .maybeSingle();
+
+    if (!callerUser || callerUser.is_active === false) {
+      return { success: false, code: 'UNAUTHORIZED', error: 'Caller account is inactive or not found' };
+    }
+
+    const callerRole = String(callerUser.user_type || '').replace(/^ROLE_/, '').toUpperCase();
     const { data: booking, error: fetchErr } = await adminClient
       .from('bookings')
       .select('*, listing:listings(owner_id)')
@@ -641,7 +652,7 @@ export async function acknowledgeCollectionAction(input: AcknowledgeCollectionIn
     if (fetchErr || !booking) return { success: false, code: 'NOT_FOUND', error: 'Booking not found' };
 
     const listingObj = Array.isArray(booking.listing) ? booking.listing[0] : booking.listing;
-    if (listingObj?.owner_id !== claims.sub && claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+    if (listingObj?.owner_id !== claims.sub && callerRole !== 'ADMIN' && callerRole !== 'SUPER_ADMIN') {
       return { success: false, code: 'FORBIDDEN', error: 'Caller is not the owner of this booking' };
     }
 
@@ -1051,14 +1062,8 @@ export async function handoverBookingAction(bookingIdOrInput: string | HandoverB
       return { success: false, error: errMsg, message: errMsg, code: 'DATABASE_ERROR' };
     }
 
-    // 11. In OWNER_COLLECTS, explicitly enforce escrow_status = 'NOT_HELD' (remediating fictitious FULL_HELD escrow)
-    await adminClient
-      .from('bookings')
-      .update({
-        escrow_status: 'NOT_HELD',
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', bookingId);
+    // 11. Preserve held escrow_status (ADVANCE_HELD / FULL_HELD) — never overwrite to 'NOT_HELD'
+    const preservedEscrowStatus = booking.escrow_status || 'ADVANCE_HELD';
 
     // 12. Insert notification for renter via admin client
     try {
@@ -1087,7 +1092,7 @@ export async function handoverBookingAction(bookingIdOrInput: string | HandoverB
       success: true,
       bookingId,
       status: 'IN_USE',
-      escrowStatus: 'NOT_HELD',
+      escrowStatus: preservedEscrowStatus,
       handoverTimestamp: new Date().toISOString(),
       data
     };
@@ -1191,6 +1196,17 @@ export async function completeReturnAction(input: ReturnBookingInput): Promise<B
     if (!claims?.sub) return { success: false, code: 'UNAUTHORIZED', error: 'UNAUTHORIZED' };
 
     const adminClient = getSupabaseAdminClient();
+    const { data: callerUser } = await adminClient
+      .from('users')
+      .select('id, user_type, is_active')
+      .eq('id', claims.sub)
+      .maybeSingle();
+
+    if (!callerUser || callerUser.is_active === false) {
+      return { success: false, code: 'UNAUTHORIZED', error: 'Caller account is inactive or not found' };
+    }
+
+    const callerRole = String(callerUser.user_type || '').replace(/^ROLE_/, '').toUpperCase();
     const { data: booking, error: fetchErr } = await adminClient
       .from('bookings')
       .select('*, listing:listings(owner_id)')
@@ -1202,7 +1218,7 @@ export async function completeReturnAction(input: ReturnBookingInput): Promise<B
     const listingObj = Array.isArray(booking.listing) ? booking.listing[0] : booking.listing;
     const isOwner = listingObj?.owner_id === claims.sub;
     const isRenter = booking.renter_id === claims.sub;
-    const isAdmin = claims.role === 'ADMIN' || claims.role === 'SUPER_ADMIN';
+    const isAdmin = callerRole === 'ADMIN' || callerRole === 'SUPER_ADMIN';
 
     if (!isOwner && !isRenter && !isAdmin) {
       return { success: false, code: 'FORBIDDEN', error: 'Unauthorized caller for vehicle return' };

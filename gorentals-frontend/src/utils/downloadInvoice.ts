@@ -1,12 +1,8 @@
 /**
- * GoRentls Client-Side Direct PDF Invoice Generator
+ * GoRentls Canonical Invoice Data Normalizer & PDF Download Client
  *
- * Requirements:
- * 1. Uses html2pdf.js (client-side) to generate PDF directly into Chrome downloads (no print dialog, no new tab).
- * 2. Injects real booking data into the invoice template by replacing {{PLACEHOLDERS}}.
- * 3. Clones the hidden invoice template, renders offscreen, triggers save(), and cleans up the clone.
- * 4. Gracefully handles Next.js SSR via dynamic loading with CDN fallback.
- * 5. Strictly uses inline styles (zero Tailwind classes) inside the invoice template for html2pdf compatibility.
+ * Routes all PDF invoice downloads through the server-side React-PDF endpoint
+ * (/api/invoices/[id]/pdf -> services/invoicePdf.tsx).
  */
 
 export interface InvoiceBookingData {
@@ -19,6 +15,7 @@ export interface InvoiceBookingData {
   owner: {
     name: string;
     storeName?: string;
+    city?: string;
   };
   listing: {
     title: string;
@@ -29,97 +26,18 @@ export interface InvoiceBookingData {
   endDate: string;
   subtotal: number;
   platformFee: number;
+  platformFeePct?: number;
+  gstAmount?: number;
+  gstPct?: number;
+  securityDeposit?: number;
+  advanceAmount?: number;
+  remainingAmount?: number;
   totalAmount: number;
+  bookingStatus?: string;
+  paymentStatus?: string;
   paymentMethod?: string;
   paidAt?: string;
 }
-
-/**
- * Standard GoRentls Canonical Invoice Inner HTML Template
- * All styles are strictly inline with GoRentls brand green #10b981.
- * No Tailwind classes are used within this template.
- */
-export const GORENTLS_INVOICE_TEMPLATE_INNER_HTML = `
-  <!-- Header -->
-  <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #10b981; padding-bottom: 20px; margin-bottom: 24px;">
-    <div>
-      <h1 style="color: #10b981; font-size: 24px; font-weight: 800; margin: 0; line-height: 1.2; letter-spacing: -0.02em;">GoRentls</h1>
-      <p style="font-size: 11px; color: #6b7280; margin: 4px 0 0; line-height: 1.4;">India's Trusted P2P Rental Marketplace</p>
-    </div>
-    <div style="text-align: right;">
-      <p style="font-size: 14px; font-weight: 800; margin: 0; color: #111827; letter-spacing: 0.05em; text-transform: uppercase;">Rental Invoice</p>
-      <p style="font-size: 11px; color: #6b7280; margin: 4px 0 0; font-family: monospace;">Invoice #: GR-{{BOOKING_ID}}</p>
-      <p style="font-size: 11px; color: #6b7280; margin: 2px 0 0;">Date: {{INVOICE_DATE}}</p>
-    </div>
-  </div>
-
-  <!-- Renter & Owner Info -->
-  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px;">
-    <div style="background: #f9fafb; padding: 14px 16px; border-radius: 8px; border: 1px solid #e5e7eb;">
-      <p style="font-size: 10px; color: #9ca3af; font-weight: 700; text-transform: uppercase; margin: 0 0 6px; letter-spacing: 0.05em;">Renter Details</p>
-      <p style="font-weight: 700; font-size: 13px; margin: 0; color: #111827;">{{RENTER_NAME}}</p>
-      <p style="font-size: 11px; color: #4b5563; margin: 3px 0 0;">{{RENTER_EMAIL}}</p>
-      <p style="font-size: 11px; color: #4b5563; margin: 2px 0 0;">{{RENTER_PHONE}}</p>
-    </div>
-    <div style="background: #f9fafb; padding: 14px 16px; border-radius: 8px; border: 1px solid #e5e7eb;">
-      <p style="font-size: 10px; color: #9ca3af; font-weight: 700; text-transform: uppercase; margin: 0 0 6px; letter-spacing: 0.05em;">Owner / Store</p>
-      <p style="font-weight: 700; font-size: 13px; margin: 0; color: #111827;">{{OWNER_NAME}}</p>
-      <p style="font-size: 11px; color: #4b5563; margin: 3px 0 0;">{{OWNER_STORE}}</p>
-      <p style="font-size: 11px; color: #4b5563; margin: 2px 0 0;">Hyderabad, India</p>
-    </div>
-  </div>
-
-  <!-- Item Table -->
-  <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 24px;">
-    <thead>
-      <tr style="background: #f0fdf4; border-bottom: 1px solid #d1fae5;">
-        <th style="text-align: left; padding: 10px 12px; font-weight: 700; color: #065f46;">Item Description</th>
-        <th style="text-align: center; padding: 10px 12px; font-weight: 700; color: #065f46;">Duration</th>
-        <th style="text-align: right; padding: 10px 12px; font-weight: 700; color: #065f46;">Rate / Day</th>
-        <th style="text-align: right; padding: 10px 12px; font-weight: 700; color: #065f46;">Amount</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr style="border-bottom: 1px solid #e5e7eb;">
-        <td style="padding: 12px; font-weight: 600; color: #111827;">{{ITEM_NAME}}</td>
-        <td style="padding: 12px; text-align: center; color: #374151;">
-          {{RENTAL_DAYS}} days<br>
-          <span style="font-size: 10px; color: #6b7280;">{{START_DATE}} &rarr; {{END_DATE}}</span>
-        </td>
-        <td style="padding: 12px; text-align: right; color: #374151; white-space: nowrap;">&#8377;{{DAILY_RATE}}</td>
-        <td style="padding: 12px; text-align: right; font-weight: 700; color: #111827; white-space: nowrap;">&#8377;{{SUBTOTAL}}</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <!-- Totals Breakdown -->
-  <div style="margin-left: auto; width: 270px; font-size: 12px; margin-bottom: 24px;">
-    <div style="display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f3f4f6;">
-      <span style="color: #6b7280;">Subtotal</span>
-      <span style="font-weight: 600; color: #111827;">&#8377;{{SUBTOTAL}}</span>
-    </div>
-    <div style="display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f3f4f6;">
-      <span style="color: #6b7280;">Platform Fee (5%)</span>
-      <span style="font-weight: 600; color: #111827;">&#8377;{{PLATFORM_FEE}}</span>
-    </div>
-    <div style="display: flex; justify-content: space-between; padding: 10px 0; font-weight: 800; font-size: 15px; color: #10b981; border-top: 2px solid #e5e7eb; margin-top: 4px;">
-      <span>Total Paid</span>
-      <span>&#8377;{{TOTAL_PAID}}</span>
-    </div>
-  </div>
-
-  <!-- Payment Status Badge -->
-  <div style="margin-top: 20px; padding: 12px 16px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #10b981; font-size: 11px; line-height: 1.5;">
-    <strong style="color: #065f46; font-size: 12px;">&#x2705; Payment Confirmed</strong> &mdash; Paid via {{PAYMENT_METHOD}} on {{PAYMENT_DATE}}<br>
-    <span style="color: #4b5563; font-size: 10px;">Booking ID: {{BOOKING_ID}} | Status: CONFIRMED | Escrow Protected</span>
-  </div>
-
-  <!-- Footer -->
-  <div style="margin-top: 28px; padding-top: 14px; border-top: 1px solid #e5e7eb; font-size: 10px; color: #9ca3af; text-align: center; line-height: 1.5;">
-    GoRentls &middot; Hyderabad, India &middot; support@gorentls.com &middot; www.gorentls.com<br>
-    This is a computer-generated tax invoice. No signature required.
-  </div>
-`;
 
 /**
  * Normalizes any booking representation (raw API response, DB row, or InvoiceBookingData)
@@ -170,16 +88,76 @@ export function formatInvoiceBookingData(raw: any): InvoiceBookingData {
       ? raw.rentalAmount
       : raw.rental_amount !== undefined
       ? raw.rental_amount
+      : raw.base_rental_paise !== undefined
+      ? Number(raw.base_rental_paise) / 100
       : pricePerDay * totalDays
   );
 
-  // Platform fee (default 5%)
+  // Platform fee (dynamic, fallback 5%)
   const platformFee = Number(
     raw.platformFee !== undefined
       ? raw.platformFee
       : raw.platform_fee !== undefined
       ? raw.platform_fee
+      : raw.platform_fee_paise !== undefined
+      ? Number(raw.platform_fee_paise) / 100
       : Math.round(subtotal * 0.05)
+  );
+
+  const platformFeePct =
+    raw.platformFeePct !== undefined
+      ? Number(raw.platformFeePct)
+      : subtotal > 0
+      ? Math.round((platformFee / subtotal) * 1000) / 10
+      : 5;
+
+  // GST (dynamic, default 0%)
+  const gstAmount = Number(
+    raw.gstAmount !== undefined
+      ? raw.gstAmount
+      : raw.gst_amount !== undefined
+      ? raw.gst_amount
+      : raw.gst_paise !== undefined
+      ? Number(raw.gst_paise) / 100
+      : 0
+  );
+
+  const gstPct =
+    raw.gstPct !== undefined
+      ? Number(raw.gstPct)
+      : subtotal > 0 && gstAmount > 0
+      ? Math.round((gstAmount / subtotal) * 1000) / 10
+      : 0;
+
+  // Security deposit
+  const securityDeposit = Number(
+    raw.securityDeposit !== undefined
+      ? raw.securityDeposit
+      : raw.security_deposit !== undefined
+      ? raw.security_deposit
+      : raw.deposit_paise !== undefined
+      ? Number(raw.deposit_paise) / 100
+      : 0
+  );
+
+  const advanceAmount = Number(
+    raw.advanceAmount !== undefined
+      ? raw.advanceAmount
+      : raw.advance_amount !== undefined
+      ? raw.advance_amount
+      : raw.advance_amount_paise !== undefined
+      ? Number(raw.advance_amount_paise) / 100
+      : 0
+  );
+
+  const remainingAmount = Number(
+    raw.remainingAmount !== undefined
+      ? raw.remainingAmount
+      : raw.remaining_amount !== undefined
+      ? raw.remaining_amount
+      : raw.balance_handover_paise !== undefined
+      ? Number(raw.balance_handover_paise) / 100
+      : 0
   );
 
   // Total amount
@@ -188,13 +166,18 @@ export function formatInvoiceBookingData(raw: any): InvoiceBookingData {
       ? raw.totalAmount
       : raw.total_amount !== undefined
       ? raw.total_amount
-      : subtotal + platformFee
+      : raw.total_trip_paise !== undefined
+      ? Number(raw.total_trip_paise) / 100 + securityDeposit
+      : subtotal + platformFee + gstAmount + securityDeposit
   );
+
+  const bookingStatus = String(raw.bookingStatus || raw.status || 'PENDING').toUpperCase();
+  const paymentStatus = String(raw.paymentStatus || raw.payment_status || 'PENDING').toUpperCase();
 
   const paymentMethod =
     raw.paymentMethod ||
     raw.payment_method ||
-    (raw.razorpayPaymentId || raw.razorpay_payment_id ? 'Razorpay' : 'Razorpay / UPI');
+    (raw.razorpayPaymentId || raw.razorpay_payment_id ? 'Razorpay' : 'Online / Store');
 
   const paidAt =
     raw.paidAt ||
@@ -213,6 +196,7 @@ export function formatInvoiceBookingData(raw: any): InvoiceBookingData {
     owner: {
       name: ownerName,
       storeName: ownerStore,
+      city: rawOwner.city || rawListing.city || 'India',
     },
     listing: {
       title: itemTitle,
@@ -223,155 +207,27 @@ export function formatInvoiceBookingData(raw: any): InvoiceBookingData {
     endDate,
     subtotal,
     platformFee,
+    platformFeePct,
+    gstAmount,
+    gstPct,
+    securityDeposit,
+    advanceAmount,
+    remainingAmount,
     totalAmount,
+    bookingStatus,
+    paymentStatus,
     paymentMethod,
     paidAt,
   };
 }
 
-/**
- * Injects booking data into an HTML template string by replacing {{PLACEHOLDERS}}.
- */
-export function populateInvoiceTemplate(templateHtml: string, rawBooking: InvoiceBookingData | any): string {
-  const booking = formatInvoiceBookingData(rawBooking);
-
-  const formattedDate = booking.paidAt && booking.paidAt.includes('T')
-    ? new Date(booking.paidAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-    : booking.paidAt || new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-
-  const fields: Record<string, string> = {
-    '{{BOOKING_ID}}': booking.id,
-    '{{INVOICE_DATE}}': formattedDate,
-    '{{RENTER_NAME}}': booking.renter.name,
-    '{{RENTER_EMAIL}}': booking.renter.email,
-    '{{RENTER_PHONE}}': booking.renter.phone || '—',
-    '{{OWNER_NAME}}': booking.owner.name,
-    '{{OWNER_STORE}}': booking.owner.storeName || booking.owner.name,
-    '{{ITEM_NAME}}': booking.listing.title,
-    '{{RENTAL_DAYS}}': String(booking.totalDays),
-    '{{START_DATE}}': booking.startDate,
-    '{{END_DATE}}': booking.endDate,
-    '{{DAILY_RATE}}': booking.listing.pricePerDay.toLocaleString('en-IN'),
-    '{{SUBTOTAL}}': booking.subtotal.toLocaleString('en-IN'),
-    '{{PLATFORM_FEE}}': booking.platformFee.toLocaleString('en-IN'),
-    '{{TOTAL_PAID}}': booking.totalAmount.toLocaleString('en-IN'),
-    '{{PAYMENT_METHOD}}': booking.paymentMethod || 'Razorpay',
-    '{{PAYMENT_DATE}}': formattedDate,
-  };
-
-  let html = templateHtml;
-  for (const [key, value] of Object.entries(fields)) {
-    html = html.replaceAll(key, value);
-  }
-
-  return html;
-}
-
-/**
- * Dynamically loads html2pdf.js gracefully for Next.js SSR / CSR.
- * Tries dynamic import first, then falls back to injecting CDN bundle if unbundled.
- */
-export async function getHtml2Pdf(): Promise<any> {
-  if (typeof window === 'undefined') {
-    throw new Error('html2pdf can only be executed in a browser environment');
-  }
-
-  // 1. If already available globally on window
-  if ((window as any).html2pdf) {
-    return (window as any).html2pdf;
-  }
-
-  // 2. Attempt dynamic import (handles npm installation if present)
-  try {
-    const mod: any = await import('html2pdf.js');
-    const fn = mod.default || mod;
-    if (typeof fn === 'function') {
-      return fn;
-    }
-  } catch {
-    // Dynamic import unavailable or not bundled; proceed to CDN fallback
-  }
-
-  // 3. Fallback: dynamically inject CDN script tag
-  return new Promise((resolve, reject) => {
-    const SCRIPT_ID = 'gorentls-html2pdf-cdn-script';
-    const existing = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
-
-    if (existing) {
-      if ((window as any).html2pdf) {
-        return resolve((window as any).html2pdf);
-      }
-      existing.addEventListener('load', () => {
-        if ((window as any).html2pdf) {
-          resolve((window as any).html2pdf);
-        } else {
-          reject(new Error('html2pdf script loaded but window.html2pdf is undefined'));
-        }
-      });
-      existing.addEventListener('error', () => {
-        reject(new Error('Failed to load html2pdf script from CDN'));
-      });
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.id = SCRIPT_ID;
-    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
-    script.integrity = 'sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==';
-    script.async = true;
-    script.crossOrigin = 'anonymous';
-
-    script.onload = () => {
-      if ((window as any).html2pdf) {
-        resolve((window as any).html2pdf);
-      } else {
-        reject(new Error('html2pdf script loaded but window.html2pdf is undefined'));
-      }
-    };
-
-    script.onerror = () => {
-      script.remove();
-      reject(new Error('Failed to load html2pdf library from CDN. Check your internet connection.'));
-    };
-
-    document.head.appendChild(script);
-  });
-}
-
-/**
- * Downloads a renter invoice directly to the client's file system as a PDF in Chrome.
- *
- * Execution flow:
- * 1. Clones the hidden invoice template from the DOM (#gorentls-invoice).
- * 2. Injects real booking data by replacing {{PLACEHOLDERS}}.
- * 3. Mounts the clone offscreen with display: block and inline styles.
- * 4. Calls html2pdf().set(options).from(clone).save() which triggers Chrome's direct download prompt.
- * 5. Removes the clone from the DOM in a finally block.
- */
 export interface DownloadInvoiceOptions {
-  /**
-   * Optional custom template DOM element to clone from
-   */
-  templateElement?: HTMLElement | null;
-  /**
-   * Custom filename override
-   */
   filename?: string;
-  /**
-   * Whether to fallback to server-side PDF generation if client rasterization fails
-   */
-  fallbackServerPdf?: boolean;
 }
 
 /**
- * Downloads invoice for the specified booking directly as a PDF file in Chrome.
- *
- * Guarantees:
- * 1. Checks template boundary conditions (rejects null, empty, or detached nodes).
- * 2. Mounts offscreen in viewport origin (x=0, y=0, z-index: -99999, opacity: 1, pointer-events: none).
- * 3. Delays capture by 150ms to allow browser Blink engine to paint fonts & layout.
- * 4. Generates PDF via single-pass Blob output, validates byte size (> 8KB), and downloads via URL.createObjectURL.
- * 5. Guarantees cleanup of temporary DOM nodes in a finally block.
+ * Downloads invoice for the specified booking directly as a vector PDF file
+ * rendered by services/invoicePdf.tsx via /api/invoices/[id]/pdf.
  */
 export async function downloadRenterInvoice(
   rawBooking: InvoiceBookingData | any,
@@ -385,43 +241,12 @@ export async function downloadRenterInvoice(
     throw new Error('Booking data is required to generate an invoice.');
   }
 
-  // 1. Boundary guards for template element
-  let templateHtml = GORENTLS_INVOICE_TEMPLATE_INNER_HTML;
-
-  if (options && 'templateElement' in options) {
-    const el = options.templateElement;
-    if (el === null || el === undefined) {
-      throw new Error('Invoice template element cannot be null or undefined.');
-    }
-    if (!el.isConnected) {
-      throw new Error('Invoice template element is detached from DOM.');
-    }
-    if (el.children.length === 0 && !el.innerHTML.trim()) {
-      throw new Error('Invoice template element has no inner content.');
-    }
-    templateHtml = el.innerHTML;
-  } else {
-    const domTemplate = document.getElementById('gorentls-invoice');
-    if (domTemplate) {
-      if (!domTemplate.isConnected) {
-        throw new Error('Invoice template element is detached from DOM.');
-      }
-      if (domTemplate.children.length === 0 && !domTemplate.innerHTML.trim()) {
-        throw new Error('Invoice template element has no inner content.');
-      }
-      templateHtml = domTemplate.innerHTML;
-    }
-  }
-
   const booking = formatInvoiceBookingData(rawBooking);
-
-  // 2. Fetch vector PDF directly from server route /api/invoices/[id]/pdf
   const cleanBookingId = String(booking.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
   const filename = options?.filename || `GoRentls_Invoice_${cleanBookingId || 'download'}.pdf`;
 
   const endpoint = `/api/invoices/${booking.id}/pdf`;
   const url =
-    typeof window !== 'undefined' &&
     window.location?.origin &&
     !window.location.origin.includes('null') &&
     !window.location.origin.includes('blank')

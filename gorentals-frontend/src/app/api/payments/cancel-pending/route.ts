@@ -1,6 +1,7 @@
 // src/app/api/payments/cancel-pending/route.ts
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { createApiHandler } from '@/lib/api/createApiHandler';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import { requireSession } from '@/lib/auth/requireSession';
@@ -9,26 +10,14 @@ const CancelPendingSchema = z.object({
   bookingId: z.string().uuid('Invalid bookingId: must be a valid UUID'),
 });
 
-export async function POST(request: Request) {
-  try {
-    let rawBody: unknown;
-    try {
-      rawBody = await request.json();
-    } catch {
-      return NextResponse.json({ error: 'Invalid JSON request payload' }, { status: 400 });
-    }
+export const POST = createApiHandler({
+  auth: 'public',
+  bodySchema: CancelPendingSchema,
+  handler: async ({ req, body }) => {
+    const { bookingId } = body;
+    const adminClient = getSupabaseAdminClient();
 
-    const parsed = CancelPendingSchema.safeParse(rawBody);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || 'bookingId is required' },
-        { status: 400 }
-      );
-    }
-
-    const { bookingId } = parsed.data;
-
-    // Verify caller via SSR cookies first, falling back to Bearer/custom session cookie
+    // Verify caller via SSR cookies first, enforcing DB is_active check
     let callerId: string | null = null;
     try {
       const supabase = await createServerSupabaseClient();
@@ -37,21 +26,32 @@ export async function POST(request: Request) {
         error: authError,
       } = await supabase.auth.getUser();
       if (!authError && user?.id) {
-        callerId = user.id;
+        const { data: dbUser, error: dbErr } = await adminClient
+          .from('users')
+          .select('id, is_active')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        if (dbErr) {
+          console.error('[cancel-pending] Failed to verify user status:', dbErr);
+          return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+        }
+        if (!dbUser || dbUser.is_active === false || dbUser.is_active === null) {
+          return NextResponse.json({ error: 'Forbidden: Account is deactivated' }, { status: 403 });
+        }
+        callerId = dbUser.id;
       }
     } catch {
       // SSR cookie store unavailable; fall through to requireSession
     }
 
     if (!callerId) {
-      const { session, errorResponse } = await requireSession(request);
+      const { session, errorResponse } = await requireSession(req);
       if (errorResponse || !session) {
         return errorResponse || NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
       }
       callerId = session.userId;
     }
-
-    const adminClient = getSupabaseAdminClient();
 
     // Only delete if:
     // 1. The booking exists
@@ -105,8 +105,5 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: true, deleted: true });
-  } catch (err) {
-    console.error('[cancel-pending] Unexpected error', err);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
-}
+  },
+});

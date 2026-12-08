@@ -38,7 +38,7 @@ export async function POST(req: Request) {
 
     if (fetchErr) {
       console.error('[checkout-recovery] Database query failed:', fetchErr);
-      return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+      return NextResponse.json({ error: 'Failed to fetch abandoned bookings' }, { status: 500 });
     }
 
     console.info(`[checkout-recovery] Found ${abandonedBookings?.length || 0} abandoned checkout bookings ready for notification.`);
@@ -107,6 +107,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, checked: abandonedBookings?.length || 0, sentCount });
   } catch (err: any) {
     console.error('[checkout-recovery] Cron crash error:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

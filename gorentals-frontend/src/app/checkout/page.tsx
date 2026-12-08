@@ -487,49 +487,20 @@ function CheckoutContent() {
           terms_version: 'v1.0-india'
         });
 
-      // ── SIMULATION BRANCH (Sandbox or Locked Beta) ──
-      if (activeMode === 'sandbox' || activeMode === 'restricted_beta') {
-        const order = await createOrderAction({
-          bookingId: targetBookingId,
-          paymentKind: 'ADVANCE',
-          advancePct: advancePct
-        });
-
-        if (order.error) throw new Error(order.error);
-
-        // Instantly trigger simulated success flow (bypass Checkout SDK)
-        const randomId = Math.random().toString(36).substring(2, 10);
-        const confirmRes = await confirmPaymentAction({
-          bookingId: targetBookingId,
-          paymentKind: 'ADVANCE',
-          razorpayOrderId: order.id,
-          razorpayPaymentId: `pay_sim_${randomId}`,
-          razorpaySignature: `sig_sim_${randomId}`,
-        });
-
-        if (confirmRes.error) throw new Error(confirmRes.error);
-
-        toast.success('Sandbox Booking Successful!');
-        trackEvent('payment_success', { bookingId: targetBookingId, amount: totalToday, mode: 'sandbox' });
-        trackEvent('booking_completed', { bookingId: targetBookingId, amount: totalToday, mode: 'sandbox' });
-        router.push(`/payment/success?bookingId=${targetBookingId}`);
-        return;
-      }
-
-      // ── PRODUCTION GATED CHECKOUT ──
+      // ── PRODUCTION GATED & FAIL-CLOSED CHECKOUT ──
       if (activeMode === 'production_locked') {
         throw new Error('Payments are currently locked for compliance setup.');
+      }
+
+      const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+      if (!razorpayKey) {
+        throw new Error('Payment gateway is not configured. Online checkout is unavailable.');
       }
 
       // Live Checkout Loader
       const sdkLoaded = await loadRazorpayScript();
       if (!sdkLoaded) {
         throw new Error('Payment gateway failed to load.');
-      }
-
-      const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-      if (!razorpayKey) {
-        throw new Error('Payment gateway credentials missing.');
       }
 
       const order = await createOrderAction({
@@ -922,15 +893,13 @@ function CheckoutContent() {
                     <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(rentalCost)}</span>
                   </div>
                   <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
-                    <span>Platform Protection Fee (5%)</span>
+                    <span>Platform Fee (5%)</span>
                     <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(platformFee)}</span>
                   </div>
-                  {gstAmount > 0 && (
-                    <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
-                      <span>GST ({(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%)</span>
-                      <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(gstAmount)}</span>
-                    </div>
-                  )}
+                  <div className="flex justify-between text-xs font-bold text-text-secondary uppercase tracking-wider">
+                    <span>GST (0%)</span>
+                    <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(gstAmount)}</span>
+                  </div>
 
                   <div className="flex justify-between items-center pt-2 border-t border-border-subtle/50 font-bold text-text-primary text-sm">
                     <span>Trip Total</span>
@@ -962,15 +931,15 @@ function CheckoutContent() {
                     </div>
                     
                     <div className="mb-6 p-4 bg-surface-subtle border border-border-subtle rounded-2xl">
-                      <p className="text-xs font-bold text-text-muted uppercase tracking-[0.2em] mb-1">Payable Now (Advance + Deposit)</p>
+                      <p className="text-xs font-bold text-text-muted uppercase tracking-[0.2em] mb-1">Payable Now ({Math.round(advancePct * 100)}% Advance + Deposit)</p>
                       <p className="text-3xl font-black text-brand-primary tracking-tight font-sans whitespace-nowrap">{formatCurrency(totalToday)}</p>
                     </div>
 
-                    {/* Trust Notice Warning copy */}
-                    {activeMode !== 'production_enabled' && (
+                    {/* Fail-Closed Payment Configuration Notice */}
+                    {(activeMode === 'production_locked' || !process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID) && (
                       <div className="mb-6 p-4 bg-status-warn-bg border border-status-warning-border/40 rounded-xl flex gap-3 text-status-warn-text text-[11px] font-bold">
                         <Info className="w-4 h-4 shrink-0 mt-0.5" />
-                        <span>Note: Active payment environment is running in Sandbox simulation mode. Production gateway checkouts are blocked.</span>
+                        <span>Online checkout is currently unavailable because payment gateway configuration or compliance gates are incomplete.</span>
                       </div>
                     )}
 
@@ -1120,11 +1089,11 @@ function CheckoutContent() {
                   <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(rentalCost)}</span>
                 </div>
                 <div className="flex justify-between text-text-secondary text-xs uppercase tracking-wider font-bold">
-                  <span>GST ({(PRICING_CONFIG.GST_RATE * 100).toFixed(0)}%)</span>
+                  <span>GST (0%)</span>
                   <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(gstAmount)}</span>
                 </div>
                 <div className="flex justify-between text-text-secondary text-xs uppercase tracking-wider font-bold">
-                  <span>Platform Fee ({(PRICING_CONFIG.PLATFORM_FEE_RATE * 100).toFixed(0)}%)</span>
+                  <span>Platform Fee (5%)</span>
                   <span className="text-text-primary font-sans whitespace-nowrap">{formatCurrency(platformFee)}</span>
                 </div>
                 <div className="flex justify-between text-brand-primary text-xs uppercase tracking-wider font-black bg-brand-selected/60 p-3 rounded-lg border border-brand-selected-border/30">

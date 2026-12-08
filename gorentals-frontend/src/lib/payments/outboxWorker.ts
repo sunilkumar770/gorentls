@@ -5,7 +5,8 @@
  */
 
 import crypto from 'crypto';
-import { getSupabaseAdminClient } from '@/lib/supabase';
+import { getSupabaseAdminClient } from '@/lib/supabase-admin';
+import { getIndianFinancialYear } from '@/lib/pricing';
 import { assertBalancedPostings, LedgerPosting } from './money';
 
 export interface ProcessOutboxEventResult {
@@ -17,18 +18,12 @@ export interface ProcessOutboxEventResult {
 }
 
 /**
- * Derives current Indian Financial Year (e.g. '2026-27').
+ * Derives current Indian Financial Year (e.g. '2026-27') using IST (April 1 - March 31).
  */
 export function getCurrentFinancialYear(date: Date = new Date()): string {
-  const month = date.getMonth(); // 0 = Jan, 3 = April
-  const year = date.getFullYear();
-  if (month >= 3) {
-    const nextYearShort = String((year + 1) % 100).padStart(2, '0');
-    return `${year}-${nextYearShort}`;
-  } else {
-    const curYearShort = String(year % 100).padStart(2, '0');
-    return `${year - 1}-${curYearShort}`;
-  }
+  const fy = getIndianFinancialYear(date);
+  const [startYear, endYear] = fy.split('-');
+  return `${startYear}-${endYear.slice(-2)}`;
 }
 
 /**
@@ -48,15 +43,35 @@ export async function processPaymentCapturedEvent(
 ): Promise<ProcessOutboxEventResult> {
   const supabase = getSupabaseAdminClient();
 
-  const bookingId = payload.bookingId || payload?.payload?.payment?.entity?.notes?.bookingId;
-  const paymentOrderId = payload.paymentOrderId || payload?.payload?.payment?.entity?.order_id;
-  const transferId = payload.transferId || payload?.payload?.payment?.entity?.transfers?.[0]?.id || `trf_${crypto.randomBytes(6).toString('hex')}`;
+  const paymentEntity = payload?.payload?.payment?.entity;
+  const bookingId = payload.bookingId || paymentEntity?.notes?.bookingId;
+  const paymentOrderId = payload.paymentOrderId || paymentEntity?.order_id;
+  const capturedStatus = paymentEntity?.status ?? payload.status;
+  const capturedCurrency = paymentEntity?.currency ?? payload.currency;
+  const capturedAmount = paymentEntity?.amount ?? payload.amount;
+  const transferId = payload.transferId || paymentEntity?.transfers?.[0]?.id || `trf_${crypto.randomBytes(6).toString('hex')}`;
 
   if (!bookingId && !paymentOrderId) {
     return {
       eventId,
       status: 'FAILED',
       error: 'MISSING_BOOKING_IDENTIFIER_IN_PAYLOAD',
+    };
+  }
+
+  if (capturedStatus !== undefined && capturedStatus !== 'captured') {
+    return {
+      eventId,
+      status: 'FAILED',
+      error: 'PAYMENT_NOT_CAPTURED',
+    };
+  }
+
+  if (capturedCurrency !== undefined && capturedCurrency !== 'INR') {
+    return {
+      eventId,
+      status: 'FAILED',
+      error: 'INVALID_PAYMENT_CURRENCY',
     };
   }
 
@@ -74,11 +89,29 @@ export async function processPaymentCapturedEvent(
     return {
       eventId,
       status: 'FAILED',
-      error: bookingErr ? bookingErr.message : 'BOOKING_NOT_FOUND',
+      error: bookingErr ? 'BOOKING_LOOKUP_FAILED' : 'BOOKING_NOT_FOUND',
     };
   }
 
-  // Idempotency: If already CONFIRMED or beyond, return PROCESSED
+  if (booking.payment_order_id && paymentOrderId && booking.payment_order_id !== paymentOrderId) {
+    return {
+      eventId,
+      status: 'FAILED',
+      bookingId: booking.id,
+      error: 'ORDER_ID_MISMATCH',
+    };
+  }
+
+  if (capturedAmount !== undefined && Number(capturedAmount) !== Number(booking.gross_payment_paise)) {
+    return {
+      eventId,
+      status: 'FAILED',
+      bookingId: booking.id,
+      error: 'AMOUNT_MISMATCH',
+    };
+  }
+
+  // Idempotency: If already CONFIRMED or beyond, return SKIPPED
   if (booking.booking_status !== 'AWAITING_PAYMENT') {
     return {
       eventId,
@@ -89,31 +122,57 @@ export async function processPaymentCapturedEvent(
 
   const fy = getCurrentFinancialYear();
 
-  // 2. Update store FY tax accumulator
-  const tdsBasePaise = booking.tax_computation_snapshot?.tdsBasePaise || booking.base_rental_paise;
-
-  const { data: accumulator } = await supabase
-    .from('store_fy_tax_accumulators')
-    .select('*')
-    .eq('store_id', booking.store_id)
-    .eq('financial_year', fy)
-    .maybeSingle();
-
-  if (accumulator) {
-    await supabase
+  // 2. Atomic CAS update for store FY tax accumulator
+  const tdsBasePaise = Number(booking.tax_computation_snapshot?.tdsBasePaise ?? booking.base_rental_paise ?? 0);
+  let accumulatorUpdated = false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data: accumulator } = await supabase
       .from('store_fy_tax_accumulators')
-      .update({
-        cumulative_gross_paise_fy: accumulator.cumulative_gross_paise_fy + tdsBasePaise,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', accumulator.id);
-  } else {
-    await supabase.from('store_fy_tax_accumulators').insert({
-      store_id: booking.store_id,
-      financial_year: fy,
-      cumulative_gross_paise_fy: tdsBasePaise,
-      net_tds_deducted_paise_fy: 0,
-    });
+      .select('id, cumulative_gross_paise_fy')
+      .eq('store_id', booking.store_id)
+      .eq('financial_year', fy)
+      .maybeSingle();
+
+    if (accumulator) {
+      const prevGross = Number(accumulator.cumulative_gross_paise_fy ?? 0);
+      const { data: updatedRow, error: updateErr } = await supabase
+        .from('store_fy_tax_accumulators')
+        .update({
+          cumulative_gross_paise_fy: prevGross + tdsBasePaise,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', accumulator.id)
+        .eq('cumulative_gross_paise_fy', accumulator.cumulative_gross_paise_fy)
+        .select('id')
+        .maybeSingle();
+
+      if (!updateErr && updatedRow) {
+        accumulatorUpdated = true;
+        break;
+      }
+    } else {
+      const { error: insertErr } = await supabase.from('store_fy_tax_accumulators').insert({
+        store_id: booking.store_id,
+        financial_year: fy,
+        cumulative_gross_paise_fy: tdsBasePaise,
+        net_tds_deducted_paise_fy: 0,
+      });
+
+      if (!insertErr) {
+        accumulatorUpdated = true;
+        break;
+      }
+      // Unique constraint conflict -> retry loop to update existing row
+    }
+  }
+
+  if (!accumulatorUpdated) {
+    return {
+      eventId,
+      status: 'FAILED',
+      bookingId: booking.id,
+      error: 'FAILED_TO_UPDATE_TAX_ACCUMULATOR',
+    };
   }
 
   // 3. Post Double-Entry Journal #1 (Payment Capture)

@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { useOwnerBookings, useRenterBookings } from '@/hooks/useBookings';
-import { acceptBookingAction, rejectBookingAction, handoverBookingAction, completeBookingAction, ownerReturnBookingAction } from '@/app/actions/bookings';
+import { acceptBookingAction, rejectBookingAction, acknowledgeCollectionAction, handoverBookingAction, completeReturnAction, ownerReturnBookingAction } from '@/app/actions/bookings';
 import { resolveAccountType } from '@/lib/roleResolver';
 import { useUserRole } from '@/hooks/useUserRole';
 import { isPendingReviewStatus, isCanonicalActiveStatus } from '@/constants/bookingStatus';
@@ -160,6 +160,21 @@ function UnifiedBookingsContent() {
   const [handoverConfirmBooking, setHandoverConfirmBooking] = useState<any | null>(null);
   const [returnConfirmBooking, setReturnConfirmBooking] = useState<any | null>(null);
   const [completeConfirmBooking, setCompleteConfirmBooking] = useState<any | null>(null);
+
+  // Owner Fulfillment Drawer form states
+  const [collectionMode, setCollectionMode] = useState<'UPI' | 'CASH' | 'CARD_AT_STORE'>('UPI');
+  const [collectionRef, setCollectionRef] = useState('');
+  const [handoverOtp, setHandoverOtp] = useState('');
+  const [dlVerified, setDlVerified] = useState(true);
+  const [handoverOdometer, setHandoverOdometer] = useState('');
+  const [handoverFuel, setHandoverFuel] = useState('100');
+  const [handoverPhotos, setHandoverPhotos] = useState({ front: '', back: '', left: '', right: '' });
+
+  const [returnOdometer, setReturnOdometer] = useState('');
+  const [returnFuel, setReturnFuel] = useState('100');
+  const [returnPhotos, setReturnPhotos] = useState({ front: '', back: '', left: '', right: '' });
+  const [depositDeductionRupees, setDepositDeductionRupees] = useState('0');
+  const [deductionReason, setDeductionReason] = useState('');
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
   // Authentication redirect guard
@@ -241,22 +256,73 @@ function UnifiedBookingsContent() {
     }
   }, [refetchOwnerBookings, selectedDetailsBooking, router]);
 
+  const handleAcknowledgeCollection = useCallback(async (booking: any) => {
+    setProcessingId(booking.id);
+    try {
+      const amountCollectedPaise = Math.round(Number(booking.rentalAmount || 0) * 100);
+      const depositCollectedPaise = Math.round(Number(booking.securityDeposit || 0) * 100);
+      const res = await acknowledgeCollectionAction({
+        bookingId: booking.id,
+        paymentMode: collectionMode,
+        amountCollectedPaise,
+        depositCollectedPaise,
+        transactionReference: collectionRef.trim() || undefined,
+      });
+      if (!res?.success || res?.error) {
+        toast.error(res?.message || res?.error || 'Failed to acknowledge collection.');
+        return;
+      }
+      toast.success('Store collection acknowledged! You can now complete physical handover.');
+      setHandoverConfirmBooking((prev: any) => prev ? { ...prev, paymentStatus: 'PAID' } : null);
+      setCollectionRef('');
+      refetchOwnerBookings();
+    } catch {
+      toast.error('Connection error while acknowledging store collection.');
+    } finally {
+      setProcessingId(null);
+    }
+  }, [collectionMode, collectionRef, refetchOwnerBookings]);
+
   const handleHandover = useCallback(async (bookingId: string) => {
     setProcessingId(bookingId);
     try {
-      const res = await handoverBookingAction(bookingId);
-      if (res && res.error) {
-        toast.error(res.message || res.error);
+      const hasAnyPhoto = Object.values(handoverPhotos).some(v => v.trim().length > 0);
+      const photosPayload = hasAnyPhoto
+        ? {
+            front: handoverPhotos.front.trim(),
+            back: handoverPhotos.back.trim(),
+            left: handoverPhotos.left.trim(),
+            right: handoverPhotos.right.trim(),
+          }
+        : undefined;
+      const odoNum = handoverOdometer.trim() ? Number(handoverOdometer) : undefined;
+      const fuelNum = handoverFuel.trim() ? Number(handoverFuel) : undefined;
+
+      const res = await handoverBookingAction({
+        bookingId,
+        handoverOtp: handoverOtp.trim() || undefined,
+        drivingLicenceVerified: dlVerified,
+        odometerKm: odoNum,
+        fuelPercent: fuelNum,
+        photos: photosPayload,
+      });
+      if (!res?.success || res?.error) {
+        toast.error(res?.message || res?.error || 'Failed to confirm handover.');
         return;
       }
       toast.success('Item marked as handed over to renter! Rental is now Active.');
+      setHandoverConfirmBooking(null);
+      setHandoverOtp('');
+      setHandoverOdometer('');
+      setHandoverFuel('100');
+      setHandoverPhotos({ front: '', back: '', left: '', right: '' });
       refetchOwnerBookings();
-    } catch (err) {
+    } catch {
       toast.error('Connection error while updating handover status.');
     } finally {
       setProcessingId(null);
     }
-  }, [refetchOwnerBookings]);
+  }, [handoverOtp, dlVerified, handoverOdometer, handoverFuel, handoverPhotos, refetchOwnerBookings]);
 
   const handleReturn = useCallback(async (bookingId: string) => {
     setProcessingId(bookingId);
@@ -276,23 +342,54 @@ function UnifiedBookingsContent() {
     }
   }, [refetchOwnerBookings]);
 
-  const handleComplete = useCallback(async (bookingId: string) => {
-    setProcessingId(bookingId);
+  const handleComplete = useCallback(async (booking: any) => {
+    setProcessingId(booking.id);
     try {
-      const res = await completeBookingAction(bookingId);
-      if (res && res.error) {
-        toast.error(res.message || res.error);
+      const hasAnyPhoto = Object.values(returnPhotos).some(v => v.trim().length > 0);
+      const photosPayload = hasAnyPhoto
+        ? {
+            front: returnPhotos.front.trim(),
+            back: returnPhotos.back.trim(),
+            left: returnPhotos.left.trim(),
+            right: returnPhotos.right.trim(),
+          }
+        : undefined;
+      const odoNum = returnOdometer.trim() ? Number(returnOdometer) : undefined;
+      const fuelNum = returnFuel.trim() ? Number(returnFuel) : undefined;
+      const expectedDepositPaise = Math.round(Number(booking.securityDeposit || 0) * 100);
+      const deductionPaise = Math.max(0, Math.round((Number(depositDeductionRupees) || 0) * 100));
+      const refundedPaise = Math.max(0, expectedDepositPaise - deductionPaise);
+
+      const res = await completeReturnAction({
+        bookingId: booking.id,
+        odometerKm: odoNum,
+        fuelPercent: fuelNum,
+        photos: photosPayload,
+        depositSettlement: {
+          depositDeductionPaise: deductionPaise,
+          deductionReason: deductionPaise > 0 ? (deductionReason.trim() || 'DAMAGE_DEDUCTION') : 'NONE',
+          depositRefundedPaise: refundedPaise,
+          settledOffline: true,
+        },
+      });
+      if (!res?.success || res?.error) {
+        toast.error(res?.message || res?.error || 'Failed to complete return.');
         return;
       }
-      toast.success('Return verified and booking completed! Escrow funds released.');
+      toast.success('Return verified and booking completed!');
       refetchOwnerBookings();
       setCompleteConfirmBooking(null);
-    } catch (err) {
+      setReturnOdometer('');
+      setReturnFuel('100');
+      setReturnPhotos({ front: '', back: '', left: '', right: '' });
+      setDepositDeductionRupees('0');
+      setDeductionReason('');
+    } catch {
       toast.error('Connection error while completing booking.');
     } finally {
       setProcessingId(null);
     }
-  }, [refetchOwnerBookings]);
+  }, [returnOdometer, returnFuel, returnPhotos, depositDeductionRupees, deductionReason, refetchOwnerBookings]);
 
   // Date categorization logic for Owner Bookings
   const isExpired = useCallback((b: any) => {
@@ -922,6 +1019,136 @@ function UnifiedBookingsContent() {
                 <strong>Handover Collection Policy:</strong> The platform does not collect the handover payment. Please collect ₹{handoverConfirmBooking.remainingAmount} directly from the renter via Cash or your personal UPI before releasing the item.
               </div>
 
+              {/* Step 1: Store Collection Acknowledgment */}
+              <div className="p-4 rounded-2xl border border-border-subtle bg-surface-base space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-text-primary">
+                    1. Store Collection
+                  </span>
+                  {handoverConfirmBooking.paymentStatus === 'PAID' ? (
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300">
+                      Collected
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-300">
+                      Pending Collection
+                    </span>
+                  )}
+                </div>
+
+                {handoverConfirmBooking.paymentStatus !== 'PAID' && (
+                  <div className="space-y-3 text-xs">
+                    <div className="grid grid-cols-3 gap-2">
+                      {(['UPI', 'CASH', 'CARD_AT_STORE'] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setCollectionMode(mode)}
+                          className={`py-2 px-2 rounded-xl font-bold border text-[11px] transition-colors ${
+                            collectionMode === mode
+                              ? 'bg-brand-primary text-white border-brand-primary'
+                              : 'bg-surface-lowest text-text-secondary border-border-subtle hover:border-brand-primary/50'
+                          }`}
+                        >
+                          {mode === 'CARD_AT_STORE' ? 'Card' : mode}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      value={collectionRef}
+                      onChange={(e) => setCollectionRef(e.target.value)}
+                      placeholder="Transaction / UPI reference (optional)"
+                      className="w-full px-3 py-2 rounded-xl border border-border-subtle bg-surface-lowest text-text-primary text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary/30"
+                    />
+                    <Button
+                      type="button"
+                      onClick={() => handleAcknowledgeCollection(handoverConfirmBooking)}
+                      loading={processingId === handoverConfirmBooking.id}
+                      disabled={!!processingId}
+                      variant="primary"
+                      size="sm"
+                      className="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold min-h-[40px]"
+                    >
+                      Acknowledge Collection (₹{handoverConfirmBooking.rentalAmount || 0} + ₹{handoverConfirmBooking.securityDeposit || 0} Deposit)
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* Step 2: Physical Handover Verification */}
+              <div className="p-4 rounded-2xl border border-border-subtle bg-surface-base space-y-3 text-xs">
+                <span className="text-xs font-bold uppercase tracking-wider text-text-primary block">
+                  2. Handover Inspection &amp; OTP
+                </span>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-text-secondary mb-1">Handover OTP</label>
+                    <input
+                      type="text"
+                      value={handoverOtp}
+                      onChange={(e) => setHandoverOtp(e.target.value)}
+                      placeholder="Renter OTP"
+                      className="w-full px-3 py-2 rounded-xl border border-border-subtle bg-surface-lowest text-text-primary text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-text-secondary mb-1">Odometer (km)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={handoverOdometer}
+                      onChange={(e) => setHandoverOdometer(e.target.value)}
+                      placeholder="e.g. 12500"
+                      className="w-full px-3 py-2 rounded-xl border border-border-subtle bg-surface-lowest text-text-primary text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-text-secondary mb-1">Fuel Level (%)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={handoverFuel}
+                    onChange={(e) => setHandoverFuel(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-border-subtle bg-surface-lowest text-text-primary text-xs"
+                  />
+                </div>
+
+                <label className="flex items-center gap-2 cursor-pointer select-none pt-1">
+                  <input
+                    type="checkbox"
+                    checked={dlVerified}
+                    onChange={(e) => setDlVerified(e.target.checked)}
+                    className="rounded border-border-subtle text-brand-primary focus:ring-brand-primary"
+                  />
+                  <span className="text-xs font-semibold text-text-primary">
+                    Physical Driving Licence inspected &amp; verified
+                  </span>
+                </label>
+
+                <div className="space-y-1.5 pt-1">
+                  <span className="block text-[11px] font-semibold text-text-secondary">
+                    4-Corner Evidence Photo URLs (optional, all 4 if provided)
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['front', 'back', 'left', 'right'] as const).map((side) => (
+                      <input
+                        key={side}
+                        type="url"
+                        value={handoverPhotos[side]}
+                        onChange={(e) => setHandoverPhotos((prev) => ({ ...prev, [side]: e.target.value }))}
+                        placeholder={`${side.charAt(0).toUpperCase() + side.slice(1)} photo URL`}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-border-subtle bg-surface-lowest text-text-primary text-[11px]"
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+
               <div className="flex items-center justify-end gap-3 pt-2">
                 <Button
                   type="button"
@@ -935,12 +1162,9 @@ function UnifiedBookingsContent() {
                 </Button>
                 <Button
                   type="button"
-                  onClick={async () => {
-                    await handleHandover(handoverConfirmBooking.id);
-                    setHandoverConfirmBooking(null);
-                  }}
+                  onClick={() => handleHandover(handoverConfirmBooking.id)}
                   loading={processingId === handoverConfirmBooking.id}
-                  disabled={!!processingId}
+                  disabled={!!processingId || handoverConfirmBooking.paymentStatus !== 'PAID'}
                   variant="primary"
                   size="sm"
                   className="bg-brand-primary hover:bg-brand-hover text-white rounded-xl font-bold min-h-[40px]"
@@ -1095,7 +1319,89 @@ function UnifiedBookingsContent() {
               </div>
 
               <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 rounded-xl text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed">
-                <strong>Inspection & Payout Confirmation:</strong> I have inspected the equipment and confirmed that all items and accessories are returned undamaged. This completes the rental and authorizes platform escrow disbursement to your payout balance.
+                <strong>Inspection &amp; Deposit Settlement:</strong> Verify return odometer, fuel level, condition photos, and offline security deposit settlement before completing.
+              </div>
+
+              <div className="p-4 rounded-2xl border border-border-subtle bg-surface-base space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-text-secondary mb-1">Return Odometer (km)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={returnOdometer}
+                      onChange={(e) => setReturnOdometer(e.target.value)}
+                      placeholder="e.g. 12850"
+                      className="w-full px-3 py-2 rounded-xl border border-border-subtle bg-surface-lowest text-text-primary text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-text-secondary mb-1">Return Fuel (%)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={returnFuel}
+                      onChange={(e) => setReturnFuel(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-border-subtle bg-surface-lowest text-text-primary text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-text-secondary mb-1">
+                      Deposit Deduction (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={Number(completeConfirmBooking.securityDeposit || 0)}
+                      value={depositDeductionRupees}
+                      onChange={(e) => setDepositDeductionRupees(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-border-subtle bg-surface-lowest text-text-primary text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-text-secondary mb-1">
+                      Refund to Renter (₹)
+                    </label>
+                    <div className="px-3 py-2 rounded-xl border border-border-subtle bg-surface-subtle text-text-primary font-bold">
+                      ₹{Math.max(0, Number(completeConfirmBooking.securityDeposit || 0) - (Number(depositDeductionRupees) || 0))}
+                    </div>
+                  </div>
+                </div>
+
+                {Number(depositDeductionRupees) > 0 && (
+                  <div>
+                    <label className="block text-[11px] font-semibold text-text-secondary mb-1">Deduction Reason</label>
+                    <input
+                      type="text"
+                      value={deductionReason}
+                      onChange={(e) => setDeductionReason(e.target.value)}
+                      placeholder="Describe damage or extra charges"
+                      className="w-full px-3 py-2 rounded-xl border border-border-subtle bg-surface-lowest text-text-primary text-xs"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1.5 pt-1">
+                  <span className="block text-[11px] font-semibold text-text-secondary">
+                    4-Corner Return Photo URLs (optional, all 4 if provided)
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['front', 'back', 'left', 'right'] as const).map((side) => (
+                      <input
+                        key={side}
+                        type="url"
+                        value={returnPhotos[side]}
+                        onChange={(e) => setReturnPhotos((prev) => ({ ...prev, [side]: e.target.value }))}
+                        placeholder={`${side.charAt(0).toUpperCase() + side.slice(1)} photo URL`}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-border-subtle bg-surface-lowest text-text-primary text-[11px]"
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2">
@@ -1111,7 +1417,7 @@ function UnifiedBookingsContent() {
                 </Button>
                 <Button
                   type="button"
-                  onClick={() => handleComplete(completeConfirmBooking.id)}
+                  onClick={() => handleComplete(completeConfirmBooking)}
                   loading={processingId === completeConfirmBooking.id}
                   disabled={!!processingId}
                   variant="primary"

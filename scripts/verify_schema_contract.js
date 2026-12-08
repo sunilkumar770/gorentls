@@ -239,22 +239,32 @@ function extractReferences(files) {
  */
 async function fetchSchemaColumns() {
   const schemaMap = new Map(); // table -> Set(columns)
+  const PAGE_SIZE = 1000;
+  let offset = 0;
 
-  // Fetch using the schema_columns view
-  const { data, error } = await supabase
-    .from('schema_columns')
-    .select('table_name, column_name');
+  while (true) {
+    // Fetch using the schema_columns view with pagination (PostgREST caps at 1000 rows per request)
+    const { data, error } = await supabase
+      .from('schema_columns')
+      .select('table_name, column_name')
+      .range(offset, offset + PAGE_SIZE - 1);
 
-  if (error || !data) {
-    console.warn('⚠️ Could not query schema_columns view directly. Falling back to table inspection:', error?.message);
-    return null;
-  }
-
-  for (const row of data) {
-    if (!schemaMap.has(row.table_name)) {
-      schemaMap.set(row.table_name, new Set());
+    if (error || !data) {
+      console.warn('⚠️ Could not query schema_columns view directly. Falling back to table inspection:', error?.message);
+      return null;
     }
-    schemaMap.get(row.table_name).add(row.column_name);
+
+    for (const row of data) {
+      if (!schemaMap.has(row.table_name)) {
+        schemaMap.set(row.table_name, new Set());
+      }
+      schemaMap.get(row.table_name).add(row.column_name);
+    }
+
+    if (data.length < PAGE_SIZE) {
+      break;
+    }
+    offset += PAGE_SIZE;
   }
 
   return schemaMap;
@@ -301,23 +311,12 @@ async function run() {
   const violations = [];
   const knownViewsOrRpc = new Set(['user_effective_kyc', 'schema_columns', 'users_public', 'store_public_ratings']);
 
-  // Declared in pending remediation migration 20261017000000_schema_contract_remediation.sql awaiting deployment
-  const pendingMigrationTables = new Set(['handover_logs', 'csp_violations', 'invoice_generation_jobs', 'processed_events']);
-  const pendingMigrationColumns = {
-    reviews: new Set(['listing_id']),
-    bookings: new Set(['invoice_url', 'tax_amount', 'recovery_sent_at']),
-    owner_kyc_applications: new Set(['google_business_url', 'google_rating', 'google_review_count']),
-    payment_reconciliation_issues: new Set(['alert_sent_at']),
-  };
-
   for (const ref of references) {
     if (filterTables && !filterTables.has(ref.table)) continue;
     const tableColumns = schemaMap.get(ref.table);
     if (!tableColumns) {
       // If table is a view or RPC, skip unless it's a known table
       if (knownViewsOrRpc.has(ref.table)) continue;
-      // If table is declared in pending remediation migration
-      if (pendingMigrationTables.has(ref.table)) continue;
       // If table doesn't exist at all
       violations.push({
         type: 'MISSING_TABLE',
@@ -331,7 +330,6 @@ async function run() {
     }
 
     if (!tableColumns.has(ref.column)) {
-      if (pendingMigrationColumns[ref.table]?.has(ref.column)) continue;
       violations.push({
         type: 'MISSING_COLUMN',
         table: ref.table,

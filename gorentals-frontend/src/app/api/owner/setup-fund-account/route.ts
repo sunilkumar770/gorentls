@@ -204,6 +204,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, fund_account_id: fundAccountId, contact_id: contactId });
   } catch (err: any) {
     console.error('[setup-fund-account] Unexpected error:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message || 'Unexpected failure' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error', message: 'Unexpected failure' }, { status: 500 });
   }
 }

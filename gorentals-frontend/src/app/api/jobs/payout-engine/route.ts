@@ -4,6 +4,7 @@ import { getSupabaseAdminClient } from '@/lib/supabase';
 import { verifyCronSecret } from '@/lib/cronAuth';
 
 import { getRazorpayKeys } from '@/lib/razorpay';
+import { getIndianFinancialYearStartIso } from '@/lib/pricing';
 
 function getRazorpayXCredentials() {
   const { keyId, keySecret } = getRazorpayKeys();
@@ -70,13 +71,13 @@ async function handlePayoutEngine(req: Request) {
         try {
           const ownerId = booking.listing.owner_id;
           
-          // Calculate owner YTD payouts
+          // Calculate owner YTD payouts (Indian Financial Year: April 1 - March 31 IST)
           const { data: ytdData } = await supabase
             .from('payouts')
             .select('net_amount')
             .eq('owner_id', ownerId)
             .eq('status', 'SUCCESS')
-            .gte('created_at', new Date(new Date().getFullYear(), 0, 1).toISOString());
+            .gte('created_at', getIndianFinancialYearStartIso());
 
           const ytdSum = ytdData ? ytdData.reduce((sum, p) => sum + Number(p.net_amount), 0) : 0;
 
@@ -89,7 +90,7 @@ async function handlePayoutEngine(req: Request) {
           // Call PostgreSQL procedure to split escrow, post ledger, and schedule payout
           const { error: rpcError } = await supabase.rpc('process_payout_split', {
             p_booking_id: booking.id,
-            p_owner_annual_running: ytdSum
+            p_owner_ytd_gross: ytdSum
           });
 
           if (rpcError) {

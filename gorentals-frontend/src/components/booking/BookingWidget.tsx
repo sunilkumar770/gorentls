@@ -145,24 +145,50 @@ export function BookingWidget({
       const startDateStr = format(selectedRange.from, 'yyyy-MM-dd');
       const endDateStr = format(selectedRange.to, 'yyyy-MM-dd');
 
-      const { data, error } = await supabase.rpc('acquire_booking_lock', {
-        p_listing_id: listing.id,
-        p_rental_mode: rentalMode,
-        p_start_date: startDateStr,
-        p_end_date: endDateStr,
-        p_lock_minutes: 10,
+      const res = await fetch('/api/bookings/lock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          listingId: listing.id,
+          rentalMode,
+          startDate: startDateStr,
+          endDate: endDateStr,
+          lockMinutes: 10,
+        }),
       });
 
-      if (error) throw error;
+      const data = await res.json().catch(() => ({}));
 
-      if (!data?.success) {
-        toast.error(data?.message || 'Unable to hold reservation for selected dates');
+      if (res.status === 401) {
+        toast.error(data?.error || 'Please sign in to reserve this vehicle.');
+        router.push(`/login?redirect=${encodeURIComponent(window.location.pathname)}`);
+        return;
+      }
+
+      if (res.status === 403) {
+        toast.error(data?.error || 'You do not have permission to book this listing.');
+        return;
+      }
+
+      if (res.status === 409) {
+        toast.error(data?.error || 'Selected dates are no longer available.');
+        await refreshAvailability();
+        return;
+      }
+
+      if (res.status === 400) {
+        toast.error(data?.error || 'Invalid booking dates or rental options.');
+        return;
+      }
+
+      if (!res.ok || !data?.success || !data?.bookingId) {
+        toast.error(data?.error || 'Unable to hold reservation for selected dates');
         await refreshAvailability();
         return;
       }
 
       toast.success('Inventory held! Redirecting to secure checkout...');
-      router.push(`/checkout?item=${listing.id}&booking_id=${data.booking_id}&start=${startDateStr}&end=${endDateStr}&rental_mode=${rentalMode}`);
+      router.push(`/checkout?item=${listing.id}&booking_id=${data.bookingId}&start=${startDateStr}&end=${endDateStr}&rental_mode=${rentalMode}`);
     } catch (err: any) {
       console.error('[BookingWidget] acquire_booking_lock error:', err);
       toast.error(err?.message || 'Failed to lock dates. Please try again.');

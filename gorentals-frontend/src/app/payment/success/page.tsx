@@ -9,7 +9,6 @@ import type { Booking } from '@/types';
 import { formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { InvoiceDownloadButton } from '@/components/InvoiceDownloadButton';
-import { GORENTLS_INVOICE_TEMPLATE_INNER_HTML } from '@/utils/downloadInvoice';
 
 function PaymentSuccessContent() {
   const params = useSearchParams();
@@ -279,14 +278,6 @@ function PaymentSuccessContent() {
             <Copy className="w-3.5 h-3.5" />
           </button>
         </div>
-
-        {/* Hidden GoRentls Invoice DOM Template for Direct PDF Generation (Pure inline CSS, no Tailwind) */}
-        <div
-          id="gorentls-invoice"
-          style={{ display: 'none' }}
-          dangerouslySetInnerHTML={{ __html: GORENTLS_INVOICE_TEMPLATE_INNER_HTML }}
-          aria-hidden="true"
-        />
       </main>
     </div>
   );
