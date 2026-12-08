@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import { requireOwnerWithError } from '@/lib/requireOwner';
 import { checkListingHasFutureBookings } from '@/lib/listingBookings';
 import { draftListingSchema, formatZodIssueMessage, vehicleListingSchema } from '@/lib/validations/vehicleListing';
@@ -24,13 +24,6 @@ function normDate(value: unknown): string | null {
   if (!s) return null;
   const ms = Date.parse(s);
   return Number.isFinite(ms) ? new Date(ms).toISOString() : s;
-}
-
-function getSupabaseAdmin() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  );
 }
 
 export async function DELETE(
@@ -59,7 +52,7 @@ export async function DELETE(
       );
     }
 
-    const supabase = getSupabaseAdmin();
+    const supabase = getSupabaseAdminClient();
 
     // Try atomic RPC first with FOR UPDATE concurrency lock
     try {
@@ -215,7 +208,7 @@ export async function PATCH(
       );
     }
 
-    const supabase = getSupabaseAdmin();
+    const supabase = getSupabaseAdminClient();
     const { data: existing, error: fetchErr } = await supabase
       .from('listings')
       .select('*')
@@ -349,7 +342,7 @@ export async function PATCH(
       normNum(updatePayload.seating_capacity) !== normNum(existing.seating_capacity) ||
       normStr(updatePayload.driver_option) !== normStr(existing.driver_option) ||
       normStr(updatePayload.registration_number) !== normStr(existing.registration_number) ||
-      normStr(updatePayload.permit_type) !== normStr(existing.permit_type ?? 'NOT_APPLICABLE') ||
+      normStr(updatePayload.permit_type) !== (normStr(existing.permit_type) ?? 'NOT_APPLICABLE') ||
       normDate(updatePayload.permit_expiry) !== normDate(existing.permit_expiry) ||
       normDate(updatePayload.insurance_expiry) !== normDate(existing.insurance_expiry) ||
       normDate(updatePayload.fitness_expiry) !== normDate(existing.fitness_expiry);
