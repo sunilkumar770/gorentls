@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "vitest",
     "test:coverage": "vitest --coverage",
-    "verify:schema": "node ../scripts/verify_schema_contract.js --table=listings,user_profiles"
+    "verify:schema": "node ../scripts/verify_schema_contract.js"
   },
   "dependencies": {
     "@gorentals/booking-core": "file:../packages/booking-core",
