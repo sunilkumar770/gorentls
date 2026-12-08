@@ -24,6 +24,31 @@ vi.mock('@/utils/rateLimiter', () => ({
   })),
 }));
 
+vi.mock('@/lib/supabase-admin', () => ({
+  getSupabaseAdminClient: vi.fn(() => ({
+    from: vi.fn((table: string) => ({
+      select: vi.fn(() => ({
+        eq: vi.fn((_col: string, id: string) => ({
+          maybeSingle: vi.fn(async () => {
+            if (table === 'users') {
+              return {
+                data: {
+                  id,
+                  email: 'owner@gorentls.test',
+                  user_type: 'OWNER',
+                  is_active: true,
+                },
+                error: null,
+              };
+            }
+            return { data: null, error: null };
+          }),
+        })),
+      })),
+    })),
+  })),
+}));
+
 // Handlers & Helpers under test
 import { requireOwner } from '@/lib/requireOwner';
 import { resolveAuthenticatedOwner, resolveAuthenticatedAdmin } from '@/lib/compliance/server-auth';

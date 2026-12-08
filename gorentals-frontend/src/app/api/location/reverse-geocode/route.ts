@@ -332,7 +332,7 @@ export async function POST(req: Request) {
         success: false,
         error: {
           code: 'UNKNOWN',
-          message: err?.message || 'Failed to reverse geocode location coordinates.',
+          message: 'Failed to reverse geocode location coordinates.',
         },
         requestId,
       } satisfies ReverseGeocodeResponse,

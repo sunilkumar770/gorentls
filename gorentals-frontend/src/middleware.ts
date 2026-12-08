@@ -219,7 +219,7 @@ export async function baseMiddleware(request: NextRequest) {
     isPublicApi ||
     pathname.startsWith('/auth/callback') ||
     pathname.includes('favicon.ico') ||
-    /\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|otf|map|json)$/i.test(pathname);
+    /\.(js|css|png|jpg|jpeg|gif|svg|ico|webp|avif|woff|woff2|ttf|otf|map|json|txt|xml|webmanifest)$/i.test(pathname);
 
   if (isStaticAsset) {
     return response;
@@ -317,6 +317,10 @@ export async function baseMiddleware(request: NextRequest) {
       request.cookies.delete('gorentals_token');
       response.cookies.delete('gorentals_token');
     }
+    if (request.cookies.has('token')) {
+      request.cookies.delete('token');
+      response.cookies.delete('token');
+    }
   }
 
   // 4a. Enforce API Protection for /api/owner/*, /api/admin/*, and /api/payments/*
@@ -359,19 +363,19 @@ export async function baseMiddleware(request: NextRequest) {
   // 4. Enforce Access Guards and Inject Headers
   if (isProtected || isAdminPath) {
     if (!userId || !role) {
-      // Redirect unauthenticated requests to login
-      const url = request.nextUrl.clone();
-      url.pathname = '/login';
-      url.searchParams.set('clear', 'true');
-      url.searchParams.set('redirect', pathname);
+      // Redirect unauthenticated requests to login, encoding original path+query inside redirect only
+      const loginUrl = new URL('/login', request.url);
+      loginUrl.searchParams.set('redirect', `${pathname}${request.nextUrl.search}`);
 
-      const redirectResponse = NextResponse.redirect(url);
+      const redirectResponse = NextResponse.redirect(loginUrl);
       
       // Copy all cookies from the updated response to the redirect response
       response.cookies.getAll().forEach(cookie => {
         redirectResponse.cookies.set(cookie.name, cookie.value, {
           path: cookie.path,
           domain: cookie.domain,
+          httpOnly: cookie.httpOnly,
+          maxAge: cookie.maxAge,
           secure: cookie.secure,
           sameSite: cookie.sameSite,
           expires: cookie.expires,
@@ -524,7 +528,7 @@ export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isPage = !pathname.startsWith('/_next') &&
                  !pathname.startsWith('/api') &&
-                 !/\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|otf|map|json)$/i.test(pathname);
+                 !/\.(js|css|png|jpg|jpeg|gif|svg|ico|webp|avif|woff|woff2|ttf|otf|map|json|txt|xml|webmanifest)$/i.test(pathname);
 
   if (isPage && response) {
     const isCheckout = pathname.startsWith('/checkout') || pathname.startsWith('/book');
@@ -556,38 +560,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/rent/:path*',
-    '/search',
-    '/dashboard',
-    '/dashboard/:path*',
-    '/checkout',
-    '/checkout/:path*',
-    '/owner',
-    '/owner/:path*',
-    '/create-listing',
-    '/create-listing/:path*',
-    '/profile',
-    '/profile/:path*',
-    '/wishlist',
-    '/wishlist/:path*',
-    '/my-rentals',
-    '/my-rentals/:path*',
-    '/rentals/:path*',
-    '/renter/:path*',
-    '/notifications',
-    '/notifications/:path*',
-    '/admin',
-    '/admin/:path*',
-    '/owner-dashboard',
-    '/owner-dashboard/:path*',
-    '/login',
-    '/signup',
-    '/contact',
-    '/otp',
-    '/api/auth/:path*',
-    '/api/payments/:path*',
-    '/api/disputes/:path*',
-    '/api/webhooks/:path*',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };
 

@@ -3,8 +3,8 @@
 import { getCurrentUser } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { getSupabaseServerClient } from '@/lib/supabase';
-import { verifyAndParseToken } from '@/utils/jwt';
+import { getSupabaseServerClient, getSupabaseAdminClient } from '@/lib/supabase';
+import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 
  
 function mapDisputeToSnakeCase(dispute: any) {
@@ -174,11 +174,37 @@ export async function resolveDisputeAction(data: {
     const token = await getAuthToken();
     if (!token) return { error: 'Unauthorized: No token provided' };
 
-    const claims = await verifyAndParseToken(token);
-    if (!claims || !claims.sub) return { error: 'Unauthorized: Invalid token' };
+    let claims: Awaited<ReturnType<typeof verifyAndParseToken>> = null;
+    try {
+      claims = await verifyAndParseToken(token);
+    } catch {
+      claims = null;
+    }
+    if (!claims || !claims.sub || isTokenExpired(claims)) {
+      return { error: 'Unauthorized: Invalid token' };
+    }
 
-    const isAdmin = claims.role === 'ADMIN' || claims.role === 'SUPER_ADMIN';
-    if (!isAdmin) {
+    if (claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
+      return { error: 'Unauthorized: Only admins can resolve disputes' };
+    }
+
+    const supabaseAdmin = getSupabaseAdminClient();
+    const { data: dbUser, error: userErr } = await supabaseAdmin
+      .from('users')
+      .select('id, user_type, is_active')
+      .eq('id', claims.sub)
+      .maybeSingle();
+
+    if (userErr || !dbUser) {
+      return { error: 'Unauthorized: Administrative verification failed' };
+    }
+
+    if (dbUser.is_active === false || dbUser.is_active === null) {
+      return { error: 'Unauthorized: Account is deactivated' };
+    }
+
+    const verifiedRole = String(dbUser.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+    if (verifiedRole !== 'ADMIN' && verifiedRole !== 'SUPER_ADMIN') {
       return { error: 'Unauthorized: Only admins can resolve disputes' };
     }
 

@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
     if (storageErr || !signedData?.signedUrl) {
       console.error('[kyc/document-url] Storage signed URL generation error:', storageErr);
       return NextResponse.json(
-        { success: false, error: 'Failed to generate signed document URL', details: storageErr?.message },
+        { success: false, error: 'Failed to generate signed document URL' },
         { status: 404 }
       );
     }
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('[kyc/document-url] Unexpected error:', err);
     return NextResponse.json(
-      { success: false, error: 'Internal Server Error', message: err.message },
+      { success: false, error: 'Internal Server Error' },
       { status: 500 }
     );
   }

@@ -232,8 +232,7 @@ export async function POST(req: NextRequest) {
       status: 'SUBMITTED',
     });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Internal server error';
     console.error('[POST /api/owner/kyc/submit] Unexpected error:', err);
-    return NextResponse.json({ success: false, error: msg }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 }

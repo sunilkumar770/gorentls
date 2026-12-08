@@ -243,7 +243,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   } catch (err: any) {
     console.error('[GET /api/admin/compliance/[ownerId]] Unexpected error:', err);
     return NextResponse.json(
-      { success: false, error: err?.message || 'Internal server error' },
+      { success: false, error: 'Internal server error' },
       { status: 500 }
     );
   }

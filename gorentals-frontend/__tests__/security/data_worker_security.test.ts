@@ -58,6 +58,31 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }));
 
+vi.mock('@/lib/supabase-admin', () => ({
+  getSupabaseAdminClient: vi.fn(() => ({
+    from: vi.fn((table: string) => ({
+      select: vi.fn(() => ({
+        eq: vi.fn((_col: string, id: string) => ({
+          maybeSingle: vi.fn(async () => {
+            if (table === 'users') {
+              return {
+                data: {
+                  id,
+                  email: `${id}@gorentls.test`,
+                  user_type: 'RENTER',
+                  is_active: true,
+                },
+                error: null,
+              };
+            }
+            return { data: null, error: null };
+          }),
+        })),
+      })),
+    })),
+  })),
+}));
+
 vi.mock('@/utils/rateLimiter', () => ({
   checkRateLimit: vi.fn(async () => ({ isBlocked: false, retryAfterSeconds: 0 })),
 }));

@@ -1,17 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@supabase/supabase-js';
-import { requireOwner } from '@/lib/requireOwner';
+import { getSupabaseAdminClient } from '@/lib/supabase-admin';
+import { requireOwnerWithError } from '@/lib/requireOwner';
 import { checkListingHasFutureBookings } from '@/lib/listingBookings';
 import { draftListingSchema, formatZodIssueMessage, vehicleListingSchema } from '@/lib/validations/vehicleListing';
 
 export const dynamic = 'force-dynamic';
 
-function getSupabaseAdmin() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  );
+function normStr(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  const trimmed = String(value).trim();
+  return trimmed.length === 0 ? null : trimmed;
+}
+
+function normNum(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function normDate(value: unknown): string | null {
+  const s = normStr(value);
+  if (!s) return null;
+  const ms = Date.parse(s);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : s;
 }
 
 export async function DELETE(
@@ -19,11 +31,14 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const owner = await requireOwner(req);
+    const { owner, errorResponse } = await requireOwnerWithError(req);
     if (!owner) {
-      return NextResponse.json(
-        { success: false, message: 'Unauthenticated or unauthorized context' },
-        { status: 401 }
+      return (
+        errorResponse ||
+        NextResponse.json(
+          { success: false, message: 'Unauthenticated or unauthorized context' },
+          { status: 401 }
+        )
       );
     }
 
@@ -37,7 +52,7 @@ export async function DELETE(
       );
     }
 
-    const supabase = getSupabaseAdmin();
+    const supabase = getSupabaseAdminClient();
 
     // Try atomic RPC first with FOR UPDATE concurrency lock
     try {
@@ -132,7 +147,7 @@ export async function DELETE(
     if (updateErr) {
       console.error('[DELETE /api/owner/listings/:id] Soft delete failed:', updateErr);
       return NextResponse.json(
-        { success: false, message: updateErr.message || 'Failed to delete listing' },
+        { success: false, message: 'Failed to delete listing' },
         { status: 500 }
       );
     }
@@ -152,7 +167,7 @@ export async function DELETE(
   } catch (err: any) {
     console.error('[DELETE /api/owner/listings/:id] Unexpected error:', err);
     return NextResponse.json(
-      { success: false, message: err?.message || 'Internal server error' },
+      { success: false, message: 'Internal server error' },
       { status: 500 }
     );
   }
@@ -163,11 +178,14 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const owner = await requireOwner(req);
+    const { owner, errorResponse } = await requireOwnerWithError(req);
     if (!owner) {
-      return NextResponse.json(
-        { success: false, message: 'Unauthenticated or unauthorized context' },
-        { status: 401 }
+      return (
+        errorResponse ||
+        NextResponse.json(
+          { success: false, message: 'Unauthenticated or unauthorized context' },
+          { status: 401 }
+        )
       );
     }
 
@@ -190,7 +208,7 @@ export async function PATCH(
       );
     }
 
-    const supabase = getSupabaseAdmin();
+    const supabase = getSupabaseAdminClient();
     const { data: existing, error: fetchErr } = await supabase
       .from('listings')
       .select('*')
@@ -318,6 +336,25 @@ export async function PATCH(
       }
     }
 
+    const regulatoryChanged =
+      normStr(updatePayload.category) !== normStr(existing.category) ||
+      normStr(updatePayload.vehicle_subtype) !== normStr(existing.vehicle_subtype) ||
+      normNum(updatePayload.seating_capacity) !== normNum(existing.seating_capacity) ||
+      normStr(updatePayload.driver_option) !== normStr(existing.driver_option) ||
+      normStr(updatePayload.registration_number) !== normStr(existing.registration_number) ||
+      normStr(updatePayload.permit_type) !== (normStr(existing.permit_type) ?? 'NOT_APPLICABLE') ||
+      normDate(updatePayload.permit_expiry) !== normDate(existing.permit_expiry) ||
+      normDate(updatePayload.insurance_expiry) !== normDate(existing.insurance_expiry) ||
+      normDate(updatePayload.fitness_expiry) !== normDate(existing.fitness_expiry);
+
+    const requiresReverification =
+      !isAdmin && existing.verification_status === 'VERIFIED' && regulatoryChanged;
+
+    if (requiresReverification) {
+      updatePayload.verification_status = 'PENDING';
+      updatePayload.is_published = false;
+    }
+
     const { data: updatedListing, error: updateErr } = await supabase
       .from('listings')
       .update(updatePayload)
@@ -328,7 +365,7 @@ export async function PATCH(
     if (updateErr) {
       console.error('[PATCH /api/owner/listings/[id]] Update error:', updateErr);
       return NextResponse.json(
-        { success: false, message: updateErr.message || 'Failed to update listing' },
+        { success: false, message: 'Failed to update listing' },
         { status: 500 }
       );
     }
@@ -345,16 +382,18 @@ export async function PATCH(
       {
         success: true,
         listing: updatedListing,
-        message: submitForVerification
-          ? 'Submitted for verification! Our compliance team will review your vehicle details.'
-          : 'Draft updated successfully.',
+        message: requiresReverification
+          ? 'Vehicle regulatory details updated. Listing has been queued for re-verification before going live again.'
+          : submitForVerification
+            ? 'Submitted for verification! Our compliance team will review your vehicle details.'
+            : 'Draft updated successfully.',
       },
       { status: 200 }
     );
   } catch (err: any) {
     console.error('[PATCH /api/owner/listings/[id]] Unexpected error:', err);
     return NextResponse.json(
-      { success: false, message: err?.message || 'Internal server error' },
+      { success: false, message: 'Internal server error' },
       { status: 500 }
     );
   }

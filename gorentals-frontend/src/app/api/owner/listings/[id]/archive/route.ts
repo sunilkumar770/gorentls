@@ -116,7 +116,7 @@ export async function PATCH(
     if (updateErr) {
       console.error('[PATCH /api/owner/listings/:id/archive] Update failed:', updateErr);
       return NextResponse.json(
-        { success: false, message: updateErr.message || 'Failed to archive listing' },
+        { success: false, message: 'Failed to archive listing' },
         { status: 500 }
       );
     }
@@ -140,7 +140,7 @@ export async function PATCH(
   } catch (err: any) {
     console.error('[PATCH /api/owner/listings/:id/archive] Unexpected error:', err);
     return NextResponse.json(
-      { success: false, message: err?.message || 'Internal server error' },
+      { success: false, message: 'Internal server error' },
       { status: 500 }
     );
   }

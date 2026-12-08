@@ -80,7 +80,7 @@ export async function GET() {
       financialYear: `${fyStartDate.getUTCFullYear()}-${fyEndDate.getUTCFullYear()}`,
     });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Internal error';
-    return NextResponse.json({ success: false, error: msg }, { status: 500 });
+    console.error('[GET /api/owner/kyc/turnover] Unexpected error:', err);
+    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 }

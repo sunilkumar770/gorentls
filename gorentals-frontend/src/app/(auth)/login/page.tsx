@@ -1,21 +1,68 @@
 "use client"
 
-import { useState, useEffect, Suspense } from "react"
+import { useState, useEffect, useRef, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Mail, Lock, AlertCircle, ArrowRight, Key, ShieldCheck } from "lucide-react"
 import { useAuth } from "@/hooks/useAuth"
 import { Alert } from "@/components/ui/Alert"
-import { buildProfile } from "@/services/auth"
+import { buildProfile, clearToken } from "@/services/auth"
+import { getToken, deleteTokenCookie } from "@/lib/cookies"
+import { safeStorage } from "@/lib/safeStorage"
+import { supabase } from "@/lib/supabase"
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton"
 import { LogoMark } from "@/components/ui/Logo"
 import { Turnstile } from "@/components/ui/Turnstile"
 import { signInAction } from "@/app/actions/auth"
 
+function isSafeRelativePath(path: string | null): path is string {
+  if (!path) return false
+  const trimmed = path.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return false
+  }
+  try {
+    return new URL(trimmed, 'http://localhost').origin === 'http://localhost'
+  } catch {
+    return false
+  }
+}
+
+function resolveRedirectDestination(
+  redirectParam: string | null,
+  fromParam: string | null,
+  role?: string
+): string {
+  const rawRole = (role || '').replace(/^ROLE_/, '').toUpperCase()
+  const defaultDest =
+    rawRole === 'ADMIN' || rawRole === 'SUPER_ADMIN'
+      ? '/admin'
+      : rawRole === 'OWNER'
+        ? '/owner'
+        : '/dashboard'
+
+  const safeCandidate = [redirectParam, fromParam].find(isSafeRelativePath)
+  return safeCandidate ? safeCandidate.trim() : defaultDest
+}
+
 function LoginForm() {
   const router = useRouter()
   const params = useSearchParams()
   const { login, user, isLoading: authLoading } = useAuth()
+  const clearHandledRef = useRef(false)
+  const isMountedRef = useRef(true)
+  const userRef = useRef(user)
+
+  useEffect(() => {
+    userRef.current = user
+  }, [user])
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
 
   const [email, setEmail] = useState(params.get('email') ?? "")
   const [password, setPassword] = useState("")
@@ -28,38 +75,72 @@ function LoginForm() {
   const oauthError = params.get('error')
   const oauthErrorMessage = params.get('message') || "Google sign-in failed. Please try again or use email."
 
-  useEffect(() => {
-    const hasClear = params.get('clear') === 'true'
-    if (hasClear) {
-      console.log('[LoginForm] Auth redirect loop break initiated: clearing tokens and signing out');
-      
-      // Clear token & localStorage locally
-      import('@/services/auth').then(({ clearToken }) => {
-        clearToken();
-      });
+  const paramsString = params.toString()
 
-      // Trigger Supabase signOut
-      import('@/lib/supabase').then(({ supabase }) => {
-        supabase.auth.signOut().catch((err) => {
-          console.warn('[LoginForm] Supabase signOut error:', err);
-        });
-      });
+  useEffect(() => {
+    const currentParams = new URLSearchParams(paramsString)
+    const hasClear = currentParams.get('clear') === 'true'
+    if (!hasClear) {
+      clearHandledRef.current = false
+      return
+    }
+
+    if (clearHandledRef.current) return
+    clearHandledRef.current = true
+
+    async function handleClearRedirect() {
+      const cookieToken = getToken()
+      const hasStoredUser = Boolean(safeStorage.getItem('gorentals_user'))
+      const hasLegacyCookie =
+        typeof document !== 'undefined' &&
+        /(?:^|;\s*)token=[^;]+/.test(document.cookie)
+
+      let hasSupabaseSession = false
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        hasSupabaseSession = Boolean(session)
+      } catch {
+        hasSupabaseSession = false
+      }
+
+      if (cookieToken || hasStoredUser || hasLegacyCookie || hasSupabaseSession || Boolean(userRef.current)) {
+        console.log('[LoginForm] Auth redirect loop break initiated: clearing stale tokens and session')
+        if (cookieToken) {
+          deleteTokenCookie()
+        }
+        safeStorage.removeItem('gorentals_user')
+
+        await Promise.resolve(clearToken()).catch((err) => {
+          console.warn('[LoginForm] clearToken error:', err)
+        })
+
+        if (hasSupabaseSession) {
+          await Promise.resolve(supabase.auth.signOut()).catch((err) => {
+            console.warn('[LoginForm] Supabase signOut error:', err)
+          })
+        }
+      }
+
+      if (!isMountedRef.current) return
 
       // Remove the clear parameter from url
-      const newParams = new URLSearchParams(params.toString());
-      newParams.delete('clear');
-      const search = newParams.toString();
-      const query = search ? `?${search}` : '';
-      router.replace(`/login${query}`);
+      currentParams.delete('clear')
+      const search = currentParams.toString()
+      const query = search ? `?${search}` : ''
+      router.replace(`/login${query}`)
     }
-  }, [params, router])
+
+    void handleClearRedirect()
+  }, [paramsString, router])
 
   useEffect(() => {
     if (!authLoading && user && params.get('clear') !== 'true') {
       setRedirecting(true)
-      const rawRole = (user.role || user.userType || '').replace(/^ROLE_/, '').toUpperCase();
-      const defaultDest = (rawRole === 'ADMIN' || rawRole === 'SUPER_ADMIN') ? '/admin' : rawRole === 'OWNER' ? '/owner' : '/dashboard';
-      const redirectPath = params.get('redirect') || params.get('from') || defaultDest;
+      const redirectPath = resolveRedirectDestination(
+        params.get('redirect'),
+        params.get('from'),
+        user.role || user.userType
+      )
       router.replace(redirectPath)
     }
   }, [user, authLoading, router, params])
@@ -88,9 +169,11 @@ function LoginForm() {
         const profile = buildProfile(result.data);
         login(result.data.accessToken, profile);
 
-        const rawRole = (profile.role || profile.userType || '').replace(/^ROLE_/, '').toUpperCase();
-        const defaultDest = (rawRole === 'ADMIN' || rawRole === 'SUPER_ADMIN') ? '/admin' : rawRole === 'OWNER' ? '/owner' : '/dashboard';
-        const redirectPath = params.get('redirect') || params.get('from') || defaultDest;
+        const redirectPath = resolveRedirectDestination(
+          params.get('redirect'),
+          params.get('from'),
+          profile.role || profile.userType
+        );
         router.push(redirectPath);
         router.refresh();
       }

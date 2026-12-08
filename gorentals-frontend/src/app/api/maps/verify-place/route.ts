@@ -137,7 +137,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error('[verify-place] Error:', error);
     return NextResponse.json(
-      { error: error?.message || 'Internal server error while verifying place' },
+      { error: 'Internal server error while verifying place' },
       { status: 500 }
     );
   }

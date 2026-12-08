@@ -7,7 +7,10 @@
 import { getCurrentUser } from '@/lib/auth';
 import { getSupabaseAdminClient } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
-import { headers } from 'next/headers';
+import { z } from 'zod';
+import { setupOwnerKycPayoutAccount } from '@/services/kycPayoutSetup';
+
+const uuidSchema = z.string().uuid();
 
 // Helper to assert current user is an authorized admin
 async function assertAdmin() {
@@ -16,16 +19,20 @@ async function assertAdmin() {
     throw new Error('Unauthorized: Administrative credentials required.');
   }
 
-  // Server-side database verification of admin role
+  // Server-side database verification of admin role and active account status
   const supabaseAdmin = getSupabaseAdminClient();
   const { data: dbUser, error } = await supabaseAdmin
     .from('users')
-    .select('id, user_type')
+    .select('id, user_type, is_active')
     .eq('id', adminProfile.id)
     .maybeSingle();
 
   if (error || !dbUser) {
     throw new Error('Unauthorized: Database administrative verification failed.');
+  }
+
+  if (dbUser.is_active === false || dbUser.is_active === null) {
+    throw new Error('Unauthorized: Administrative account is deactivated.');
   }
 
   const verifiedRole = (dbUser.user_type || '').replace(/^ROLE_/, '').toUpperCase();
@@ -180,17 +187,32 @@ export async function rejectUserKYCAction(userId: string, reason: string) {
 export async function requestChangesKYCAction(storeId: string, adminNotes: string) {
   try {
     const adminProfile = await assertAdmin();
+    const parsedStoreId = uuidSchema.safeParse(typeof storeId === 'string' ? storeId.trim() : '');
+    if (!parsedStoreId.success) {
+      throw new Error('Invalid store identifier format.');
+    }
+    const validStoreId = parsedStoreId.data;
     const supabaseAdmin = getSupabaseAdminClient();
 
-    // 1. Fetch store profile by store_id or owner_user_id
-    const { data: store, error: fetchErr } = await supabaseAdmin
+    // 1. Fetch store profile by store_id or owner_user_id using parameterized filters (no .or() interpolation)
+    let { data: store, error: fetchErr } = await supabaseAdmin
       .from('store_onboarding_profiles')
       .select('store_id, owner_user_id')
-      .or(`store_id.eq.${storeId},owner_user_id.eq.${storeId}`)
+      .eq('store_id', validStoreId)
       .maybeSingle();
 
+    if (!fetchErr && !store) {
+      const fallbackRes = await supabaseAdmin
+        .from('store_onboarding_profiles')
+        .select('store_id, owner_user_id')
+        .eq('owner_user_id', validStoreId)
+        .maybeSingle();
+      store = fallbackRes.data;
+      fetchErr = fallbackRes.error;
+    }
+
     if (fetchErr || !store) {
-      throw new Error(`Store onboarding profile not found for identifier: ${storeId}`);
+      throw new Error(`Store onboarding profile not found for identifier: ${validStoreId}`);
     }
 
     const resolvedStoreId = store.store_id;
@@ -1266,31 +1288,19 @@ export async function auditLedgerAction(bookingId?: string) {
 
 export async function approveKYCAction(userId: string) {
   try {
-    await assertAdmin();
-    
-    // Resolve current host dynamically
-    const headersList = await headers();
-    const host = headersList.get('host') || 'www.gorentls.com';
-    const protocol = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
+    const adminProfile = await assertAdmin();
 
     console.log(`[adminActions] Triggering RazorpayX contact + fund account creation for ${userId}...`);
-    const response = await fetch(`${protocol}://${host}/api/admin/kyc-approve`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Cookie': headersList.get('cookie') || ''
-      },
-      body: JSON.stringify({ userId })
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      console.error(`[adminActions] approveKYCAction RazorpayX setup failed: status=${response.status}, error=${errText}`);
-      throw new Error(errText || 'Failed to setup RazorpayX contact and fund account');
+    const setupResult = await setupOwnerKycPayoutAccount(userId);
+    if (!setupResult.success) {
+      console.error(`[adminActions] approveKYCAction RazorpayX setup failed: status=${setupResult.status}, error=${setupResult.error}`);
+      throw new Error(setupResult.error || 'Failed to setup RazorpayX contact and fund account');
     }
 
-    const resData = await response.json();
-    console.log(`[adminActions] RazorpayX setup completed successfully:`, resData);
+    console.log(`[adminActions] RazorpayX setup completed successfully:`, {
+      contact_id: setupResult.contact_id,
+      fund_account_id: setupResult.fund_account_id,
+    });
 
     const supabaseAdmin = getSupabaseAdminClient();
     
@@ -1312,7 +1322,7 @@ export async function approveKYCAction(userId: string) {
         .update({
           onboarding_status: 'APPROVED',
           reviewed_at: new Date().toISOString(),
-          reviewed_by: (await assertAdmin()).id,
+          reviewed_by: adminProfile.id,
           updated_at: new Date().toISOString()
         })
         .eq('owner_user_id', userId);
@@ -1342,7 +1352,7 @@ export async function approveKYCAction(userId: string) {
 
 export async function rejectKYCAction(userId: string, reason: string) {
   try {
-    await assertAdmin();
+    const adminProfile = await assertAdmin();
     const supabaseAdmin = getSupabaseAdminClient();
 
     const { error: profileErr } = await supabaseAdmin
@@ -1364,7 +1374,7 @@ export async function rejectKYCAction(userId: string, reason: string) {
           onboarding_status: 'REJECTED',
           rejection_reason: reason,
           reviewed_at: new Date().toISOString(),
-          reviewed_by: (await assertAdmin()).id,
+          reviewed_by: adminProfile.id,
           updated_at: new Date().toISOString()
         })
         .eq('owner_user_id', userId);

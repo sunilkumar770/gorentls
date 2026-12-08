@@ -7,14 +7,15 @@ import { verifyCronSecret } from '@/lib/cronAuth';
 import { getRazorpayKeys } from '@/lib/razorpay';
 import { validateEnv } from '@/lib/validateEnv';
 
-export async function POST(req: Request) {
+async function handleRefundRetry(req: Request) {
   try {
-    validateEnv('refund-retry');
-    // 1. Authenticate cron call using constant-time comparison (SEC-09)
+    // 1. Authenticate cron call FIRST using constant-time comparison (SEC-09, F-08)
     if (!verifyCronSecret(req)) {
       console.warn('[CRITICAL_ALERT] Refund Cron unauthorized access attempt blocked.');
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    validateEnv('refund-retry');
 
     if (process.env.ENABLE_REFUNDS !== 'true') {
       console.warn('[refund-job] Refund engine is disabled by ENABLE_REFUNDS feature flag.');
@@ -136,6 +137,14 @@ export async function POST(req: Request) {
 
   } catch (err: any) {
     console.error('[CRITICAL_ALERT] Refund retry crash: Unexpected error in refund retry route:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message || 'Unexpected failure' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
+}
+
+export async function GET(req: Request) {
+  return handleRefundRetry(req);
+}
+
+export async function POST(req: Request) {
+  return handleRefundRetry(req);
 }

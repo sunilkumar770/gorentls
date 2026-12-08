@@ -34,6 +34,7 @@ const mockDb = vi.hoisted(() => {
   const state = {
     listings: [] as any[],
     bookings: [] as any[],
+    users: [] as any[],
   };
 
   function createMockClient() {
@@ -84,7 +85,12 @@ const mockDb = vi.hoisted(() => {
           }),
           order: vi.fn(() => builder),
           then: (resolve: any, reject: any) => {
-            const rows = currentTable === 'listings' ? state.listings : state.bookings;
+            const rows =
+              currentTable === 'listings'
+                ? state.listings
+                : currentTable === 'users'
+                  ? state.users
+                  : state.bookings;
             const matches = rows.filter((r) =>
               filters.every((f) => {
                 if (f.op === 'eq') return r[f.field] === f.val;
@@ -114,7 +120,12 @@ const mockDb = vi.hoisted(() => {
             };
           }),
           maybeSingle: vi.fn(async () => {
-            const rows = currentTable === 'listings' ? state.listings : state.bookings;
+            const rows =
+              currentTable === 'listings'
+                ? state.listings
+                : currentTable === 'users'
+                  ? state.users
+                  : state.bookings;
             const match = rows.find((r) =>
               filters.every((f) => {
                 if (f.op === 'eq') return r[f.field] === f.val;
@@ -125,7 +136,12 @@ const mockDb = vi.hoisted(() => {
             return { data: match || null, error: null };
           }),
           single: vi.fn(async () => {
-            const rows = currentTable === 'listings' ? state.listings : state.bookings;
+            const rows =
+              currentTable === 'listings'
+                ? state.listings
+                : currentTable === 'users'
+                  ? state.users
+                  : state.bookings;
             const match = rows.find((r) =>
               filters.every((f) => {
                 if (f.op === 'eq') return r[f.field] === f.val;
@@ -148,6 +164,7 @@ const mockDb = vi.hoisted(() => {
 
 const mockListings = mockDb.state.listings;
 const mockBookings = mockDb.state.bookings;
+const mockUsers = mockDb.state.users;
 
 function setMockListings(items: any[]) {
   mockListings.length = 0;
@@ -157,6 +174,11 @@ function setMockListings(items: any[]) {
 function setMockBookings(items: any[]) {
   mockBookings.length = 0;
   mockBookings.push(...items);
+}
+
+function setMockUsers(items: any[]) {
+  mockUsers.length = 0;
+  mockUsers.push(...items);
 }
 
 vi.mock('@supabase/supabase-js', () => ({
@@ -186,6 +208,20 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
     ]);
 
     setMockBookings([]);
+    setMockUsers([
+      {
+        id: OWNER_ID,
+        email: 'owner@gorentls.com',
+        user_type: 'OWNER',
+        is_active: true,
+      },
+      {
+        id: OTHER_USER_ID,
+        email: 'other@gorentls.com',
+        user_type: 'RENTER',
+        is_active: true,
+      },
+    ]);
     vi.clearAllMocks();
   });
 
@@ -390,6 +426,20 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
     it('should allow deletion by an ADMIN user even if not the owner', async () => {
       setMockBookings([]); // No bookings
       mockListings[0].status = 'active';
+      setMockUsers([
+        {
+          id: OWNER_ID,
+          email: 'owner@gorentls.com',
+          user_type: 'OWNER',
+          is_active: true,
+        },
+        {
+          id: OTHER_USER_ID,
+          email: 'admin@gorentls.com',
+          user_type: 'ADMIN',
+          is_active: true,
+        },
+      ]);
 
       const token = generateTestJWT(
         { sub: OTHER_USER_ID, userType: 'ADMIN', role: 'ADMIN' },
