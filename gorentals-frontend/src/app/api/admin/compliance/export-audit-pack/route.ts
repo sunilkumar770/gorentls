@@ -193,7 +193,7 @@ export async function GET(req: NextRequest) {
   } catch (err: any) {
     console.error('[export-audit-pack] Unexpected error during export:', err);
     return NextResponse.json(
-      { success: false, error: err.message || 'Failed to export compliance audit pack' },
+      { success: false, error: 'Internal server error' },
       { status: 500 }
     );
   }

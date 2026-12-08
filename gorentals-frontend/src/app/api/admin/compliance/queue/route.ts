@@ -200,7 +200,7 @@ export async function GET(req: NextRequest) {
   } catch (err: any) {
     console.error('[GET /api/admin/compliance/queue] Unexpected error:', err);
     return NextResponse.json(
-      { success: false, error: err?.message || 'Internal server error' },
+      { success: false, error: 'Internal server error' },
       { status: 500 }
     );
   }

@@ -1,70 +1,73 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import path from 'path';
 import crypto from 'crypto';
+import { z } from 'zod';
+import { createApiHandler } from '@/lib/api/createApiHandler';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
-import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 
 export const dynamic = 'force-dynamic';
 
 const STORAGE_BUCKET = 'rentals-evidence';
+const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf']);
 
-export async function POST(req: NextRequest) {
-  try {
-    // 1. Authenticate admin
-    const authHeader = req.headers.get('Authorization');
-    const token = authHeader?.startsWith('Bearer ')
-      ? authHeader.substring(7)
-      : req.cookies.get('gorentals_token')?.value || req.cookies.get('token')?.value;
+const SignEvidenceUploadSchema = z.object({
+  bookingId: z.string().uuid('Invalid bookingId: must be a valid UUID'),
+  fileName: z
+    .string()
+    .trim()
+    .min(1, 'fileName is required')
+    .refine(
+      (name) => !name.includes('..') && !name.includes('/') && !name.includes('\\'),
+      'Invalid fileName: path traversal or directory separators are not allowed'
+    )
+    .refine((name) => {
+      const ext = path.extname(name).replace(/^\./, '').toLowerCase();
+      return ALLOWED_EXTENSIONS.has(ext);
+    }, 'Unsupported file extension. Allowed: jpg, jpeg, png, webp, pdf'),
+  mimeType: z.string().optional(),
+});
 
-    if (!token) {
-      return NextResponse.json({ error: 'Unauthorized: missing token' }, { status: 401 });
-    }
-
-    const payload = await verifyAndParseToken(token);
-    if (!payload || isTokenExpired(payload)) {
-      return NextResponse.json({ error: 'Unauthorized: invalid token' }, { status: 401 });
-    }
-
-    const role = (payload as any).role || (payload as any).app_metadata?.role;
-    if (role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
-      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
-    }
-
-    // 2. Validate request payload
-    const body = await req.json();
-    const { bookingId, fileName, mimeType } = body || {};
-
-    if (!bookingId || !fileName) {
-      return NextResponse.json(
-        { error: 'Missing required parameters: bookingId and fileName are required' },
-        { status: 400 }
-      );
-    }
-
-    const rawExt = path.extname(fileName).replace(/^\./, '').toLowerCase();
-    const cleanExt = ['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(rawExt) ? rawExt : 'jpg';
-    const evidenceId = crypto.randomUUID();
-    const storagePath = `${bookingId}/${evidenceId}.${cleanExt}`;
-
+export const POST = createApiHandler({
+  auth: { allowedRoles: ['ADMIN', 'SUPER_ADMIN'] },
+  bodySchema: SignEvidenceUploadSchema,
+  handler: async ({ body }) => {
     const adminClient = getSupabaseAdminClient();
 
-    // 3. Generate signed upload URL, failing closed on any error
-    const { data: uploadData, error: storageError } = await adminClient.storage
-      .from(STORAGE_BUCKET)
-      .createSignedUploadUrl(storagePath);
+    // Verify booking exists before signing upload URL
+    const { data: booking, error: bookingError } = await adminClient
+      .from('bookings')
+      .select('id')
+      .eq('id', body.bookingId)
+      .maybeSingle();
 
-    if (storageError) {
-      console.error('[admin/evidence/sign-upload] createSignedUploadUrl failed:', storageError);
+    if (bookingError) {
+      console.error('[admin/evidence/sign-upload] Booking lookup failed:', bookingError);
       return NextResponse.json(
-        { error: 'Storage signing failed: ' + (storageError.message || 'Unable to generate signed URL') },
+        { success: false, error: 'Internal Server Error' },
         { status: 500 }
       );
     }
 
-    if (!uploadData?.signedUrl) {
-      console.error('[admin/evidence/sign-upload] Storage client returned empty signed URL');
+    if (!booking) {
       return NextResponse.json(
-        { error: 'Storage client failed to generate signed URL' },
+        { success: false, error: 'Booking not found' },
+        { status: 404 }
+      );
+    }
+
+    const cleanExt = path.extname(body.fileName).replace(/^\./, '').toLowerCase();
+    const evidenceId = crypto.randomUUID();
+    const storagePath = `${body.bookingId}/${evidenceId}.${cleanExt}`;
+
+    // Generate signed upload URL, failing closed on any error
+    const { data: uploadData, error: storageError } = await adminClient.storage
+      .from(STORAGE_BUCKET)
+      .createSignedUploadUrl(storagePath);
+
+    if (storageError || !uploadData?.signedUrl) {
+      console.error('[admin/evidence/sign-upload] createSignedUploadUrl failed:', storageError);
+      return NextResponse.json(
+        { success: false, error: 'Storage signing failed' },
         { status: 500 }
       );
     }
@@ -76,11 +79,5 @@ export async function POST(req: NextRequest) {
       path: storagePath,
       evidenceId,
     });
-  } catch (err: any) {
-    console.error('[admin/evidence/sign-upload] Unexpected failure:', err);
-    return NextResponse.json(
-      { error: err.message || 'Internal Server Error' },
-      { status: 500 }
-    );
-  }
-}
+  },
+});

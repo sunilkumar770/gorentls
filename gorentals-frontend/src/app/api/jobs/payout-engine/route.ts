@@ -31,15 +31,16 @@ function validateRazorpayXConfig() {
   }
 }
 
-export async function POST(req: Request) {
+async function handlePayoutEngine(req: Request) {
   try {
-    validateEnv('payout-engine');
-    validateRazorpayXConfig();
-    // 1. Authenticate the cron request using constant-time comparison (SEC-09)
+    // 1. Authenticate the cron request FIRST using constant-time comparison (SEC-09, F-08)
     if (!verifyCronSecret(req)) {
       console.warn('[CRITICAL_ALERT] Payout Cron unauthorized access attempt blocked.');
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    validateEnv('payout-engine');
+    validateRazorpayXConfig();
 
     if (process.env.ENABLE_PAYOUTS !== 'true') {
       console.warn('[payout-job] Payout engine is disabled by ENABLE_PAYOUTS feature flag.');
@@ -237,6 +238,14 @@ export async function POST(req: Request) {
 
   } catch (err: any) {
     console.error('[CRITICAL_ALERT] Payout engine crash: Unexpected error in payout engine route:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message || 'Unexpected failure' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
+}
+
+export async function GET(req: Request) {
+  return handlePayoutEngine(req);
+}
+
+export async function POST(req: Request) {
+  return handlePayoutEngine(req);
 }

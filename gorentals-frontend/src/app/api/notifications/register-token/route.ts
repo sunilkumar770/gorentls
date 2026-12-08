@@ -1,44 +1,83 @@
 import { NextResponse } from 'next/server';
-import { getSupabaseAdminClient } from '@/lib/supabase';
-import { verifyHybridRequestAuth } from '@/lib/auth/verifyHybridRequestAuth';
+import { z } from 'zod';
+import { getSupabaseAdminClient } from '@/lib/supabase-admin';
+import { requireSession } from '@/lib/auth/requireSession';
+
+const RegisterTokenSchema = z.object({
+  device_installation_id: z.string().trim().min(1, 'device_installation_id is required'),
+  expo_push_token: z.string().trim().min(1, 'expo_push_token is required'),
+  platform: z
+    .string()
+    .trim()
+    .transform((v) => v.toLowerCase())
+    .pipe(z.enum(['android', 'ios', 'web'])),
+  app_version: z.string().trim().optional(),
+});
+
+const UnregisterTokenSchema = z.object({
+  device_installation_id: z.string().trim().min(1, 'device_installation_id is required'),
+});
 
 export async function POST(req: Request) {
   try {
-    const { auth, errorResponse } = await verifyHybridRequestAuth(req);
-    if (errorResponse || !auth) {
-      return errorResponse || NextResponse.json({ error: 'Unauthorized', message: 'Missing Authorization header' }, { status: 401 });
+    const { session, errorResponse } = await requireSession(req);
+    if (errorResponse || !session) {
+      return (
+        errorResponse ||
+        NextResponse.json({ error: 'Unauthorized', message: 'Authentication required' }, { status: 401 })
+      );
     }
 
-    const body = await req.json();
-    const { device_installation_id, expo_push_token, platform, app_version } = body;
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
+      return NextResponse.json(
+        { error: 'Bad Request', message: 'Invalid JSON request body' },
+        { status: 400 }
+      );
+    }
 
-    if (!device_installation_id || !expo_push_token || !platform) {
+    const parsed = RegisterTokenSchema.safeParse(rawBody);
+    if (!parsed.success) {
       return NextResponse.json(
         {
           error: 'Bad Request',
-          message: 'device_installation_id, expo_push_token, and platform are required',
+          message: parsed.error.issues[0]?.message || 'Invalid request payload',
         },
         { status: 400 }
       );
     }
 
-    const cleanPlatform = String(platform).toLowerCase();
-    if (cleanPlatform !== 'android' && cleanPlatform !== 'ios' && cleanPlatform !== 'web') {
+    const { device_installation_id, expo_push_token, platform, app_version } = parsed.data;
+    const supabase = getSupabaseAdminClient();
+
+    // Verify existing device installation ownership before upserting (F-13)
+    const { data: existing, error: lookupErr } = await supabase
+      .from('user_push_devices')
+      .select('user_id')
+      .eq('device_installation_id', device_installation_id)
+      .maybeSingle();
+
+    if (lookupErr) {
+      console.error('[register-token-api] Failed to lookup device installation:', lookupErr);
+      return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    }
+
+    if (existing && existing.user_id !== session.userId) {
       return NextResponse.json(
-        { error: 'Bad Request', message: 'Platform must be android, ios, or web' },
-        { status: 400 }
+        { error: 'Forbidden', message: 'Device installation belongs to another user' },
+        { status: 403 }
       );
     }
 
-    const supabase = getSupabaseAdminClient();
     const nowUtc = new Date().toISOString();
-
     const { error: upsertErr } = await supabase.from('user_push_devices').upsert(
       {
         device_installation_id,
-        user_id: auth.user.id,
+        user_id: session.userId,
         expo_push_token,
-        platform: cleanPlatform,
+        platform,
         app_version: app_version || '1.0.0',
         notifications_enabled: true,
         last_active_at: nowUtc,
@@ -49,48 +88,63 @@ export async function POST(req: Request) {
 
     if (upsertErr) {
       console.error('[register-token-api] Failed to upsert device push token:', upsertErr);
-      return NextResponse.json({ error: 'Database Error', message: upsertErr.message }, { status: 500 });
+      return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
     }
 
     return NextResponse.json({
       success: true,
       registered: true,
       device_installation_id,
-      platform: cleanPlatform,
+      platform,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[register-token-api] Unexpected error:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
 
 export async function DELETE(req: Request) {
   try {
-    const { auth, errorResponse } = await verifyHybridRequestAuth(req);
-    if (errorResponse || !auth) {
-      return errorResponse || NextResponse.json({ error: 'Unauthorized', message: 'Missing Authorization header' }, { status: 401 });
+    const { session, errorResponse } = await requireSession(req);
+    if (errorResponse || !session) {
+      return (
+        errorResponse ||
+        NextResponse.json({ error: 'Unauthorized', message: 'Authentication required' }, { status: 401 })
+      );
     }
 
-    const body = await req.json();
-    const { device_installation_id } = body;
-
-    if (!device_installation_id) {
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
       return NextResponse.json(
-        { error: 'Bad Request', message: 'device_installation_id is required' },
+        { error: 'Bad Request', message: 'Invalid JSON request body' },
         { status: 400 }
       );
     }
 
+    const parsed = UnregisterTokenSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: 'Bad Request',
+          message: parsed.error.issues[0]?.message || 'device_installation_id is required',
+        },
+        { status: 400 }
+      );
+    }
+
+    const { device_installation_id } = parsed.data;
     const supabase = getSupabaseAdminClient();
     const { error: deleteErr } = await supabase
       .from('user_push_devices')
       .delete()
       .eq('device_installation_id', device_installation_id)
-      .eq('user_id', auth.user.id);
+      .eq('user_id', session.userId);
 
     if (deleteErr) {
       console.error('[register-token-api] Failed to delete push device:', deleteErr);
-      return NextResponse.json({ error: 'Database Error', message: deleteErr.message }, { status: 500 });
+      return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
     }
 
     return NextResponse.json({
@@ -98,8 +152,8 @@ export async function DELETE(req: Request) {
       unregistered: true,
       device_installation_id,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[register-token-api] Unexpected error:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
