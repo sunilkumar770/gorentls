@@ -184,10 +184,6 @@ export async function resolveDisputeAction(data: {
       return { error: 'Unauthorized: Invalid token' };
     }
 
-    if (claims.role !== 'ADMIN' && claims.role !== 'SUPER_ADMIN') {
-      return { error: 'Unauthorized: Only admins can resolve disputes' };
-    }
-
     const supabaseAdmin = getSupabaseAdminClient();
     const { data: dbUser, error: userErr } = await supabaseAdmin
       .from('users')

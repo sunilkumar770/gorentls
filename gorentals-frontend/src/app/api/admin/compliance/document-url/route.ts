@@ -81,16 +81,60 @@ export async function POST(req: NextRequest) {
     }
 
     const bucketName = document.storage_bucket || 'owner-compliance-documents';
+    const rawStoragePath = String(document.storage_path || '').trim();
+    let decodedStoragePath: string;
+    try {
+      decodedStoragePath = decodeURIComponent(rawStoragePath);
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Invalid document storage path encoding' },
+        { status: 400 }
+      );
+    }
+
+    if (
+      !rawStoragePath ||
+      rawStoragePath.includes('..') ||
+      decodedStoragePath.includes('..') ||
+      decodedStoragePath.includes('\0') ||
+      decodedStoragePath.startsWith('/') ||
+      decodedStoragePath.startsWith('\\')
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid document path: path traversal detected' },
+        { status: 400 }
+      );
+    }
 
     // 4. Generate Short-Lived Signed URL from Storage Admin Client
     const { data: signedData, error: storageErr } = await adminClient.storage
       .from(bucketName)
-      .createSignedUrl(document.storage_path, ttlSeconds);
+      .createSignedUrl(rawStoragePath, ttlSeconds);
 
     if (storageErr) {
       console.error('[POST /api/admin/compliance/document-url] Storage error:', storageErr);
       return NextResponse.json(
         { success: false, error: 'Failed to generate signed document preview URL' },
+        { status: 500 }
+      );
+    }
+
+    // 5. Fail-closed audit log insert
+    const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
+    const userAgent = req.headers.get('user-agent') || 'unknown';
+    const { error: auditErr } = await adminClient.from('kyc_document_access_logs').insert({
+      admin_user_id: admin?.userId,
+      store_id: document.owner_id,
+      object_path: rawStoragePath,
+      signed_url_ttl_seconds: ttlSeconds,
+      ip_address: ip,
+      user_agent: userAgent,
+    });
+
+    if (auditErr) {
+      console.error('[POST /api/admin/compliance/document-url] Audit log insert failed:', auditErr);
+      return NextResponse.json(
+        { success: false, error: 'Failed to record document access audit log' },
         { status: 500 }
       );
     }

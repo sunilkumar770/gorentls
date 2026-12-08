@@ -1051,14 +1051,8 @@ export async function handoverBookingAction(bookingIdOrInput: string | HandoverB
       return { success: false, error: errMsg, message: errMsg, code: 'DATABASE_ERROR' };
     }
 
-    // 11. In OWNER_COLLECTS, explicitly enforce escrow_status = 'NOT_HELD' (remediating fictitious FULL_HELD escrow)
-    await adminClient
-      .from('bookings')
-      .update({
-        escrow_status: 'NOT_HELD',
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', bookingId);
+    // 11. Preserve held escrow_status (ADVANCE_HELD / FULL_HELD) — never overwrite to 'NOT_HELD'
+    const preservedEscrowStatus = booking.escrow_status || 'ADVANCE_HELD';
 
     // 12. Insert notification for renter via admin client
     try {
@@ -1087,7 +1081,7 @@ export async function handoverBookingAction(bookingIdOrInput: string | HandoverB
       success: true,
       bookingId,
       status: 'IN_USE',
-      escrowStatus: 'NOT_HELD',
+      escrowStatus: preservedEscrowStatus,
       handoverTimestamp: new Date().toISOString(),
       data
     };

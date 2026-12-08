@@ -10,6 +10,7 @@ export const PRICING_CONFIG = {
   GST_RATE:          0.00,  // 0% GST (Phase 1)
   PLATFORM_FEE_RATE: 0.05,  // 5% platform fee on base rental
   OWNER_COMMISSION:  0.00,  // 0% owner commission (Phase 1)
+  ADVANCE_PCT:       0.20,  // 20% advance (Phase 1)
 } as const;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -76,7 +77,7 @@ function safePositive(n: number): number {
  *
  * @param baseRental  days × price_per_day (NOT including deposit)
  * @param deposit     security deposit (refundable)
- * @param advancePct  fraction to collect upfront (default 30% = 0.30)
+ * @param advancePct  fraction to collect upfront (default 20% = 0.20)
  *
  * GST         = 0% of baseRental
  * platformFee = 5%  of baseRental
@@ -88,7 +89,7 @@ function safePositive(n: number): number {
 export function calcQuotePhase1(
   baseRental: number,
   deposit: number = 0,
-  advancePct: number = 0.30,
+  advancePct: number = PRICING_CONFIG.ADVANCE_PCT,
 ): Phase1Quote {
   const base = safePositive(baseRental);
   const dep  = safePositive(deposit);
@@ -218,4 +219,30 @@ export function formatINRInt(amount: number): string {
     maximumFractionDigits: 0,
   }).format(Math.round(abs));
   return `${isNeg ? '-' : ''}₹\u00A0${formatted}`;
+}
+
+// ─── Indian Financial Year (April 1 - March 31 IST) ───────────────────────────
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+/**
+ * Returns the Indian Financial Year (April 1 - March 31 IST) as "YYYY-YYYY".
+ */
+export function getIndianFinancialYear(date: Date = new Date()): string {
+  const ist = new Date(date.getTime() + IST_OFFSET_MS);
+  const year = ist.getUTCFullYear();
+  const month = ist.getUTCMonth(); // 0=Jan, 3=Apr
+  const startYear = month >= 3 ? year : year - 1;
+  return `${startYear}-${startYear + 1}`;
+}
+
+/**
+ * Returns the UTC ISO timestamp for April 1 00:00:00 IST of the current Indian FY.
+ */
+export function getIndianFinancialYearStartIso(date: Date = new Date()): string {
+  const ist = new Date(date.getTime() + IST_OFFSET_MS);
+  const year = ist.getUTCFullYear();
+  const month = ist.getUTCMonth();
+  const startYear = month >= 3 ? year : year - 1;
+  return new Date(Date.UTC(startYear, 3, 1, 0, 0, 0) - IST_OFFSET_MS).toISOString();
 }

@@ -333,43 +333,7 @@ export async function blockDatesAction(
       };
     }
 
-    // 1. Date Range & Payload Validation
-    if (!startDate || !endDate) {
-      return { 
-        error: 'INVALID_DATE_RANGE', 
-        message: 'Please select both start and end dates.' 
-      };
-    }
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
-      return { 
-        error: 'INVALID_DATE_RANGE', 
-        message: 'Invalid date format provided.' 
-      };
-    }
-    if (endDate < startDate) {
-      return { 
-        error: 'INVALID_DATE_RANGE', 
-        message: 'End date cannot be earlier than start date.' 
-      };
-    }
-    const todayStr = new Date().toISOString().split('T')[0];
-    if (endDate < todayStr) {
-      return { 
-        error: 'INVALID_DATE_RANGE', 
-        message: 'Cannot block dates entirely in the past.' 
-      };
-    }
-    const diffDays = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
-    if (diffDays > 365) {
-      return { 
-        error: 'INVALID_DATE_RANGE', 
-        message: 'Date range cannot exceed 365 days.' 
-      };
-    }
-
-    // 2. Authentication
+    // 1. Authentication (must run before payload/date validation)
     const token = await getAuthToken();
     if (!token) {
       return { 
@@ -388,7 +352,7 @@ export async function blockDatesAction(
 
     const supabase = getSupabaseServerClient(token);
 
-    // 3. Authorization: Verify caller owns listing
+    // 2. Authorization: Verify caller owns listing
     let isAuthorized = false;
     let listingFound = false;
 
@@ -433,6 +397,42 @@ export async function blockDatesAction(
       return { 
         error: 'PERMISSION_DENIED', 
         message: 'You are not authorized to block dates on this listing.' 
+      };
+    }
+
+    // 3. Date Range & Payload Validation
+    if (!startDate || !endDate) {
+      return { 
+        error: 'INVALID_DATE_RANGE', 
+        message: 'Please select both start and end dates.' 
+      };
+    }
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+      return { 
+        error: 'INVALID_DATE_RANGE', 
+        message: 'Invalid date format provided.' 
+      };
+    }
+    if (endDate < startDate) {
+      return { 
+        error: 'INVALID_DATE_RANGE', 
+        message: 'End date cannot be earlier than start date.' 
+      };
+    }
+    const todayStr = getTodayIST();
+    if (endDate < todayStr) {
+      return { 
+        error: 'INVALID_DATE_RANGE', 
+        message: 'Cannot block dates entirely in the past.' 
+      };
+    }
+    const diffDays = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+    if (diffDays > 365) {
+      return { 
+        error: 'INVALID_DATE_RANGE', 
+        message: 'Date range cannot exceed 365 days.' 
       };
     }
 

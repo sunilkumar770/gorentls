@@ -35,7 +35,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Not Found', message: 'Booking not found' }, { status: 404 });
     }
 
-    if (booking.store_id !== userClaims.sub && userClaims.role !== 'ADMIN') {
+    if (booking.store_id !== userClaims.sub && userClaims.role !== 'ADMIN' && userClaims.role !== 'SUPER_ADMIN') {
       return NextResponse.json({ error: 'Forbidden', message: 'Only the vehicle owner can complete vehicle return' }, { status: 403 });
     }
 
@@ -101,7 +101,7 @@ async function resolveBookingPaymentId(supabase: any, booking: any): Promise<str
           console.error('[vehicle-return-api] Deposit refund failed:', err);
           return NextResponse.json({
             error: 'Refund Failed',
-            message: `Deposit refund via payment aggregator failed: ${err.message || 'Gateway error'}`
+            message: 'Deposit refund via payment aggregator failed'
           }, { status: 500 });
         }
       }
@@ -167,7 +167,14 @@ async function resolveBookingPaymentId(supabase: any, booking: any): Promise<str
     }
 
     // 5. Scenario B: Documented Damage / Excess Claim
-    const claimAmount = Math.min(deposit, Number(damageClaimPaise || 0));
+    const parsedClaimPaise = Number(damageClaimPaise ?? 0);
+    if (!Number.isFinite(parsedClaimPaise) || parsedClaimPaise < 0) {
+      return NextResponse.json(
+        { error: 'Bad Request', message: 'damageClaimPaise must be a non-negative number' },
+        { status: 400 }
+      );
+    }
+    const claimAmount = Math.min(deposit, Math.round(parsedClaimPaise));
     const undisputedRefund = deposit - claimAmount;
 
     // Refund undisputed portion immediately to renter
@@ -194,7 +201,7 @@ async function resolveBookingPaymentId(supabase: any, booking: any): Promise<str
         console.error('[vehicle-return-api] Partial refund failed:', err);
         return NextResponse.json({
           error: 'Refund Failed',
-          message: `Undisputed partial deposit refund failed: ${err.message || 'Gateway error'}`
+          message: 'Undisputed partial deposit refund failed'
         }, { status: 500 });
       }
     }
@@ -268,6 +275,6 @@ async function resolveBookingPaymentId(supabase: any, booking: any): Promise<str
     );
   } catch (err: any) {
     console.error('[vehicle-return-api] Unexpected error:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error', message: 'Return processing failed' }, { status: 500 });
   }
 }

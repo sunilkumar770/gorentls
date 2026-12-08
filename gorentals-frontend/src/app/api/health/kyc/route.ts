@@ -7,7 +7,8 @@ export const revalidate = 0;
 
 const KYC_REQUIRED_TABLES = [
   'kyc_drafts',
-  'owner_tax_profile',
+  'owner_tax_profiles',
+  'owner_consents',
   'kyc_declarations',
   'payout_methods',
   'owner_kyc_applications',

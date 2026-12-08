@@ -185,6 +185,6 @@ export async function POST(req: Request) {
     });
   } catch (err: any) {
     console.error('[vehicle-refund-api] Unexpected error:', err);
-    return NextResponse.json({ error: 'Internal Server Error', message: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error', message: 'Refund processing failed' }, { status: 500 });
   }
 }

@@ -10,6 +10,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { getIndianFinancialYear } from '@/lib/pricing';
 import { resolveAuthenticatedOwner } from '@/lib/compliance/server-auth';
 import { SubmitOnboardingPayloadSchema } from '@/lib/compliance/schemas';
 import { encryptSensitiveField } from '@/lib/compliance/crypto';
@@ -128,7 +129,7 @@ export async function POST(req: NextRequest) {
     if (profileErr) {
       console.error('[submit:store-onboarding] Error recording store onboarding profile:', profileErr);
       return NextResponse.json(
-        { success: false, error: 'Failed to record store profile', details: profileErr.message },
+        { success: false, error: 'Failed to record store profile' },
         { status: 500 }
       );
     }
@@ -169,7 +170,7 @@ export async function POST(req: NextRequest) {
     if (consentErr) {
       console.error('[submit:consent_logs] Critical failure recording statutory consent logs:', consentErr);
       return NextResponse.json(
-        { success: false, error: 'Failed to record statutory consent logs', details: consentErr.message },
+        { success: false, error: 'Failed to record statutory consent logs' },
         { status: 500 }
       );
     }
@@ -486,7 +487,7 @@ export async function POST(req: NextRequest) {
 
     // 6.4 Insert turnover declaration
     try {
-      const fy = `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`;
+      const fy = getIndianFinancialYear();
       await adminClient.from('owner_turnover_declarations').insert({
         owner_id: context.ownerId,
         financial_year: fy,

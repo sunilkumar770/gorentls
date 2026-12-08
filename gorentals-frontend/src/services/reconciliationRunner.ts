@@ -174,7 +174,7 @@ export async function runReconciliationJob(): Promise<ReconciliationJobResult> {
         id,
         total_amount,
         rental_amount,
-        deposit_amount,
+        deposit_paise,
         security_deposit,
         status
       `)
@@ -186,7 +186,10 @@ export async function runReconciliationJob(): Promise<ReconciliationJobResult> {
         reconBatchesProcessed++;
         const grossPaise = Math.round(Number(bk.total_amount || 0) * 100);
         const rentalPaise = Math.round(Number(bk.rental_amount || 0) * 100);
-        const depositPaise = Math.round(Number(bk.security_deposit || bk.deposit_amount || 0) * 100);
+        const depositPaise =
+          bk.deposit_paise != null
+            ? Number(bk.deposit_paise)
+            : Math.round(Number(bk.security_deposit || 0) * 100);
         const platformFeePaise = Math.round(rentalPaise * 0.10);
         const platformFeeGstPaise = Math.round(platformFeePaise * 0.18);
         const tds194oPaise = Math.round(rentalPaise * 0.01);

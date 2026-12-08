@@ -59,7 +59,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ received: true, duplicate: true, eventId }, { status: 200 });
       }
       console.error('[razorpay-vehicle-webhook] Outbox insert failed:', outboxError);
-      return NextResponse.json({ error: 'Database Error', message: outboxError.message }, { status: 500 });
+      return NextResponse.json({ error: 'Database Error', message: 'Failed to persist webhook event' }, { status: 500 });
     }
 
     // 4. Trigger asynchronous processing for payment.captured

@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Failed to record signed statutory declarations.' }, { status: 500 });
     }
 
-    // 3. Upsert owner_tax_profile
+    // 3. Upsert owner_tax_profiles
     // Rule: if gst_status = unregistered, gstin must be null and tax_collection = none
     const isRegistered = gst.gstStatus === 'registered';
     const taxProfileData = {
@@ -133,11 +133,11 @@ export async function POST(req: NextRequest) {
     };
 
     const { error: taxError } = await admin
-      .from('owner_tax_profile')
+      .from('owner_tax_profiles')
       .upsert(taxProfileData, { onConflict: 'user_id' });
 
     if (taxError) {
-      console.error('[submitKYC] Failed to upsert owner_tax_profile:', taxError);
+      console.error('[submitKYC] Failed to upsert owner_tax_profiles:', taxError);
       return NextResponse.json({ success: false, error: 'Failed to record tax profile.' }, { status: 500 });
     }
 
