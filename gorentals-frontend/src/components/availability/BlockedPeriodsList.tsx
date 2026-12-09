@@ -72,6 +72,8 @@ export function BlockedPeriodsList({
             }
 
             const isBooking = period.reason === 'BOOKING';
+            const isPending = period.reason === 'PENDING_REQUEST' || Boolean(period.id?.startsWith('pending-'));
+            const isLocked = isBooking || isPending;
             const isUnblocking = unblockingId === period.id;
 
             return (
@@ -81,6 +83,8 @@ export function BlockedPeriodsList({
                 className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 shadow-xs ${
                   isBooking
                     ? 'bg-rose-50/40 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/60'
+                    : isPending
+                    ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60'
                     : 'bg-surface-lowest dark:bg-surface-subtle border-border-subtle hover:border-brand-200'
                 }`}
               >
@@ -90,6 +94,11 @@ export function BlockedPeriodsList({
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">
                         <Lock className="w-3 h-3" />
                         Renter Booking
+                      </span>
+                    ) : isPending ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
+                        <Lock className="w-3 h-3" />
+                        Pending Review
                       </span>
                     ) : (
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
@@ -111,15 +120,24 @@ export function BlockedPeriodsList({
                       Active confirmed booking. Date release managed via booking lifecycle.
                     </p>
                   )}
+                  {isPending && (
+                    <p className="text-xs text-text-muted">
+                      Pending renter request. Approve or reject from Bookings.
+                    </p>
+                  )}
                 </div>
 
-                {/* Action button: Unblock for manual blocks, locked indicator for bookings */}
+                {/* Action button: Unblock for manual blocks, locked indicator for bookings/pending requests */}
                 <div className="shrink-0">
-                  {isBooking ? (
+                  {isLocked ? (
                     <div
                       className="p-2 text-text-muted"
-                      title="Confirmed renter booking cannot be manually unblocked"
-                      aria-label="Locked: Renter reservation"
+                      title={
+                        isPending
+                          ? 'Pending renter request cannot be manually unblocked'
+                          : 'Confirmed renter booking cannot be manually unblocked'
+                      }
+                      aria-label={isPending ? 'Locked: Pending booking request' : 'Locked: Renter reservation'}
                     >
                       <Lock className="w-4 h-4 text-text-muted" />
                     </div>

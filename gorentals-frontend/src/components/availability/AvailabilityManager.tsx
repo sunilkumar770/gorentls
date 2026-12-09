@@ -114,7 +114,7 @@ export function AvailabilityManager({
   const activeRequestListingIdRef = useRef<string>(selectedListingId);
 
   // Fetch availability data for the selected listing
-  const loadAvailability = useCallback(async (listingId: string) => {
+  const loadAvailability = useCallback(async (listingId: string, options?: { silent?: boolean }) => {
     if (!listingId) {
       setLoading(false);
       return;
@@ -123,7 +123,9 @@ export function AvailabilityManager({
     activeRequestListingIdRef.current = listingId;
 
     try {
-      setLoading(true);
+      if (!options?.silent) {
+        setLoading(true);
+      }
       setError(null);
       setErrorCode(null);
       setSyncStatus('syncing');
@@ -168,7 +170,7 @@ export function AvailabilityManager({
     }
   }, [selectedListingId, loadAvailability]);
 
-  // Realtime subscription & 30s polling fallback for live availability updates
+  // Realtime subscription & visibility-aware 30s polling fallback for live availability updates
   useEffect(() => {
     if (!selectedListingId) return;
 
@@ -187,7 +189,7 @@ export function AvailabilityManager({
             filter: `listing_id=eq.${selectedListingId}`,
           },
           () => {
-            loadAvailability(selectedListingId);
+            loadAvailability(selectedListingId, { silent: true });
           }
         )
         .on(
@@ -199,7 +201,7 @@ export function AvailabilityManager({
             filter: `listing_id=eq.${selectedListingId}`,
           },
           () => {
-            loadAvailability(selectedListingId);
+            loadAvailability(selectedListingId, { silent: true });
           }
         )
         .subscribe();
@@ -207,9 +209,10 @@ export function AvailabilityManager({
       console.warn('[AvailabilityManager] Realtime channel subscription failed:', realtimeErr);
     }
 
-    // Polling fallback every 30s if websocket disconnects
+    // Polling fallback every 30s only while tab is visible
     const pollInterval = setInterval(() => {
-      loadAvailability(selectedListingId);
+      if (typeof document !== 'undefined' && document.hidden) return;
+      loadAvailability(selectedListingId, { silent: true });
     }, 30000);
 
     return () => {

@@ -13,7 +13,11 @@ const LISTING_ID = '44444444-4444-4444-a444-444444444444';
 const MANUAL_BLOCK_ID = '55555555-5555-4555-a555-555555555555';
 const BOOKING_BLOCK_ID = '66666666-6666-4666-a666-666666666666';
 
-// Mock cookies
+function futureISTDate(daysAhead: number): string {
+  const target = new Date(Date.now() + daysAhead * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(target);
+}
+
 const mockCookieStore = {
   get: vi.fn(),
 };
@@ -32,6 +36,7 @@ const mockFromHandler = vi.fn();
 vi.mock('@supabase/supabase-js', () => ({
   createClient: vi.fn(() => ({
     from: (...args: any[]) => mockFromHandler(...args),
+    rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
   })),
 }));
 
@@ -39,10 +44,25 @@ vi.mock('@/lib/supabase', () => ({
   getSupabaseServerClient: vi.fn(() => ({
     from: (...args: any[]) => mockFromHandler(...args),
   })),
+  getSupabaseAdminClient: vi.fn(() => ({
+    from: (...args: any[]) => mockFromHandler(...args),
+    rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+  })),
   supabase: {
     from: (...args: any[]) => mockFromHandler(...args),
   },
 }));
+
+function mockActiveUser(sub: string) {
+  return {
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({
+      data: { id: sub, user_type: 'OWNER', is_active: true },
+      error: null,
+    }),
+  };
+}
 
 describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () => {
   beforeEach(() => {
@@ -75,14 +95,14 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
   };
 
   describe('3.1.1 Pairwise Overlap Collision Matrix against Active Bookings', () => {
-    // Existing active booking on 2027-11-10 to 2027-11-15
-    const bookingStart = '2027-11-10';
-    const bookingEnd = '2027-11-15';
+    const bookingStart = futureISTDate(20);
+    const bookingEnd = futureISTDate(25);
 
     const setupBookingQuery = (hasCollision: boolean) => {
       setupAuth(OWNER_ID, 'gorentals_token');
 
       mockFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') return mockActiveUser(OWNER_ID);
         if (table === 'listings') {
           return {
             select: vi.fn().mockReturnThis(),
@@ -97,6 +117,7 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
           return {
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),
+            or: vi.fn().mockReturnThis(),
             in: vi.fn().mockReturnThis(),
             lte: vi.fn().mockReturnThis(),
             gte: vi.fn().mockReturnThis(),
@@ -136,37 +157,37 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
 
     it('detects Enclosing overlap (starts earlier, ends later) and rejects', async () => {
       setupBookingQuery(true);
-      const res = await blockDatesAction(LISTING_ID, '2027-11-08', '2027-11-18');
+      const res = await blockDatesAction(LISTING_ID, futureISTDate(18), futureISTDate(28));
       expect(res.error).toBe('INVALID_DATE_RANGE');
     });
 
     it('detects Enclosed overlap (entirely inside booking) and rejects', async () => {
       setupBookingQuery(true);
-      const res = await blockDatesAction(LISTING_ID, '2027-11-11', '2027-11-13');
+      const res = await blockDatesAction(LISTING_ID, futureISTDate(21), futureISTDate(23));
       expect(res.error).toBe('INVALID_DATE_RANGE');
     });
 
     it('detects Start overlap (starts before, ends inside) and rejects', async () => {
       setupBookingQuery(true);
-      const res = await blockDatesAction(LISTING_ID, '2027-11-08', '2027-11-12');
+      const res = await blockDatesAction(LISTING_ID, futureISTDate(18), futureISTDate(22));
       expect(res.error).toBe('INVALID_DATE_RANGE');
     });
 
     it('detects End overlap (starts inside, ends after) and rejects', async () => {
       setupBookingQuery(true);
-      const res = await blockDatesAction(LISTING_ID, '2027-11-13', '2027-11-18');
+      const res = await blockDatesAction(LISTING_ID, futureISTDate(23), futureISTDate(28));
       expect(res.error).toBe('INVALID_DATE_RANGE');
     });
 
     it('allows non-overlapping disjoint dates before booking window', async () => {
       setupBookingQuery(false);
-      const res = await blockDatesAction(LISTING_ID, '2027-11-01', '2027-11-08');
+      const res = await blockDatesAction(LISTING_ID, futureISTDate(10), futureISTDate(18));
       expect(res.success).toBe(true);
     });
 
     it('allows non-overlapping disjoint dates after booking window', async () => {
       setupBookingQuery(false);
-      const res = await blockDatesAction(LISTING_ID, '2027-11-18', '2027-11-25');
+      const res = await blockDatesAction(LISTING_ID, futureISTDate(28), futureISTDate(35));
       expect(res.success).toBe(true);
     });
   });
@@ -176,6 +197,7 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
       setupAuth(OWNER_ID, 'gorentals_token');
 
       mockFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') return mockActiveUser(OWNER_ID);
         if (table === 'listings') {
           return {
             select: vi.fn().mockReturnThis(),
@@ -190,6 +212,7 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
           return {
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),
+            or: vi.fn().mockResolvedValue({ data: [], error: null }),
             in: vi.fn().mockResolvedValue({ data: [], error: null }),
           };
         }
@@ -205,6 +228,7 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
       setupAuth(OWNER_ID, 'token');
 
       mockFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') return mockActiveUser(OWNER_ID);
         if (table === 'listings') {
           return {
             select: vi.fn().mockReturnThis(),
@@ -219,6 +243,7 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
           return {
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),
+            or: vi.fn().mockResolvedValue({ data: [], error: null }),
             in: vi.fn().mockResolvedValue({ data: [], error: null }),
           };
         }
@@ -250,6 +275,7 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
       setupAuth(OWNER_ID, 'gorentals_token');
 
       mockFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') return mockActiveUser(OWNER_ID);
         if (table === 'listings') {
           return {
             select: vi.fn().mockReturnThis(),
@@ -281,10 +307,10 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
 
   describe('3.1.4 Cross-Owner Isolation', () => {
     it('rejects blocking dates on a listing owned by another user with PERMISSION_DENIED', async () => {
-      // Authenticated as OTHER_OWNER_ID, but listing owned by OWNER_ID
       setupAuth(OTHER_OWNER_ID, 'gorentals_token');
 
       mockFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') return mockActiveUser(OTHER_OWNER_ID);
         if (table === 'listings') {
           return {
             select: vi.fn().mockReturnThis(),
@@ -298,7 +324,7 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
         return {};
       });
 
-      const res = await blockDatesAction(LISTING_ID, '2027-11-01', '2027-11-05');
+      const res = await blockDatesAction(LISTING_ID, futureISTDate(10), futureISTDate(14));
       expect(res.error).toBe('PERMISSION_DENIED');
       expect(res.message).toBe('You are not authorized to block dates on this listing.');
     });
@@ -307,6 +333,7 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
       setupAuth(OTHER_OWNER_ID, 'gorentals_token');
 
       mockFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') return mockActiveUser(OTHER_OWNER_ID);
         if (table === 'listings') {
           return {
             select: vi.fn().mockReturnThis(),
@@ -331,6 +358,7 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
       setupAuth(OWNER_ID, 'gorentals_token');
 
       mockFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') return mockActiveUser(OWNER_ID);
         if (table === 'listings') {
           return {
             select: vi.fn().mockReturnThis(),
@@ -345,6 +373,7 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
           return {
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),
+            or: vi.fn().mockReturnThis(),
             in: vi.fn().mockReturnThis(),
             lte: vi.fn().mockReturnThis(),
             gte: vi.fn().mockReturnThis(),
@@ -375,12 +404,11 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
         return {};
       });
 
-      const res = await blockDatesAction(LISTING_ID, '2027-11-01', '2027-11-05');
+      const res = await blockDatesAction(LISTING_ID, futureISTDate(10), futureISTDate(14));
 
       expect(res.error).toBe('AVAILABILITY_UPDATE_FAILED');
       expect(res.message).toBe('Unable to block selected dates. Retry available.');
 
-      // Verify no raw SQL or table internals were leaked
       const serialized = JSON.stringify(res);
       expect(serialized).not.toContain('PGRST301');
       expect(serialized).not.toContain('SELECT * FROM');

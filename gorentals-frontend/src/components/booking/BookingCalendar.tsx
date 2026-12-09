@@ -2,9 +2,10 @@
 
 import React, { useMemo } from 'react';
 import { DayPicker, DateRange } from 'react-day-picker';
-import { parseISO, startOfToday, isBefore, isWithinInterval, startOfDay } from 'date-fns';
+import { parseISO, isWithinInterval, startOfDay } from 'date-fns';
 import { getNextBlockedDateAfter, UnavailableRange } from '@gorentals/booking-core';
 import { BlockedRange } from '@/types';
+import { getTodayIST } from '@/utils/dateIST';
 import { Info } from 'lucide-react';
 
 interface BookingCalendarProps {
@@ -61,8 +62,9 @@ export function BookingCalendar({
   );
 
   const disabledMatchers = useMemo(() => {
+    const todayIST = parseISO(getTodayIST());
     const matchers: Array<any> = [
-      { before: startOfToday() },
+      { before: todayIST },
       ...activeRanges.map(r => ({
         from: parseISO(r.start_date),
         to: parseISO(r.end_date),
@@ -82,7 +84,7 @@ export function BookingCalendar({
     }
 
     return matchers;
-  }, [activeRanges, activeSelected?.from, activeSelected?.to, disabled]);
+  }, [activeRanges, activeSelected, disabled]);
 
   const hasCompleteRange = Boolean(activeSelected?.from && activeSelected?.to);
 

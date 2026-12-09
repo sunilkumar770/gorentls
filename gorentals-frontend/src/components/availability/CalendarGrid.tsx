@@ -23,6 +23,7 @@ import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-reac
 import { CalendarGridProps, BlockedRange, DateVisualState } from './types';
 import { CalendarDayCell } from './CalendarDayCell';
 import { CalendarLegend } from './CalendarLegend';
+import { getTodayIST } from '@/utils/dateIST';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -48,7 +49,7 @@ export function CalendarGrid({
   onMonthChange,
   className = '',
 }: CalendarGridProps) {
-  const today = useMemo(() => startOfDay(new Date()), []);
+  const today = useMemo(() => startOfDay(parseISO(getTodayIST())), []);
   const [focusedDate, setFocusedDate] = useState<Date>(() => selectedRange?.from || today);
 
   // Month navigation handlers

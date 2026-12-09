@@ -134,17 +134,26 @@ export async function GET(req: Request) {
       }, { status: 409 });
     }
 
-    // Double Booking / Overlapping active bookings validation
+    // Double Booking / Overlapping active bookings validation ([) end-exclusive turnaround semantics)
+    const bookingOverlapFilter =
+      startDateStr === endDateStr
+        ? `and(start_date.lte.${startDateStr},end_date.gt.${startDateStr})`
+        : `and(start_date.lt.${endDateStr},end_date.gt.${startDateStr})`;
+
     const { data: overlappingBookings, error: overlapError } = await supabase
       .from('bookings')
       .select('id')
       .eq('listing_id', listingId)
       .neq('status', 'CANCELLED')
       .neq('booking_status', 'CANCELLED')
-      .or(`and(start_date.lte.${endDateStr},end_date.gte.${startDateStr})`);
+      .or(bookingOverlapFilter);
 
     if (overlapError) {
       console.error('[quote-api] Overlapping bookings query failed:', overlapError);
+      return NextResponse.json(
+        { error: 'ServiceUnavailable', message: 'Unable to verify vehicle availability. Please retry.' },
+        { status: 503 }
+      );
     } else if (overlappingBookings && overlappingBookings.length > 0) {
       return NextResponse.json({ 
         error: 'Conflict', 
@@ -152,15 +161,21 @@ export async function GET(req: Request) {
       }, { status: 409 });
     }
 
-    // Blocked dates validation
+    // Blocked dates validation (inclusive [] manual blocks; turnaround checkout day allowed)
+    const blockEndForOverlap = startDateStr === endDateStr ? endDateStr : endDateStr;
     const { data: blockedDates, error: blockedError } = await supabase
       .from('blocked_dates')
       .select('id')
       .eq('listing_id', listingId)
-      .or(`and(start_date.lte.${endDateStr},end_date.gte.${startDateStr})`);
+      .neq('reason', 'BOOKING')
+      .or(`and(start_date.lte.${blockEndForOverlap},end_date.gte.${startDateStr})`);
 
     if (blockedError) {
       console.error('[quote-api] Blocked dates query failed:', blockedError);
+      return NextResponse.json(
+        { error: 'ServiceUnavailable', message: 'Unable to verify owner availability. Please retry.' },
+        { status: 503 }
+      );
     } else if (blockedDates && blockedDates.length > 0) {
       return NextResponse.json({ 
         error: 'Conflict', 

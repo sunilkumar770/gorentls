@@ -837,16 +837,43 @@ export async function getAvailability(listingId: string): Promise<{ blockedRange
   }
 
   try {
+    const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+
+    // Prefer canonical get_listing_unavailable_ranges RPC when available
+    try {
+      const horizonDate = new Date(Date.now() + 365 * 86_400_000);
+      const toDateIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(horizonDate);
+      const { data: rpcRanges, error: rpcErr } = await supabase.rpc('get_listing_unavailable_ranges', {
+        p_listing_id: listingId,
+        p_from_date: todayIST,
+        p_to_date: toDateIST,
+      });
+      if (!rpcErr && Array.isArray(rpcRanges)) {
+        const mapped = rpcRanges.map((r: any) => ({
+          startDate: String(r.start_date),
+          endDate: String(r.end_date),
+          reason: r.reason === 'BOOKED' ? ('BOOKING' as const) : ('MANUAL' as const),
+        }));
+        const result = { blockedRanges: mapped };
+        availabilityCache.set(listingId, { data: result, timestamp: now });
+        return result;
+      }
+    } catch {
+      // Fallback to direct table queries below
+    }
+
     const [blockedResult, bookingsResult] = await Promise.all([
       supabase
         .from('blocked_dates')
         .select('start_date, end_date, reason')
-        .eq('listing_id', listingId),
+        .eq('listing_id', listingId)
+        .gte('end_date', todayIST),
       supabase
         .from('bookings')
         .select('start_date, end_date')
         .eq('listing_id', listingId)
-        .in('status', ['CONFIRMED', 'IN_PROGRESS', 'IN_USE', 'DISPUTED'])
+        .or('status.in.(CONFIRMED,IN_PROGRESS,IN_USE,RETURNED),booking_status.in.(CONFIRMED,IN_PROGRESS,IN_USE,RETURNED)')
+        .gte('end_date', todayIST)
     ]);
 
     if (blockedResult.error) throw blockedResult.error;

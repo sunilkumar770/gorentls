@@ -23,6 +23,84 @@ function isValidUUID(id: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 }
 
+function isValidCalendarDate(dateStr: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const parsed = new Date(`${dateStr}T00:00:00.000Z`);
+  return !isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === dateStr;
+}
+
+const ACTIVE_BOOKING_STATUS_OR_FILTER = `status.in.(${CANONICAL_ACTIVE_BOOKING_STATUSES.join(',')}),booking_status.in.(${CANONICAL_ACTIVE_BOOKING_STATUSES.join(',')})`;
+
+async function verifyActiveSession(): Promise<
+  | { ok: true; userId: string; role: string; token: string }
+  | { ok: false; error: AvailabilityErrorCode; message: string }
+> {
+  const token = await getAuthToken();
+  if (!token) {
+    return {
+      ok: false,
+      error: 'SESSION_EXPIRED',
+      message: 'Your session has expired. Please sign in again.',
+    };
+  }
+
+  const claims = await verifyAndParseToken(token);
+  if (!claims || !claims.sub || isTokenExpired(claims)) {
+    return {
+      ok: false,
+      error: 'SESSION_EXPIRED',
+      message: 'Your session has expired. Please sign in again.',
+    };
+  }
+
+  let effectiveRole = String(claims.role || '').replace(/^ROLE_/, '').toUpperCase();
+
+  try {
+    const adminClient = getSupabaseAdminClient();
+    const { data: dbUser, error: dbErr } = await adminClient
+      .from('users')
+      .select('id, user_type, is_active')
+      .eq('id', claims.sub)
+      .maybeSingle();
+
+    if (dbErr) {
+      return {
+        ok: false,
+        error: 'PERMISSION_DENIED',
+        message: 'Unable to verify active account status.',
+      };
+    }
+
+    if (!dbUser || dbUser.is_active === false) {
+      return {
+        ok: false,
+        error: 'PERMISSION_DENIED',
+        message: 'Your account is deactivated or unavailable.',
+      };
+    }
+
+    if (dbUser.user_type) {
+      effectiveRole = String(dbUser.user_type).replace(/^ROLE_/, '').toUpperCase();
+    }
+  } catch {
+    // If admin client is unavailable in restricted local contexts without service role key, keep token check
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      return {
+        ok: false,
+        error: 'PERMISSION_DENIED',
+        message: 'Unable to verify active account status.',
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    userId: claims.sub,
+    role: effectiveRole,
+    token,
+  };
+}
+
 export type AvailabilityErrorCode =
   | 'SESSION_EXPIRED'
   | 'PERMISSION_DENIED'
@@ -53,23 +131,15 @@ export async function getAvailabilityAction(
       };
     }
 
-    const token = await getAuthToken();
-    if (!token) {
-      return { 
-        error: 'SESSION_EXPIRED', 
-        message: 'Your session has expired. Please sign in again.' 
+    const session = await verifyActiveSession();
+    if (!session.ok) {
+      return {
+        error: session.error,
+        message: session.message,
       };
     }
 
-    const claims = await verifyAndParseToken(token);
-    if (!claims || !claims.sub || isTokenExpired(claims)) {
-      return { 
-        error: 'SESSION_EXPIRED', 
-        message: 'Your session has expired. Please sign in again.' 
-      };
-    }
-
-    const supabase = getSupabaseServerClient(token);
+    const supabase = getSupabaseServerClient(session.token);
 
     // 1. Authorize: Verify listing exists and user owns it or is ADMIN
     let isAuthorized = false;
@@ -83,7 +153,7 @@ export async function getAvailabilityAction(
 
     if (listing) {
       listingFound = true;
-      if (listing.owner_id === claims.sub || claims.role === 'ADMIN' || claims.role === 'SUPER_ADMIN') {
+      if (listing.owner_id === session.userId || session.role === 'ADMIN' || session.role === 'SUPER_ADMIN') {
         isAuthorized = true;
       }
     } else if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
@@ -98,7 +168,7 @@ export async function getAvailabilityAction(
 
         if (adminListing) {
           listingFound = true;
-          if (adminListing.owner_id === claims.sub || claims.role === 'ADMIN' || claims.role === 'SUPER_ADMIN') {
+          if (adminListing.owner_id === session.userId || session.role === 'ADMIN' || session.role === 'SUPER_ADMIN') {
             isAuthorized = true;
           }
         }
@@ -202,7 +272,7 @@ export async function getAvailabilityAction(
         .from('bookings')
         .select('id, start_date, end_date, booking_status, status')
         .eq('listing_id', listingId)
-        .in('booking_status', [...CANONICAL_ACTIVE_BOOKING_STATUSES])
+        .or(ACTIVE_BOOKING_STATUS_OR_FILTER)
     ]);
 
     let blocks = blockedRes.data;
@@ -229,7 +299,7 @@ export async function getAvailabilityAction(
           .from('bookings')
           .select('id, start_date, end_date, booking_status, status')
           .eq('listing_id', listingId)
-          .in('booking_status', [...CANONICAL_ACTIVE_BOOKING_STATUSES]);
+          .or(ACTIVE_BOOKING_STATUS_OR_FILTER);
         bookings = adminBookings.data;
       } catch {
         // ignore
@@ -334,23 +404,15 @@ export async function blockDatesAction(
     }
 
     // 1. Authentication (must run before payload/date validation)
-    const token = await getAuthToken();
-    if (!token) {
-      return { 
-        error: 'SESSION_EXPIRED', 
-        message: 'Your session has expired. Please sign in again.' 
+    const session = await verifyActiveSession();
+    if (!session.ok) {
+      return {
+        error: session.error,
+        message: session.message,
       };
     }
 
-    const claims = await verifyAndParseToken(token);
-    if (!claims || !claims.sub || isTokenExpired(claims)) {
-      return { 
-        error: 'SESSION_EXPIRED', 
-        message: 'Your session has expired. Please sign in again.' 
-      };
-    }
-
-    const supabase = getSupabaseServerClient(token);
+    const supabase = getSupabaseServerClient(session.token);
 
     // 2. Authorization: Verify caller owns listing
     let isAuthorized = false;
@@ -364,7 +426,7 @@ export async function blockDatesAction(
 
     if (listing) {
       listingFound = true;
-      if (listing.owner_id === claims.sub || claims.role === 'ADMIN' || claims.role === 'SUPER_ADMIN') {
+      if (listing.owner_id === session.userId || session.role === 'ADMIN' || session.role === 'SUPER_ADMIN') {
         isAuthorized = true;
       }
     } else if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
@@ -377,7 +439,7 @@ export async function blockDatesAction(
           .maybeSingle();
         if (adminListing) {
           listingFound = true;
-          if (adminListing.owner_id === claims.sub || claims.role === 'ADMIN' || claims.role === 'SUPER_ADMIN') {
+          if (adminListing.owner_id === session.userId || session.role === 'ADMIN' || session.role === 'SUPER_ADMIN') {
             isAuthorized = true;
           }
         }
@@ -407,14 +469,14 @@ export async function blockDatesAction(
         message: 'Please select both start and end dates.' 
       };
     }
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+    if (!isValidCalendarDate(startDate) || !isValidCalendarDate(endDate)) {
       return { 
         error: 'INVALID_DATE_RANGE', 
         message: 'Invalid date format provided.' 
       };
     }
+    const start = new Date(`${startDate}T00:00:00.000Z`);
+    const end = new Date(`${endDate}T00:00:00.000Z`);
     if (endDate < startDate) {
       return { 
         error: 'INVALID_DATE_RANGE', 
@@ -428,6 +490,12 @@ export async function blockDatesAction(
         message: 'Cannot block dates entirely in the past.' 
       };
     }
+    if (startDate < todayStr) {
+      return {
+        error: 'INVALID_DATE_RANGE',
+        message: 'Start date cannot be in the past.',
+      };
+    }
     const diffDays = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
     if (diffDays > 365) {
       return { 
@@ -436,15 +504,23 @@ export async function blockDatesAction(
       };
     }
 
-    // 4. Overlap Check: Prevent conflicts with active confirmed bookings
-    const { data: conflictingBookings } = await supabase
+    // 4. Overlap Check: Prevent conflicts with active confirmed bookings (fail closed on DB error)
+    const { data: conflictingBookings, error: bookingsCheckErr } = await supabase
       .from('bookings')
       .select('id')
       .eq('listing_id', listingId)
-      .in('booking_status', [...CANONICAL_ACTIVE_BOOKING_STATUSES])
+      .or(ACTIVE_BOOKING_STATUS_OR_FILTER)
       .lte('start_date', endDate)
       .gte('end_date', startDate)
       .limit(1);
+
+    if (bookingsCheckErr) {
+      console.error('[blockDatesAction] bookings conflict check failed:', bookingsCheckErr);
+      return {
+        error: 'AVAILABILITY_UPDATE_FAILED',
+        message: 'Unable to verify existing bookings. Retry available.',
+      };
+    }
 
     if (conflictingBookings && conflictingBookings.length > 0) {
       return { 
@@ -453,25 +529,28 @@ export async function blockDatesAction(
       };
     }
 
-    // 5. Pre-insert conflict check: Prevent overlaps with existing blocked periods
-    try {
-      const blockQuery = supabase.from('blocked_dates').select('id');
-      if (typeof (blockQuery as any)?.eq === 'function' && typeof (blockQuery as any)?.lte === 'function') {
-        const { data: conflictingBlocks } = await (blockQuery as any)
-          .eq('listing_id', listingId)
-          .lte('start_date', endDate)
-          .gte('end_date', startDate)
-          .limit(1);
+    // 5. Pre-insert conflict check: Prevent overlaps with existing blocked periods (fail closed on DB error)
+    const { data: conflictingBlocks, error: blockCheckErr } = await supabase
+      .from('blocked_dates')
+      .select('id')
+      .eq('listing_id', listingId)
+      .lte('start_date', endDate)
+      .gte('end_date', startDate)
+      .limit(1);
 
-        if (conflictingBlocks && conflictingBlocks.length > 0) {
-          return { 
-            error: 'INVALID_DATE_RANGE', 
-            message: 'Selected date range overlaps with an existing blocked period.' 
-          };
-        }
-      }
-    } catch {
-      // In test mocks with partial builder chains, proceed to insert
+    if (blockCheckErr) {
+      console.error('[blockDatesAction] blocked_dates conflict check failed:', blockCheckErr);
+      return {
+        error: 'AVAILABILITY_UPDATE_FAILED',
+        message: 'Unable to verify blocked periods. Retry available.',
+      };
+    }
+
+    if (conflictingBlocks && conflictingBlocks.length > 0) {
+      return { 
+        error: 'INVALID_DATE_RANGE', 
+        message: 'Selected date range overlaps with an existing blocked period.' 
+      };
     }
 
     // 6. Safely encode reason & note into reason VARCHAR(50)
@@ -605,30 +684,29 @@ export async function unblockDatesAction(
         message: 'Invalid block identifier provided.' 
       };
     }
-    if (blockId.startsWith('booking-')) {
+    if (blockId.startsWith('booking-') || blockId.startsWith('pending-')) {
       return { 
         error: 'PERMISSION_DENIED', 
         message: 'Cannot manually unblock dates reserved by an active customer booking.' 
       };
     }
 
-    const token = await getAuthToken();
-    if (!token) {
-      return { 
-        error: 'SESSION_EXPIRED', 
-        message: 'Your session has expired. Please sign in again.' 
+    if (!isValidUUID(blockId)) {
+      return {
+        error: 'AVAILABILITY_UPDATE_FAILED',
+        message: 'Invalid block identifier provided.',
       };
     }
 
-    const claims = await verifyAndParseToken(token);
-    if (!claims || !claims.sub || isTokenExpired(claims)) {
-      return { 
-        error: 'SESSION_EXPIRED', 
-        message: 'Your session has expired. Please sign in again.' 
+    const session = await verifyActiveSession();
+    if (!session.ok) {
+      return {
+        error: session.error,
+        message: session.message,
       };
     }
 
-    const supabase = getSupabaseServerClient(token);
+    const supabase = getSupabaseServerClient(session.token);
 
     // 1. Authorize: Verify caller owns listing
     let isAuthorized = false;
@@ -642,7 +720,7 @@ export async function unblockDatesAction(
 
     if (listing) {
       listingFound = true;
-      if (listing.owner_id === claims.sub || claims.role === 'ADMIN' || claims.role === 'SUPER_ADMIN') {
+      if (listing.owner_id === session.userId || session.role === 'ADMIN' || session.role === 'SUPER_ADMIN') {
         isAuthorized = true;
       }
     } else if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
@@ -655,7 +733,7 @@ export async function unblockDatesAction(
           .maybeSingle();
         if (adminListing) {
           listingFound = true;
-          if (adminListing.owner_id === claims.sub || claims.role === 'ADMIN' || claims.role === 'SUPER_ADMIN') {
+          if (adminListing.owner_id === session.userId || session.role === 'ADMIN' || session.role === 'SUPER_ADMIN') {
             isAuthorized = true;
           }
         }
@@ -693,13 +771,14 @@ export async function unblockDatesAction(
       };
     }
 
-    // 3. Delete the blocked date record
+    // 3. Delete the blocked date record (never delete BOOKING rows)
     let deleteError: any = null;
     const res = await supabase
       .from('blocked_dates')
       .delete()
       .eq('id', blockId)
-      .eq('listing_id', listingId);
+      .eq('listing_id', listingId)
+      .neq('reason', 'BOOKING');
 
     deleteError = res.error;
 
@@ -710,7 +789,8 @@ export async function unblockDatesAction(
           .from('blocked_dates')
           .delete()
           .eq('id', blockId)
-          .eq('listing_id', listingId);
+          .eq('listing_id', listingId)
+          .neq('reason', 'BOOKING');
         deleteError = adminRes.error;
       } catch {
         // ignore
