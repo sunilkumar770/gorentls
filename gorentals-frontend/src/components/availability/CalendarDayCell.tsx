@@ -20,17 +20,25 @@ export function CalendarDayCell({
   isConflicted,
   isPendingReview,
   blockedReason,
+  dayCapacity,
   onClick,
   onKeyDown,
   className = '',
 }: CalendarDayCellProps) {
   const dayNumber = format(date, 'd');
   const formattedDate = format(date, 'MMMM d, yyyy');
+  const isFleetMode = Boolean(dayCapacity && dayCapacity.totalUnits > 1);
+  const lowStockThreshold = dayCapacity ? Math.ceil(dayCapacity.totalUnits * 0.3) : 0;
 
   // Build descriptive accessibility label
   let ariaLabel = formattedDate;
   if (isPast) {
     ariaLabel += ', Past date, Unavailable';
+  } else if (isFleetMode && dayCapacity) {
+    ariaLabel += `, ${dayCapacity.availableUnits} of ${dayCapacity.totalUnits} vehicles available`;
+    if (dayCapacity.bookedUnits > 0) ariaLabel += `, ${dayCapacity.bookedUnits} booked`;
+    if (dayCapacity.manualBlockedUnits > 0) ariaLabel += `, ${dayCapacity.manualBlockedUnits} maintenance blocked`;
+    if (dayCapacity.pendingUnits > 0) ariaLabel += `, ${dayCapacity.pendingUnits} pending`;
   } else if (isConflicted) {
     ariaLabel += ', Conflicted selection overlaps renter booking';
   } else if (isBookingLocked) {
@@ -74,6 +82,17 @@ export function CalendarDayCell({
   } else if (isInRange) {
     stateClasses =
       'bg-brand-100 dark:bg-brand-950/70 text-brand-900 dark:text-brand-100 font-bold rounded-none border-y border-brand-200/80 dark:border-brand-800/80';
+  } else if (isFleetMode && dayCapacity) {
+    if (dayCapacity.availableUnits <= 0) {
+      stateClasses =
+        'bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold cursor-not-allowed rounded-xl';
+    } else if (dayCapacity.availableUnits <= lowStockThreshold || dayCapacity.pendingUnits > 0) {
+      stateClasses =
+        'bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 font-semibold hover:bg-amber-100/80 dark:hover:bg-amber-900/50 cursor-pointer rounded-xl';
+    } else {
+      stateClasses =
+        'bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/70 text-emerald-900 dark:text-emerald-200 font-semibold hover:border-brand-primary hover:bg-emerald-100/60 cursor-pointer rounded-xl';
+    }
   } else if (isBookingLocked) {
     stateClasses =
       'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 font-semibold cursor-not-allowed rounded-xl';
@@ -92,8 +111,16 @@ export function CalendarDayCell({
       'bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/80 text-text-primary hover:border-brand-primary hover:bg-brand-50/40 dark:hover:bg-slate-800/80 cursor-pointer rounded-xl';
   }
 
-  // Disabled attribute if past or booking locked (unless part of conflict inspection)
-  const isDisabled = isPast || (isBookingLocked && !isConflicted);
+  // Disabled attribute if past or fully locked (unless part of conflict inspection)
+  const isDisabled =
+    isPast ||
+    ((isFleetMode ? (dayCapacity?.availableUnits ?? 1) <= 0 : isBookingLocked) && !isConflicted);
+
+  const fleetSubTags: string[] = [];
+  if (isFleetMode && dayCapacity) {
+    if (dayCapacity.bookedUnits > 0) fleetSubTags.push(`${dayCapacity.bookedUnits}B`);
+    if (dayCapacity.manualBlockedUnits > 0) fleetSubTags.push(`${dayCapacity.manualBlockedUnits}M`);
+  }
 
   return (
     <button
@@ -110,8 +137,36 @@ export function CalendarDayCell({
       {/* Day Number */}
       <span className="leading-none">{dayNumber}</span>
 
+      {/* Multi-Unit Capacity Fraction + Compact Activity Tag */}
+      {isFleetMode && dayCapacity && !isPast && (
+        <>
+          <span
+            className={`text-[10px] leading-none font-extrabold mt-0.5 tabular-nums ${
+              isSelected || isInRange
+                ? 'text-white/95'
+                : dayCapacity.availableUnits <= 0
+                ? 'text-rose-700 dark:text-rose-300'
+                : dayCapacity.availableUnits <= lowStockThreshold || dayCapacity.pendingUnits > 0
+                ? 'text-amber-800 dark:text-amber-200'
+                : 'text-emerald-700 dark:text-emerald-300'
+            }`}
+          >
+            {dayCapacity.availableUnits}/{dayCapacity.totalUnits}
+          </span>
+          {fleetSubTags.length > 0 && (
+            <span
+              className={`text-[9px] leading-none mt-0.5 tabular-nums ${
+                isSelected || isInRange ? 'text-white/80' : 'opacity-75'
+              }`}
+            >
+              {fleetSubTags.join(' · ')}
+            </span>
+          )}
+        </>
+      )}
+
       {/* Today Dot Indicator */}
-      {isToday && !isSelected && !isInRange && !isConflicted && (
+      {isToday && !isSelected && !isInRange && !isConflicted && !isFleetMode && (
         <span
           className="w-1.5 h-1.5 rounded-full bg-brand-primary mt-1"
           aria-hidden="true"
@@ -119,7 +174,7 @@ export function CalendarDayCell({
       )}
 
       {/* Booking Locked Icon */}
-      {isBookingLocked && !isConflicted && (
+      {isBookingLocked && !isConflicted && !isFleetMode && (
         <Lock
           className="w-3 h-3 text-rose-600 dark:text-rose-400 absolute top-1.5 right-1.5"
           aria-hidden="true"
@@ -127,7 +182,7 @@ export function CalendarDayCell({
       )}
 
       {/* Pending Review Clock Icon */}
-      {isPendingReview && !isBookingLocked && !isConflicted && !isSelected && !isInRange && (
+      {isPendingReview && !isBookingLocked && !isConflicted && !isSelected && !isInRange && !isFleetMode && (
         <Clock
           className="w-3 h-3 text-amber-600 dark:text-amber-400 absolute top-1.5 right-1.5"
           aria-hidden="true"
@@ -135,7 +190,7 @@ export function CalendarDayCell({
       )}
 
       {/* Manually Blocked Minus Icon */}
-      {isManuallyBlocked && !isPendingReview && !isConflicted && !isSelected && !isInRange && (
+      {isManuallyBlocked && !isPendingReview && !isConflicted && !isSelected && !isInRange && !isFleetMode && (
         <Minus
           className="w-3 h-3 text-amber-600 dark:text-amber-400 absolute top-1.5 right-1.5"
           aria-hidden="true"

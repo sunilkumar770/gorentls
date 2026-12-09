@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useMemo, useCallback } from 'react';
 import {
   format,
   startOfMonth,
@@ -19,8 +19,8 @@ import {
   subDays,
   parseISO,
 } from 'date-fns';
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react';
-import { CalendarGridProps, BlockedRange, DateVisualState } from './types';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarGridProps, DateVisualState } from './types';
 import { CalendarDayCell } from './CalendarDayCell';
 import { CalendarLegend } from './CalendarLegend';
 import { getTodayIST } from '@/utils/dateIST';
@@ -45,12 +45,13 @@ export function CalendarGrid({
   selectedRange,
   onRangeSelect,
   blockedRanges,
+  dailyCapacity,
+  fleetTotalUnits = 1,
   currentMonth,
   onMonthChange,
   className = '',
 }: CalendarGridProps) {
   const today = useMemo(() => startOfDay(parseISO(getTodayIST())), []);
-  const [focusedDate, setFocusedDate] = useState<Date>(() => selectedRange?.from || today);
 
   // Month navigation handlers
   const handlePrevMonth = () => {
@@ -63,7 +64,6 @@ export function CalendarGrid({
 
   const handleJumpToToday = () => {
     onMonthChange(today);
-    setFocusedDate(today);
   };
 
   // Generate grid calendar days (including leading/trailing padding days)
@@ -86,15 +86,18 @@ export function CalendarGrid({
         return;
       }
 
-      // Do nothing if date is reserved by a renter
-      const isBookingReserved = blockedRanges.some(
-        (b) => b.reason === 'BOOKING' && isDateInRange(target, b.startDate, b.endDate)
-      );
+      // Do nothing if all capacity is booked/unavailable
+      const dayKey = format(target, 'yyyy-MM-dd');
+      const dayCap = dailyCapacity?.[dayKey];
+      const isBookingReserved =
+        dayCap && dayCap.totalUnits > 1
+          ? dayCap.availableUnits <= 0
+          : blockedRanges.some(
+              (b) => b.reason === 'BOOKING' && isDateInRange(target, b.startDate, b.endDate)
+            );
       if (isBookingReserved) {
         return;
       }
-
-      setFocusedDate(target);
 
       // No range currently selected: tap 1
       if (!selectedRange || !selectedRange.from) {
@@ -135,7 +138,7 @@ export function CalendarGrid({
         onRangeSelect({ from: target, to: undefined });
       }
     },
-    [selectedRange, onRangeSelect, today, blockedRanges]
+    [selectedRange, onRangeSelect, today, blockedRanges, dailyCapacity]
   );
 
   // Keyboard navigation across grid
@@ -186,7 +189,6 @@ export function CalendarGrid({
       }
 
       if (nextDate) {
-        setFocusedDate(nextDate);
         if (!isSameMonth(nextDate, currentMonth)) {
           onMonthChange(nextDate);
         }
@@ -257,6 +259,10 @@ export function CalendarGrid({
           const isPast = isBefore(startOfDay(day), today);
           const isTodayDate = isSameDay(day, today);
 
+          const dayKey = format(day, 'yyyy-MM-dd');
+          const dayCap = dailyCapacity?.[dayKey];
+          const isFleetMulti = Boolean(dayCap && dayCap.totalUnits > 1);
+
           // Find if this date is part of any block
           const bookingBlock = blockedRanges.find(
             (b) => b.reason === 'BOOKING' && isDateInRange(day, b.startDate, b.endDate)
@@ -268,9 +274,15 @@ export function CalendarGrid({
             (b) => b.reason === 'PENDING_REQUEST' && isDateInRange(day, b.startDate, b.endDate)
           );
 
-          const isBookingLocked = Boolean(bookingBlock);
-          const isManuallyBlocked = Boolean(manualBlock);
-          const isPendingReview = Boolean(pendingBlock);
+          const isBookingLocked = isFleetMulti
+            ? (dayCap?.availableUnits ?? 0) <= 0
+            : Boolean(bookingBlock);
+          const isManuallyBlocked = isFleetMulti
+            ? (dayCap?.manualBlockedUnits ?? 0) > 0
+            : Boolean(manualBlock);
+          const isPendingReview = isFleetMulti
+            ? (dayCap?.pendingUnits ?? 0) > 0
+            : Boolean(pendingBlock);
 
           // Determine selection state
           let isSingleSelected = false;
@@ -294,7 +306,7 @@ export function CalendarGrid({
 
           const isSelectedAny = isSingleSelected || isRangeStart || isRangeEnd || isInRange;
 
-          // Conflict detection: selection overlaps a booking reservation
+          // Conflict detection: selection overlaps zero-capacity or booking reservation
           const isConflicted = isSelectedAny && isBookingLocked;
 
           // Compute visual state
@@ -340,6 +352,7 @@ export function CalendarGrid({
                 isManuallyBlocked={isManuallyBlocked}
                 isPendingReview={isPendingReview}
                 isConflicted={isConflicted}
+                dayCapacity={dayCap}
                 blockedReason={manualBlock?.reasonLabel || manualBlock?.reason || (isPendingReview ? 'Pending Review' : undefined)}
                 onClick={() => handleDayClick(day)}
                 onKeyDown={(e) => handleKeyDown(e, day)}
@@ -352,7 +365,7 @@ export function CalendarGrid({
 
       {/* Always-visible Legend */}
       <div className="pt-2">
-        <CalendarLegend />
+        <CalendarLegend isMultiUnit={fleetTotalUnits > 1} />
       </div>
     </div>
   );

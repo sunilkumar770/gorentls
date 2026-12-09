@@ -190,6 +190,11 @@ export function InventorySwitcher({
                         ₹{listing.price_per_day}/day
                       </span>
                     )}
+                    {(listing.fleetTotalUnits ?? listing.fleet_total_units ?? 1) > 1 && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-50 dark:bg-brand-950/40 text-brand-primary">
+                        {listing.fleetActiveUnits ?? listing.fleet_active_units ?? listing.fleetTotalUnits ?? listing.fleet_total_units}/{listing.fleetTotalUnits ?? listing.fleet_total_units} Units
+                      </span>
+                    )}
                   </div>
                 </div>
 

@@ -45,9 +45,13 @@ function mapRpcErrorStatus(code?: string): number {
     case 'LISTING_NOT_ELIGIBLE':
       return 403;
     case 'DATES_CONFLICT':
+    case 'DATE_CONFLICT':
     case 'BLOCKED_DATES':
+    case 'OWNER_BLOCKED':
     case 'BOOKING_CONFLICT':
     case 'CONFLICT':
+    case 'INSUFFICIENT_CAPACITY':
+    case 'NO_ACTIVE_UNITS':
       return 409;
     default:
       return 400;
@@ -76,7 +80,7 @@ export const POST = createApiHandler({
     const { data: listing, error: listingErr } = await supabaseAdmin
       .from('listings')
       .select(
-        'id, owner_id, status, is_published, is_available, is_bookable, verification_status, owner_kyc_eligible'
+        'id, owner_id, status, is_published, is_available, is_bookable, verification_status, owner_kyc_eligible, fleet_active_units'
       )
       .eq('id', body.listingId)
       .maybeSingle();
@@ -122,6 +126,17 @@ export const POST = createApiHandler({
       );
     }
 
+    if (typeof listing.fleet_active_units === 'number' && listing.fleet_active_units <= 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'No verified active vehicles are available in this fleet',
+          code: 'NO_ACTIVE_UNITS',
+        },
+        { status: 409 }
+      );
+    }
+
     const { data: rpcData, error: rpcError } = await supabaseAdmin.rpc('acquire_booking_lock', {
       p_listing_id: body.listingId,
       p_rental_mode: body.rentalMode,
@@ -129,6 +144,7 @@ export const POST = createApiHandler({
       p_end_date: body.endDate,
       p_lock_minutes: body.lockMinutes,
       p_renter_id: userId,
+      p_quantity: 1,
     });
 
     if (rpcError) {

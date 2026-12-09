@@ -109,6 +109,12 @@ export function BlockedPeriodsList({
                     <span className="text-xs font-semibold text-text-muted">
                       ({daysCount} {daysCount === 1 ? 'day' : 'days'})
                     </span>
+
+                    {!isLocked && (period.unitLabel || (period.unitsBlocked && period.unitsBlocked > 1)) && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-text-secondary">
+                        {period.unitLabel ? period.unitLabel : `${period.unitsBlocked} cars`}
+                      </span>
+                    )}
                   </div>
 
                   <p className="text-xs font-extrabold text-text-primary">

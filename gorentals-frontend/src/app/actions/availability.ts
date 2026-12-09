@@ -1,27 +1,18 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
 import { getSupabaseServerClient, getSupabaseAdminClient } from '@/lib/supabase';
-import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
+import { verifyActiveSession, isValidUUID } from '@/lib/auth/verifyActiveSession';
 import { CANONICAL_ACTIVE_BOOKING_STATUSES } from '@/constants/bookingStatus';
 import { getTodayIST } from '@/utils/dateIST';
-export interface BlockedRange {
-  id: string;
-  startDate: string;
-  endDate: string;
-  reason: 'BOOKING' | 'MANUAL' | 'PENDING_REQUEST';
-  reasonLabel?: string;
-}
+import type {
+  BlockedRange,
+  DayCapacityInfo,
+  FleetSummary,
+  FleetUnitItem,
+} from '@/components/availability/types';
 
-async function getAuthToken() {
-  const cookieStore = await cookies();
-  return cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
-}
-
-function isValidUUID(id: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-}
+export type { BlockedRange };
 
 function isValidCalendarDate(dateStr: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
@@ -31,81 +22,15 @@ function isValidCalendarDate(dateStr: string): boolean {
 
 const ACTIVE_BOOKING_STATUS_OR_FILTER = `status.in.(${CANONICAL_ACTIVE_BOOKING_STATUSES.join(',')}),booking_status.in.(${CANONICAL_ACTIVE_BOOKING_STATUSES.join(',')})`;
 
-async function verifyActiveSession(): Promise<
-  | { ok: true; userId: string; role: string; token: string }
-  | { ok: false; error: AvailabilityErrorCode; message: string }
-> {
-  const token = await getAuthToken();
-  if (!token) {
-    return {
-      ok: false,
-      error: 'SESSION_EXPIRED',
-      message: 'Your session has expired. Please sign in again.',
-    };
-  }
-
-  const claims = await verifyAndParseToken(token);
-  if (!claims || !claims.sub || isTokenExpired(claims)) {
-    return {
-      ok: false,
-      error: 'SESSION_EXPIRED',
-      message: 'Your session has expired. Please sign in again.',
-    };
-  }
-
-  let effectiveRole = String(claims.role || '').replace(/^ROLE_/, '').toUpperCase();
-
-  try {
-    const adminClient = getSupabaseAdminClient();
-    const { data: dbUser, error: dbErr } = await adminClient
-      .from('users')
-      .select('id, user_type, is_active')
-      .eq('id', claims.sub)
-      .maybeSingle();
-
-    if (dbErr) {
-      return {
-        ok: false,
-        error: 'PERMISSION_DENIED',
-        message: 'Unable to verify active account status.',
-      };
-    }
-
-    if (!dbUser || dbUser.is_active === false) {
-      return {
-        ok: false,
-        error: 'PERMISSION_DENIED',
-        message: 'Your account is deactivated or unavailable.',
-      };
-    }
-
-    if (dbUser.user_type) {
-      effectiveRole = String(dbUser.user_type).replace(/^ROLE_/, '').toUpperCase();
-    }
-  } catch {
-    // If admin client is unavailable in restricted local contexts without service role key, keep token check
-    if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
-      return {
-        ok: false,
-        error: 'PERMISSION_DENIED',
-        message: 'Unable to verify active account status.',
-      };
-    }
-  }
-
-  return {
-    ok: true,
-    userId: claims.sub,
-    role: effectiveRole,
-    token,
-  };
-}
-
 export type AvailabilityErrorCode =
   | 'SESSION_EXPIRED'
   | 'PERMISSION_DENIED'
   | 'LISTING_NOT_FOUND'
   | 'INVALID_DATE_RANGE'
+  | 'INSUFFICIENT_CAPACITY'
+  | 'DATE_CONFLICT'
+  | 'UNIT_NOT_FOUND'
+  | 'INVALID_INPUT'
   | 'AVAILABILITY_LOAD_FAILED'
   | 'AVAILABILITY_UPDATE_FAILED';
 
@@ -122,7 +47,15 @@ export interface AvailabilityActionResponse<T = any> {
  */
 export async function getAvailabilityAction(
   listingId: string
-): Promise<AvailabilityActionResponse<{ blockedRanges: BlockedRange[]; nextBookingDate?: string | null }>> {
+): Promise<
+  AvailabilityActionResponse<{
+    blockedRanges: BlockedRange[];
+    nextBookingDate?: string | null;
+    fleetSummary?: FleetSummary;
+    dailyCapacity?: Record<string, DayCapacityInfo>;
+    fleetUnits?: FleetUnitItem[];
+  }>
+> {
   try {
     if (!listingId || !isValidUUID(listingId)) {
       return { 
@@ -144,15 +77,17 @@ export async function getAvailabilityAction(
     // 1. Authorize: Verify listing exists and user owns it or is ADMIN
     let isAuthorized = false;
     let listingFound = false;
+    let listingRecord: any = null;
 
-    const { data: listing, error: listingErr } = await supabase
+    const { data: listing } = await supabase
       .from('listings')
-      .select('owner_id')
+      .select('owner_id, fleet_total_units, fleet_active_units')
       .eq('id', listingId)
       .maybeSingle();
 
     if (listing) {
       listingFound = true;
+      listingRecord = listing;
       if (listing.owner_id === session.userId || session.role === 'ADMIN' || session.role === 'SUPER_ADMIN') {
         isAuthorized = true;
       }
@@ -162,12 +97,13 @@ export async function getAvailabilityAction(
         const adminClient = getSupabaseAdminClient();
         const { data: adminListing } = await adminClient
           .from('listings')
-          .select('owner_id')
+          .select('owner_id, fleet_total_units, fleet_active_units')
           .eq('id', listingId)
           .maybeSingle();
 
         if (adminListing) {
           listingFound = true;
+          listingRecord = adminListing;
           if (adminListing.owner_id === session.userId || session.role === 'ADMIN' || session.role === 'SUPER_ADMIN') {
             isAuthorized = true;
           }
@@ -192,6 +128,82 @@ export async function getAvailabilityAction(
     }
 
     const todayStr = getTodayIST();
+
+    // Load physical fleet units and 90-day daily capacity summary when available
+    let fleetUnits: FleetUnitItem[] = [];
+    const unitLabelById = new Map<string, string>();
+    const dailyCapacity: Record<string, DayCapacityInfo> = {};
+    let hasDailyCapacity = false;
+
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      try {
+        const adminClient = getSupabaseAdminClient();
+        const unitsRes = await adminClient
+          .from('fleet_units')
+          .select(
+            'id, listing_id, owner_id, unit_label, registration_number, permit_type, permit_expiry, insurance_expiry, fitness_expiry, verification_status, unit_status, notes'
+          )
+          .eq('listing_id', listingId)
+          .order('created_at', { ascending: true });
+
+        if (!unitsRes?.error && Array.isArray(unitsRes?.data)) {
+          fleetUnits = unitsRes.data.map((u: any) => {
+            const label = String(u.registration_number || u.unit_label || 'Vehicle Unit');
+            unitLabelById.set(String(u.id), label);
+            return {
+              id: String(u.id),
+              listingId: String(u.listing_id),
+              ownerId: String(u.owner_id),
+              unitLabel: String(u.unit_label || 'Vehicle Unit'),
+              registrationNumber: u.registration_number ?? null,
+              permitType: u.permit_type ?? 'NOT_APPLICABLE',
+              permitExpiry: u.permit_expiry ?? null,
+              insuranceExpiry: u.insurance_expiry ?? null,
+              fitnessExpiry: u.fitness_expiry ?? null,
+              verificationStatus: (u.verification_status || 'PENDING') as FleetUnitItem['verificationStatus'],
+              unitStatus: (u.unit_status || 'ACTIVE') as FleetUnitItem['unitStatus'],
+              notes: u.notes ?? null,
+            };
+          });
+        }
+
+        const summaryRes = await adminClient.rpc('get_fleet_calendar_summary', {
+          p_listing_id: listingId,
+        });
+        if (!summaryRes?.error && Array.isArray(summaryRes?.data) && summaryRes.data.length > 0) {
+          hasDailyCapacity = true;
+          for (const row of summaryRes.data) {
+            const dayKey = String(row.day);
+            dailyCapacity[dayKey] = {
+              day: dayKey,
+              totalUnits: Number(row.total_units ?? 0),
+              bookedUnits: Number(row.booked_units ?? 0),
+              pendingUnits: Number(row.pending_units ?? 0),
+              manualBlockedUnits: Number(row.manual_blocked_units ?? 0),
+              availableUnits: Number(row.available_units ?? 0),
+            };
+          }
+        }
+      } catch {
+        // Optional fleet tables/RPCs fallback gracefully on pre-migration or legacy mocks
+      }
+    }
+
+    const totalUnits =
+      typeof listingRecord?.fleet_total_units === 'number'
+        ? listingRecord.fleet_total_units
+        : fleetUnits.filter((u) => u.unitStatus !== 'INACTIVE').length || 1;
+    const activeUnits =
+      typeof listingRecord?.fleet_active_units === 'number'
+        ? listingRecord.fleet_active_units
+        : fleetUnits.length > 0
+        ? fleetUnits.filter((u) => u.unitStatus === 'ACTIVE' && u.verificationStatus === 'VERIFIED').length
+        : 1;
+    const fleetSummary: FleetSummary = {
+      totalUnits,
+      activeUnits,
+      isMultiUnit: totalUnits > 1 || activeUnits > 1 || fleetUnits.length > 1,
+    };
 
     // Query pending review bookings to show in amber on availability calendar
     let pendingRanges: BlockedRange[] = [];
@@ -228,13 +240,41 @@ export async function getAvailabilityAction(
         });
 
         if (!rpcErr && Array.isArray(rpcIntervals)) {
-          const blockedRanges: BlockedRange[] = rpcIntervals.map((i: any) => ({
-            id: String(i.id),
-            startDate: String(i.start_date),
-            endDate: String(i.end_date),
-            reason: i.is_booking ? ('BOOKING' as const) : ('MANUAL' as const),
-            reasonLabel: i.reason_label || undefined,
-          }));
+          // Also fetch units_blocked & fleet_unit_id from blocked_dates so multi-unit badges display accurately
+          const blockMeta = new Map<string, { unitsBlocked: number; fleetUnitId?: string | null; unitLabel?: string | null }>();
+          try {
+            const metaRes = await adminClient
+              .from('blocked_dates')
+              .select('id, units_blocked, fleet_unit_id')
+              .eq('listing_id', listingId)
+              .gte('end_date', todayStr);
+            if (!metaRes?.error && Array.isArray(metaRes?.data)) {
+              for (const m of metaRes.data) {
+                const fUid = m.fleet_unit_id ? String(m.fleet_unit_id) : null;
+                blockMeta.set(String(m.id), {
+                  unitsBlocked: Number(m.units_blocked ?? 1),
+                  fleetUnitId: fUid,
+                  unitLabel: fUid ? unitLabelById.get(fUid) ?? null : null,
+                });
+              }
+            }
+          } catch {
+            // Optional metadata enrichment
+          }
+
+          const blockedRanges: BlockedRange[] = rpcIntervals.map((i: any) => {
+            const meta = blockMeta.get(String(i.id));
+            return {
+              id: String(i.id),
+              startDate: String(i.start_date),
+              endDate: String(i.end_date),
+              reason: i.is_booking ? ('BOOKING' as const) : ('MANUAL' as const),
+              reasonLabel: i.reason_label || undefined,
+              unitsBlocked: meta?.unitsBlocked,
+              fleetUnitId: meta?.fleetUnitId ?? null,
+              unitLabel: meta?.unitLabel ?? null,
+            };
+          });
 
           const futureBookingDates: string[] = [];
           for (const i of rpcIntervals) {
@@ -254,7 +294,10 @@ export async function getAvailabilityAction(
             data: {
               blockedRanges: [...blockedRanges, ...pendingRanges],
               nextBookingDate,
-            }
+              fleetSummary,
+              dailyCapacity: hasDailyCapacity ? dailyCapacity : undefined,
+              fleetUnits: fleetUnits.length > 0 ? fleetUnits : undefined,
+            },
           };
         }
       } catch (rpcEx) {
@@ -373,7 +416,10 @@ export async function getAvailabilityAction(
       success: true, 
       data: { 
         blockedRanges,
-        nextBookingDate
+        nextBookingDate,
+        fleetSummary,
+        dailyCapacity: hasDailyCapacity ? dailyCapacity : undefined,
+        fleetUnits: fleetUnits.length > 0 ? fleetUnits : undefined,
       } 
     };
   } catch (err: any) {
@@ -393,7 +439,8 @@ export async function blockDatesAction(
   startDate: string,
   endDate: string,
   reason?: string,
-  note?: string
+  note?: string,
+  options?: { unitsBlocked?: number; fleetUnitId?: string | null }
 ): Promise<AvailabilityActionResponse<any>> {
   try {
     if (!listingId || !isValidUUID(listingId)) {
@@ -504,6 +551,73 @@ export async function blockDatesAction(
       };
     }
 
+    const fleetUnitId = options?.fleetUnitId ?? null;
+    if (fleetUnitId && !isValidUUID(fleetUnitId)) {
+      return {
+        error: 'UNIT_NOT_FOUND',
+        message: 'Valid physical vehicle unit ID is required.',
+      };
+    }
+
+    const unitsBlocked =
+      options?.unitsBlocked !== undefined ? Number(options.unitsBlocked) : 1;
+    if (!Number.isInteger(unitsBlocked) || unitsBlocked < 1) {
+      return {
+        error: 'INVALID_INPUT',
+        message: 'Units to block must be a positive whole number.',
+      };
+    }
+    if (fleetUnitId && unitsBlocked !== 1) {
+      return {
+        error: 'INVALID_INPUT',
+        message: 'Blocking a specific physical vehicle blocks exactly 1 unit.',
+      };
+    }
+
+    const sanitizedReason = (note?.trim() ? `Custom: ${note.trim()}` : reason || 'MANUAL').slice(0, 50);
+
+    // Try atomic capacity-aware RPC create_manual_block first
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      try {
+        const adminClient = getSupabaseAdminClient();
+        if (typeof adminClient.rpc === 'function') {
+          const rpcRes = await adminClient.rpc('create_manual_block', {
+            p_listing_id: listingId,
+            p_start_date: startDate,
+            p_end_date: endDate,
+            p_reason: sanitizedReason,
+            p_units_blocked: unitsBlocked,
+            p_fleet_unit_id: fleetUnitId,
+            p_owner_id: session.userId,
+          });
+
+          if (!rpcRes?.error && rpcRes?.data && typeof rpcRes.data === 'object') {
+            if (rpcRes.data.success) {
+              revalidatePath(`/listings/${listingId}`);
+              revalidatePath(`/owner/listings/${listingId}/edit`);
+              revalidatePath('/owner');
+              revalidatePath('/owner/listings');
+              return { success: true, data: rpcRes.data.data };
+            }
+            return {
+              error: (rpcRes.data.code || 'AVAILABILITY_UPDATE_FAILED') as AvailabilityErrorCode,
+              message: rpcRes.data.message || 'Unable to block selected dates.',
+            };
+          }
+
+          if (rpcRes?.error && rpcRes.error.code !== 'PGRST202' && rpcRes.error.code !== '42883') {
+            console.error('[blockDatesAction] create_manual_block RPC error:', rpcRes.error);
+            return {
+              error: 'AVAILABILITY_UPDATE_FAILED',
+              message: 'Unable to block selected dates. Retry available.',
+            };
+          }
+        }
+      } catch (rpcCatchErr) {
+        console.warn('[blockDatesAction] create_manual_block fallback:', rpcCatchErr);
+      }
+    }
+
     // 4. Overlap Check: Prevent conflicts with active confirmed bookings (fail closed on DB error)
     const { data: conflictingBookings, error: bookingsCheckErr } = await supabase
       .from('bookings')
@@ -554,8 +668,6 @@ export async function blockDatesAction(
     }
 
     // 6. Safely encode reason & note into reason VARCHAR(50)
-    const sanitizedReason = (note?.trim() ? `Custom: ${note.trim()}` : reason || 'MANUAL').slice(0, 50);
-
     const insertPayload = {
       listing_id: listingId,
       start_date: startDate,

@@ -163,6 +163,8 @@ export interface Listing {
   deleted_at?: string | null;
   has_future_bookings?: boolean;
   next_booking_date?: string | null;
+  fleet_total_units?: number;
+  fleet_active_units?: number;
   created_at: string;
   updated_at?: string;
   owner_id?: string;
@@ -401,16 +403,52 @@ export interface Conversation {
   createdAt:      string;
 }
 
-// ── Availability ──────────────────────────────────────────────
+// ── Availability & Fleet Capacity ─────────────────────────────
 export interface BlockedRange {
   startDate:   string;   // YYYY-MM-DD
   endDate:     string;   // YYYY-MM-DD
   reason:      'BOOKING' | 'MANUAL' | 'PENDING_REQUEST';
   id?:         string;
   reasonLabel?: string;
+  unitsBlocked?: number;
+  fleetUnitId?: string | null;
+  unitLabel?: string | null;
+}
+
+export interface FleetUnitItem {
+  id: string;
+  listingId: string;
+  ownerId: string;
+  unitLabel: string;
+  registrationNumber?: string | null;
+  permitType?: string | null;
+  permitExpiry?: string | null;
+  insuranceExpiry?: string | null;
+  fitnessExpiry?: string | null;
+  verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  unitStatus: 'ACTIVE' | 'MAINTENANCE' | 'INACTIVE';
+  notes?: string | null;
+}
+
+export interface FleetSummary {
+  totalUnits: number;
+  activeUnits: number;
+  isMultiUnit: boolean;
+}
+
+export interface DayCapacityInfo {
+  day: string;
+  totalUnits: number;
+  bookedUnits: number;
+  pendingUnits: number;
+  manualBlockedUnits: number;
+  availableUnits: number;
 }
 
 export interface AvailabilityResponse {
   blockedRanges: BlockedRange[];
   nextBookingDate?: string | null;
+  fleetSummary?: FleetSummary;
+  dailyCapacity?: Record<string, DayCapacityInfo>;
+  fleetUnits?: FleetUnitItem[];
 }

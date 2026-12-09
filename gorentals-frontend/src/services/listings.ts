@@ -63,6 +63,8 @@ function mapListingResponse(data: any): Listing {
           }
         : undefined,
       blocked_dates: data.blocked_dates || [],
+      fleet_total_units: data.fleet_total_units !== undefined && data.fleet_total_units !== null ? Number(data.fleet_total_units) : undefined,
+      fleet_active_units: data.fleet_active_units !== undefined && data.fleet_active_units !== null ? Number(data.fleet_active_units) : undefined,
       total_ratings: Number(data.totalRatings || data.total_ratings) || 0,
       rating_count: Number(data.ratingCount || data.rating_count) || 0,
       offers_self_drive: data.offersSelfDrive !== undefined ? Boolean(data.offersSelfDrive) : (data.offers_self_drive !== undefined ? Boolean(data.offers_self_drive) : undefined),
@@ -333,7 +335,9 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
     const { data, error } = await query;
     if (error) throw error;
 
-    const listings = (data || []).map(mapListingResponse);
+    const listings = (data || [])
+      .map(mapListingResponse)
+      .filter((l) => l.fleet_active_units === undefined || l.fleet_active_units > 0);
 
     // ── Live Review Stats Override ──────────────────────────────────────────────
     if (listings.length > 0) {
