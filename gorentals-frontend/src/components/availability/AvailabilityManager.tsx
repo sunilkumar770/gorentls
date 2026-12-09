@@ -5,13 +5,17 @@ import { toast } from 'react-hot-toast';
 import { Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 import { getAvailability, blockDates, unblockDates } from '@/services/availability';
 import { Button } from '@/components/ui/Button';
-import { format } from 'date-fns';
+import { format, addDays, startOfDay, isBefore, isSameDay } from 'date-fns';
 import { supabase } from '@/lib/supabase';
 
 import {
   AvailabilityManagerProps,
   BlockedRange,
+  BlockRangeOptions,
   DateRange,
+  DayCapacityInfo,
+  FleetSummary,
+  FleetUnitItem,
   SyncStatus,
   BlockReason,
   ListingSummary,
@@ -21,6 +25,7 @@ import { InventorySwitcher } from './InventorySwitcher';
 import { CalendarGrid } from './CalendarGrid';
 import { ActionPanel } from './ActionPanel';
 import { BlockedPeriodsList } from './BlockedPeriodsList';
+import { FleetUnitsDrawer } from './FleetUnitsDrawer';
 
 export function AvailabilityManager({
   initialListingId,
@@ -92,6 +97,10 @@ export function AvailabilityManager({
 
   // Operational state
   const [blockedRanges, setBlockedRanges] = useState<BlockedRange[]>([]);
+  const [fleetSummary, setFleetSummary] = useState<FleetSummary | undefined>(undefined);
+  const [dailyCapacity, setDailyCapacity] = useState<Record<string, DayCapacityInfo> | undefined>(undefined);
+  const [fleetUnits, setFleetUnits] = useState<FleetUnitItem[]>([]);
+  const [isFleetDrawerOpen, setIsFleetDrawerOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -114,7 +123,7 @@ export function AvailabilityManager({
   const activeRequestListingIdRef = useRef<string>(selectedListingId);
 
   // Fetch availability data for the selected listing
-  const loadAvailability = useCallback(async (listingId: string) => {
+  const loadAvailability = useCallback(async (listingId: string, options?: { silent?: boolean }) => {
     if (!listingId) {
       setLoading(false);
       return;
@@ -123,7 +132,9 @@ export function AvailabilityManager({
     activeRequestListingIdRef.current = listingId;
 
     try {
-      setLoading(true);
+      if (!options?.silent) {
+        setLoading(true);
+      }
       setError(null);
       setErrorCode(null);
       setSyncStatus('syncing');
@@ -136,6 +147,9 @@ export function AvailabilityManager({
       }
 
       setBlockedRanges(data.blockedRanges || []);
+      setFleetSummary(data.fleetSummary);
+      setDailyCapacity(data.dailyCapacity);
+      setFleetUnits(data.fleetUnits || []);
       setSyncStatus('synced');
       setLastSyncedAt(new Date());
     } catch (err: any) {
@@ -168,7 +182,7 @@ export function AvailabilityManager({
     }
   }, [selectedListingId, loadAvailability]);
 
-  // Realtime subscription & 30s polling fallback for live availability updates
+  // Realtime subscription & visibility-aware 30s polling fallback for live availability updates
   useEffect(() => {
     if (!selectedListingId) return;
 
@@ -187,7 +201,7 @@ export function AvailabilityManager({
             filter: `listing_id=eq.${selectedListingId}`,
           },
           () => {
-            loadAvailability(selectedListingId);
+            loadAvailability(selectedListingId, { silent: true });
           }
         )
         .on(
@@ -199,7 +213,19 @@ export function AvailabilityManager({
             filter: `listing_id=eq.${selectedListingId}`,
           },
           () => {
-            loadAvailability(selectedListingId);
+            loadAvailability(selectedListingId, { silent: true });
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'fleet_units',
+            filter: `listing_id=eq.${selectedListingId}`,
+          },
+          () => {
+            loadAvailability(selectedListingId, { silent: true });
           }
         )
         .subscribe();
@@ -207,9 +233,10 @@ export function AvailabilityManager({
       console.warn('[AvailabilityManager] Realtime channel subscription failed:', realtimeErr);
     }
 
-    // Polling fallback every 30s if websocket disconnects
+    // Polling fallback every 30s only while tab is visible
     const pollInterval = setInterval(() => {
-      loadAvailability(selectedListingId);
+      if (typeof document !== 'undefined' && document.hidden) return;
+      loadAvailability(selectedListingId, { silent: true });
     }, 30000);
 
     return () => {
@@ -230,8 +257,29 @@ export function AvailabilityManager({
     }
   }, []);
 
+  const minAvailableInSelection = useMemo(() => {
+    if (!selectedRange?.from || !dailyCapacity) return undefined;
+    let cur = startOfDay(selectedRange.from);
+    const end = startOfDay(selectedRange.to || selectedRange.from);
+    let minAvail = fleetSummary?.activeUnits ?? Number.POSITIVE_INFINITY;
+    let safetyCounter = 0;
+    while ((isBefore(cur, end) || isSameDay(cur, end)) && safetyCounter < 370) {
+      const cap = dailyCapacity[format(cur, 'yyyy-MM-dd')];
+      if (cap) {
+        minAvail = Math.min(minAvail, cap.availableUnits);
+      }
+      cur = addDays(cur, 1);
+      safetyCounter += 1;
+    }
+    return Number.isFinite(minAvail) ? minAvail : undefined;
+  }, [selectedRange, dailyCapacity, fleetSummary?.activeUnits]);
+
   // Optimistic Block Dates Handler
-  const handleBlockRange = async (reason: BlockReason, note?: string) => {
+  const handleBlockRange = async (
+    reason: BlockReason,
+    note?: string,
+    options?: BlockRangeOptions
+  ) => {
     if (!selectedListingId || !selectedRange?.from) return;
 
     const fromDate = selectedRange.from;
@@ -240,6 +288,10 @@ export function AvailabilityManager({
     const startStr = format(fromDate, 'yyyy-MM-dd');
     const endStr = format(toDate, 'yyyy-MM-dd');
 
+    const matchedUnit = options?.fleetUnitId
+      ? fleetUnits.find((u) => u.id === options.fleetUnitId)
+      : undefined;
+
     const tempId = `temp-block-${Date.now()}`;
     const optimisticBlock: BlockedRange = {
       id: tempId,
@@ -247,6 +299,9 @@ export function AvailabilityManager({
       endDate: endStr,
       reason: 'MANUAL',
       reasonLabel: note ? `Custom: ${note}` : reason,
+      unitsBlocked: options?.unitsBlocked ?? 1,
+      fleetUnitId: options?.fleetUnitId ?? null,
+      unitLabel: matchedUnit ? matchedUnit.registrationNumber || matchedUnit.unitLabel : null,
     };
 
     // Save previous state for rollback
@@ -258,7 +313,11 @@ export function AvailabilityManager({
     setIsSubmitting(true);
 
     try {
-      await blockDates(selectedListingId, startStr, endStr, reason, note);
+      if (options) {
+        await blockDates(selectedListingId, startStr, endStr, reason, note, options);
+      } else {
+        await blockDates(selectedListingId, startStr, endStr, reason, note);
+      }
       toast.success('Dates blocked successfully');
       setSelectedRange(undefined);
       setIsMobileActionOpen(false);
@@ -318,6 +377,8 @@ export function AvailabilityManager({
         listingTitle={activeListing?.title}
         syncStatus={syncStatus}
         lastSyncedAt={lastSyncedAt}
+        fleetSummary={fleetSummary}
+        onOpenManageFleet={selectedListingId ? () => setIsFleetDrawerOpen(true) : undefined}
         onRetry={() => selectedListingId && loadAvailability(selectedListingId)}
       />
 
@@ -375,6 +436,8 @@ export function AvailabilityManager({
               selectedRange={selectedRange}
               onRangeSelect={handleRangeSelect}
               blockedRanges={blockedRanges}
+              dailyCapacity={dailyCapacity}
+              fleetTotalUnits={fleetSummary?.totalUnits ?? 1}
               currentMonth={currentMonth}
               onMonthChange={setCurrentMonth}
             />
@@ -405,6 +468,9 @@ export function AvailabilityManager({
               isSubmitting={isSubmitting}
               onBlockRange={handleBlockRange}
               onCancel={() => setSelectedRange(undefined)}
+              fleetSummary={fleetSummary}
+              fleetUnits={fleetUnits}
+              minAvailableInSelection={minAvailableInSelection}
               isOpenMobile={isMobileActionOpen}
               onCloseMobile={() => setIsMobileActionOpen(false)}
             />
@@ -427,6 +493,18 @@ export function AvailabilityManager({
           </p>
         </div>
       ) : null}
+
+      {selectedListingId && (
+        <FleetUnitsDrawer
+          open={isFleetDrawerOpen}
+          onOpenChange={setIsFleetDrawerOpen}
+          listingId={selectedListingId}
+          listingTitle={activeListing?.title}
+          units={fleetUnits}
+          fleetSummary={fleetSummary}
+          onUpdated={() => loadAvailability(selectedListingId, { silent: true })}
+        />
+      )}
     </div>
   );
 }

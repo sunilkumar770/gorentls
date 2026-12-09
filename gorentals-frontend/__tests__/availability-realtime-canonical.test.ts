@@ -78,6 +78,16 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
       const futureBkgEnd = new Date(Date.now() + 15 * 864e5).toISOString().split('T')[0];
 
       mockFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: { id: OWNER_ID, user_type: 'OWNER', is_active: true },
+              error: null,
+            }),
+          };
+        }
         if (table === 'listings') {
           return {
             select: vi.fn().mockReturnThis(),
@@ -106,7 +116,18 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
           return {
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),
-            or: vi.fn().mockResolvedValue({ data: [], error: null }),
+            or: vi.fn((expr: string) => {
+              if (expr.includes('PENDING')) return Promise.resolve({ data: [], error: null });
+              return Promise.resolve({
+                data: [
+                  // Expired booking in the past
+                  { id: 'past-bkg-1', start_date: pastBkgStart, end_date: pastBkgEnd, booking_status: 'CONFIRMED' },
+                  // Active future booking
+                  { id: 'future-bkg-1', start_date: futureBkgStart, end_date: futureBkgEnd, booking_status: 'CONFIRMED' }
+                ],
+                error: null,
+              });
+            }),
             in: vi.fn().mockResolvedValue({
               data: [
                 // Expired booking in the past
@@ -152,6 +173,16 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
       ];
 
       mockFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: { id: OWNER_ID, user_type: 'OWNER', is_active: true },
+              error: null,
+            }),
+          };
+        }
         if (table === 'listings') {
           return {
             select: vi.fn().mockReturnThis(),
@@ -172,7 +203,13 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
           return {
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),
-            or: vi.fn().mockResolvedValue({ data: [], error: null }),
+            or: vi.fn((expr: string) => {
+              if (expr.includes('PENDING')) return Promise.resolve({ data: [], error: null });
+              return Promise.resolve({
+                data: activeBookings,
+                error: null,
+              });
+            }),
             in: vi.fn().mockResolvedValue({
               data: activeBookings,
               error: null,
@@ -196,6 +233,16 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
   describe('Bug 5 & Phase 3: Conflict Rejection and Mutation Persistence', () => {
     it('rejects manual blocking over an active confirmed booking with INVALID_DATE_RANGE', async () => {
       mockFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: { id: OWNER_ID, user_type: 'OWNER', is_active: true },
+              error: null,
+            }),
+          };
+        }
         if (table === 'listings') {
           return {
             select: vi.fn().mockReturnThis(),
@@ -210,6 +257,7 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
           return {
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),
+            or: vi.fn().mockReturnThis(),
             in: vi.fn().mockReturnThis(),
             lte: vi.fn().mockReturnThis(),
             gte: vi.fn().mockReturnThis(),
@@ -235,6 +283,16 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
       const futureBlockEnd = new Date(Date.now() + 33 * 864e5).toISOString().split('T')[0];
 
       mockFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: { id: OWNER_ID, user_type: 'OWNER', is_active: true },
+              error: null,
+            }),
+          };
+        }
         if (table === 'listings') {
           return {
             select: vi.fn().mockReturnThis(),
@@ -249,6 +307,7 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
           return {
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),
+            or: vi.fn().mockReturnThis(),
             in: vi.fn().mockReturnThis(),
             lte: vi.fn().mockReturnThis(),
             gte: vi.fn().mockReturnThis(),

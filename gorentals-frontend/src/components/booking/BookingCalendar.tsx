@@ -2,9 +2,10 @@
 
 import React, { useMemo } from 'react';
 import { DayPicker, DateRange } from 'react-day-picker';
-import { parseISO, startOfToday, isBefore, isWithinInterval, startOfDay } from 'date-fns';
+import { parseISO, isWithinInterval, startOfDay } from 'date-fns';
 import { getNextBlockedDateAfter, UnavailableRange } from '@gorentals/booking-core';
 import { BlockedRange } from '@/types';
+import { getTodayIST } from '@/utils/dateIST';
 import { Info } from 'lucide-react';
 
 interface BookingCalendarProps {
@@ -15,6 +16,7 @@ interface BookingCalendarProps {
   blockedRanges?: BlockedRange[]; // Backwards-compatible alias
   numberOfMonths?: 1 | 2;
   disabled?: boolean;
+  lowStockCount?: number | null;
 }
 
 /**
@@ -53,6 +55,7 @@ export function BookingCalendar({
   blockedRanges,
   numberOfMonths = 2,
   disabled = false,
+  lowStockCount = null,
 }: BookingCalendarProps) {
   const activeSelected = selected || selectedRange;
   const activeRanges = useMemo(
@@ -61,8 +64,9 @@ export function BookingCalendar({
   );
 
   const disabledMatchers = useMemo(() => {
+    const todayIST = parseISO(getTodayIST());
     const matchers: Array<any> = [
-      { before: startOfToday() },
+      { before: todayIST },
       ...activeRanges.map(r => ({
         from: parseISO(r.start_date),
         to: parseISO(r.end_date),
@@ -82,7 +86,7 @@ export function BookingCalendar({
     }
 
     return matchers;
-  }, [activeRanges, activeSelected?.from, activeSelected?.to, disabled]);
+  }, [activeRanges, activeSelected, disabled]);
 
   const hasCompleteRange = Boolean(activeSelected?.from && activeSelected?.to);
 
@@ -168,6 +172,15 @@ export function BookingCalendar({
           }}
         />
       </div>
+
+      {typeof lowStockCount === 'number' && lowStockCount > 0 && lowStockCount <= 3 && (
+        <div className="flex items-center gap-2 p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl text-amber-900 dark:text-amber-200 text-xs font-semibold">
+          <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+          <span>
+            Only {lowStockCount} {lowStockCount === 1 ? 'vehicle' : 'vehicles'} left in this fleet — reserve now to lock availability.
+          </span>
+        </div>
+      )}
 
       {activeSelected?.from && !activeSelected?.to && (
         <div className="flex items-center gap-2 p-3 bg-brand-50 border border-brand-200 rounded-xl text-brand-900 text-xs font-medium">

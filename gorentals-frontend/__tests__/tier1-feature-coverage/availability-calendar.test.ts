@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { generateTestJWT } from '../helpers/mockHarness';
-import { 
-  getAvailabilityAction, 
-  blockDatesAction, 
-  unblockDatesAction 
+import {
+  getAvailabilityAction,
+  blockDatesAction,
+  unblockDatesAction,
 } from '@/app/actions/availability';
-import { getAvailability, blockDates, unblockDates } from '@/services/availability';
+import { getAvailability } from '@/services/availability';
 
 const VALID_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
 const OWNER_ID = '11111111-1111-4111-a111-111111111111';
@@ -14,7 +14,11 @@ const RENTER_ID = '33333333-3333-4333-a333-333333333333';
 const LISTING_ID = '44444444-4444-4444-a444-444444444444';
 const BLOCK_ID = '55555555-5555-4555-a555-555555555555';
 
-// Mock cookies
+function futureISTDate(daysAhead: number): string {
+  const target = new Date(Date.now() + daysAhead * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(target);
+}
+
 const mockCookieStore = {
   get: vi.fn(),
 };
@@ -28,12 +32,12 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }));
 
-// Query builder mock
 const mockFromHandler = vi.fn();
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: vi.fn(() => ({
     from: (...args: any[]) => mockFromHandler(...args),
+    rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
   })),
 }));
 
@@ -41,10 +45,25 @@ vi.mock('@/lib/supabase', () => ({
   getSupabaseServerClient: vi.fn(() => ({
     from: (...args: any[]) => mockFromHandler(...args),
   })),
+  getSupabaseAdminClient: vi.fn(() => ({
+    from: (...args: any[]) => mockFromHandler(...args),
+    rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+  })),
   supabase: {
     from: (...args: any[]) => mockFromHandler(...args),
   },
 }));
+
+function mockActiveUser(sub: string, userType: string) {
+  return {
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({
+      data: { id: sub, user_type: userType, is_active: true },
+      error: null,
+    }),
+  };
+}
 
 describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBAC', () => {
   beforeEach(() => {
@@ -67,8 +86,13 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
 
   it('1. Owner success: should fetch availability with merged blocked dates and active bookings', async () => {
     setupAuthCookie(OWNER_ID, 'OWNER');
+    const blockStart = futureISTDate(10);
+    const blockEnd = futureISTDate(14);
+    const bkgStart = futureISTDate(20);
+    const bkgEnd = futureISTDate(25);
 
     mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'users') return mockActiveUser(OWNER_ID, 'OWNER');
       if (table === 'listings') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -80,10 +104,8 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockResolvedValue({
-            data: [
-              { id: BLOCK_ID, start_date: '2027-10-01', end_date: '2027-10-05', reason: 'MANUAL' }
-            ],
-            error: null
+            data: [{ id: BLOCK_ID, start_date: blockStart, end_date: blockEnd, reason: 'MANUAL' }],
+            error: null,
           }),
         };
       }
@@ -91,11 +113,12 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
-          in: vi.fn().mockResolvedValue({
-            data: [
-              { id: 'bkg-1', start_date: '2027-10-10', end_date: '2027-10-15', booking_status: 'CONFIRMED' }
-            ],
-            error: null
+          or: vi.fn((expr: string) => {
+            if (expr.includes('PENDING')) return Promise.resolve({ data: [], error: null });
+            return Promise.resolve({
+              data: [{ id: 'bkg-1', start_date: bkgStart, end_date: bkgEnd, booking_status: 'CONFIRMED' }],
+              error: null,
+            });
           }),
         };
       }
@@ -107,22 +130,25 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
     expect(res.data?.blockedRanges).toHaveLength(2);
     expect(res.data?.blockedRanges[0]).toEqual({
       id: BLOCK_ID,
-      startDate: '2027-10-01',
-      endDate: '2027-10-05',
+      startDate: blockStart,
+      endDate: blockEnd,
       reason: 'MANUAL',
     });
     expect(res.data?.blockedRanges[1]).toEqual({
       id: 'booking-bkg-1',
-      startDate: '2027-10-10',
-      endDate: '2027-10-15',
+      startDate: bkgStart,
+      endDate: bkgEnd,
       reason: 'BOOKING',
     });
   });
 
   it('2. Owner success: should block valid date range when no conflicting bookings exist', async () => {
     setupAuthCookie(OWNER_ID, 'OWNER');
+    const start = futureISTDate(15);
+    const end = futureISTDate(19);
 
     mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'users') return mockActiveUser(OWNER_ID, 'OWNER');
       if (table === 'listings') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -134,6 +160,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
+          or: vi.fn().mockReturnThis(),
           in: vi.fn().mockReturnThis(),
           lte: vi.fn().mockReturnThis(),
           gte: vi.fn().mockReturnThis(),
@@ -142,18 +169,25 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
       }
       if (table === 'blocked_dates') {
         return {
-          insert: vi.fn().mockReturnThis(),
           select: vi.fn().mockReturnThis(),
-          maybeSingle: vi.fn().mockResolvedValue({
-            data: { id: BLOCK_ID, listing_id: LISTING_ID, start_date: '2027-01-10', end_date: '2027-01-15', reason: 'MANUAL' },
-            error: null
+          eq: vi.fn().mockReturnThis(),
+          lte: vi.fn().mockReturnThis(),
+          gte: vi.fn().mockReturnThis(),
+          limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+          insert: vi.fn().mockReturnValue({
+            select: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { id: BLOCK_ID, listing_id: LISTING_ID, start_date: start, end_date: end, reason: 'MANUAL' },
+                error: null,
+              }),
+            }),
           }),
         };
       }
       return {};
     });
 
-    const res = await blockDatesAction(LISTING_ID, '2027-01-10', '2027-01-15');
+    const res = await blockDatesAction(LISTING_ID, start, end);
     expect(res.success).toBe(true);
     expect(res.data?.id).toBe(BLOCK_ID);
   });
@@ -162,6 +196,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
     setupAuthCookie(OWNER_ID, 'OWNER');
 
     mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'users') return mockActiveUser(OWNER_ID, 'OWNER');
       if (table === 'listings') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -173,6 +208,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
+          neq: vi.fn().mockResolvedValue({ error: null }),
           maybeSingle: vi.fn().mockResolvedValue({ data: { id: BLOCK_ID, reason: 'MANUAL' }, error: null }),
           delete: vi.fn().mockReturnThis(),
         };
@@ -188,6 +224,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
     setupAuthCookie(RENTER_ID, 'RENTER');
 
     mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'users') return mockActiveUser(RENTER_ID, 'RENTER');
       if (table === 'listings') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -206,6 +243,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
     setupAuthCookie(OTHER_OWNER_ID, 'OWNER');
 
     mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'users') return mockActiveUser(OTHER_OWNER_ID, 'OWNER');
       if (table === 'listings') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -216,7 +254,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
       return {};
     });
 
-    const res = await blockDatesAction(LISTING_ID, '2026-12-01', '2026-12-05');
+    const res = await blockDatesAction(LISTING_ID, futureISTDate(5), futureISTDate(9));
     expect(res.error).toBe('PERMISSION_DENIED');
   });
 
@@ -227,9 +265,8 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
     const res = await getAvailabilityAction(LISTING_ID);
     expect(res.error).toBe('SESSION_EXPIRED');
 
-    // Missing cookie
     mockCookieStore.get.mockReturnValue(undefined);
-    const missingRes = await blockDatesAction(LISTING_ID, '2026-12-01', '2026-12-05');
+    const missingRes = await blockDatesAction(LISTING_ID, futureISTDate(5), futureISTDate(9));
     expect(missingRes.error).toBe('SESSION_EXPIRED');
   });
 
@@ -240,6 +277,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
     expect(malformedRes.error).toBe('LISTING_NOT_FOUND');
 
     mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'users') return mockActiveUser(OWNER_ID, 'OWNER');
       if (table === 'listings') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -258,6 +296,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
     setupAuthCookie(OWNER_ID, 'OWNER');
 
     mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'users') return mockActiveUser(OWNER_ID, 'OWNER');
       if (table === 'listings') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -268,11 +307,9 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
       return {};
     });
 
-    // End date before start date
-    const invertedRes = await blockDatesAction(LISTING_ID, '2027-01-15', '2027-01-10');
+    const invertedRes = await blockDatesAction(LISTING_ID, futureISTDate(15), futureISTDate(10));
     expect(invertedRes.error).toBe('INVALID_DATE_RANGE');
 
-    // Past dates
     const pastRes = await blockDatesAction(LISTING_ID, '2020-01-01', '2020-01-05');
     expect(pastRes.error).toBe('INVALID_DATE_RANGE');
   });
@@ -281,6 +318,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
     setupAuthCookie(OWNER_ID, 'OWNER');
 
     mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'users') return mockActiveUser(OWNER_ID, 'OWNER');
       if (table === 'listings') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -292,19 +330,20 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
+          or: vi.fn().mockReturnThis(),
           in: vi.fn().mockReturnThis(),
           lte: vi.fn().mockReturnThis(),
           gte: vi.fn().mockReturnThis(),
           limit: vi.fn().mockResolvedValue({
             data: [{ id: 'bkg-conflict-1' }],
-            error: null
+            error: null,
           }),
         };
       }
       return {};
     });
 
-    const conflictRes = await blockDatesAction(LISTING_ID, '2027-01-10', '2027-01-15');
+    const conflictRes = await blockDatesAction(LISTING_ID, futureISTDate(10), futureISTDate(14));
     expect(conflictRes.error).toBe('INVALID_DATE_RANGE');
     expect(conflictRes.message).toContain('conflicts with an existing confirmed booking');
   });
@@ -312,12 +351,11 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
   it('10. Booking block protection: owner cannot manually unblock a booking block', async () => {
     setupAuthCookie(OWNER_ID, 'OWNER');
 
-    // Attempting to unblock synthetic booking ID
     const bookingIdRes = await unblockDatesAction(LISTING_ID, 'booking-some-id');
     expect(bookingIdRes.error).toBe('PERMISSION_DENIED');
 
-    // Attempting to unblock a block with reason BOOKING in database
     mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'users') return mockActiveUser(OWNER_ID, 'OWNER');
       if (table === 'listings') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -343,6 +381,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
     setupAuthCookie(OWNER_ID, 'OWNER');
 
     mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'users') return mockActiveUser(OWNER_ID, 'OWNER');
       if (table === 'listings') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -369,6 +408,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
     setupAuthCookie(OWNER_ID, 'OWNER');
 
     mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'users') return mockActiveUser(OWNER_ID, 'OWNER');
       if (table === 'listings') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -386,6 +426,7 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
+          or: vi.fn().mockResolvedValue({ data: [], error: null }),
           in: vi.fn().mockResolvedValue({ data: [], error: null }),
         };
       }
@@ -395,8 +436,8 @@ describe('Tier 1: Feature Coverage — Availability Calendar & Blocked Dates RBA
     const data = await getAvailability(LISTING_ID);
     expect(data.blockedRanges).toEqual([]);
 
-    // Error case
     mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'users') return mockActiveUser(OWNER_ID, 'OWNER');
       if (table === 'listings') {
         return {
           select: vi.fn().mockReturnThis(),

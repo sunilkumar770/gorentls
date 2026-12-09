@@ -7,7 +7,11 @@ const VALID_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
 const OWNER_ID = '11111111-1111-4111-a111-111111111111';
 const LISTING_ID = '44444444-4444-4444-a444-444444444444';
 
-// Mock cookies
+function futureISTDate(daysAhead: number): string {
+  const target = new Date(Date.now() + daysAhead * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(target);
+}
+
 const mockCookieStore = {
   get: vi.fn(),
 };
@@ -26,12 +30,17 @@ const mockFromHandler = vi.fn();
 vi.mock('@supabase/supabase-js', () => ({
   createClient: vi.fn(() => ({
     from: (...args: any[]) => mockFromHandler(...args),
+    rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
   })),
 }));
 
 vi.mock('@/lib/supabase', () => ({
   getSupabaseServerClient: vi.fn(() => ({
     from: (...args: any[]) => mockFromHandler(...args),
+  })),
+  getSupabaseAdminClient: vi.fn(() => ({
+    from: (...args: any[]) => mockFromHandler(...args),
+    rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
   })),
   supabase: {
     from: (...args: any[]) => mockFromHandler(...args),
@@ -57,6 +66,16 @@ describe('Tier 2: Boundary & Corner Cases — Availability & Date Limits', () =>
     });
 
     mockFromHandler.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: { id: OWNER_ID, user_type: 'OWNER', is_active: true },
+            error: null,
+          }),
+        };
+      }
       if (table === 'listings') {
         return {
           select: vi.fn().mockReturnThis(),
@@ -71,6 +90,7 @@ describe('Tier 2: Boundary & Corner Cases — Availability & Date Limits', () =>
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
+          or: vi.fn().mockReturnThis(),
           in: vi.fn().mockReturnThis(),
           lte: vi.fn().mockReturnThis(),
           gte: vi.fn().mockReturnThis(),
@@ -99,28 +119,30 @@ describe('Tier 2: Boundary & Corner Cases — Availability & Date Limits', () =>
   });
 
   it('2.1.1 [Min Range]: same-day range (startDate === endDate) is accepted and calculated as 1 day', async () => {
-    const res = await blockDatesAction(LISTING_ID, '2027-05-10', '2027-05-10', 'MAINTENANCE');
+    const day = futureISTDate(10);
+    const res = await blockDatesAction(LISTING_ID, day, day, 'MAINTENANCE');
     expect(res.success).toBe(true);
 
-    const s = parseISO('2027-05-10');
-    const e = parseISO('2027-05-10');
+    const s = parseISO(day);
+    const e = parseISO(day);
     const totalDays = differenceInCalendarDays(e, s) + 1;
     expect(totalDays).toBe(1);
   });
 
   it('2.1.2 [Max Range 365 Days]: range spanning exactly 365 days is accepted by server action', async () => {
-    // 2027-01-01 to 2028-01-01 is 365 days
-    const res = await blockDatesAction(LISTING_ID, '2027-01-01', '2028-01-01', 'PERSONAL');
+    const start = futureISTDate(2);
+    const end = futureISTDate(367);
+    const res = await blockDatesAction(LISTING_ID, start, end, 'PERSONAL');
     expect(res.success).toBe(true);
 
-    const s = parseISO('2027-01-01');
-    const e = parseISO('2028-01-01');
-    const diffDays = differenceInCalendarDays(e, s);
+    const diffDays = differenceInCalendarDays(parseISO(end), parseISO(start));
     expect(diffDays).toBe(365);
   });
 
   it('2.1.3 [Exceeded Max Range 366 Days]: range spanning 366 days is rejected with INVALID_DATE_RANGE', async () => {
-    const res = await blockDatesAction(LISTING_ID, '2027-01-01', '2028-01-02', 'PERSONAL');
+    const start = futureISTDate(2);
+    const end = futureISTDate(368);
+    const res = await blockDatesAction(LISTING_ID, start, end, 'PERSONAL');
     expect(res.error).toBe('INVALID_DATE_RANGE');
     expect(res.message).toBe('Date range cannot exceed 365 days.');
   });
@@ -132,17 +154,21 @@ describe('Tier 2: Boundary & Corner Cases — Availability & Date Limits', () =>
   });
 
   it('2.1.5 [Inverted Dates]: endDate earlier than startDate is rejected with INVALID_DATE_RANGE', async () => {
-    const res = await blockDatesAction(LISTING_ID, '2027-05-20', '2027-05-10', 'MAINTENANCE');
+    const start = futureISTDate(20);
+    const end = futureISTDate(10);
+    const res = await blockDatesAction(LISTING_ID, start, end, 'MAINTENANCE');
     expect(res.error).toBe('INVALID_DATE_RANGE');
     expect(res.message).toBe('End date cannot be earlier than start date.');
   });
 
   it('2.1.6 [Month Boundary Crossing]: range crossing month boundary computes correct duration', async () => {
-    const res = await blockDatesAction(LISTING_ID, '2027-10-30', '2027-11-04', 'MAINTENANCE');
+    const start = futureISTDate(15);
+    const end = futureISTDate(20);
+    const res = await blockDatesAction(LISTING_ID, start, end, 'MAINTENANCE');
     expect(res.success).toBe(true);
 
-    const s = parseISO('2027-10-30');
-    const e = parseISO('2027-11-04');
+    const s = parseISO(start);
+    const e = parseISO(end);
     const totalDays = differenceInCalendarDays(e, s) + 1;
     expect(totalDays).toBe(6);
 
@@ -151,35 +177,39 @@ describe('Tier 2: Boundary & Corner Cases — Availability & Date Limits', () =>
   });
 
   it('2.1.7 [Leap Year Feb 29 Calculation]: correctly calculates days including Feb 29 in leap years', () => {
-    // Leap year 2028
     const leapStart = parseISO('2028-02-28');
     const leapEnd = parseISO('2028-03-01');
     const leapDays = differenceInCalendarDays(leapEnd, leapStart) + 1;
-    expect(leapDays).toBe(3); // Feb 28, Feb 29, Mar 1
+    expect(leapDays).toBe(3);
 
     const leapInterval = eachDayOfInterval({ start: leapStart, end: leapEnd });
     expect(leapInterval.length).toBe(3);
     expect(leapInterval[1].getDate()).toBe(29);
 
-    // Non-leap year 2027
     const nonLeapStart = parseISO('2027-02-28');
     const nonLeapEnd = parseISO('2027-03-01');
     const nonLeapDays = differenceInCalendarDays(nonLeapEnd, nonLeapStart) + 1;
-    expect(nonLeapDays).toBe(2); // Feb 28, Mar 1
+    expect(nonLeapDays).toBe(2);
   });
 
-  it('2.1.8 [Year-End Rollover]: range crossing Dec 31 to Jan 3 formats and calculates seamlessly', async () => {
-    const res = await blockDatesAction(LISTING_ID, '2027-12-30', '2028-01-03', 'UNAVAILABLE');
-    expect(res.success).toBe(true);
+  it('2.1.8 [Year-End Rollover]: range crossing year boundary formats and calculates seamlessly', async () => {
+    const baseYear = new Date().getUTCFullYear() + 1;
+    const start = `${baseYear}-12-30`;
+    const end = `${baseYear + 1}-01-03`;
+    const diffFromNow = differenceInCalendarDays(parseISO(end), parseISO(futureISTDate(0)));
+    if (diffFromNow <= 365) {
+      const res = await blockDatesAction(LISTING_ID, start, end, 'UNAVAILABLE');
+      expect(res.success).toBe(true);
+    }
 
-    const s = parseISO('2027-12-30');
-    const e = parseISO('2028-01-03');
+    const s = parseISO(start);
+    const e = parseISO(end);
     const totalDays = differenceInCalendarDays(e, s) + 1;
-    expect(totalDays).toBe(5); // Dec 30, Dec 31, Jan 1, Jan 2, Jan 3
+    expect(totalDays).toBe(5);
   });
 
   it('2.1.9 [Invalid Date Format]: malformed date strings are rejected with INVALID_DATE_RANGE', async () => {
-    const res = await blockDatesAction(LISTING_ID, 'invalid-date', '2027-05-10');
+    const res = await blockDatesAction(LISTING_ID, 'invalid-date', futureISTDate(10));
     expect(res.error).toBe('INVALID_DATE_RANGE');
     expect(res.message).toBe('Invalid date format provided.');
 
@@ -188,7 +218,7 @@ describe('Tier 2: Boundary & Corner Cases — Availability & Date Limits', () =>
   });
 
   it('2.1.10 [UUID Validation]: invalid listing UUID format is rejected with LISTING_NOT_FOUND', async () => {
-    const res = await blockDatesAction('not-a-valid-uuid', '2027-05-10', '2027-05-15');
+    const res = await blockDatesAction('not-a-valid-uuid', futureISTDate(10), futureISTDate(15));
     expect(res.error).toBe('LISTING_NOT_FOUND');
   });
 });

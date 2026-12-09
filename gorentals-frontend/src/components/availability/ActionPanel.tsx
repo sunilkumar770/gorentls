@@ -15,12 +15,13 @@ import {
   Loader2,
   Calendar,
   X,
-  ShieldAlert,
-  Check,
   Ban,
   Wrench,
   User,
   HelpCircle,
+  Minus,
+  Plus,
+  Car,
 } from 'lucide-react';
 import { ActionPanelProps, BlockReason } from './types';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -64,12 +65,30 @@ export function ActionPanel({
   isSubmitting,
   onBlockRange,
   onCancel,
+  fleetSummary,
+  fleetUnits = [],
+  minAvailableInSelection,
   isOpenMobile = false,
   onCloseMobile,
   className = '',
 }: ActionPanelProps) {
   const [selectedReason, setSelectedReason] = useState<BlockReason>('MAINTENANCE');
   const [customNote, setCustomNote] = useState('');
+  const [unitsBlocked, setUnitsBlocked] = useState<number>(1);
+  const [selectedFleetUnitId, setSelectedFleetUnitId] = useState<string>('');
+
+  const isMultiUnit = Boolean(
+    fleetSummary?.isMultiUnit ||
+      (fleetSummary?.totalUnits ?? 1) > 1 ||
+      (activeListing?.fleetTotalUnits ?? activeListing?.fleet_total_units ?? 1) > 1
+  );
+  const maxBlockable = Math.max(
+    1,
+    minAvailableInSelection ?? fleetSummary?.activeUnits ?? activeListing?.fleetActiveUnits ?? 1
+  );
+  const effectiveUnitsBlocked = selectedFleetUnitId
+    ? 1
+    : Math.min(Math.max(1, unitsBlocked), maxBlockable);
 
   // Calculate selected range boundaries and day count
   const { from, to, totalDays } = useMemo(() => {
@@ -84,7 +103,7 @@ export function ActionPanel({
 
   // Preemptive conflict detection against confirmed renter bookings
   const conflictBooking = useMemo(() => {
-    if (!from || !to) return null;
+    if (!from || !to || isMultiUnit) return null;
 
     return (
       blockedRanges.find((b) => {
@@ -101,18 +120,23 @@ export function ActionPanel({
         }
       }) || null
     );
-  }, [from, to, blockedRanges]);
+  }, [from, to, blockedRanges, isMultiUnit]);
 
-  const hasConflict = Boolean(conflictBooking);
+  const hasConflict = Boolean(conflictBooking) || (isMultiUnit && minAvailableInSelection !== undefined && minAvailableInSelection <= 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!from || !to || hasConflict || isSubmitting) return;
 
-    await onBlockRange(
-      selectedReason,
-      selectedReason === 'CUSTOM' ? customNote.trim() : undefined
-    );
+    const note = selectedReason === 'CUSTOM' ? customNote.trim() : undefined;
+    if (isMultiUnit) {
+      await onBlockRange(selectedReason, note, {
+        unitsBlocked: effectiveUnitsBlocked,
+        fleetUnitId: selectedFleetUnitId || null,
+      });
+    } else {
+      await onBlockRange(selectedReason, note);
+    }
   };
 
   if (!from) {
@@ -164,6 +188,75 @@ export function ActionPanel({
 
       {/* Blocking Form */}
       <form onSubmit={handleSubmit} className="space-y-4">
+        {isMultiUnit && (
+          <div className="p-3.5 rounded-2xl border border-border-subtle bg-surface-base dark:bg-slate-900/50 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-text-primary">Units to Block</p>
+                <p className="text-[11px] text-text-muted">
+                  {minAvailableInSelection !== undefined
+                    ? `${minAvailableInSelection} available across selected dates`
+                    : `${fleetSummary?.activeUnits ?? 1} active units in fleet`}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Decrease units"
+                  disabled={Boolean(selectedFleetUnitId) || effectiveUnitsBlocked <= 1}
+                  onClick={() => setUnitsBlocked((u) => Math.max(1, u - 1))}
+                  className="w-8 h-8 rounded-lg border border-border-subtle bg-surface-lowest dark:bg-surface-subtle flex items-center justify-center disabled:opacity-40"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <span className="w-6 text-center text-sm font-extrabold tabular-nums">
+                  {effectiveUnitsBlocked}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Increase units"
+                  disabled={Boolean(selectedFleetUnitId) || effectiveUnitsBlocked >= maxBlockable}
+                  onClick={() => setUnitsBlocked((u) => Math.min(maxBlockable, u + 1))}
+                  className="w-8 h-8 rounded-lg border border-border-subtle bg-surface-lowest dark:bg-surface-subtle flex items-center justify-center disabled:opacity-40"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {fleetUnits.length > 0 && (
+              <div className="space-y-1">
+                <label
+                  htmlFor="fleet-unit-select"
+                  className="text-[11px] font-semibold text-text-secondary flex items-center gap-1"
+                >
+                  <Car className="w-3 h-3 text-brand-primary" />
+                  Specific Vehicle Plate (Optional)
+                </label>
+                <select
+                  id="fleet-unit-select"
+                  value={selectedFleetUnitId}
+                  onChange={(e) => {
+                    setSelectedFleetUnitId(e.target.value);
+                    if (e.target.value) setUnitsBlocked(1);
+                  }}
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-border-subtle bg-surface-lowest dark:bg-surface-subtle text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                >
+                  <option value="">Any available fleet unit ({effectiveUnitsBlocked} car{effectiveUnitsBlocked > 1 ? 's' : ''})</option>
+                  {fleetUnits
+                    .filter((u) => u.unitStatus === 'ACTIVE' && u.verificationStatus === 'VERIFIED')
+                    .map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.unitLabel}
+                        {u.registrationNumber ? ` (${u.registrationNumber})` : ''}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="space-y-2">
           <label className="text-xs font-bold uppercase tracking-wider text-text-muted block">
             Reason for Blocking

@@ -11,3 +11,4 @@ export { CalendarDayCell } from './CalendarDayCell';
 export { CalendarLegend } from './CalendarLegend';
 export { ActionPanel } from './ActionPanel';
 export { BlockedPeriodsList } from './BlockedPeriodsList';
+export { FleetUnitsDrawer } from './FleetUnitsDrawer';

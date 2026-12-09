@@ -7,6 +7,39 @@ export interface BlockedRange {
   endDate: string; // YYYY-MM-DD
   reason: 'BOOKING' | 'MANUAL' | 'PENDING_REQUEST';
   reasonLabel?: string;
+  unitsBlocked?: number;
+  fleetUnitId?: string | null;
+  unitLabel?: string | null;
+}
+
+export interface FleetUnitItem {
+  id: string;
+  listingId: string;
+  ownerId: string;
+  unitLabel: string;
+  registrationNumber?: string | null;
+  permitType?: string | null;
+  permitExpiry?: string | null;
+  insuranceExpiry?: string | null;
+  fitnessExpiry?: string | null;
+  verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  unitStatus: 'ACTIVE' | 'MAINTENANCE' | 'INACTIVE';
+  notes?: string | null;
+}
+
+export interface FleetSummary {
+  totalUnits: number;
+  activeUnits: number;
+  isMultiUnit: boolean;
+}
+
+export interface DayCapacityInfo {
+  day: string;
+  totalUnits: number;
+  bookedUnits: number;
+  pendingUnits: number;
+  manualBlockedUnits: number;
+  availableUnits: number;
 }
 
 export interface ListingSummary {
@@ -17,6 +50,10 @@ export interface ListingSummary {
   images?: string[] | null;
   is_available?: boolean;
   nextBookingDate?: string | null;
+  fleetTotalUnits?: number;
+  fleetActiveUnits?: number;
+  fleet_total_units?: number;
+  fleet_active_units?: number;
 }
 
 export interface DateRange {
@@ -68,6 +105,8 @@ export interface AvailabilityHeaderProps {
   syncStatus: SyncStatus;
   lastSyncedAt?: Date | null;
   onRetry?: () => void;
+  fleetSummary?: FleetSummary;
+  onOpenManageFleet?: () => void;
   className?: string;
 }
 
@@ -75,6 +114,8 @@ export interface CalendarGridProps {
   selectedRange?: DateRange;
   onRangeSelect: (range: DateRange | undefined) => void;
   blockedRanges: BlockedRange[];
+  dailyCapacity?: Record<string, DayCapacityInfo>;
+  fleetTotalUnits?: number;
   currentMonth: Date;
   onMonthChange: (month: Date) => void;
   className?: string;
@@ -95,13 +136,20 @@ export interface CalendarDayCellProps {
   isConflicted: boolean;
   isPendingReview?: boolean;
   blockedReason?: string;
+  dayCapacity?: DayCapacityInfo;
   onClick: () => void;
   onKeyDown?: (e: React.KeyboardEvent<HTMLButtonElement>) => void;
   className?: string;
 }
 
 export interface CalendarLegendProps {
+  isMultiUnit?: boolean;
   className?: string;
+}
+
+export interface BlockRangeOptions {
+  unitsBlocked?: number;
+  fleetUnitId?: string | null;
 }
 
 export interface ActionPanelProps {
@@ -109,8 +157,15 @@ export interface ActionPanelProps {
   activeListing?: ListingSummary | null;
   blockedRanges: BlockedRange[];
   isSubmitting: boolean;
-  onBlockRange: (reason: BlockReason, note?: string) => Promise<void>;
+  onBlockRange: (
+    reason: BlockReason,
+    note?: string,
+    options?: BlockRangeOptions
+  ) => Promise<void>;
   onCancel: () => void;
+  fleetSummary?: FleetSummary;
+  fleetUnits?: FleetUnitItem[];
+  minAvailableInSelection?: number;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
   className?: string;

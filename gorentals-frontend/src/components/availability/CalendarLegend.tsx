@@ -4,7 +4,7 @@ import React from 'react';
 import { Lock, Minus, AlertTriangle, Check, Clock } from 'lucide-react';
 import { CalendarLegendProps } from './types';
 
-export function CalendarLegend({ className = '' }: CalendarLegendProps) {
+export function CalendarLegend({ isMultiUnit = false, className = '' }: CalendarLegendProps) {
   return (
     <div
       role="region"
@@ -12,14 +12,44 @@ export function CalendarLegend({ className = '' }: CalendarLegendProps) {
       className={`p-3 bg-surface-base dark:bg-slate-900/60 rounded-xl border border-border-subtle ${className}`}
     >
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs text-text-secondary">
-        {/* Available */}
-        <div className="flex items-center gap-1.5">
-          <span
-            className="w-4 h-4 rounded-md bg-surface-lowest dark:bg-surface-subtle border border-border-subtle inline-block"
-            aria-hidden="true"
-          />
-          <span>Available</span>
-        </div>
+        {isMultiUnit ? (
+          <>
+            <div className="flex items-center gap-1.5">
+              <span
+                className="w-4 h-4 rounded-md bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 inline-block"
+                aria-hidden="true"
+              />
+              <span>Available (&gt;30% free)</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span
+                className="w-4 h-4 rounded-md bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 inline-block"
+                aria-hidden="true"
+              />
+              <span>Limited / Maintenance (≤30%)</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span
+                className="w-4 h-4 rounded-md bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 flex items-center justify-center text-rose-700 dark:text-rose-300"
+                aria-hidden="true"
+              >
+                <Lock className="w-2.5 h-2.5" />
+              </span>
+              <span>Full (0 left)</span>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Available */}
+            <div className="flex items-center gap-1.5">
+              <span
+                className="w-4 h-4 rounded-md bg-surface-lowest dark:bg-surface-subtle border border-border-subtle inline-block"
+                aria-hidden="true"
+              />
+              <span>Available</span>
+            </div>
+          </>
+        )}
 
         {/* Today */}
         <div className="flex items-center gap-1.5">

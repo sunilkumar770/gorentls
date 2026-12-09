@@ -257,10 +257,20 @@ function classifyBookingError(error: any): { code: string; message: string } {
       message: 'This booking cannot be transitioned from its current status.'
     };
   }
-  if (code === '23505' || code === '23P01' || msg.toLowerCase().includes('conflict') || msg.toLowerCase().includes('blocked date') || msg.toLowerCase().includes('exclude_overlapping_dates')) {
+  if (
+    code === '23505' ||
+    code === '23P01' ||
+    msg.toLowerCase().includes('conflict') ||
+    msg.toLowerCase().includes('blocked date') ||
+    msg.toLowerCase().includes('exclude_overlapping_dates') ||
+    msg.toLowerCase().includes('prevent_overlapping_unit_bookings') ||
+    msg.toLowerCase().includes('exclude_overlapping_unit_blocks') ||
+    msg.toLowerCase().includes('insufficient fleet capacity') ||
+    msg.includes('CAPACITY_BELOW_COMMITTED_BOOKINGS')
+  ) {
     return {
       code: 'CONFLICT',
-      message: 'This booking conflicts with an existing reservation or blocked dates on your calendar.'
+      message: 'This booking conflicts with existing fleet reservations or blocked dates on your calendar.'
     };
   }
   return {
@@ -282,7 +292,7 @@ export async function acceptBookingAction(bookingId: string): Promise<BookingAct
     // 1. Fetch booking details with listing ownership
     const { data: booking, error: fetchErr } = await adminClient
       .from('bookings')
-      .select('*, listing:listings(owner_id, title)')
+      .select('*, listing:listings(owner_id, title, fleet_active_units)')
       .eq('id', bookingId)
       .maybeSingle();
 
@@ -298,39 +308,51 @@ export async function acceptBookingAction(bookingId: string): Promise<BookingAct
       return { success: false, code: 'FORBIDDEN', message: 'You are not authorized to accept this booking.', error: 'FORBIDDEN' };
     }
 
-    // Conflict Guard (a): Confirmed or active bookings
+    const activeUnits = typeof listingObj.fleet_active_units === 'number' ? listingObj.fleet_active_units : 1;
+
+    // Conflict Guard: Multi-unit capacity-aware pre-check (authoritative continuous-unit check also runs in transition_booking_status)
     const { data: conflicts } = await adminClient
       .from('bookings')
-      .select('id, start_date, end_date')
+      .select('id, start_date, end_date, units_requested')
       .eq('listing_id', booking.listing_id)
       .neq('id', bookingId)
-      .in('status', ['CONFIRMED', 'IN_USE', 'IN_PROGRESS'])
-      .lte('start_date', booking.end_date)
-      .gte('end_date', booking.start_date);
+      .in('status', ['CONFIRMED', 'IN_USE', 'IN_PROGRESS', 'RETURNED'])
+      .lt('start_date', booking.end_date)
+      .gt('end_date', booking.start_date);
 
-    if (conflicts && conflicts.length > 0) {
+    const confirmedUnits = (conflicts || []).reduce(
+      (sum: number, c: any) => sum + Math.max(1, Number(c?.units_requested ?? 1)),
+      0
+    );
+
+    if (confirmedUnits >= activeUnits) {
       return {
         success: false,
         code: 'CONFLICT',
-        message: 'This booking conflicts with an already confirmed reservation for overlapping dates.',
+        message: 'This booking conflicts with already confirmed reservations across all active fleet units.',
         error: 'CONFLICT',
       };
     }
 
-    // Conflict Guard (b): Manual blocked dates
+    // Conflict Guard (b): Manual blocked dates capacity
     const { data: manualBlocks } = await adminClient
       .from('blocked_dates')
-      .select('id, start_date, end_date')
+      .select('id, start_date, end_date, units_blocked')
       .eq('listing_id', booking.listing_id)
-      .neq('booking_id', bookingId)
+      .neq('reason', 'BOOKING')
       .lte('start_date', booking.end_date)
       .gte('end_date', booking.start_date);
 
-    if (manualBlocks && manualBlocks.length > 0) {
+    const manualUnits = (manualBlocks || []).reduce(
+      (sum: number, blk: any) => sum + Math.max(1, Number(blk?.units_blocked ?? 1)),
+      0
+    );
+
+    if (confirmedUnits + manualUnits >= activeUnits) {
       return {
         success: false,
         code: 'CONFLICT',
-        message: 'This booking conflicts with a blocked date period on your calendar.',
+        message: 'This booking conflicts with blocked fleet capacity on your calendar.',
         error: 'CONFLICT',
       };
     }
@@ -1419,7 +1441,7 @@ export async function getOwnerBookingsAction(): Promise<{
     // 1. Authoritative resolution: Find listings owned by this user
     const { data: ownerListings, error: listingsErr } = await adminClient
       .from('listings')
-      .select('id, title, city, state, price_per_day, security_deposit, images, type, owner_id')
+      .select('id, title, city, state, price_per_day, security_deposit, images, type, owner_id, fleet_active_units')
       .eq('owner_id', ownerId);
 
     if (listingsErr) {
@@ -1456,7 +1478,7 @@ export async function getOwnerBookingsAction(): Promise<{
     // 3. Query blocked dates to detect conflict overlap
     const { data: blockedDates } = await adminClient
       .from('blocked_dates')
-      .select('id, listing_id, start_date, end_date, reason, booking_id')
+      .select('id, listing_id, start_date, end_date, reason, booking_id, units_blocked')
       .in('listing_id', listingIds);
 
     // 4. Query renter verification (KYC status)
@@ -1507,45 +1529,45 @@ export async function getOwnerBookingsAction(): Promise<{
       const isPending = isPendingReviewStatus(b.status) || isPendingReviewStatus(b.booking_status);
 
       if (isPending) {
-        // (a) Check overlap with confirmed active bookings on same listing
-        const confirmedOverlap = bookings.find((other: any) => {
+        const activeFleetUnits =
+          typeof listing?.fleet_active_units === 'number' ? listing.fleet_active_units : 1;
+
+        const overlappingConfirmed = bookings.filter((other: any) => {
           if (other.id === b.id || other.listing_id !== b.listing_id) return false;
           const otherActive = isCanonicalActiveStatus(other.status) || isCanonicalActiveStatus(other.booking_status);
           if (!otherActive) return false;
           return datesOverlap(b.start_date, b.end_date, other.start_date, other.end_date);
         });
+        const confirmedUnitsCount = overlappingConfirmed.reduce(
+          (sum: number, o: any) => sum + Math.max(1, Number(o?.units_requested ?? 1)),
+          0
+        );
 
-        if (confirmedOverlap) {
+        const overlappingManualBlocks = (blockedDates || []).filter((blk: any) => {
+          if (blk.listing_id !== b.listing_id || blk.booking_id === b.id || blk.reason === 'BOOKING') return false;
+          return datesOverlap(b.start_date, b.end_date, blk.start_date, blk.end_date);
+        });
+        const blockedUnitsCount = overlappingManualBlocks.reduce(
+          (sum: number, blk: any) => sum + Math.max(1, Number(blk?.units_blocked ?? 1)),
+          0
+        );
+
+        const competingPending = bookings.filter((other: any) => {
+          if (other.id === b.id || other.listing_id !== b.listing_id) return false;
+          const otherPending = isPendingReviewStatus(other.status) || isPendingReviewStatus(other.booking_status);
+          if (!otherPending) return false;
+          return datesOverlap(b.start_date, b.end_date, other.start_date, other.end_date);
+        });
+
+        if (confirmedUnitsCount + blockedUnitsCount >= activeFleetUnits) {
           hasConflict = true;
-          conflictDetails = `Dates conflict with confirmed reservation (${confirmedOverlap.start_date} to ${confirmedOverlap.end_date}).`;
-        }
-
-        // (b) Check overlap with manual blocked dates
-        if (!hasConflict && blockedDates && blockedDates.length > 0) {
-          const blockOverlap = blockedDates.find((blk: any) => {
-            if (blk.listing_id !== b.listing_id || blk.booking_id === b.id) return false;
-            return datesOverlap(b.start_date, b.end_date, blk.start_date, blk.end_date);
-          });
-
-          if (blockOverlap) {
-            hasConflict = true;
-            conflictDetails = `Dates conflict with a blocked period (${blockOverlap.start_date} to ${blockOverlap.end_date}).`;
-          }
-        }
-
-        // (c) Check overlap with other competing pending requests
-        if (!hasConflict) {
-          const pendingCompetitor = bookings.find((other: any) => {
-            if (other.id === b.id || other.listing_id !== b.listing_id) return false;
-            const otherPending = isPendingReviewStatus(other.status) || isPendingReviewStatus(other.booking_status);
-            if (!otherPending) return false;
-            return datesOverlap(b.start_date, b.end_date, other.start_date, other.end_date);
-          });
-
-          if (pendingCompetitor) {
-            hasConflict = true;
-            conflictDetails = `Overlaps with another pending request (${pendingCompetitor.start_date} to ${pendingCompetitor.end_date}).`;
-          }
+          conflictDetails =
+            confirmedUnitsCount > 0 && overlappingConfirmed[0]
+              ? `All ${activeFleetUnits} unit(s) are occupied by confirmed reservations (${overlappingConfirmed[0].start_date} to ${overlappingConfirmed[0].end_date}).`
+              : `All ${activeFleetUnits} unit(s) are blocked (${overlappingManualBlocks[0]?.start_date} to ${overlappingManualBlocks[0]?.end_date}).`;
+        } else if (confirmedUnitsCount + blockedUnitsCount + competingPending.length >= activeFleetUnits && competingPending[0]) {
+          hasConflict = true;
+          conflictDetails = `Overlaps with another pending request (${competingPending[0].start_date} to ${competingPending[0].end_date}).`;
         }
       }
 
