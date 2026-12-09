@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { toast } from 'react-hot-toast';
 import { Loader2, AlertCircle, RefreshCw } from 'lucide-react';
-import { getAvailability, blockDates, unblockDates } from '@/services/availability';
+import { getAvailability, blockDates, unblockDates, allocateBookingUnit } from '@/services/availability';
 import { Button } from '@/components/ui/Button';
 import { format, addDays, startOfDay, isBefore, isSameDay } from 'date-fns';
 import { supabase } from '@/lib/supabase';
@@ -370,6 +370,21 @@ export function AvailabilityManager({
     }
   };
 
+  const handleAllocateUnit = async (bookingId: string, fleetUnitId: string) => {
+    if (!selectedListingId || !bookingId || !fleetUnitId) return;
+    setSyncStatus('syncing');
+    try {
+      await allocateBookingUnit(bookingId, fleetUnitId);
+      toast.success('Vehicle plate assigned to booking');
+      setSyncStatus('synced');
+      setLastSyncedAt(new Date());
+      await loadAvailability(selectedListingId, { silent: true });
+    } catch (err: any) {
+      setSyncStatus('error');
+      toast.error(err?.message || 'Unable to assign vehicle plate.');
+    }
+  };
+
   return (
     <div className={`space-y-6 ${className}`}>
       {/* Operations Header */}
@@ -471,6 +486,7 @@ export function AvailabilityManager({
               fleetSummary={fleetSummary}
               fleetUnits={fleetUnits}
               minAvailableInSelection={minAvailableInSelection}
+              onAllocateUnit={handleAllocateUnit}
               isOpenMobile={isMobileActionOpen}
               onCloseMobile={() => setIsMobileActionOpen(false)}
             />

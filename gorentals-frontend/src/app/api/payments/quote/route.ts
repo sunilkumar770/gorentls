@@ -134,7 +134,6 @@ export async function GET(req: Request) {
       }, { status: 409 });
     }
 
-    // Double Booking / Overlapping active bookings + manual blocks capacity validation
     const activeFleetUnits =
       typeof listing.fleet_active_units === 'number' ? listing.fleet_active_units : 1;
 
@@ -145,65 +144,131 @@ export async function GET(req: Request) {
       );
     }
 
-    const bookingOverlapFilter =
-      startDateStr === endDateStr
-        ? `and(start_date.lte.${startDateStr},end_date.gt.${startDateStr})`
-        : `and(start_date.lt.${endDateStr},end_date.gt.${startDateStr})`;
+    // [) end-exclusive booking semantics: last occupied night is endDate - 1 day
+    const lastOccupiedDateStr =
+      endDateStr > startDateStr
+        ? new Date(new Date(`${endDateStr}T00:00:00.000Z`).getTime() - 86_400_000)
+            .toISOString()
+            .slice(0, 10)
+        : startDateStr;
 
-    const { data: overlappingBookings, error: overlapError } = await supabase
-      .from('bookings')
-      .select('id, units_requested')
-      .eq('listing_id', listingId)
-      .neq('status', 'CANCELLED')
-      .neq('booking_status', 'CANCELLED')
-      .or(bookingOverlapFilter);
-
-    if (overlapError) {
-      console.error('[quote-api] Overlapping bookings query failed:', overlapError);
-      return NextResponse.json(
-        { error: 'ServiceUnavailable', message: 'Unable to verify vehicle availability. Please retry.' },
-        { status: 503 }
+    let availabilityVerifiedByRpc = false;
+    if (typeof (supabase as any).rpc === 'function') {
+      const { data: unavailableRanges, error: rpcError } = await (supabase as any).rpc(
+        'get_listing_unavailable_ranges',
+        {
+          p_listing_id: listingId,
+          p_from_date: startDateStr,
+          p_to_date: lastOccupiedDateStr,
+          p_quantity: 1,
+        }
       );
+
+      if (!rpcError && Array.isArray(unavailableRanges)) {
+        availabilityVerifiedByRpc = true;
+        if (unavailableRanges.length > 0) {
+          return NextResponse.json(
+            {
+              error: 'Conflict',
+              message: 'Selected dates are not available for this vehicle fleet.',
+            },
+            { status: 409 }
+          );
+        }
+      } else if (rpcError) {
+        const msg = String(rpcError.message || '').toLowerCase();
+        const isMissingFn =
+          rpcError.code === 'PGRST202' ||
+          rpcError.code === '42883' ||
+          msg.includes('could not find the function');
+        if (!isMissingFn) {
+          console.error('[quote-api] get_listing_unavailable_ranges RPC failed:', rpcError);
+          return NextResponse.json(
+            {
+              error: 'ServiceUnavailable',
+              message: 'Unable to verify vehicle availability. Please retry.',
+            },
+            { status: 503 }
+          );
+        }
+      }
     }
 
-    const bookedUnitsCount = (overlappingBookings || []).reduce(
-      (sum: number, b: any) => sum + Math.max(1, Number(b?.units_requested ?? 1)),
-      0
-    );
+    if (!availabilityVerifiedByRpc) {
+      const bookingOverlapFilter =
+        startDateStr === endDateStr
+          ? `and(start_date.lte.${startDateStr},end_date.gt.${startDateStr})`
+          : `and(start_date.lt.${endDateStr},end_date.gt.${startDateStr})`;
 
-    if (bookedUnitsCount >= activeFleetUnits) {
-      return NextResponse.json({ 
-        error: 'Conflict', 
-        message: 'Selected dates overlap with an existing confirmed booking.' 
-      }, { status: 409 });
-    }
+      const { data: overlappingBookings, error: overlapError } = await supabase
+        .from('bookings')
+        .select('id, start_date, end_date, status, booking_status, lock_expires_at, units_requested')
+        .eq('listing_id', listingId)
+        .in('status', ['CONFIRMED', 'IN_PROGRESS', 'IN_USE', 'RETURNED', 'PENDING_PAYMENT'])
+        .or(bookingOverlapFilter);
 
-    // Blocked dates validation (inclusive [] manual blocks; capacity-aware across multi-unit fleets)
-    const { data: blockedDates, error: blockedError } = await supabase
-      .from('blocked_dates')
-      .select('id, units_blocked')
-      .eq('listing_id', listingId)
-      .neq('reason', 'BOOKING')
-      .or(`and(start_date.lte.${endDateStr},end_date.gte.${startDateStr})`);
+      if (overlapError) {
+        console.error('[quote-api] Overlapping bookings query failed:', overlapError);
+        return NextResponse.json(
+          { error: 'ServiceUnavailable', message: 'Unable to verify vehicle availability. Please retry.' },
+          { status: 503 }
+        );
+      }
 
-    if (blockedError) {
-      console.error('[quote-api] Blocked dates query failed:', blockedError);
-      return NextResponse.json(
-        { error: 'ServiceUnavailable', message: 'Unable to verify owner availability. Please retry.' },
-        { status: 503 }
-      );
-    }
+      const { data: blockedDates, error: blockedError } = await supabase
+        .from('blocked_dates')
+        .select('id, start_date, end_date, units_blocked')
+        .eq('listing_id', listingId)
+        .neq('reason', 'BOOKING')
+        .or(`and(start_date.lte.${lastOccupiedDateStr},end_date.gte.${startDateStr})`);
 
-    const blockedUnitsCount = (blockedDates || []).reduce(
-      (sum: number, b: any) => sum + Math.max(1, Number(b?.units_blocked ?? 1)),
-      0
-    );
+      if (blockedError) {
+        console.error('[quote-api] Blocked dates query failed:', blockedError);
+        return NextResponse.json(
+          { error: 'ServiceUnavailable', message: 'Unable to verify owner availability. Please retry.' },
+          { status: 503 }
+        );
+      }
 
-    if (bookedUnitsCount + blockedUnitsCount >= activeFleetUnits) {
-      return NextResponse.json({ 
-        error: 'Conflict', 
-        message: 'Selected dates are blocked by the owner.' 
-      }, { status: 409 });
+      const nowMs = Date.now();
+      const activeBookings = (overlappingBookings || []).filter((b: any) => {
+        const st = String(b?.status || b?.booking_status || '').toUpperCase();
+        if (st === 'PENDING_PAYMENT') {
+          return b?.lock_expires_at && new Date(b.lock_expires_at).getTime() > nowMs;
+        }
+        return ['CONFIRMED', 'IN_PROGRESS', 'IN_USE', 'RETURNED'].includes(st);
+      });
+
+      const startMs = new Date(`${startDateStr}T00:00:00.000Z`).getTime();
+      const endMs = new Date(`${lastOccupiedDateStr}T00:00:00.000Z`).getTime();
+      for (let t = startMs, guard = 0; t <= endMs && guard < 366; t += 86_400_000, guard++) {
+        const dayStr = new Date(t).toISOString().slice(0, 10);
+        const bookedOnDay = activeBookings.reduce((sum: number, b: any) => {
+          const bStart = String(b.start_date || '');
+          const bEnd = String(b.end_date || '');
+          const occupies =
+            bStart === bEnd ? bStart === dayStr : bStart <= dayStr && bEnd > dayStr;
+          return occupies ? sum + Math.max(1, Number(b?.units_requested ?? 1)) : sum;
+        }, 0);
+
+        const blockedOnDay = (blockedDates || []).reduce((sum: number, blk: any) => {
+          const mStart = String(blk.start_date || '');
+          const mEnd = String(blk.end_date || '');
+          return mStart <= dayStr && mEnd >= dayStr
+            ? sum + Math.max(1, Number(blk?.units_blocked ?? 1))
+            : sum;
+        }, 0);
+
+        if (bookedOnDay + blockedOnDay >= activeFleetUnits) {
+          return NextResponse.json(
+            {
+              error: 'Conflict',
+              message: 'Selected dates are not available for this vehicle fleet.',
+            },
+            { status: 409 }
+          );
+        }
+      }
     }
 
     // 4. Fetch feature flags

@@ -111,10 +111,9 @@ export function CalendarDayCell({
       'bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/80 text-text-primary hover:border-brand-primary hover:bg-brand-50/40 dark:hover:bg-slate-800/80 cursor-pointer rounded-xl';
   }
 
-  // Disabled attribute if past or fully locked (unless part of conflict inspection)
-  const isDisabled =
-    isPast ||
-    ((isFleetMode ? (dayCapacity?.availableUnits ?? 1) <= 0 : isBookingLocked) && !isConflicted);
+  // Disabled attribute if past or single-unit booking-locked (unless part of conflict inspection).
+  // Multi-unit fleet days remain clickable even when 0/N Full so owners can inspect & assign plates.
+  const isDisabled = isPast || (!isFleetMode && isBookingLocked && !isConflicted);
 
   const fleetSubTags: string[] = [];
   if (isFleetMode && dayCapacity) {

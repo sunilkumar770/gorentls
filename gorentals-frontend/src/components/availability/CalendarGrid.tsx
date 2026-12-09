@@ -86,15 +86,17 @@ export function CalendarGrid({
         return;
       }
 
-      // Do nothing if all capacity is booked/unavailable
+      // In single-unit mode, do nothing if the day is booked/unavailable.
+      // In multi-unit fleet mode (totalUnits > 1), allow clicking Red (0/10 Full) days
+      // so owners can inspect active bookings and assign vehicle plates in ActionPanel.
       const dayKey = format(target, 'yyyy-MM-dd');
       const dayCap = dailyCapacity?.[dayKey];
-      const isBookingReserved =
-        dayCap && dayCap.totalUnits > 1
-          ? dayCap.availableUnits <= 0
-          : blockedRanges.some(
-              (b) => b.reason === 'BOOKING' && isDateInRange(target, b.startDate, b.endDate)
-            );
+      const isMultiUnitDay = Boolean(dayCap && dayCap.totalUnits > 1) || (fleetTotalUnits ?? 1) > 1;
+      const isBookingReserved = !isMultiUnitDay
+        ? blockedRanges.some(
+            (b) => b.reason === 'BOOKING' && isDateInRange(target, b.startDate, b.endDate)
+          )
+        : false;
       if (isBookingReserved) {
         return;
       }
@@ -138,7 +140,7 @@ export function CalendarGrid({
         onRangeSelect({ from: target, to: undefined });
       }
     },
-    [selectedRange, onRangeSelect, today, blockedRanges, dailyCapacity]
+    [selectedRange, onRangeSelect, today, blockedRanges, dailyCapacity, fleetTotalUnits]
   );
 
   // Keyboard navigation across grid

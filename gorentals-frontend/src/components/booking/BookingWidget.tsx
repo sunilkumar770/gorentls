@@ -31,6 +31,8 @@ export interface BookingWidgetListing {
   min_rental_days?: number | null;
   driver_option?: 'self_drive' | 'with_driver' | 'both' | string | null;
   driver_notes?: string | null;
+  fleet_total_units?: number | null;
+  fleet_active_units?: number | null;
 }
 
 interface BookingWidgetProps {
@@ -292,6 +294,15 @@ export function BookingWidget({
             onSelect={handleSelectRange}
             unavailableRanges={unavailableRanges}
             numberOfMonths={1}
+            lowStockCount={
+              typeof listing.fleet_total_units === 'number' &&
+              listing.fleet_total_units > 1 &&
+              typeof listing.fleet_active_units === 'number' &&
+              listing.fleet_active_units > 0 &&
+              listing.fleet_active_units <= 3
+                ? listing.fleet_active_units
+                : null
+            }
           />
         </div>
       )}

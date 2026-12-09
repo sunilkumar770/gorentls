@@ -10,6 +10,9 @@ export interface BlockedRange {
   unitsBlocked?: number;
   fleetUnitId?: string | null;
   unitLabel?: string | null;
+  bookingId?: string | null;
+  assignedPlate?: string | null;
+  bookingStatus?: string | null;
 }
 
 export interface FleetUnitItem {
@@ -166,6 +169,7 @@ export interface ActionPanelProps {
   fleetSummary?: FleetSummary;
   fleetUnits?: FleetUnitItem[];
   minAvailableInSelection?: number;
+  onAllocateUnit?: (bookingId: string, fleetUnitId: string) => Promise<void>;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
   className?: string;

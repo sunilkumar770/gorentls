@@ -68,6 +68,7 @@ export function ActionPanel({
   fleetSummary,
   fleetUnits = [],
   minAvailableInSelection,
+  onAllocateUnit,
   isOpenMobile = false,
   onCloseMobile,
   className = '',
@@ -102,25 +103,27 @@ export function ActionPanel({
   }, [selectedRange]);
 
   // Preemptive conflict detection against confirmed renter bookings
-  const conflictBooking = useMemo(() => {
-    if (!from || !to || isMultiUnit) return null;
+  const overlappingBookings = useMemo(() => {
+    if (!from || !to) return [];
+    return blockedRanges.filter((b) => {
+      if (b.reason !== 'BOOKING') return false;
+      try {
+        const bStart = startOfDay(parseISO(b.startDate));
+        const bEnd = startOfDay(parseISO(b.endDate));
+        return (
+          (isAfter(to, bStart) || isSameDay(to, bStart)) &&
+          (isBefore(from, bEnd) || isSameDay(from, bEnd))
+        );
+      } catch {
+        return false;
+      }
+    });
+  }, [from, to, blockedRanges]);
 
-    return (
-      blockedRanges.find((b) => {
-        if (b.reason !== 'BOOKING') return false;
-        try {
-          const bStart = startOfDay(parseISO(b.startDate));
-          const bEnd = startOfDay(parseISO(b.endDate));
-          return (
-            (isAfter(to, bStart) || isSameDay(to, bStart)) &&
-            (isBefore(from, bEnd) || isSameDay(from, bEnd))
-          );
-        } catch {
-          return false;
-        }
-      }) || null
-    );
-  }, [from, to, blockedRanges, isMultiUnit]);
+  const conflictBooking = useMemo(() => {
+    if (isMultiUnit) return null;
+    return overlappingBookings[0] ?? null;
+  }, [isMultiUnit, overlappingBookings]);
 
   const hasConflict = Boolean(conflictBooking) || (isMultiUnit && minAvailableInSelection !== undefined && minAvailableInSelection <= 0);
 
@@ -254,6 +257,65 @@ export function ActionPanel({
                 </select>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Active Bookings on Selected Dates (Multi-Unit Inspection & Inline Plate Allocation) */}
+        {isMultiUnit && overlappingBookings.length > 0 && (
+          <div className="p-3.5 rounded-2xl border border-border-subtle bg-surface-base dark:bg-slate-900/40 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                Bookings on Selected Dates ({overlappingBookings.length})
+              </span>
+            </div>
+            <div className="space-y-2 max-h-48 overflow-y-auto">
+              {overlappingBookings.map((b, idx) => {
+                const bId = b.bookingId || (b.id?.startsWith('booking-') ? b.id.replace('booking-', '') : null);
+                return (
+                  <div
+                    key={b.id || `${b.startDate}-${b.endDate}-${idx}`}
+                    className="p-2.5 rounded-xl bg-surface-lowest dark:bg-surface-subtle border border-border-subtle/80 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-text-primary">
+                        {b.startDate} → {b.endDate}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          b.assignedPlate
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                            : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                        }`}
+                      >
+                        {b.assignedPlate || 'Unassigned'}
+                      </span>
+                    </div>
+                    {onAllocateUnit && bId && fleetUnits.length > 0 && (
+                      <select
+                        aria-label={`Assign vehicle plate for booking ${b.startDate} to ${b.endDate}`}
+                        value={b.fleetUnitId || ''}
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            void onAllocateUnit(bId, e.target.value);
+                          }
+                        }}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-border-subtle bg-surface-lowest dark:bg-surface-subtle text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                      >
+                        <option value="">Assign vehicle plate...</option>
+                        {fleetUnits
+                          .filter((u) => u.unitStatus === 'ACTIVE' && u.verificationStatus === 'VERIFIED')
+                          .map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.unitLabel}
+                              {u.registrationNumber ? ` (${u.registrationNumber})` : ''}
+                            </option>
+                          ))}
+                      </select>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 

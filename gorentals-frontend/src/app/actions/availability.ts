@@ -262,8 +262,36 @@ export async function getAvailabilityAction(
             // Optional metadata enrichment
           }
 
+          // Also fetch active bookings for this listing so owners can inspect & allocate plates inline
+          const bookingMeta = new Map<
+            string,
+            { bookingId: string; fleetUnitId: string | null; assignedPlate: string | null; bookingStatus: string | null }
+          >();
+          try {
+            const bRes = await adminClient
+              .from('bookings')
+              .select('id, fleet_unit_id, vehicle_registration_number, status, booking_status')
+              .eq('listing_id', listingId)
+              .gte('end_date', todayStr);
+            if (!bRes?.error && Array.isArray(bRes?.data)) {
+              for (const b of bRes.data) {
+                const fUid = b.fleet_unit_id ? String(b.fleet_unit_id) : null;
+                const unitLbl = fUid ? unitLabelById.get(fUid) ?? null : null;
+                bookingMeta.set(`booking-${b.id}`, {
+                  bookingId: String(b.id),
+                  fleetUnitId: fUid,
+                  assignedPlate: b.vehicle_registration_number ? String(b.vehicle_registration_number) : unitLbl,
+                  bookingStatus: b.booking_status || b.status || null,
+                });
+              }
+            }
+          } catch {
+            // Optional booking metadata enrichment
+          }
+
           const blockedRanges: BlockedRange[] = rpcIntervals.map((i: any) => {
             const meta = blockMeta.get(String(i.id));
+            const bMeta = i.is_booking ? bookingMeta.get(String(i.id)) : undefined;
             return {
               id: String(i.id),
               startDate: String(i.start_date),
@@ -271,8 +299,11 @@ export async function getAvailabilityAction(
               reason: i.is_booking ? ('BOOKING' as const) : ('MANUAL' as const),
               reasonLabel: i.reason_label || undefined,
               unitsBlocked: meta?.unitsBlocked,
-              fleetUnitId: meta?.fleetUnitId ?? null,
+              fleetUnitId: bMeta?.fleetUnitId ?? meta?.fleetUnitId ?? null,
               unitLabel: meta?.unitLabel ?? null,
+              bookingId: bMeta?.bookingId ?? null,
+              assignedPlate: bMeta?.assignedPlate ?? null,
+              bookingStatus: bMeta?.bookingStatus ?? null,
             };
           });
 

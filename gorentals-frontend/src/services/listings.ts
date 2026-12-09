@@ -185,6 +185,8 @@ function mapListingResponse(data: any): Listing {
         }
       : undefined,
     blocked_dates: data.blocked_dates || [],
+    fleet_total_units: data.fleet_total_units !== undefined && data.fleet_total_units !== null ? Number(data.fleet_total_units) : undefined,
+    fleet_active_units: data.fleet_active_units !== undefined && data.fleet_active_units !== null ? Number(data.fleet_active_units) : undefined,
     total_ratings: Number(data.total_ratings) || 0,
     rating_count: Number(data.rating_count) || 0,
     advance_pct: data.advance_pct !== undefined && data.advance_pct !== null ? Number(data.advance_pct) : (data.advancePct !== undefined && data.advancePct !== null ? Number(data.advancePct) : 0.20),
