@@ -181,10 +181,11 @@ describe('Batch 1: BUG-03 & BUG-05 Payment Integrity Tests', () => {
       const paymentId = 'pay_callback_789';
       const signature = crypto.createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
 
-      const formData = new FormData();
-      formData.append('razorpay_order_id', orderId);
-      formData.append('razorpay_payment_id', paymentId);
-      formData.append('razorpay_signature', signature);
+      const params = new URLSearchParams({
+        razorpay_order_id: orderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: signature,
+      });
 
       mockSupabase.maybeSingle.mockResolvedValue({
         data: {
@@ -205,7 +206,8 @@ describe('Batch 1: BUG-03 & BUG-05 Payment Integrity Tests', () => {
 
       const req = new Request('http://localhost:3000/api/razorpay/callback', {
         method: 'POST',
-        body: formData
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params.toString(),
       });
 
       const res = await callbackPost(req as any);
