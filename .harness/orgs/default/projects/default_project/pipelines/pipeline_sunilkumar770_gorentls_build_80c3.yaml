@@ -100,7 +100,11 @@ pipeline:
               set -e
               export PATH="/opt/node/bin:$PATH"
               cd gorentals-frontend
-              npm ci --legacy-peer-deps
+              npm ci --include=optional --legacy-peer-deps
+              if [ ! -d "node_modules/@next/swc-linux-x64-gnu" ]; then
+                NEXT_VER=$(node -p "require('./node_modules/next/package.json').version")
+                npm install --no-save --legacy-peer-deps "@next/swc-linux-x64-gnu@${NEXT_VER}"
+              fi
         - name: TypeScript & Security API Verification
           id: api_security_verify
           run:
@@ -125,5 +129,6 @@ pipeline:
               NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
               NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy_anon_key_for_ci_build_only
               SKIP_ENV_VALIDATION: "true"
+              NODE_OPTIONS: "--dns-result-order=ipv4first"
   tags:
     onboarding: "true"
