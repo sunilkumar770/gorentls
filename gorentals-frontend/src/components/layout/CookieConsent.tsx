@@ -29,7 +29,7 @@ export function CookieConsent() {
   if (!showBanner) return null;
 
   return (
-    <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] md:bottom-6 left-4 right-4 md:left-auto md:max-w-md bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-md border border-slate-800 text-slate-100 rounded-3xl p-5 sm:p-6 shadow-[0_16px_40px_rgba(0,0,0,0.4)] z-40 animate-in slide-in-from-bottom duration-300">
+    <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] md:bottom-6 left-4 right-4 md:left-auto md:max-w-md bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-md border border-slate-800 text-slate-100 rounded-3xl p-5 sm:p-6 shadow-[0_16px_40px_rgba(0,0,0,0.4)] z-50 animate-in slide-in-from-bottom duration-300">
       <div className="flex items-start gap-4">
         <div className="w-10 h-10 bg-indigo-500/10 text-indigo-400 rounded-xl flex items-center justify-center shrink-0 border border-indigo-500/20">
           <Shield className="w-5 h-5" />

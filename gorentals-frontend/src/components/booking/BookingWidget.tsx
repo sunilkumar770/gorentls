@@ -203,7 +203,10 @@ export function BookingWidget({
   const dailyRatePaise = rentalMode === 'WITH_DRIVER' ? rates.withDriverRatePaise : rates.selfDriveRatePaise;
 
   return (
-    <div className={`w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-xl space-y-5 ${className}`}>
+    <div
+      data-testid="booking-widget"
+      className={`w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-xl space-y-5 ${className}`}
+    >
       {/* Price Header */}
       <div className="flex items-baseline justify-between">
         <div>
@@ -223,8 +226,9 @@ export function BookingWidget({
         <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl">
           <button
             type="button"
+            data-testid="booking-mode-self-drive"
             onClick={() => setRentalMode('SELF_DRIVE')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+            className={`min-h-[44px] flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
               rentalMode === 'SELF_DRIVE'
                 ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
@@ -235,8 +239,9 @@ export function BookingWidget({
           </button>
           <button
             type="button"
+            data-testid="booking-mode-with-driver"
             onClick={() => setRentalMode('WITH_DRIVER')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+            className={`min-h-[44px] flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
               rentalMode === 'WITH_DRIVER'
                 ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
@@ -369,6 +374,7 @@ export function BookingWidget({
       {/* CTA Button */}
       <button
         type="button"
+        data-testid="booking-submit-cta"
         onClick={handleReserve}
         disabled={isSubmitting}
         className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"

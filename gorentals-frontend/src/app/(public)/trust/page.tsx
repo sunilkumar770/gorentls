@@ -3,25 +3,25 @@ import { ShieldCheck, UserCheck, CreditCard, HelpCircle } from 'lucide-react';
 
 export const metadata = {
   title: 'Trust & Safety Center',
-  description: 'Learn about our verification procedures, secure payment escrow systems, and how GoRentls keeps peer-to-peer rentals safe in Hyderabad.',
+  description: 'Learn about our KYC verification procedures, advance booking token protection, and how GoRentls keeps commercial travel vehicle charters safe across Hyderabad and India.',
   alternates: { canonical: 'https://www.gorentls.com/trust' },
 };
 
 const PILLARS = [
   {
     icon: UserCheck,
-    title: '1. KYC & Verification',
-    description: 'We verify the identity of every business owner on our platform. Owners must upload government-issued identification (Aadhaar, PAN, or GST registration) and undergo address checks before listing any vehicle. Renter profiles are also screened to maintain a reliable community.',
+    title: '1. KYC & Fleet Verification',
+    description: 'We verify the identity of every travel agency and fleet operator on our platform. Operators must submit PAN, GST/business registration, and bank verification before listing any vehicle.',
   },
   {
     icon: CreditCard,
-    title: '2. Escrow Payment Protection',
-    description: 'When you book an item, your rental payment and security deposit are held in a secure escrow structure managed via Razorpay. The owner does not receive payout until the rental is successfully initiated, and deposits are released only after the item is confirmed returned in good shape.',
+    title: '2. Booking Token & Settlement Protection',
+    description: 'When you reserve a vehicle, your advance booking token is processed securely via Razorpay to lock your trip dates. The remaining charter balance is settled directly with the operator at vehicle handover.',
   },
   {
     icon: ShieldCheck,
-    title: '3. Asset Protection & Mediation',
-    description: 'We provide structured guidelines for inspecting items at pickup and dropoff. In the rare case of damage, our support team steps in to mediate based on objective evidence (such as timestamped photos and checklists) to ensure a fair assessment and dispute settlement.',
+    title: '3. Handover & Mediation',
+    description: 'We provide structured guidelines for inspecting vehicles at pickup and return. In the rare case of a dispute, our support team mediates based on timestamped odometer, fuel, and walkaround evidence.',
   },
 ];
 
@@ -44,8 +44,8 @@ export default function TrustPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
           {PILLARS.map((p, idx) => {
             const Icon = p.icon;
-            const metricLabel = idx === 0 ? 'Verified Hosts' : idx === 1 ? 'Escrow Protected' : 'Resolution Rate';
-            const metricValue = idx === 0 ? '150+ / mo' : idx === 1 ? '₹15 Lakhs+' : '99.8%';
+            const metricLabel = idx === 0 ? 'Operator Screening' : idx === 1 ? 'Token Checkout' : 'Dispute Review';
+            const metricValue = idx === 0 ? 'Mandatory KYC' : idx === 1 ? 'Razorpay Verified' : 'Photo Evidence';
             return (
               <div key={idx} className="bg-[var(--bg-card)] rounded-[var(--r-xl)] border border-[var(--border)] shadow-card p-6 flex flex-col items-start space-y-4 justify-between">
                 <div className="space-y-4">
@@ -80,13 +80,13 @@ export default function TrustPage() {
             </p>
             <ul className="list-disc pl-5 space-y-2">
               <li>
-                <strong>Take Photos/Videos:</strong> Capture high-resolution, timestamped images of the item from multiple angles before handing it over and at return.
+                <strong>Odometer, Fuel &amp; Exterior Walkaround:</strong> Capture timestamped photos/videos of all four sides, tyres, windshield, odometer reading, and fuel gauge at pickup and return.
               </li>
               <li>
-                <strong>Check Functions:</strong> Power on the device, test buttons, inspect lenses, check fuel levels, or test gears in person.
+                <strong>Verify Permits &amp; Documents:</strong> Check the vehicle RC, valid commercial/tourist permit, fitness certificate, and active insurance before departure.
               </li>
               <li>
-                <strong>Verify Accessories:</strong> Ensure all bags, batteries, chargers, memory cards, and mounting clips listed in the booking are accounted for.
+                <strong>Test Cabin &amp; Safety Controls:</strong> Verify AC cooling, headlights, indicators, horn, seatbelts, spare tyre, and first-aid kit in person.
               </li>
             </ul>
           </div>
@@ -94,8 +94,8 @@ export default function TrustPage() {
 
         {/* FAQ Link */}
         <div className="mt-8 flex flex-col sm:flex-row gap-4 items-center justify-between text-sm">
-          <Link href="/owner-verification" className="text-[var(--primary)] font-semibold hover:underline">
-            Check owner verification checklist →
+          <Link href="/dashboard/kyc" className="text-[var(--primary)] font-semibold hover:underline">
+            Check operator verification checklist →
           </Link>
           <Link href="/help" className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors flex items-center gap-1.5">
             <HelpCircle className="w-4 h-4" /> Need help? Visit Help Center

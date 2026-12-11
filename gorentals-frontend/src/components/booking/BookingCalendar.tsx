@@ -139,7 +139,7 @@ export function BookingCalendar({
       </div>
 
       {/* Calendar Card */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-border-subtle shadow-sm overflow-x-auto flex justify-center">
+      <div className="p-2.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-border-subtle shadow-sm overflow-hidden flex justify-center">
         <DayPicker
           mode="range"
           numberOfMonths={numberOfMonths}
@@ -148,8 +148,8 @@ export function BookingCalendar({
           disabled={disabledMatchers}
           excludeDisabled
           classNames={{
-            months: 'grid grid-cols-1 lg:grid-cols-2 gap-8',
-            month: 'space-y-3',
+            months: 'w-full grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8',
+            month: 'w-full space-y-3',
             month_caption: 'flex items-center justify-between h-11 px-1',
             caption_label: 'text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight',
             weekdays: 'grid grid-cols-7',
@@ -166,7 +166,7 @@ export function BookingCalendar({
             range_middle: 'bg-[#e2dfff] dark:bg-brand-900/40',
             // Inner button layer (44px touch target)
             day_button:
-              'relative z-10 flex w-11 h-11 min-w-[44px] min-h-[44px] items-center justify-center rounded-full text-sm font-medium tabular-nums text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#3525cd] transition-colors cursor-pointer',
+              'relative z-10 flex w-full max-w-[44px] h-11 min-h-[44px] items-center justify-center rounded-full text-sm font-medium tabular-nums text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#3525cd] transition-colors cursor-pointer',
             selected: '[&>button]:bg-[#3525cd] [&>button]:text-white [&>button]:font-bold [&>button]:shadow-sm',
             disabled: '[&>button]:text-slate-400 dark:[&>button]:text-slate-600 [&>button]:line-through [&>button]:cursor-not-allowed [&>button]:hover:bg-transparent',
           }}

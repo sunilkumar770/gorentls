@@ -288,7 +288,12 @@ export default function AdminKYCPage() {
                           className="w-full h-full object-cover"
                         />
                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
-                          <button className="bg-card p-2 rounded-full shadow-lg transform hover:scale-110 transition-transform">
+                          <button
+                            type="button"
+                            aria-label="Open KYC document preview"
+                            onClick={() => window.open(signedUrl, '_blank', 'noopener,noreferrer')}
+                            className="bg-card p-2 rounded-full shadow-lg transform hover:scale-110 transition-transform"
+                          >
                             <ZoomIn className="w-5 h-5 text-[var(--text)]" />
                           </button>
                           <a 

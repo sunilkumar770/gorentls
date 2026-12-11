@@ -4,7 +4,7 @@ import HelpPage from './HelpClient'
 export const metadata: Metadata = {
   title: 'Help Center — FAQ, Support & Safety Guide',
   description:
-    'Get answers to frequently asked questions about GoRentls. Learn how rentals work, payment processing, escrow protection, KYC verification, and how to contact support.',
+    'Get answers to frequently asked questions about GoRentls. Learn how vehicle charters work, advance booking tokens, KYC verification, and how to contact support.',
   alternates: { canonical: 'https://www.gorentls.com/help' },
 }
 

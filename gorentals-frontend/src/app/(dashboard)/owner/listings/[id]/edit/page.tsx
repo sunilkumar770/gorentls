@@ -21,6 +21,7 @@ import { validateVerifiedAddress } from '@/lib/addressValidation';
 import type { VerifiedAddress } from '@/types';
 import { AvailabilityManager } from '@/components/availability';
 import { DrivingOptionsSection } from '@/components/listing/DrivingOptionsSection';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 const CONDITIONS = ['New', 'Like New', 'Good', 'Fair'];
 
@@ -34,6 +35,12 @@ export default function EditListingPage() {
   const [isSaving, setIsSaving]     = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isLifecycleLoading, setIsLifecycleLoading] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<
+    | { type: 'delete-listing' }
+    | { type: 'remove-image'; index: number }
+    | null
+  >(null);
+  const [isConfirmBusy, setIsConfirmBusy] = useState(false);
 
   const [form, setForm] = useState<{
     title: string;
@@ -366,24 +373,53 @@ export default function EditListingPage() {
     }
   };
 
-  const handleDeleteListing = async () => {
+  const handleDeleteListing = () => {
     if (!listing) return;
-    if (!confirm(`Are you sure you want to delete "${listing.title}"? This cannot be undone.`)) {
+    setConfirmAction({ type: 'delete-listing' });
+  };
+
+  const executeConfirmAction = async () => {
+    if (!listing || !confirmAction) return;
+
+    if (confirmAction.type === 'delete-listing') {
+      setIsConfirmBusy(true);
+      setIsLifecycleLoading(true);
+      try {
+        await deleteListing(listing.id);
+        toast.success('Listing deleted successfully');
+        setConfirmAction(null);
+        router.push('/dashboard/listings');
+      } catch (err: any) {
+        if (err?.code === 'LISTING_HAS_FUTURE_BOOKINGS' || err?.message?.includes('upcoming bookings')) {
+          toast.error('Cannot delete: This item has upcoming or ongoing bookings. Turn off new bookings instead.', { duration: 6000 });
+        } else {
+          toast.error(err?.message || 'Failed to delete listing');
+        }
+      } finally {
+        setIsLifecycleLoading(false);
+        setIsConfirmBusy(false);
+      }
       return;
     }
-    setIsLifecycleLoading(true);
-    try {
-      await deleteListing(listing.id);
-      toast.success('Listing deleted successfully');
-      router.push('/owner/listings');
-    } catch (err: any) {
-      if (err?.code === 'LISTING_HAS_FUTURE_BOOKINGS' || err?.message?.includes('upcoming bookings')) {
-        toast.error('Cannot delete: This item has upcoming or ongoing bookings. Turn off new bookings instead.', { duration: 6000 });
-      } else {
-        toast.error(err?.message || 'Failed to delete listing');
+
+    if (confirmAction.type === 'remove-image') {
+      setIsConfirmBusy(true);
+      try {
+        const newImages = (listing.images || []).filter((_, idx) => idx !== confirmAction.index);
+        const { error: updateErr } = await supabase
+          .from('listings')
+          .update({ images: newImages, cover_image: newImages[0] || null })
+          .eq('id', listing.id);
+        if (updateErr) {
+          toast.error('Failed to remove image');
+        } else {
+          setListing({ ...listing, images: newImages });
+          toast.success('Image removed');
+          setConfirmAction(null);
+        }
+      } finally {
+        setIsConfirmBusy(false);
       }
-    } finally {
-      setIsLifecycleLoading(false);
     }
   };
 
@@ -861,21 +897,9 @@ export default function EditListingPage() {
                   <button
                     type="button"
                     aria-label="Remove image"
-                    onClick={async () => {
+                    onClick={() => {
                       if (!listing) return;
-                      const confirmed = confirm('Remove this image?');
-                      if (!confirmed) return;
-                      const newImages = listing.images!.filter((_, idx) => idx !== i);
-                      const { error: updateErr } = await supabase
-                        .from('listings')
-                        .update({ images: newImages, cover_image: newImages[0] || null })
-                        .eq('id', listing.id);
-                      if (updateErr) {
-                        toast.error('Failed to remove image');
-                      } else {
-                        setListing({ ...listing, images: newImages });
-                        toast.success('Image removed');
-                      }
+                      setConfirmAction({ type: 'remove-image', index: i });
                     }}
                     className="absolute top-1 right-1 p-2 bg-red-500/80 hover:bg-red-600 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity min-h-[44px] min-w-[44px] flex items-center justify-center z-10 focus:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
                   >
@@ -1030,6 +1054,27 @@ export default function EditListingPage() {
         </div>
 
       </form>
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmAction(null);
+        }}
+        title={
+          confirmAction?.type === 'remove-image'
+            ? 'Remove Photo?'
+            : 'Delete Vehicle Listing?'
+        }
+        description={
+          confirmAction?.type === 'remove-image'
+            ? 'This photo will be removed from your vehicle listing gallery.'
+            : `Are you sure you want to permanently delete "${listing?.title || 'this listing'}"? This cannot be undone.`
+        }
+        confirmLabel={confirmAction?.type === 'remove-image' ? 'Remove Photo' : 'Delete Listing'}
+        variant="destructive"
+        loading={isConfirmBusy}
+        onConfirm={executeConfirmAction}
+      />
     </div>
   );
 }

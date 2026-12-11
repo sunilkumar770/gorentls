@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'How It Works — Travel Vehicle Charter Marketplace | GoRentls',
+  title: 'How It Works — Travel Vehicle Charter Marketplace',
   description:
     'Learn how chartering and listing commercial travel vehicles on GoRentls works in 4 easy steps. Complete guide for tourists, travel agencies, and fleet operators in Hyderabad.',
   alternates: { canonical: 'https://www.gorentls.com/how-it-works' },
@@ -326,7 +326,7 @@ export default async function HowItWorksPage({
         <div className="text-center max-w-3xl mx-auto mb-16">
           <span className="text-xs font-bold uppercase tracking-widest text-brand-primary">Platform Security</span>
           <h2 className="text-3xl sm:text-4xl font-extrabold font-display tracking-tight text-text-primary mt-2 mb-4">
-            Built on Trust, Escrow & Transparency
+            Built on Trust, Verification &amp; Transparency
           </h2>
           <p className="text-sm sm:text-base text-text-secondary leading-relaxed">
             Every transaction is safeguarded by strict legal, technical, and operational guarantees.
@@ -355,7 +355,7 @@ export default async function HowItWorksPage({
           <div className="flex items-center gap-3">
             <Lock className="w-5 h-5 text-amber-600 shrink-0" />
             <p className="text-xs sm:text-sm text-amber-900 dark:text-amber-300 font-medium leading-relaxed">
-              <strong>Fee Guarantee:</strong> Fleet operators always keep 100% of listed rental earnings with ₹0 commissions. Escrow protection and booking infrastructure are funded by a transparent platform fee paid by tourists at checkout.
+              <strong>Fee Guarantee:</strong> Fleet operators always keep 100% of listed charter earnings with ₹0 commissions. Token booking infrastructure and support are funded by a transparent platform fee paid by travelers at checkout.
             </p>
           </div>
           <Link

@@ -1,28 +1,30 @@
+import { ShieldCheck, ReceiptText, Lock, Star, Headphones } from 'lucide-react'
+
 const TRUST_FEATURES = [
   {
-    icon: '🔐',
-    title: 'Verified Owners',
-    desc: 'Every owner completes strict identity verification before listings are published.',
+    icon: ShieldCheck,
+    title: 'Verified Operators',
+    desc: 'Every travel agency and fleet operator completes strict KYC verification before listings are published.',
   },
   {
-    icon: '🏷️',
+    icon: ReceiptText,
     title: 'Transparent Pricing',
-    desc: 'No hidden fees. Platform fees and security deposits are displayed clearly upfront.',
+    desc: 'No hidden fees. Advance booking token and counter balance are displayed clearly upfront.',
   },
   {
-    icon: '🔒',
+    icon: Lock,
     title: 'Booking Protection',
-    desc: 'Your payments are held securely and protected throughout the rental lifecycle.',
+    desc: 'Advance booking tokens are processed securely via Razorpay, with balance settled directly at vehicle handover.',
   },
   {
-    icon: '⭐',
+    icon: Star,
     title: 'Review System',
-    desc: 'Real reviews from completed bookings build a trusted peer-to-peer community.',
+    desc: 'Real reviews from completed charters build a trusted travel-vehicle marketplace.',
   },
   {
-    icon: '🤝',
+    icon: Headphones,
     title: 'Support Team',
-    desc: 'Our dedicated team is ready to assist you with any questions or dispute claims.',
+    desc: 'Our dedicated team is ready to assist you with any questions or trip dispute claims.',
   },
 ]
 
@@ -36,22 +38,27 @@ export function TrustBand() {
             Built for peace of mind
           </h2>
           <p className="text-white/60 font-medium max-w-xl mx-auto text-body-md">
-            Secure escrow payments & KYC-verified owners.
+            Verified travel agencies, commercial fleet operators & token-secured bookings.
           </p>
         </div>
 
         {/* Trust cards grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
-          {TRUST_FEATURES.map((f) => (
-            <div
-              key={f.title}
-              className="bg-white/5 backdrop-blur-sm border border-white/30 rounded-2xl p-6 space-y-3 hover:bg-white/10 transition-colors"
-            >
-              <div className="text-3xl">{f.icon}</div>
-              <h3 className="font-semibold text-white text-base">{f.title}</h3>
-              <p className="text-sm text-white/60 leading-relaxed">{f.desc}</p>
-            </div>
-          ))}
+          {TRUST_FEATURES.map((f) => {
+            const Icon = f.icon
+            return (
+              <div
+                key={f.title}
+                className="bg-white/5 backdrop-blur-sm border border-white/30 rounded-2xl p-6 space-y-3 hover:bg-white/10 transition-colors"
+              >
+                <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-[#F59E0B]">
+                  <Icon className="w-5 h-5" />
+                </div>
+                <h3 className="font-semibold text-white text-base">{f.title}</h3>
+                <p className="text-sm text-white/60 leading-relaxed">{f.desc}</p>
+              </div>
+            )
+          })}
         </div>
       </div>
     </section>

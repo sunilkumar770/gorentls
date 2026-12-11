@@ -596,7 +596,7 @@ function SearchPageContent() {
     router.replace(newUrl, { scroll: false });
   }, [pathname, router, searchParams]);
 
-  const [listings, setListings] = useState<Listing[]>([]);
+  const [rawListings, setRawListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -738,6 +738,7 @@ function SearchPageContent() {
 
   // Fetch Listings API Call
   useEffect(() => {
+    let cancelled = false;
     const fetchListings = async () => {
       setLoading(true);
       setError(null);
@@ -748,25 +749,36 @@ function SearchPageContent() {
           rental_mode: rentalMode || undefined,
         });
 
-        let filtered = data;
-        if (submitted) {
-          filtered = data.filter(
-            l =>
-              l.title.toLowerCase().includes(submitted.toLowerCase()) ||
-              l.description?.toLowerCase().includes(submitted.toLowerCase())
-          );
+        if (!cancelled) {
+          setRawListings(data);
         }
-        setListings(filtered);
       } catch (err) {
-        setError('Failed to load listings. Please try again.');
-        console.error(err);
+        if (!cancelled) {
+          setError('Failed to load listings. Please try again.');
+          console.error(err);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     fetchListings();
-  }, [category, submitted, locationState.cityName, locationState.source, rentalMode]);
+    return () => {
+      cancelled = true;
+    };
+  }, [category, locationState.cityName, locationState.source, rentalMode]);
+
+  const listings = useMemo(() => {
+    if (!submitted) return rawListings;
+    const needle = submitted.toLowerCase();
+    return rawListings.filter(
+      l =>
+        l.title.toLowerCase().includes(needle) ||
+        l.description?.toLowerCase().includes(needle)
+    );
+  }, [rawListings, submitted]);
 
   // Dynamic Truthful Sort Engine Options
   const sortOptions = useMemo(() => {
@@ -904,7 +916,7 @@ function SearchPageContent() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-50/60 dark:bg-slate-950 pb-20">
+    <main className="min-h-dvh bg-slate-50/60 dark:bg-slate-950 pb-20">
       {/* ── TOP HEADER / NAVIGATION BAR ───────────────────────────────── */}
       <header className="sticky top-16 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200/80 dark:border-slate-800 shadow-xs transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3">
@@ -978,10 +990,11 @@ function SearchPageContent() {
               <SearchIcon className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
               <input
                 type="text"
+                data-testid="search-keyword-input"
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder="Search cars, bikes, tempo travellers..."
-                className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-600"
+                className="w-full h-11 min-h-[44px] pl-10 pr-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-600"
               />
               {query && (
                 <button
@@ -1342,7 +1355,7 @@ function SearchPageContent() {
                 </div>
                 <div className="flex flex-wrap gap-2.5 justify-center pt-2">
                   <Link
-                    href="/owner/verification"
+                    href="/dashboard/kyc"
                     className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition flex items-center gap-1.5 shadow-sm"
                   >
                     <span>Become a Fleet Partner</span>
@@ -1453,7 +1466,10 @@ function SearchPageContent() {
           </div>
         ) : (
           /* Listings Grid */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div
+            data-testid="search-results-grid"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+          >
             {rankedListings.map(listing => (
               <SearchListingCard
                 key={listing.id}
@@ -1483,7 +1499,7 @@ export default function SearchPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex flex-col items-center justify-center p-8 bg-slate-50">
+        <div className="min-h-dvh flex flex-col items-center justify-center p-8 bg-slate-50">
           <RotateCcw className="w-8 h-8 text-indigo-600 animate-spin mb-2" />
           <p className="text-sm font-semibold text-slate-600">Loading rental search...</p>
         </div>

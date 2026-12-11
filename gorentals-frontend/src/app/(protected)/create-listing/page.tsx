@@ -596,7 +596,7 @@ export default function CreateListingPage() {
         router.push("/owner/drafts");
       } else {
         toast.success(data.message || "Vehicle listing submitted for verification!");
-        router.push("/owner/listings");
+        router.push("/dashboard/listings");
       }
     } catch (err: any) {
       if (uploadedPaths.length > 0) {
@@ -617,7 +617,7 @@ export default function CreateListingPage() {
       <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6">
         {/* Header */}
         <div className="mb-8">
-          <Link href="/owner/listings" className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary mb-3 transition">
+          <Link href="/dashboard/listings" className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary mb-3 transition">
             <ArrowLeft className="w-3.5 h-3.5" /> Back to Fleet Inventory
           </Link>
           <h1 className="text-3xl font-extrabold text-text-primary">List a Travel Vehicle</h1>

@@ -80,11 +80,14 @@ describe('Admin Flow Canonical Unit Tests', () => {
         },
       });
       const res = await middleware(req);
-      // Not redirected
+      // Not redirected (200 pass-through)
+      expect(res.status).toBe(200);
       expect(res.headers.get('location')).toBeNull();
-      // Identity headers injected
-      expect(res.headers.get('x-user-id')).toBe(MOCK_USERS.admin.id);
-      expect(res.headers.get('x-user-role')).toBe('ADMIN');
+      // Public response does not leak identity headers; forwarded on internal request headers
+      expect(res.headers.get('x-user-id')).toBeNull();
+      expect(res.headers.get('x-user-role')).toBeNull();
+      expect(res.headers.get('x-middleware-request-x-user-id')).toBe(MOCK_USERS.admin.id);
+      expect(res.headers.get('x-middleware-request-x-user-role')).toBe('ADMIN');
     });
 
     it('allows super_admin users with verified SUPER_ADMIN JWT token to access /admin', async () => {
@@ -101,9 +104,12 @@ describe('Admin Flow Canonical Unit Tests', () => {
         },
       });
       const res = await middleware(req);
+      expect(res.status).toBe(200);
       expect(res.headers.get('location')).toBeNull();
-      expect(res.headers.get('x-user-id')).toBe(superAdminUser.id);
-      expect(res.headers.get('x-user-role')).toBe('SUPER_ADMIN');
+      expect(res.headers.get('x-user-id')).toBeNull();
+      expect(res.headers.get('x-user-role')).toBeNull();
+      expect(res.headers.get('x-middleware-request-x-user-id')).toBe(superAdminUser.id);
+      expect(res.headers.get('x-middleware-request-x-user-role')).toBe('SUPER_ADMIN');
     });
 
     it('preserves admin subpath access for authorized admin requests', async () => {
@@ -114,8 +120,11 @@ describe('Admin Flow Canonical Unit Tests', () => {
         },
       });
       const res = await middleware(req);
+      expect(res.status).toBe(200);
       expect(res.headers.get('location')).toBeNull();
-      expect(res.headers.get('x-user-role')).toBe('ADMIN');
+      expect(res.headers.get('x-user-id')).toBeNull();
+      expect(res.headers.get('x-user-role')).toBeNull();
+      expect(res.headers.get('x-middleware-request-x-user-role')).toBe('ADMIN');
     });
   });
 });

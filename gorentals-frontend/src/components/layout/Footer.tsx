@@ -19,13 +19,12 @@ const FOOTER_LINKS = {
     { href: '/contact',  label: 'Contact Us'  },
     { href: '/pricing',  label: 'Agency Pricing' },
     { href: '/trust',    label: 'Trust & Safety' },
-    { href: '/owner-verification',  label: 'Fleet Verification' },
+    { href: '/dashboard/kyc',  label: 'Fleet Verification' },
   ],
   Policies: [
     { href: '/terms',               label: 'Terms of Service' },
     { href: '/privacy',             label: 'Privacy Policy'   },
-    { href: '/cancellation-policy',  label: 'Cancellation Policy' },
-    { href: '/refund',              label: 'Refund Policy' },
+    { href: '/cancellation-policy',  label: 'Cancellation & Refund Policy' },
     { href: '/rental-agreement',    label: 'Rental Agreement' },
     { href: '/damage-policy',       label: 'Damage Policy'    },
     { href: '/dispute-policy',      label: 'Dispute Policy'   },
@@ -51,7 +50,7 @@ export function Footer() {
   return (
     <footer className="bg-surface-subtle border-t border-border-subtle">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_0.8fr] gap-12">
           {/* Brand column */}
           <div className="space-y-5 md:col-span-1">
             <Link href="/" aria-label="GoRentls home" className="flex items-center gap-2 group">

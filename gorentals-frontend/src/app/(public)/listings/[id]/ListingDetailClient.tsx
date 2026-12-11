@@ -573,7 +573,7 @@ export default function ListingDetailClient({
                 "item": `https://www.gorentls.com/listings/${listing.id}` 
               }
             ]
-          })
+          }).replace(/</g, '\\u003c')
         }}
       />
       <div className="bg-surface-lowest py-4 px-4 sm:px-6 lg:px-8 border-b border-border-subtle/10 hidden md:block">
@@ -1221,7 +1221,10 @@ export default function ListingDetailClient({
       </div>
 
       {/* Mobile Sticky Booking Action Bar */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border lg:hidden z-40 flex items-center gap-3 safe-bottom shadow-[0_-8px_30px_rgba(11,28,48,0.05)] pointer-events-auto">
+      <div
+        data-testid="mobile-booking-bar"
+        className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border lg:hidden z-40 flex items-center gap-3 safe-bottom shadow-[0_-8px_30px_rgba(11,28,48,0.05)] pointer-events-auto"
+      >
         {isOwnerOfListing ? (
           <Link
             href={`/owner/listings/${listing.id}/edit`}
@@ -1278,7 +1281,10 @@ export default function ListingDetailClient({
 
       {/* Mobile Booking Drawer / Bottom Sheet */}
       {isMobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end">
+        <div
+          data-testid="mobile-booking-drawer"
+          className="fixed inset-0 z-[300] lg:hidden flex flex-col justify-end"
+        >
           <div 
             className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity" 
             onClick={() => setIsMobileDrawerOpen(false)} 

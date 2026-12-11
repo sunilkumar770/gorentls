@@ -1,23 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase';
-
-// In-memory rate limiting map: key -> timestamps[]
-// 5 submissions per 10 minutes per IP or phone
-const rateLimitWindowMs = 10 * 60 * 1000;
-const maxRequestsPerWindow = 5;
-const rateLimitStore = new Map<string, number[]>();
-
-function checkRateLimit(key: string): boolean {
-  const now = Date.now();
-  const timestamps = rateLimitStore.get(key) || [];
-  const validTimestamps = timestamps.filter(t => now - t < rateLimitWindowMs);
-  if (validTimestamps.length >= maxRequestsPerWindow) {
-    return false;
-  }
-  validTimestamps.push(now);
-  rateLimitStore.set(key, validTimestamps);
-  return true;
-}
+import { checkRateLimit } from '@/utils/rateLimiter';
 
 const INDIAN_PHONE_REGEX = /^(?:\+?91|0)?[6-9]\d{9}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -26,10 +9,11 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 export async function POST(req: NextRequest) {
   try {
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'anonymous';
-    if (!checkRateLimit(`ip:${ip}`)) {
+    const ipRateLimit = await checkRateLimit(ip, undefined, '/api/enquiries');
+    if (ipRateLimit.isBlocked) {
       return NextResponse.json(
-        { error: 'Too Many Requests', message: 'Too many enquiry submissions. Please try again after 10 minutes.' },
-        { status: 429 }
+        { error: 'Too Many Requests', message: 'Too many enquiry submissions. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(ipRateLimit.retryAfterSeconds) } }
       );
     }
 
@@ -89,10 +73,11 @@ export async function POST(req: NextRequest) {
     const normalizedPhone = rawPhone.replace(/^(?:\+?91|0)/, '');
 
     // Rate limit per phone number
-    if (!checkRateLimit(`phone:${normalizedPhone}`)) {
+    const phoneRateLimit = await checkRateLimit(`phone:${normalizedPhone}`, undefined, '/api/enquiries');
+    if (phoneRateLimit.isBlocked) {
       return NextResponse.json(
         { error: 'Too Many Requests', message: 'Too many enquiries submitted for this phone number.', code: 'RATE_LIMITED' },
-        { status: 429 }
+        { status: 429, headers: { 'Retry-After': String(phoneRateLimit.retryAfterSeconds) } }
       );
     }
 

@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
-import { useChat } from '@/context/ChatContext';
 import { useNotifications } from '@/hooks/useNotifications';
 import { usePathname } from 'next/navigation';
 import { useState, useRef, useEffect, useCallback } from 'react';
@@ -36,7 +35,6 @@ import { cn } from '@/lib/utils';
 
 export function Navbar() {
   const { user, logout, isLoading } = useAuth();
-  const { totalUnread: chatUnread } = useChat();
   const { unreadCount: notificationUnread } = useNotifications(user?.id);
   const pathname = usePathname();
 
@@ -128,7 +126,7 @@ export function Navbar() {
     <>
       <nav
         className={cn(
-          'fixed top-0 left-0 right-0 z-[200] transition-all duration-250',
+          'fixed top-0 left-0 right-0 z-[100] transition-all duration-250',
           scrolled
             ? 'py-2 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md shadow-xs border-b border-slate-200/80 dark:border-slate-800'
             : 'py-2.5 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800'
@@ -157,13 +155,6 @@ export function Navbar() {
                   user ? (
                     <div className="flex items-center gap-1.5">
                       <Link
-                        href="/search"
-                        className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
-                        aria-label="Search Rentals"
-                      >
-                        <Search className="w-5 h-5" />
-                      </Link>
-                      <Link
                         href="/notifications"
                         className="relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
                         aria-label="Notifications"
@@ -172,19 +163,6 @@ export function Navbar() {
                         {notificationUnread > 0 && (
                           <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-rose-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
                             {notificationUnread > 9 ? '9+' : notificationUnread}
-                          </span>
-                        )}
-                      </Link>
-
-                      <Link
-                        href="/dashboard/messages"
-                        className="relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
-                        aria-label="Messages"
-                      >
-                        <MessageSquare className="w-5 h-5" />
-                        {chatUnread > 0 && (
-                          <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-indigo-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
-                            {chatUnread > 9 ? '9+' : chatUnread}
                           </span>
                         )}
                       </Link>

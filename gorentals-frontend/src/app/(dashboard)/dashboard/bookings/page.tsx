@@ -240,7 +240,7 @@ function UnifiedBookingsContent() {
         delete next[bookingId];
         return next;
       });
-      toast.success('Booking request declined. Escrow advance queued for refund.');
+      toast.success('Booking request declined. Booking advance queued for refund.');
       refetchOwnerBookings();
       router.refresh();
       setDeclineConfirmBooking(null);
@@ -696,7 +696,7 @@ function UnifiedBookingsContent() {
                 ownerTab === 'pending' ? 'When renters book listings that require manual approval, requests will appear here with financial details and conflict guards.' :
                 ownerTab === 'upcoming' ? 'Approved reservations awaiting scheduled physical handover will appear here. Collect the handover amount directly (Cash/UPI) and mark "Handed Over" to start the rental.' :
                 ownerTab === 'active' ? 'Vehicles you have physically handed over to renters will appear here until returned.' :
-                ownerTab === 'returns' ? 'Vehicles returned to your depot or counter will appear here for inspection. Verify the vehicle condition and odometer reading to finalize the rental and release your escrow payout.' :
+                ownerTab === 'returns' ? 'Vehicles returned to your depot or counter will appear here for inspection. Verify the vehicle condition and odometer reading to finalize the rental and release your booking advance payout.' :
                 'Completed, returned, expired, and cancelled bookings will be preserved here for your financial records.'
               }
             />
@@ -801,7 +801,7 @@ function UnifiedBookingsContent() {
                         <p className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">
                           ₹{(booking.advanceAmount || 0).toLocaleString('en-IN')}
                         </p>
-                        <span className="text-[9px] text-text-muted font-medium">Platform Escrow</span>
+                        <span className="text-[9px] text-text-muted font-medium">Booking Advance</span>
                       </div>
                       <div>
                         <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Collect on Handover</p>
@@ -1006,7 +1006,7 @@ function UnifiedBookingsContent() {
                   <strong className="text-text-primary">{handoverConfirmBooking.renter?.fullName}</strong>
                 </div>
                 <div className="flex justify-between items-center text-text-secondary">
-                  <span>Advance Held in Escrow:</span>
+                  <span>Booking Advance Paid:</span>
                   <span className="font-bold text-emerald-600 dark:text-emerald-400">₹{handoverConfirmBooking.advanceAmount}</span>
                 </div>
                 <div className="flex justify-between items-center pt-2 border-t border-border-subtle">
@@ -1193,7 +1193,7 @@ function UnifiedBookingsContent() {
               <p className="text-xs text-text-secondary leading-relaxed">
                 Are you sure you want to decline this booking request for{' '}
                 <strong className="text-text-primary">{declineConfirmBooking.listing?.title}</strong>? The advance payment of{' '}
-                <strong className="text-emerald-600 dark:text-emerald-400">₹{declineConfirmBooking.advanceAmount}</strong> held in escrow will be queued for automated refund back to the renter.
+                <strong className="text-emerald-600 dark:text-emerald-400">₹{declineConfirmBooking.advanceAmount}</strong> booking advance will be queued for automated refund back to the renter.
               </p>
 
               {rowErrors[declineConfirmBooking.id] && (
@@ -1313,7 +1313,7 @@ function UnifiedBookingsContent() {
                   <strong className="text-text-primary">{completeConfirmBooking.renter?.fullName}</strong>
                 </div>
                 <div className="flex justify-between items-center text-text-secondary">
-                  <span>Advance Held in Escrow:</span>
+                  <span>Booking Advance Paid:</span>
                   <span className="font-bold text-emerald-600 dark:text-emerald-400">₹{completeConfirmBooking.advanceAmount}</span>
                 </div>
               </div>
@@ -1479,7 +1479,7 @@ function UnifiedBookingsContent() {
                 <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Financial Breakdown</span>
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between items-center text-text-secondary">
-                    <span>Advance Paid (Held in Escrow):</span>
+                    <span>Booking Advance Paid:</span>
                     <span className="font-bold text-emerald-600 dark:text-emerald-400">₹{selectedDetailsBooking.advanceAmount}</span>
                   </div>
                   <div className="flex justify-between items-center text-text-secondary">
@@ -1500,7 +1500,7 @@ function UnifiedBookingsContent() {
                 </div>
               </div>
 
-              {/* Transaction & Escrow IDs */}
+              {/* Transaction & Booking IDs */}
               <div className="text-[11px] text-text-muted space-y-1 font-mono">
                 <p>Booking ID: {selectedDetailsBooking.id}</p>
                 {selectedDetailsBooking.razorpayOrderId && <p>Razorpay Order: {selectedDetailsBooking.razorpayOrderId}</p>}

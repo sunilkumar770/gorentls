@@ -48,3 +48,10 @@ next-env.d.ts
 # Performance profiling artifacts & HAR logs (JWT Defense)
 perf_profiles/
 *.har
+
+# Playwright E2E
+tests/e2e/.auth/
+playwright-report/
+test-results/
+.env.e2e
+.env.local

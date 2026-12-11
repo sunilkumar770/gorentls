@@ -214,7 +214,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-surface-subtle">
+    <div className="flex min-h-dvh bg-surface-subtle">
       
       {/* ── LEFT PANEL — Branding ────────────────────────────────────── */}
       <div className="hidden lg:flex lg:w-[52%] bg-brand-primary relative overflow-hidden flex-col justify-between p-14">
@@ -275,7 +275,7 @@ export default function ForgotPasswordPage() {
       </div>
 
       {/* ── RIGHT PANEL — Form page ─────────────────────────────────── */}
-      <div className="w-full lg:w-[48%] flex flex-col justify-center px-8 sm:px-14 xl:px-20 bg-surface-base min-h-screen relative">
+      <div className="w-full lg:w-[48%] flex flex-col justify-center px-8 sm:px-14 xl:px-20 bg-surface-base min-h-dvh relative">
         
         {/* Decorative backdrop light */}
         <div className="absolute top-1/4 right-1/4 w-72 h-72 bg-brand-primary/5 rounded-full blur-3xl pointer-events-none" />

@@ -110,7 +110,7 @@ export default function ResetPasswordPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen bg-surface-subtle items-center justify-center">
+      <div className="flex min-h-dvh bg-surface-subtle items-center justify-center">
         <div className="text-center space-y-4">
           <div className="w-12 h-12 rounded-full border-4 border-brand-primary/20 border-t-brand-primary animate-spin mx-auto" />
           <p className="text-sm font-semibold text-text-secondary">Verifying reset session...</p>
@@ -120,7 +120,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-surface-subtle">
+    <div className="flex min-h-dvh bg-surface-subtle">
       
       {/* ── LEFT PANEL — Branding ────────────────────────────────────── */}
       <div className="hidden lg:flex lg:w-[52%] bg-brand-primary relative overflow-hidden flex-col justify-between p-14">
@@ -180,7 +180,7 @@ export default function ResetPasswordPage() {
       </div>
 
       {/* ── RIGHT PANEL — Form Page ─────────────────────────────────── */}
-      <div className="w-full lg:w-[48%] flex flex-col justify-center px-8 sm:px-14 xl:px-20 bg-surface-base min-h-screen relative">
+      <div className="w-full lg:w-[48%] flex flex-col justify-center px-8 sm:px-14 xl:px-20 bg-surface-base min-h-dvh relative">
         
         {/* Decorative backdrop light */}
         <div className="absolute top-1/4 right-1/4 w-72 h-72 bg-brand-primary/5 rounded-full blur-3xl pointer-events-none" />

@@ -7,6 +7,10 @@ import { createClient } from '@supabase/supabase-js';
  * and must only be executed in server environments (API routes, server actions).
  */
 export function getSupabaseAdminClient() {
+  if (typeof window !== 'undefined') {
+    throw new Error('getSupabaseAdminClient() must never be executed in a browser environment.');
+  }
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 

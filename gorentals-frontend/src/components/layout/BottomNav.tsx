@@ -2,20 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { 
-  LayoutDashboard, 
-  Package, 
-  CalendarCheck, 
-  MessageCircle, 
-  Bell, 
-  User, 
+import {
+  LayoutDashboard,
+  Package,
+  CalendarCheck,
+  MessageCircle,
+  User,
   Search,
-  Wallet
+  Car
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useChat } from "@/context/ChatContext";
 import { useAuth } from "@/hooks/useAuth";
-import { useNotifications } from "@/hooks/useNotifications";
 import { buildViewer } from "@/lib/roleResolver";
 import { useOwnerBookings } from "@/hooks/useBookings";
 import { useUserRole } from "@/hooks/useUserRole";
@@ -23,7 +21,6 @@ import { useState, useEffect, useMemo } from "react";
 
 export function BottomNav({
   unreadMessages,
-  unreadNotifications,
   userRole
 }: {
   unreadMessages?: number;
@@ -34,10 +31,8 @@ export function BottomNav({
   const { totalUnread: chatUnread } = useChat();
   const { user } = useAuth();
   const { isVerifiedOwner, isUnverifiedOwner, accountType } = useUserRole();
-  const { unreadCount: notificationsUnread } = useNotifications(user?.id);
 
   const totalUnreadMessages = unreadMessages !== undefined ? unreadMessages : chatUnread;
-  const totalUnreadNotifications = unreadNotifications !== undefined ? unreadNotifications : notificationsUnread;
 
   const [savedMode, setSavedMode] = useState<string | null>(null);
   useEffect(() => {
@@ -87,25 +82,28 @@ export function BottomNav({
     }
   }, [isOwnerContext, ownerBookings]);
 
-  // On phone and tablet: owners have Overview, Bookings (/dashboard/bookings), Inbox, Alerts, Profile.
-  // Search is replaced by Bookings so owners have direct access to their store booking operations and history.
-  const navItems = isOwnerContext
+  const navItems: Array<{
+    href: string;
+    label: string;
+    icon: typeof LayoutDashboard;
+    badge?: number;
+  }> = isOwnerContext
     ? [
         { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+        { href: "/dashboard/listings", label: "Listings", icon: Package },
         { href: "/dashboard/bookings", label: "Bookings", icon: CalendarCheck, badge: pendingBookingsCount },
         { href: "/dashboard/messages", label: "Inbox", icon: MessageCircle, badge: totalUnreadMessages },
-        { href: "/notifications", label: "Alerts", icon: Bell, badge: totalUnreadNotifications },
         { href: "/dashboard/profile", label: "Profile", icon: User },
       ]
     : [
-        { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-        { href: "/search", label: "Search", icon: Search },
+        { href: "/search", label: "Explore", icon: Search },
+        { href: "/my-rentals", label: "My Rentals", icon: Car },
         { href: "/dashboard/messages", label: "Inbox", icon: MessageCircle, badge: totalUnreadMessages },
-        { href: "/notifications", label: "Alerts", icon: Bell, badge: totalUnreadNotifications },
+        { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
         { href: "/dashboard/profile", label: "Profile", icon: User },
       ];
 
-  // Dedicated wizard flows and chat rooms with their own fixed mobile action bars / inputs:
+  // Dedicated wizard flows, transactional pages, and chat rooms with their own fixed mobile action bars / inputs:
   // 1. Suppress global BottomNav on KYC & verification wizard routes
   const isKycWizard =
     pathname?.startsWith('/dashboard/kyc') ||
@@ -115,7 +113,15 @@ export function BottomNav({
   // 2. Suppress inside active chat conversations
   const isChatConversation = Boolean(pathname?.match(/^\/dashboard\/messages\/[^/]+(?:\/)?$/));
 
-  // 3. Dynamic keyboard focus listener on mobile viewports
+  // 3. Suppress on routes with dedicated bottom CTAs (listing detail, checkout, booking, create-listing)
+  const hasDedicatedBottomBar =
+    pathname?.startsWith('/listings/') ||
+    pathname?.startsWith('/checkout') ||
+    pathname === '/book' ||
+    pathname?.startsWith('/book/') ||
+    pathname?.startsWith('/create-listing');
+
+  // 4. Dynamic keyboard focus listener on mobile viewports
   const [isInputFocused, setIsInputFocused] = useState(false);
   useEffect(() => {
     const handleFocusIn = (e: FocusEvent) => {
@@ -138,12 +144,15 @@ export function BottomNav({
     };
   }, []);
 
-  if (isKycWizard || isChatConversation || isInputFocused) {
+  if (isKycWizard || isChatConversation || hasDedicatedBottomBar || isInputFocused) {
     return null;
   }
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border-subtle bg-surface-base/95 backdrop-blur-md md:hidden shadow-lg pb-safe">
+    <nav
+      data-testid="mobile-bottom-nav"
+      className="fixed bottom-0 left-0 right-0 z-40 border-t border-border-subtle bg-surface-base/95 backdrop-blur-md md:hidden shadow-lg pb-safe"
+    >
       <div className="flex h-16 items-center justify-around px-2">
         {navItems.map((item) => {
           const isActive =
@@ -155,7 +164,6 @@ export function BottomNav({
             <Link
               key={item.href}
               href={item.href}
-              prefetch={item.href === "/notifications" ? false : undefined}
               className={cn(
                 "relative flex flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1 text-xs font-semibold transition-all min-h-[44px] min-w-[48px] active:scale-[0.98] duration-100 ease-in-out transform",
                 isActive

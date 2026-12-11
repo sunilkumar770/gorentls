@@ -1,7 +1,8 @@
 // src/app/api/health/route.ts
 // Production Health Check Route with Canonical Compliance Table & View Verification
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
+import { verifyCronSecret } from '@/lib/cronAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -18,7 +19,8 @@ const CANONICAL_COMPLIANCE_TABLES = [
   'active_rental_bookings',
 ] as const;
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const isAuthenticated = verifyCronSecret(req);
   const startTime = Date.now();
   let dbStatus: 'healthy' | 'degraded' | 'unreachable' = 'healthy';
   const complianceTableStatus: Record<string, 'healthy' | 'degraded' | 'error'> = {};
@@ -37,7 +39,18 @@ export async function GET() {
       dbStatus = 'degraded';
     }
 
-    // 2. Canonical compliance tables & views health probes
+    if (!isAuthenticated) {
+      const isHealthy = dbStatus === 'healthy';
+      return NextResponse.json(
+        {
+          status: isHealthy ? 'healthy' : 'degraded',
+          timestamp: new Date().toISOString(),
+        },
+        { status: isHealthy ? 200 : 503 }
+      );
+    }
+
+    // 2. Canonical compliance tables & views health probes (authenticated only)
     await Promise.all(
       CANONICAL_COMPLIANCE_TABLES.map(async (tableName) => {
         try {
@@ -66,6 +79,16 @@ export async function GET() {
   }
 
   const isHealthy = dbStatus === 'healthy';
+
+  if (!isAuthenticated) {
+    return NextResponse.json(
+      {
+        status: 'degraded',
+        timestamp: new Date().toISOString(),
+      },
+      { status: 503 }
+    );
+  }
 
   return NextResponse.json(
     {

@@ -1,5 +1,5 @@
 // src/app/api/health/kyc/route.ts
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import { verifyCronSecret } from '@/lib/cronAuth';
 
@@ -15,11 +15,12 @@ const KYC_REQUIRED_TABLES = [
   'owner_kyc_applications',
 ] as const;
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest | Request) {
   if (!req || !verifyCronSecret(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const startTime = Date.now();
   try {
     const admin = getSupabaseAdminClient();
     const tableStatus: Record<string, { exists: boolean }> = {};
@@ -48,11 +49,13 @@ export async function GET(req: Request) {
     );
 
     const isHealthy = missingTables.length === 0;
+    const latencyMs = Date.now() - startTime;
 
     return NextResponse.json(
       {
         status: isHealthy ? 'healthy' : 'degraded',
         allTablesReady: isHealthy,
+        latencyMs,
         checkedAt: new Date().toISOString(),
         tables: tableStatus,
         missingTables,

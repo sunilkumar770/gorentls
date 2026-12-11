@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Phone, Mail, MapPin, MessageSquare } from 'lucide-react';
 import ContactForm from './ContactForm';
 
@@ -98,7 +99,7 @@ export default function ContactPage() {
             </div>
 
             <div className="mt-6 p-4 rounded-[var(--r-md)] bg-[var(--primary-light)] border border-[var(--primary)]/10 text-xs text-[var(--text-muted)] leading-relaxed">
-              <strong>Looking to verify items or register as a store owner?</strong> Please make sure to complete the online <a href="/owner-verification" className="text-[var(--primary)] hover:underline font-semibold">Owner Verification</a> checklist first.
+              <strong>Looking to verify items or register as a store owner?</strong> Please make sure to complete the online <Link href="/dashboard/kyc" className="text-[var(--primary)] hover:underline font-semibold">Owner Verification</Link> checklist first.
             </div>
           </div>
         </div>

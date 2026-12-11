@@ -369,9 +369,11 @@ describe('Tier 1: CalendarGrid Component Tests (11 Visual States & Interactions)
     const targetDateStr = format(futureDay2, 'MMMM d, yyyy');
     const cell = screen.getByRole('button', { name: new RegExp(`${targetDateStr}, Available`, 'i') });
 
-    // Cell classes should contain min-w-[44px] min-h-[44px] and lg:min-w-[64px] lg:min-h-[64px]
-    expect(cell.className).toContain('min-w-[44px]');
+    // Cell classes should keep >=44px vertical touch target and fluid 7-column mobile fit
+    expect(cell.className).toContain('w-full');
+    expect(cell.className).toContain('min-w-0');
     expect(cell.className).toContain('min-h-[44px]');
+    expect(cell.className).toContain('sm:min-w-[56px]');
     expect(cell.className).toContain('lg:min-w-[64px]');
     expect(cell.className).toContain('lg:min-h-[64px]');
   });

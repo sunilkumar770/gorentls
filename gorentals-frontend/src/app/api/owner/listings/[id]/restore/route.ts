@@ -52,6 +52,11 @@ export async function PATCH(
           return NextResponse.json(rpcData, { status });
         }
 
+        await supabase
+          .from('listings')
+          .update({ is_published: true, is_available: true })
+          .eq('id', listingId);
+
         try {
           revalidatePath('/owner/listings');
           revalidatePath(`/listings/${listingId}`);
@@ -114,12 +119,14 @@ export async function PATCH(
       );
     }
 
-    // 2. Set status='active', is_bookable=true, archived_at=null
+    // 2. Set status='active', is_published=true, is_available=true, is_bookable=true, archived_at=null
     const now = new Date().toISOString();
     const { error: updateErr } = await supabase
       .from('listings')
       .update({
         status: 'active',
+        is_published: true,
+        is_available: true,
         is_bookable: true,
         archived_at: null,
         updated_at: now,

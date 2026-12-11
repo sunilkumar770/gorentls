@@ -101,12 +101,14 @@ export async function PATCH(
       );
     }
 
-    // 2. Set status='archived', is_bookable=false, archived_at=now()
+    // 2. Set status='archived', is_published=false, is_available=false, is_bookable=false, archived_at=now()
     const now = new Date().toISOString();
     const { error: updateErr } = await supabase
       .from('listings')
       .update({
         status: 'archived',
+        is_published: false,
+        is_available: false,
         is_bookable: false,
         archived_at: now,
         updated_at: now,

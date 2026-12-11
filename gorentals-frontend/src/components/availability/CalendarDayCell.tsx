@@ -131,7 +131,7 @@ export function CalendarDayCell({
       aria-disabled={isDisabled}
       aria-selected={isSelected || isInRange}
       aria-invalid={isConflicted}
-      className={`relative min-w-[44px] min-h-[44px] sm:min-w-[56px] sm:min-h-[56px] lg:min-w-[64px] lg:min-h-[64px] flex flex-col items-center justify-center p-1 text-xs sm:text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${stateClasses} ${className}`}
+      className={`relative w-full min-w-0 min-h-[44px] sm:min-w-[56px] sm:min-h-[56px] lg:min-w-[64px] lg:min-h-[64px] flex flex-col items-center justify-center p-1 text-xs sm:text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${stateClasses} ${className}`}
     >
       {/* Day Number */}
       <span className="leading-none">{dayNumber}</span>

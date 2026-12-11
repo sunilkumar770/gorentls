@@ -12,7 +12,10 @@ export default function ContactForm() {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [referenceId, setReferenceId] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileKey, setTurnstileKey] = useState(0);
 
   const isProd = process.env.NODE_ENV === 'production';
   const hasTurnstileKey = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
@@ -20,49 +23,65 @@ export default function ContactForm() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name || !email || !message) {
-      toast.error('Please fill in all required fields');
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedMessage = message.trim();
+
+    if (!trimmedName || !trimmedEmail || !trimmedMessage) {
+      const msg = 'Please fill in all required fields.';
+      toast.error(msg);
+      setErrorMessage(msg);
+      setStatus('error');
+      return;
+    }
+
+    if (hasTurnstileKey && !turnstileToken) {
+      const msg = 'Please complete security verification.';
+      toast.error(msg);
+      setErrorMessage(msg);
       setStatus('error');
       return;
     }
 
     setStatus('loading');
-
-    // Turnstile Verification Check:
-    // If Turnstile is configured, require token.
-    // If unconfigured in production, safely bypass turnstile verification.
-    if (hasTurnstileKey && !turnstileToken) {
-      toast.error('Please complete security verification');
-      setStatus('error');
-      return;
-    }
-
-    if (turnstileToken && (hasTurnstileKey || !isProd)) {
-      try {
-        const verifyRes = await fetch('/api/auth/verify-turnstile', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: turnstileToken }),
-        });
-        if (!verifyRes.ok) {
-          setStatus('error');
-          return;
-        }
-      } catch (err) {
-        setStatus('error');
-        return;
-      }
-    }
+    setErrorMessage(null);
 
     try {
-      // Simulate API submission
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          message: trimmedMessage,
+          turnstileToken: turnstileToken || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        const msg = data.message || data.error || 'Failed to send your message. Please try again.';
+        toast.error(msg);
+        setErrorMessage(msg);
+        setStatus('error');
+        setTurnstileToken('');
+        setTurnstileKey((k) => k + 1);
+        return;
+      }
+
+      setReferenceId(typeof data.referenceId === 'string' ? data.referenceId : null);
       setStatus('success');
       setName('');
       setEmail('');
       setMessage('');
+      setTurnstileToken('');
+      setTurnstileKey((k) => k + 1);
+      toast.success('Message sent! Our support team will get back to you.');
     } catch (err) {
-      console.error(err);
+      console.error('[ContactForm] Submit error:', err);
+      const msg = 'Unable to connect right now. Please check your connection and try again.';
+      toast.error(msg);
+      setErrorMessage(msg);
       setStatus('error');
     }
   };
@@ -74,9 +93,14 @@ export default function ContactForm() {
           <CheckCircle2 className="w-6 h-6" />
         </div>
         <h3 className="text-lg font-bold text-text-primary mb-1">Message Sent!</h3>
-        <p className="text-text-secondary text-sm mb-4">
+        <p className="text-text-secondary text-sm mb-3">
           Thank you for reaching out. Our support team will get back to you within 4 hours.
         </p>
+        {referenceId && (
+          <p className="text-xs text-text-muted mb-4">
+            Reference ID: <code className="font-mono font-semibold">{referenceId}</code>
+          </p>
+        )}
         <Button onClick={() => setStatus('idle')} variant="secondary" className="px-6 py-2 text-xs font-bold">
           Send another message
         </Button>
@@ -87,10 +111,11 @@ export default function ContactForm() {
   return (
     <form className="space-y-4" onSubmit={handleSubmit}>
       {status === 'error' && (
-        <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 flex items-start gap-3 text-red-600 dark:text-red-400 text-xs">
+        <div role="alert" className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 flex items-start gap-3 text-red-600 dark:text-red-400 text-xs">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <div>
-            <span className="font-bold">Submission failed.</span> Please check your connection and try again.
+            <span className="font-bold">Submission failed.</span>{' '}
+            {errorMessage || 'Please check your connection and try again.'}
           </div>
         </div>
       )}
@@ -144,7 +169,7 @@ export default function ContactForm() {
       </div>
 
       {/* Turnstile Verification Widget */}
-      {shouldRenderTurnstile && <Turnstile onVerify={setTurnstileToken} />}
+      {shouldRenderTurnstile && <Turnstile key={turnstileKey} onVerify={setTurnstileToken} />}
 
       <Button type="submit" disabled={status === 'loading'} className="w-full flex items-center justify-center gap-2">
         {status === 'loading' && <Loader2 className="w-4 h-4 animate-spin" />}

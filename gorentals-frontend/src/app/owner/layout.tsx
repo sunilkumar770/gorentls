@@ -12,7 +12,7 @@ import { BottomNav } from '@/components/layout/BottomNav';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 
 export const metadata: Metadata = {
-  title: 'Partner Your Travel Fleet | Travel Agencies & Fleet Operators | GoRentls',
+  title: 'Partner Your Travel Fleet | Travel Agencies & Fleet Operators',
   description:
     'List commercial cars, bikes, vans, tempo travellers, and buses on GoRentls. Connect directly with travel agencies, corporate planners, and tourists with 0% owner commission.',
   alternates: {
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     follow: true,
   },
   openGraph: {
-    title: 'Partner Your Travel Fleet | Travel Agencies & Fleet Operators | GoRentls',
+    title: 'Partner Your Travel Fleet | Travel Agencies & Fleet Operators',
     description:
       'List commercial cars, bikes, vans, tempo travellers, and buses on GoRentls. Connect directly with travel agencies, corporate planners, and tourists with 0% owner commission.',
     url: 'https://www.gorentls.com/owner',

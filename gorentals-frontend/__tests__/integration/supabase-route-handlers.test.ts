@@ -235,7 +235,11 @@ describe('Supabase Real Route Handlers & Integration Suite', () => {
 
   describe('1. Canonical Compliance Health Check (/api/health)', () => {
     it('returns 200 and healthy status for all canonical compliance tables', async () => {
-      const res = await healthHandler();
+      const res = await healthHandler(
+        new Request('http://localhost/api/health', {
+          headers: { 'x-cron-secret': 'test-cron-secret-32-chars-long-xyz' },
+        }) as any
+      );
       const body = await res.json();
 
       expect(res.status).toBe(200);

@@ -10,7 +10,7 @@ describe('Tier 2: Feature 10 Boundaries (How It Works Edge Cases & Structure on 
   // F10-B1: Canonical URL & SEO Property Integrity
   it('F10-B1: should strictly define canonical tag and title matching production SEO specification', () => {
     expect(metadata.alternates?.canonical).toBe('https://www.gorentls.com/how-it-works');
-    expect(metadata.title).toBe('How It Works — Travel Vehicle Charter Marketplace | GoRentls');
+    expect(metadata.title).toBe('How It Works — Travel Vehicle Charter Marketplace');
     expect(metadata.description).toContain('Hyderabad');
   });
 
@@ -54,8 +54,8 @@ describe('Tier 2: Feature 10 Boundaries (How It Works Edge Cases & Structure on 
     render(ui);
 
     expect(screen.getByText(/Fee Guarantee:/i)).not.toBeNull();
-    expect(screen.getByText(/Fleet operators always keep 100% of listed rental earnings with ₹0 commissions/i)).not.toBeNull();
-    expect(screen.getByText(/transparent platform fee paid by tourists at checkout/i)).not.toBeNull();
+    expect(screen.getByText(/Fleet operators always keep 100% of listed charter earnings with ₹0 commissions/i)).not.toBeNull();
+    expect(screen.getByText(/transparent platform fee paid by travelers at checkout/i)).not.toBeNull();
   });
 
   // F10-B5: Dual Conversion Footprint CTA Banner

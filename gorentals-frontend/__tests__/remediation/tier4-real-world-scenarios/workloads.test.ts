@@ -175,7 +175,7 @@ describe('Tier 4: Real-World Application Workloads (End-to-End User Journeys)', 
     expect(urls).toContain(`${baseUrl}/owner`);
     expect(urls).toContain(`${baseUrl}/how-it-works`);
     expect(urls).toContain(`${baseUrl}/trust`);
-    expect(urls).toContain(`${baseUrl}/refund`);
+    expect(urls).toContain(`${baseUrl}/cancellation-policy`);
 
     // Step 3: Bot verifies canonical links for both primary acquisition pages
     const ownerCanonical = `${baseUrl}/owner`;

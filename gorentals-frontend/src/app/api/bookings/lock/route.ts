@@ -24,7 +24,7 @@ const lockRequestSchema = z
     rentalMode: val.rentalMode ?? val.rental_mode,
     startDate: val.startDate ?? val.start_date ?? '',
     endDate: val.endDate ?? val.end_date ?? '',
-    lockMinutes: val.lockMinutes ?? val.lock_minutes ?? 10,
+    lockMinutes: Math.min(15, Math.max(5, val.lockMinutes ?? val.lock_minutes ?? 10)),
   }))
   .refine((val) => z.string().uuid().safeParse(val.listingId).success, {
     message: 'Valid listingId is required',

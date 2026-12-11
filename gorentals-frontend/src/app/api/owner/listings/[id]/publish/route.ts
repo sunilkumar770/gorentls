@@ -124,6 +124,19 @@ export async function PATCH(
 
     if (updateErr) {
       console.error('[PATCH /api/owner/listings/[id]/publish] Update error:', updateErr);
+      if (
+        updateErr.code === 'P0001' ||
+        updateErr.message?.includes('CANNOT_PUBLISH_UNAPPROVED_OWNER')
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Owner identity and store onboarding must be approved before publishing listings.',
+            message: 'Owner identity and store onboarding must be approved before publishing listings.',
+          },
+          { status: 403 }
+        );
+      }
       return NextResponse.json(
         { success: false, message: 'Failed to update listing publication status.' },
         { status: 500 }

@@ -24,7 +24,7 @@ const sitemapSections = [
       { label: 'Contact Us', href: '/contact' },
       { label: 'Pricing Plans', href: '/pricing' },
       { label: 'Trust Center', href: '/trust' },
-      { label: 'Owner Verification', href: '/owner-verification' },
+      { label: 'Owner Verification', href: '/dashboard/kyc' },
     ],
   },
   {
@@ -33,7 +33,7 @@ const sitemapSections = [
       { label: 'Terms of Service', href: '/terms' },
       { label: 'Privacy Policy', href: '/privacy' },
       { label: 'Cancellation Policy', href: '/cancellation-policy' },
-      { label: 'Refund Policy', href: '/refund' },
+      { label: 'Refund Policy', href: '/cancellation-policy' },
       { label: 'Rental Agreement', href: '/rental-agreement' },
       { label: 'Damage Policy', href: '/damage-policy' },
       { label: 'Dispute Policy', href: '/dispute-policy' },
@@ -43,7 +43,7 @@ const sitemapSections = [
     title: 'Support',
     links: [
       { label: 'Help Center', href: '/help' },
-      { label: 'WhatsApp Support', href: '/contact' },
+      { label: 'Contact Support', href: '/contact' },
     ],
   },
 ];
@@ -68,7 +68,7 @@ export default function SitemapPage() {
             </Typography>
             <ul className="space-y-2.5">
               {section.links.map((link) => (
-                <li key={link.href}>
+                <li key={`${link.href}-${link.label}`}>
                   <Link href={link.href} className="text-sm font-medium text-text-secondary hover:text-brand-primary transition-colors">
                     {link.label}
                   </Link>

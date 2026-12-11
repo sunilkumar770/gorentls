@@ -11,7 +11,7 @@ const SECTIONS = [
   {
     icon: FileText,
     title: '1. Standard Agreement Terms',
-    content: 'This Rental Agreement is formed directly between the Owner and the Renter once a booking is confirmed and payment is completed. GoRentls is not a party to this agreement and acts solely as an escrow and booking platform facilitator.',
+    content: 'This Rental Agreement is formed directly between the Owner and the Renter once a booking is confirmed and payment is completed. GoRentls is not a party to this agreement and acts solely as a booking platform facilitator.',
   },
   {
     icon: Info,
@@ -41,7 +41,7 @@ export default function RentalAgreementPage() {
             Rental <span className="text-[var(--primary)]">Agreement</span>
           </h1>
           <p className="text-[var(--text-muted)] text-base font-medium max-w-lg mx-auto">
-            Standard peer-to-peer terms that apply to every transaction on our platform.
+            Standard charter and rental terms that apply to every transaction on our platform.
           </p>
         </div>
 

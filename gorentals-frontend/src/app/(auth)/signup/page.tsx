@@ -130,7 +130,7 @@ function SignupForm() {
   // Show spinner while auth state is resolving or redirecting
   if (authLoading || redirecting) {
     return (
-      <div className="min-h-screen bg-[#f8f9ff] flex items-center justify-center">
+      <div className="min-h-dvh bg-[#f8f9ff] flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <div className="w-10 h-10 rounded-full border-4 border-[#e5eeff] border-t-[#4f46e5] animate-spin" />
           <p className="text-sm text-[#464555] font-medium">
@@ -142,7 +142,7 @@ function SignupForm() {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#f8f9ff]">
+    <div className="min-h-dvh flex bg-[#f8f9ff]">
       {/* Left Panel — Cinematic (desktop only) */}
       <div className="hidden md:flex md:flex-1 relative bg-[#213145] overflow-hidden group">
         <div className="absolute inset-0 bg-gradient-to-br from-[#4f46e5]/30 via-[#213145] to-[#213145] z-10 pointer-events-none" />
@@ -170,7 +170,7 @@ function SignupForm() {
             Join the elite<br />community.
           </h2>
           <p className="text-base text-white/70 max-w-sm leading-relaxed">
-            Verified owners. Escrow-protected payments. KYC-secured platform. India&apos;s most trusted peer-to-peer rental network.
+            Verified fleet operators. Token-secured bookings. KYC-verified travel-vehicle marketplace.
           </p>
         </div>
       </div>
@@ -382,7 +382,7 @@ function SignupForm() {
 export default function SignupPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-[#f8f9ff] flex items-center justify-center">
+      <div className="min-h-dvh bg-[#f8f9ff] flex items-center justify-center">
         <div className="w-10 h-10 rounded-full border-4 border-[#e5eeff] border-t-[#3525cd] animate-spin" />
       </div>
     }>

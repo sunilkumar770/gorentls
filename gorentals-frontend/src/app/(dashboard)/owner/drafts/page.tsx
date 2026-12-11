@@ -10,6 +10,7 @@ import { Typography } from '@/components/ui/Typography'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Loader2, Rocket, Trash2, AlertCircle, FileText, Car, ShieldCheck, Clock } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Link from 'next/link'
@@ -23,6 +24,8 @@ export default function OwnerDraftsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isPublishing, setIsPublishing] = useState<string | null>(null)
   const [isSubmittingId, setIsSubmittingId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const fetchDrafts = async () => {
     try {
@@ -87,15 +90,18 @@ export default function OwnerDraftsPage() {
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this draft?')) return
-
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
     try {
-      await deleteListing(id)
+      setIsDeleting(true)
+      await deleteListing(deleteTarget.id)
       toast.success('Draft deleted')
-      setDrafts(prev => prev.filter(d => d.id !== id))
-    } catch (err) {
+      setDrafts(prev => prev.filter(d => d.id !== deleteTarget.id))
+      setDeleteTarget(null)
+    } catch {
       toast.error('Failed to delete draft')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -132,7 +138,7 @@ export default function OwnerDraftsPage() {
             <AlertCircle className="w-5 h-5 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
             <p className="text-sm font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
               You cannot publish these drafts until your KYC is approved. 
-              <Link href="/owner/verification" className="ml-2 text-brand-primary dark:text-brand-400 hover:underline font-bold inline-flex items-center gap-0.5">
+              <Link href="/dashboard/kyc" className="ml-2 text-brand-primary dark:text-brand-400 hover:underline font-bold inline-flex items-center gap-0.5">
                 Complete KYC now &rarr;
               </Link>
             </p>
@@ -248,8 +254,9 @@ export default function OwnerDraftsPage() {
                       <Link href={`/owner/listings/${draft.id}/edit`}>Edit</Link>
                     </Button>
                   </div>
-                  <button 
-                    onClick={() => handleDelete(draft.id)}
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget({ id: draft.id, title: draft.title || 'this draft' })}
                     className="p-2 text-text-muted hover:text-status-danger-text transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-error-border"
                     title="Delete draft"
                     aria-label={`Delete ${draft.title}`}
@@ -263,6 +270,19 @@ export default function OwnerDraftsPage() {
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        title="Delete Draft Listing?"
+        description={`Are you sure you want to permanently delete "${deleteTarget?.title || 'this draft'}"? This action cannot be undone.`}
+        confirmLabel="Delete Draft"
+        variant="destructive"
+        loading={isDeleting}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   )
 }

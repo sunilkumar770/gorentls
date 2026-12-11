@@ -147,7 +147,7 @@ export function ListingCard({ listing, item }: ListingCardProps) {
             {activeListing.title || 'Untitled Rental'}
           </h3>
           <p className="text-xs font-medium text-[var(--text-tertiary)] line-clamp-2">
-            {activeListing.description || (activeListing.city ? `Verified rental in ${activeListing.city}` : 'Verified peer-to-peer rental')}
+            {activeListing.description || (activeListing.city ? `Verified rental in ${activeListing.city}` : 'Verified commercial travel vehicle')}
           </p>
         </div>
 

@@ -1,17 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 import { verifyCronSecret } from '@/lib/cronAuth';
+import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import { CANONICAL_ACTIVE_BOOKING_STATUSES } from '@/constants/bookingStatus';
 import { getTodayIST } from '@/utils/dateIST';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
-
-function getAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-  return createClient(supabaseUrl, supabaseKey);
-}
 
 export async function GET(req: NextRequest) {
   try {
@@ -20,7 +14,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized cron invocation' }, { status: 401 });
     }
 
-    const admin = getAdminClient();
+    const admin = getSupabaseAdminClient();
     const todayStr = getTodayIST();
 
     // 2. Try calling stored procedure if available

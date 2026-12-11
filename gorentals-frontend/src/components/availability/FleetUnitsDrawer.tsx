@@ -283,7 +283,7 @@ export function FleetUnitsDrawer({
                         type="button"
                         onClick={() => handleToggleMaintenance(unit)}
                         disabled={isBusy}
-                        className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-border-subtle text-xs font-bold text-text-secondary hover:text-text-primary hover:border-brand-primary flex items-center gap-1 disabled:opacity-50"
+                        className="min-h-[44px] px-2.5 py-1.5 rounded-xl border border-border-subtle text-xs font-bold text-text-secondary hover:text-text-primary hover:border-brand-primary flex items-center gap-1 disabled:opacity-50"
                         title={isActive ? 'Move to Maintenance' : 'Restore to Active'}
                       >
                         {isBusy ? (
@@ -302,7 +302,7 @@ export function FleetUnitsDrawer({
                           onClick={() => handleRemoveUnit(unit)}
                           disabled={isBusy}
                           aria-label={`Remove ${unit.unitLabel}`}
-                          className="min-h-[38px] min-w-[38px] p-1.5 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center disabled:opacity-50"
+                          className="min-h-[44px] min-w-[44px] p-1.5 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center disabled:opacity-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

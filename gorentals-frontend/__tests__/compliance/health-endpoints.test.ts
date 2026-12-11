@@ -1,7 +1,10 @@
 // gorentals-frontend/__tests__/compliance/health-endpoints.test.ts
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { NextRequest } from 'next/server';
 import { GET as getKycHealth } from '@/app/api/health/kyc/route';
 import { GET as getGeneralHealth } from '@/app/api/health/route';
+
+const TEST_CRON_SECRET = 'test-cron-secret-12345';
 
 // Mock supabase-admin
 const mockFrom = vi.fn();
@@ -16,7 +19,7 @@ describe('Health & KYC Readiness Endpoints', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv('CRON_SECRET', 'test-cron-secret-12345');
+    vi.stubEnv('CRON_SECRET', TEST_CRON_SECRET);
   });
 
   afterEach(() => {
@@ -27,9 +30,9 @@ describe('Health & KYC Readiness Endpoints', () => {
     }
   });
 
-  function makeAuthedRequest() {
-    return new Request('http://localhost/api/health/kyc', {
-      headers: { 'x-cron-secret': 'test-cron-secret-12345' },
+  function makeAuthedRequest(path = '/api/health/kyc') {
+    return new NextRequest(`http://localhost${path}`, {
+      headers: { 'x-cron-secret': TEST_CRON_SECRET },
     });
   }
 
@@ -48,7 +51,7 @@ describe('Health & KYC Readiness Endpoints', () => {
         select: vi.fn().mockResolvedValue({ error: null }),
       });
 
-      const response = await getKycHealth(makeAuthedRequest());
+      const response = await getKycHealth(makeAuthedRequest('/api/health/kyc'));
       const json = await response.json();
 
       expect(response.status).toBe(200);
@@ -77,7 +80,7 @@ describe('Health & KYC Readiness Endpoints', () => {
         };
       });
 
-      const response = await getKycHealth(makeAuthedRequest());
+      const response = await getKycHealth(makeAuthedRequest('/api/health/kyc'));
       const json = await response.json();
 
       expect(response.status).toBe(503);
@@ -95,7 +98,7 @@ describe('Health & KYC Readiness Endpoints', () => {
         }),
       });
 
-      const response = await getKycHealth(makeAuthedRequest());
+      const response = await getKycHealth(makeAuthedRequest('/api/health/kyc'));
       const json = await response.json();
 
       expect(response.status).toBe(503);
@@ -111,7 +114,7 @@ describe('Health & KYC Readiness Endpoints', () => {
         select: vi.fn().mockResolvedValue({ error: null }),
       });
 
-      const response = await getGeneralHealth();
+      const response = await getGeneralHealth(makeAuthedRequest('/api/health'));
       const json = await response.json();
 
       expect(response.status).toBe(200);

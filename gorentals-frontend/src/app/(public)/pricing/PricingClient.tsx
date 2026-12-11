@@ -27,9 +27,9 @@ const TIERS = [
     period: 'commission on your earnings',
     description: 'You keep 100% of your listed rental price. No monthly subscription.',
     features: [
-      'Keep 100% of your rental earnings',
-      'Escrow-protected payments',
-      'Automated payout after return',
+      'Keep 100% of your charter earnings',
+      'Token-secured booking reservations',
+      'Direct balance settlement at handover',
       'Dispute resolution support',
       'Priority listing placement',
     ],
@@ -40,25 +40,25 @@ const TIERS = [
 ]
 
 const TIMELINE = [
-  { step: '1', label: 'Renter books', desc: 'Renter pays full amount + deposit. We hold it securely.' },
-  { step: '2', label: 'You confirm', desc: 'Accept the booking request within 24 hours.' },
-  { step: '3', label: 'Rental happens', desc: 'Renter picks up item. Rental period begins.' },
-  { step: '4', label: 'Return confirmed', desc: 'Both parties confirm the return in the app.' },
-  { step: '5', label: 'You get paid', desc: 'Payout hits your bank account within 2–3 business days.' },
+  { step: '1', label: 'Traveler books', desc: 'Traveler pays the advance booking token online via Razorpay.' },
+  { step: '2', label: 'You confirm', desc: 'Review trip details and confirm vehicle dispatch.' },
+  { step: '3', label: 'Handover & balance', desc: 'Verify ID/odometer and collect the balance directly at pickup.' },
+  { step: '4', label: 'Trip completed', desc: 'Both parties confirm vehicle return and odometer reading.' },
+  { step: '5', label: 'Token settled', desc: 'Advance token payout is settled to your verified bank account.' },
 ]
 
 const FAQS = [
   {
     q: 'When do I get paid?',
-    a: 'Payouts are initiated within 24 hours of return confirmation and reach your bank in 2–3 business days via NEFT/IMPS.',
+    a: 'You collect the remaining charter balance directly from the traveler at vehicle handover, and the online booking token is settled to your verified bank account.',
   },
   {
-    q: 'What if the renter damages my item?',
-    a: 'The security deposit is held until both parties confirm the return. If damage is reported, our dispute team reviews photo evidence and determines deposit release.',
+    q: 'What if the renter damages my vehicle?',
+    a: 'Document odometer, fuel, and exterior condition at handover and return. If damage occurs, our support team reviews timestamped photo evidence to mediate the claim.',
   },
   {
     q: 'What is the platform fee?',
-    a: 'We charge 0% commission to owners — you keep 100% of your listed rental price. A standard 5% platform fee is paid by renters at checkout to cover escrow protection and secure payment processing.',
+    a: 'We charge 0% commission to fleet operators — you keep 100% of your listed charter rate. A transparent platform fee is paid by travelers on the advance booking token at checkout.',
   },
   {
     q: 'Can I set my own prices?',
@@ -75,7 +75,7 @@ const FAQS = [
 ]
 
 function PayoutCalculator() {
-  const [dailyRate, setDailyRate] = useState(500)
+  const [dailyRate, setDailyRate] = useState(3500)
   const [daysPerMonth, setDaysPerMonth] = useState(10)
 
   const grossEarnings = dailyRate * daysPerMonth
@@ -95,13 +95,13 @@ function PayoutCalculator() {
             </span>
           </div>
           <input
-            type="range" min={100} max={10000} step={100}
+            type="range" min={800} max={25000} step={100}
             value={dailyRate}
             onChange={e => setDailyRate(Number(e.target.value))}
             className="w-full accent-indigo-600 h-1.5 rounded-full cursor-pointer appearance-none bg-slate-200 dark:bg-slate-700"
           />
           <div className="flex justify-between text-xs uppercase tracking-wider font-semibold text-slate-400 mt-2">
-            <span>₹100</span><span>₹10,000</span>
+            <span>₹800</span><span>₹25,000</span>
           </div>
         </div>
 
@@ -144,7 +144,7 @@ function PayoutCalculator() {
         </div>
 
         <p className="text-xs text-slate-400 dark:text-slate-500 text-center italic">
-          * Security deposits are held in secure escrow and returned directly to renters upon undamaged return.
+          * Bookings are secured with an online advance token; remaining charter balance is settled directly at handover.
         </p>
       </div>
     </div>
@@ -194,7 +194,7 @@ export default function PricingPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 selection:bg-indigo-500/10 selection:text-indigo-500">
+    <main className="min-h-dvh bg-slate-50 dark:bg-slate-950 selection:bg-indigo-500/10 selection:text-indigo-500">
       {/* Hero */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-12 text-center">
         <div className="inline-flex items-center gap-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 text-xs uppercase tracking-widest font-bold px-3 py-1.5 rounded-full mb-8 border border-indigo-100 dark:border-indigo-900/50">

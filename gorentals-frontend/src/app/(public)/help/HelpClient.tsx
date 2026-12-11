@@ -12,7 +12,7 @@ const FAQ_SECTIONS = [
     color: 'var(--primary)',
     bg: 'rgba(1, 105, 111, 0.1)',
     faqs: [
-      { q: 'What is GoRentls?', a: 'GoRentls is a peer-to-peer rental marketplace where you can rent commercial travel vehicles, tourist coaches, tempo travellers, and cars from KYC-verified owners near you in Hyderabad and other major cities.' },
+      { q: 'What is GoRentls?', a: 'GoRentls is a travel-vehicle marketplace where you can rent commercial travel vehicles, tourist coaches, tempo travellers, and cars from KYC-verified travel agencies and fleet operators across Hyderabad and major cities.' },
       { q: 'How do I rent a vehicle?', a: 'Browse the directory, select your vehicle, choose your rental dates, and click "Reserve." The owner will confirm your booking within 24 hours.' },
       { q: 'How do I list my vehicles?', a: 'Create an account and select "List Vehicles" during signup — or upgrade from your dashboard. Use the "List Fleet" button to list vehicles for rent.' },
       { q: 'How long can I rent for?', a: 'Rental durations are flexible — from 1 day to several months, depending on availability set by the owner.' },
@@ -24,8 +24,8 @@ const FAQ_SECTIONS = [
     color: 'var(--primary)',
     bg: 'rgba(1, 105, 111, 0.08)',
     faqs: [
-      { q: 'How does payment work?', a: 'We use Razorpay for secure payments. You pay the rental cost upfront, and the security deposit is held in escrow until you return the vehicle in good condition.' },
-      { q: 'What is the platform fee?', a: 'Owners pay 0% listing and commission fees (owners keep 100% of listed prices). Renters pay a transparent 5% platform fee at checkout which funds escrow protection, dispute resolution, and secure payment processing.' },
+      { q: 'How does payment work?', a: 'We use Razorpay for secure advance booking token payments. You pay the booking token online to lock your dates, and settle the remaining charter balance directly with the operator at handover.' },
+      { q: 'What is the platform fee?', a: 'Fleet operators pay 0% listing and commission fees (operators keep 100% of listed charter rates). Travelers pay a transparent platform fee on the advance booking token at checkout.' },
       { q: 'When do I get the security deposit back?', a: 'Your security deposit is released within 48 hours after the owner confirms the vehicle was returned undamaged.' },
       { q: 'Can I cancel a booking?', a: 'Yes — pending bookings can be cancelled from your dashboard before owner confirmation. Policies may vary for already-confirmed bookings.' },
     ],
@@ -37,7 +37,7 @@ const FAQ_SECTIONS = [
     bg: 'rgba(1, 105, 111, 0.12)',
     faqs: [
       { q: 'Are owners verified?', a: 'Yes. All owners complete KYC (Know Your Customer) identity verification before they can publish any listings.' },
-      { q: 'What if a vehicle is damaged?', a: 'All rentals include deposit protection. Security deposits are held in escrow to cover any damage claims assessed by the owner.' },
+      { q: 'What if a vehicle is damaged?', a: 'Document odometer, fuel, and exterior condition at pickup and return. Our support team mediates any damage claims based on timestamped handover evidence.' },
       { q: 'What if I have a dispute?', a: 'Contact our support team through the Help Center and we will mediate the dispute within 3 business days of receiving all evidence.' },
     ],
   },

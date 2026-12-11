@@ -23,7 +23,7 @@ export interface CreateApiHandlerOptions<
   TBody extends z.ZodTypeAny | undefined = undefined,
   TParams = Record<string, string | string[] | undefined>,
 > {
-  auth?: ApiAuthConfig;
+  auth: ApiAuthConfig;
   querySchema?: TQuery;
   bodySchema?: TBody;
   handler: (

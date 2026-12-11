@@ -188,7 +188,7 @@ function LoginForm() {
     <>
     {/* Show spinner while auth state is resolving or redirecting */}
     {(authLoading || redirecting) ? (
-      <div className="min-h-screen bg-[#f8f9ff] flex items-center justify-center">
+      <div className="min-h-dvh bg-[#f8f9ff] flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <div className="w-10 h-10 rounded-full border-4 border-[#e5eeff] border-t-[#4f46e5] animate-spin" />
           <p className="text-sm text-[#464555] font-medium">
@@ -197,7 +197,7 @@ function LoginForm() {
         </div>
       </div>
     ) : (
-    <div className="min-h-screen flex bg-[#f8f9ff]">
+    <div className="min-h-dvh flex bg-[#f8f9ff]">
       {/* Left Panel — Cinematic (desktop only) */}
       <div className="hidden md:flex md:flex-1 relative bg-[#1E293B] overflow-hidden group">
         <div className="absolute inset-0 bg-gradient-to-r from-[#1E293B]/80 to-transparent z-10 pointer-events-none" />
@@ -208,22 +208,30 @@ function LoginForm() {
               "url('https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1200&q=80')",
           }}
         />
-        <div className="relative z-20 flex flex-col justify-end p-16 w-full max-w-2xl text-white">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 mb-4 self-start">
-            <ShieldCheck className="w-4 h-4 text-[#F59E0B]" />
-            <span className="text-xs font-medium text-white">KYC-Verified Platform</span>
+        <div className="relative z-20 flex flex-col justify-between p-12 lg:p-16 w-full max-w-2xl text-white">
+          <Link href="/" className="inline-flex items-center gap-2.5 self-start">
+            <LogoMark size={32} />
+            <span className="font-display text-xl font-bold tracking-tight text-white">
+              GoRentls
+            </span>
+          </Link>
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 mb-4 self-start">
+              <ShieldCheck className="w-4 h-4 text-[#F59E0B]" />
+              <span className="text-xs font-medium text-white">KYC-Verified Platform</span>
+            </div>
+            <h2 className="text-5xl font-bold text-white mb-4 leading-tight tracking-tight">
+              Access the<br />extraordinary.
+            </h2>
+            <p className="text-lg text-white/80 max-w-md leading-relaxed">
+              Join a curated network of verified travel agencies, fleet operators, and travelers across India.
+            </p>
           </div>
-          <h2 className="text-5xl font-bold text-white mb-4 leading-tight tracking-tight">
-            Access the<br />extraordinary.
-          </h2>
-          <p className="text-lg text-white/80 max-w-md leading-relaxed">
-            Join a curated network of verified owners and renters. Escrow-protected payments, peer-to-peer trust.
-          </p>
         </div>
       </div>
 
       {/* Right Panel — Login Form */}
-      <div className="flex-1 md:flex-none md:w-[520px] bg-[#f8f9ff] flex flex-col justify-center px-6 py-12 md:px-16 relative z-20 shadow-[-20px_0_40px_rgba(0,0,0,0.05)]">
+      <div className="flex-1 md:flex-none md:w-[520px] bg-[#f8f9ff] flex flex-col justify-center px-6 py-8 md:px-16 relative z-20 shadow-[-20px_0_40px_rgba(0,0,0,0.05)]">
         <div className="w-full max-w-sm mx-auto">
           <div className="mb-10">
             <div className="flex items-center gap-2 mb-2">
@@ -232,7 +240,7 @@ function LoginForm() {
             </div>
             <p className="text-sm text-[#464555] flex items-center gap-1.5 mt-1">
               <Lock className="w-4 h-4" />
-              Secure sign-in — escrow-protected
+              Secure sign-in — KYC-verified travel marketplace
             </p>
           </div>
 
@@ -363,7 +371,7 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-[#f8f9ff] flex items-center justify-center">
+      <div className="min-h-dvh bg-[#f8f9ff] flex items-center justify-center">
         <div className="w-10 h-10 rounded-full border-4 border-[#e5eeff] border-t-[#4f46e5] animate-spin" />
       </div>
     }>

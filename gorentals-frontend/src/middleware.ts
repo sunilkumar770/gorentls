@@ -95,18 +95,27 @@ export async function baseMiddleware(request: NextRequest) {
             'Authorization': `Bearer ${supabaseKey}`
           }
         });
-        if (configRes.ok) {
-          const configData = await configRes.json();
-          if (configData && configData.length > 0 && configData[0].value === true) {
-            console.warn('[Proxy] PAYMENT POST REJECTED: Payments are globally frozen.');
-            return NextResponse.json(
-              { error: 'Payments are currently frozen due to system maintenance. Please try again later.' },
-              { status: 503 }
-            );
-          }
+        if (!configRes.ok) {
+          console.error('[Proxy] Failed to check system payments freeze config: HTTP', configRes.status);
+          return NextResponse.json(
+            { error: 'Payment service temporarily unavailable. Please try again later.' },
+            { status: 503 }
+          );
+        }
+        const configData = await configRes.json();
+        if (configData && configData.length > 0 && configData[0].value === true) {
+          console.warn('[Proxy] PAYMENT POST REJECTED: Payments are globally frozen.');
+          return NextResponse.json(
+            { error: 'Payments are currently frozen due to system maintenance. Please try again later.' },
+            { status: 503 }
+          );
         }
       } catch (err: any) {
         console.error('[Proxy] Failed to check system payments freeze config:', err.message);
+        return NextResponse.json(
+          { error: 'Payment service temporarily unavailable. Please try again later.' },
+          { status: 503 }
+        );
       }
     }
   }
@@ -127,8 +136,11 @@ export async function baseMiddleware(request: NextRequest) {
     '/otp'
   ];
   const isExcluded = RATE_LIMIT_EXCLUDED.some(route => pathname.startsWith(route) || pathname === route);
-  const isPrefetch = request.headers.get('x-middleware-prefetch') === '1' || 
-                     request.headers.get('purpose') === 'prefetch';
+  const isPrefetch =
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    !pathname.startsWith('/api/') &&
+    (request.headers.get('x-middleware-prefetch') === '1' ||
+      request.headers.get('purpose') === 'prefetch');
   const isPageGet = request.method === 'GET' && !pathname.startsWith('/api/');
 
   const shouldRateLimit = !isExcluded && 
@@ -137,7 +149,13 @@ export async function baseMiddleware(request: NextRequest) {
                           rateLimitRoutes.some(route => pathname.startsWith(route) || pathname === route);
 
   if (shouldRateLimit) {
-    const ip = (request as any).ip || request.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
+    const ip =
+      (request as any).ip ||
+      request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim() ||
+      request.headers.get('cf-connecting-ip')?.trim() ||
+      request.headers.get('x-real-ip')?.trim() ||
+      request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
+      '127.0.0.1';
     
     // Attempt token extraction cryptographically for user-specific rate limiting
     let tempUserId: string | undefined = undefined;
@@ -260,8 +278,18 @@ export async function baseMiddleware(request: NextRequest) {
     }
   }
 
+  const hasSupabaseAuthCookie = request.cookies.getAll().some(c => c.name.startsWith('sb-'));
+  const isPublicGetFastPath =
+    request.method === 'GET' &&
+    !isProtected &&
+    !isAdminPath &&
+    !isProtectedApi &&
+    !token &&
+    !hasSupabaseAuthCookie;
+
   // 2. If token is invalid or missing, fall back to Supabase session validation
-  if (!userId || !role) {
+  // Skip Supabase auth round-trip on unauthenticated GET requests to public marketing/SEO pages
+  if (!isPublicGetFastPath && (!userId || !role)) {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
     const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
@@ -334,6 +362,12 @@ export async function baseMiddleware(request: NextRequest) {
     if (isAdminApi && role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
       return NextResponse.json(
         { error: 'Forbidden: administrative privilege required' },
+        { status: 403 }
+      );
+    }
+    if (isOwnerApi && role !== 'OWNER' && role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
+      return NextResponse.json(
+        { error: 'Forbidden: owner privilege required' },
         { status: 403 }
       );
     }
@@ -474,9 +508,6 @@ export async function baseMiddleware(request: NextRequest) {
       });
     });
 
-    nextResponse.headers.set('x-user-id', userId);
-    nextResponse.headers.set('x-user-role', role || 'RENTER');
-
     return nextResponse;
   }
  
@@ -500,9 +531,6 @@ export async function baseMiddleware(request: NextRequest) {
         expires: cookie.expires,
       });
     });
-
-    nextResponse.headers.set('x-user-id', userId);
-    nextResponse.headers.set('x-user-role', role);
 
     return nextResponse;
   }
@@ -544,7 +572,7 @@ export async function middleware(request: NextRequest) {
       "worker-src 'self' blob:",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' blob: data: https://res.cloudinary.com https://*.supabase.co https://images.unsplash.com https://*.unsplash.com https://lh3.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://*.ggpht.com",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://api.gorentls.com https://gorentals-backend.onrender.com https://*.googleapis.com",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://api.gorentls.com https://*.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       "frame-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com",
       "object-src 'none'",
@@ -553,6 +581,7 @@ export async function middleware(request: NextRequest) {
     ].join('; ');
 
     response.headers.set('Content-Security-Policy', cspHeader);
+    response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   }
 
   return response;

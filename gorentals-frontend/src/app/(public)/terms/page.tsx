@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export const metadata = {
   title: 'Terms of Service',
-  description: 'Read the GoRentls Terms of Service governing your use of our peer-to-peer rental marketplace.',
+  description: 'Read the GoRentls Terms of Service governing your use of our travel-vehicle marketplace.',
   alternates: { canonical: 'https://www.gorentls.com/terms' },
 };
 

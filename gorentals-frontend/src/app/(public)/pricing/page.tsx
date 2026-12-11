@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import PricingPage from './PricingClient'
 
 export const metadata: Metadata = {
-  title: 'Pricing — Transparent Rental Plans for Owners & Renters',
+  title: 'Pricing — Transparent Charter Plans for Fleet Operators & Travelers',
   description:
-    'Explore GoRentls pricing plans. List your first item free, enjoy 100% refundable security deposits held in escrow, and transparent 0% owner commission rates for peer-to-peer rentals.',
+    'Explore GoRentls pricing plans. List your travel fleet free, keep 100% of your charter rate with 0% operator commission, and secure bookings with an online advance token.',
   alternates: { canonical: 'https://www.gorentls.com/pricing' },
 }
 

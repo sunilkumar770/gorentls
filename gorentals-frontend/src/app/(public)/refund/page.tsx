@@ -16,7 +16,7 @@ const SECTIONS = [
   {
     icon: RefreshCcw,
     title: '2. Security Deposit Returns',
-    content: 'Security deposits are held in a secure escrow system during the rental period. The deposit is automatically scheduled for release back to the renter within 48 hours of the owner confirming the safe return of the item in its original condition. If any damage or issue is reported, the release is paused pending dispute resolution.',
+    content: 'Advance booking tokens are protected during the reservation window. If a confirmed booking is cancelled within the eligible window or declined by the operator, the refund is automatically queued back to the original payment method. If any damage or dispute is reported at return, the claim is reviewed based on handover evidence.',
   },
   {
     icon: ShieldCheck,

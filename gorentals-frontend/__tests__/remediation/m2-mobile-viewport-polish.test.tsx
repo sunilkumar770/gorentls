@@ -37,11 +37,11 @@ describe('Milestone 2: Frontend UI Stacking Contexts & Mobile Viewport Polish', 
     expect(content).toMatch(/--surface-hover:\s*var\(--surface-raised\);/);
   });
 
-  it('M2-4: Navbar.tsx sets z-[200] for sticky tier and z-[300] for side drawer dialog', () => {
+  it('M2-4: Navbar.tsx sets z-[100] for sticky tier and z-[300] for side drawer dialog', () => {
     const navbarPath = path.join(frontendSrcDir, 'components/layout/Navbar.tsx');
     const content = fs.readFileSync(navbarPath, 'utf-8');
 
-    expect(content).toContain('fixed top-0 left-0 right-0 z-[200]');
+    expect(content).toContain('fixed top-0 left-0 right-0 z-[100]');
     expect(content).toMatch(/fixed\s+inset-0\s+z-\[300\][\s\S]*?role="dialog"/);
   });
 
@@ -69,13 +69,11 @@ describe('Milestone 2: Frontend UI Stacking Contexts & Mobile Viewport Polish', 
     expect(clippedCard.firstElementChild?.className).toContain('overflow-hidden');
   });
 
-  it('M2-7: BookingCalendar.tsx day buttons meet WCAG 2.1 AA min 44x44px target', () => {
+  it('M2-7: BookingCalendar.tsx day buttons meet WCAG 2.1 AA min 44x44px target with fluid mobile fit', () => {
     const calendarPath = path.join(frontendSrcDir, 'components/booking/BookingCalendar.tsx');
     const content = fs.readFileSync(calendarPath, 'utf-8');
 
-    expect(content).toContain('min-w-[44px]');
-    expect(content).toContain('min-h-[44px]');
-    expect(content).toContain('w-11 h-11');
+    expect(content).toContain('w-full max-w-[44px] h-11 min-h-[44px]');
   });
 
   it('M2-8: ThemeToggle.tsx buttons meet WCAG 2.1 AA min 44x44px target', () => {

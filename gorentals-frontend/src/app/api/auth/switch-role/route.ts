@@ -110,7 +110,6 @@ export async function POST(req: Request) {
         success: true,
         role: normalizedRole,
         userType: normalizedRole,
-        token: token || undefined,
         user: {
           id: userId,
           email: currentUser.email || userEmail,

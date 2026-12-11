@@ -232,10 +232,9 @@ export async function fetchLiveReviewStats(listingIds: string[]): Promise<Record
 }
 
 export async function getListings(filters: SearchFilters = {}): Promise<Listing[]> {
-  try {
-    let query = supabase
-      .from('listings')
-      .select(`
+  const buildQuery = (includeUsersPublic: boolean) => {
+    const selectClause = includeUsersPublic
+      ? `
         *,
         users_public!listings_owner_id_fkey (
           id,
@@ -249,7 +248,19 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
           end_date,
           reason
         )
-      `)
+      `
+      : `
+        *,
+        blocked_dates (
+          start_date,
+          end_date,
+          reason
+        )
+      `;
+
+    let query = supabase
+      .from('listings')
+      .select(selectClause)
       .eq('is_published', true)
       .neq('status', 'draft')
       .neq('status', 'archived')
@@ -335,7 +346,16 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
       query = query.limit(50);
     }
 
-    const { data, error } = await query;
+    return query;
+  };
+
+  try {
+    let { data, error } = await buildQuery(true);
+    if (error && (error.code === '42501' || error.message?.includes('users_public'))) {
+      const fallback = await buildQuery(false);
+      data = fallback.data;
+      error = fallback.error;
+    }
     if (error) throw error;
 
     const listings = (data || [])
@@ -359,6 +379,9 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
     return listings;
   } catch (err: unknown) {
     console.error('[listings] getListings failed:', err);
+    if (typeof window !== 'undefined') {
+      throw err;
+    }
     return [];
   }
 }
@@ -374,7 +397,7 @@ export async function getListing(id: string): Promise<Listing | null> {
   }
 
   try {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('listings')
       .select(`
         *,
@@ -388,6 +411,17 @@ export async function getListing(id: string): Promise<Listing | null> {
       `)
       .eq('id', id)
       .single();
+
+    if (error && (error.code === '42501' || error.message?.includes('users_public'))) {
+      const fallback = await supabase
+        .from('listings')
+        .select('*')
+        .eq('id', id)
+        .single();
+      data = fallback.data;
+      error = fallback.error;
+    }
+
     if (error) throw error;
     
     const mapped = mapListingResponse(data);
