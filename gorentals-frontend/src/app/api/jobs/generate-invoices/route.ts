@@ -28,13 +28,14 @@ export async function GET(req: Request) {
     const { generateAndUploadInvoice } = await import('@/services/invoicing');
 
     for (const job of jobs) {
-      const { error: lockErr } = await supabase
+      const { data: lockedRows, error: lockErr } = await supabase
         .from('invoice_generation_jobs')
         .update({ status: 'PROCESSING', updated_at: new Date().toISOString() })
         .eq('id', job.id)
-        .eq('status', 'PENDING');
+        .eq('status', 'PENDING')
+        .select('id');
 
-      if (lockErr) continue;
+      if (lockErr || !lockedRows || lockedRows.length === 0) continue;
 
       try {
         await generateAndUploadInvoice(job.booking_id);

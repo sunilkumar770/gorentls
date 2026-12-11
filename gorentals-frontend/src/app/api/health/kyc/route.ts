@@ -1,6 +1,7 @@
 // src/app/api/health/kyc/route.ts
 import { NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
+import { verifyCronSecret } from '@/lib/cronAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -14,10 +15,14 @@ const KYC_REQUIRED_TABLES = [
   'owner_kyc_applications',
 ] as const;
 
-export async function GET() {
+export async function GET(req: Request) {
+  if (!req || !verifyCronSecret(req)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   try {
     const admin = getSupabaseAdminClient();
-    const tableStatus: Record<string, { exists: boolean; code?: string; message?: string }> = {};
+    const tableStatus: Record<string, { exists: boolean }> = {};
     const missingTables: string[] = [];
 
     await Promise.all(
@@ -28,18 +33,15 @@ export async function GET() {
             .select('*', { count: 'exact', head: true });
 
           if (error) {
-            tableStatus[table] = {
-              exists: false,
-              code: error.code,
-              message: error.message,
-            };
+            console.error(`[health/kyc] Table check failed for ${table}:`, error.code, error.message);
+            tableStatus[table] = { exists: false };
             missingTables.push(table);
           } else {
             tableStatus[table] = { exists: true };
           }
         } catch (err) {
-          const msg = err instanceof Error ? err.message : 'Unknown error';
-          tableStatus[table] = { exists: false, message: msg };
+          console.error(`[health/kyc] Unexpected table check error for ${table}:`, err);
+          tableStatus[table] = { exists: false };
           missingTables.push(table);
         }
       })
@@ -58,12 +60,12 @@ export async function GET() {
       { status: isHealthy ? 200 : 503 }
     );
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Internal health check failure';
+    console.error('[health/kyc] Internal health check failure:', err);
     return NextResponse.json(
       {
         status: 'error',
         allTablesReady: false,
-        error: msg,
+        error: 'Internal health check failure',
         checkedAt: new Date().toISOString(),
       },
       { status: 500 }

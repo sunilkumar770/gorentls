@@ -169,7 +169,7 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
      * Get total revenue from completed bookings
      */
     @Query("SELECT SUM(b.totalAmount) FROM Booking b WHERE b.bookingStatus = 'COMPLETED'")
-    Double getTotalRevenue();
+    BigDecimal getTotalRevenue();
     
     /**
      * Get bookings for a specific date range

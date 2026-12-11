@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { getOrCreateConversation } from '@/services/messages';
 import type { Listing, BlockedRange } from '@/types';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, safeJsonLd } from '@/lib/utils';
 import BookingCalendar from '@/components/booking/BookingCalendar';
 import { BookingWidget } from '@/components/booking/BookingWidget';
 import type { UnavailableRange } from '@gorentals/booking-core';
@@ -544,7 +544,7 @@ export default function ListingDetailClient({
       <script 
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: safeJsonLd({
             "@context": "https://schema.org",
             "@type": "BreadcrumbList",
             "itemListElement": [
@@ -579,7 +579,7 @@ export default function ListingDetailClient({
       <script 
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: safeJsonLd({
             "@context": "https://schema.org",
             "@type": "Product",
             "name": listing.title,

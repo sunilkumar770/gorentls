@@ -5,6 +5,8 @@
  * (/api/invoices/[id]/pdf -> services/invoicePdf.tsx).
  */
 
+import { getTodayIST } from '@/utils/dateIST';
+
 export interface InvoiceBookingData {
   id: string;
   renter: {
@@ -77,7 +79,7 @@ export function formatInvoiceBookingData(raw: any): InvoiceBookingData {
   const pricePerDay = Number(rawListing.pricePerDay || rawListing.price_per_day || 0);
 
   const totalDays = Number(raw.totalDays || raw.total_days || 1);
-  const startDate = raw.startDate || raw.start_date || raw.checkInDate || new Date().toISOString().split('T')[0];
+  const startDate = raw.startDate || raw.start_date || raw.checkInDate || getTodayIST();
   const endDate = raw.endDate || raw.end_date || raw.checkOutDate || startDate;
 
   // Subtotal calculation

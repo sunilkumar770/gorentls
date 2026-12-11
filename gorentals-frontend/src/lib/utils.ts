@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
+import { getTodayIST } from '@/utils/dateIST';
 
 const customTwMerge = extendTailwindMerge({
   extend: {
@@ -17,6 +18,19 @@ const customTwMerge = extendTailwindMerge({
 
 export function cn(...inputs: ClassValue[]): string {
   return customTwMerge(clsx(inputs));
+}
+
+/**
+ * Safely serialize an object for embedding inside `<script type="application/ld+json">`.
+ * Escapes `<`, `>`, `&`, and Unicode line terminators to prevent stored XSS / script breakout.
+ */
+export function safeJsonLd(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 }
 
 // ── Date utilities ────────────────────────────────────────────
@@ -40,16 +54,16 @@ export function daysBetween(start: Date, end: Date): number {
   return Math.max(1, Math.ceil(ms / (1000 * 60 * 60 * 24)));
 }
 
-/** Returns today's date as YYYY-MM-DD for HTML date input min= */
+/** Returns today's date as YYYY-MM-DD in IST for HTML date input min= */
 export function todayISO(): string {
-  return new Date().toISOString().split('T')[0];
+  return getTodayIST();
 }
 
-/** Returns tomorrow's date as YYYY-MM-DD */
+/** Returns tomorrow's date as YYYY-MM-DD in IST */
 export function tomorrowISO(): string {
   const d = new Date();
   d.setDate(d.getDate() + 1);
-  return d.toISOString().split('T')[0];
+  return getTodayIST(d);
 }
 
 // ── Currency ──────────────────────────────────────────────────

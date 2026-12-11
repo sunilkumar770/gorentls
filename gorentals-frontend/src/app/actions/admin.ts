@@ -9,6 +9,7 @@ import { getSupabaseAdminClient } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { setupOwnerKycPayoutAccount } from '@/services/kycPayoutSetup';
+import { getTodayIST } from '@/lib/date-utils';
 
 const uuidSchema = z.string().uuid();
 
@@ -981,7 +982,7 @@ export async function getAdminOperationsMetrics() {
     await assertAdmin();
     const supabaseAdmin = getSupabaseAdminClient();
 
-    const todayDate = new Date().toISOString().split('T')[0];
+    const todayDate = getTodayIST();
 
     // ── 1. Today's Financial Summary ──
     const paymentsTodayPromise = supabaseAdmin

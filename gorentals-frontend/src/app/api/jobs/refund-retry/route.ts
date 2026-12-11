@@ -46,42 +46,57 @@ async function handleRefundRetry(req: Request) {
     if (pendingRefunds && pendingRefunds.length > 0) {
       for (const refund of pendingRefunds) {
         try {
-          // A. Mark outbox entry as PROCESSING to lock it and guarantee single run
-          const { error: lockError } = await supabase
+          // A. Mark outbox entry as PROCESSING to lock it and guarantee single run (CAS)
+          const { data: lockedRows, error: lockError } = await supabase
             .from('refund_outbox')
             .update({ status: 'PROCESSING', updated_at: new Date().toISOString() })
             .eq('id', refund.id)
-            .eq('status', 'PENDING');
+            .eq('status', 'PENDING')
+            .select('id');
 
-          if (lockError) {
+          if (lockError || !lockedRows || lockedRows.length === 0) {
             console.warn(`[refund-job] Failed to lock refund outbox entry ${refund.id}. Skipping.`);
             continue;
           }
 
-          let rpRefundId = '';
+          let rpRefundId = refund.rp_refund_id || '';
 
-          // B. Trigger Razorpay Refund API call
-          if (keyId === 'rzp_test_demo') {
-            // Mock Mode
-            rpRefundId = `ref_mock_${refund.id.replace(/-/g, '').substring(0, 14)}`;
-            console.info(`[refund-job] MOCK Refund processed: refundId=${refund.id} -> ${rpRefundId}`);
+          // B. Trigger Razorpay Refund API call only if not already initiated/persisted
+          if (!rpRefundId) {
+            if (keyId === 'rzp_test_demo') {
+              // Mock Mode
+              rpRefundId = `ref_mock_${refund.id.replace(/-/g, '').substring(0, 14)}`;
+              console.info(`[refund-job] MOCK Refund processed: refundId=${refund.id} -> ${rpRefundId}`);
+            } else {
+              // Production Real Refund
+              const amountINR = Number(refund.amount);
+              const amountPaise = Math.round(amountINR * 100);
+
+              // Initialize refund with idempotency headers on the client
+              const refundRes = await rzp.payments.refund(refund.payment_id, {
+                amount: amountPaise,
+                speed: 'optimum',
+                notes: {
+                  booking_id: refund.booking_id,
+                  reason: refund.reason || 'Booking cancellation'
+                }
+              });
+
+              rpRefundId = refundRes.id;
+              console.info(`[refund-job] Real Razorpay Refund initiated: ${rpRefundId}`);
+            }
+
+            // Persist rp_refund_id immediately so subsequent retries never double-refund
+            const { error: persistRefundErr } = await supabase
+              .from('refund_outbox')
+              .update({ rp_refund_id: rpRefundId, updated_at: new Date().toISOString() })
+              .eq('id', refund.id);
+
+            if (persistRefundErr) {
+              console.error(`[CRITICAL_ALERT] Failed to persist rp_refund_id=${rpRefundId} for outbox ${refund.id}:`, persistRefundErr);
+            }
           } else {
-            // Production Real Refund
-            const amountINR = Number(refund.amount);
-            const amountPaise = Math.round(amountINR * 100);
-
-            // Initialize refund with idempotency headers on the client
-            const refundRes = await rzp.payments.refund(refund.payment_id, {
-              amount: amountPaise,
-              speed: 'optimum',
-              notes: {
-                booking_id: refund.booking_id,
-                reason: refund.reason || 'Booking cancellation'
-              }
-            });
-
-            rpRefundId = refundRes.id;
-            console.info(`[refund-job] Real Razorpay Refund initiated: ${rpRefundId}`);
+            console.info(`[refund-job] Reusing persisted rp_refund_id=${rpRefundId} for outbox ${refund.id}; skipping Razorpay API call.`);
           }
 
           // C. Call DB stored procedure process_refund_split to execute splits and post ledger entries
