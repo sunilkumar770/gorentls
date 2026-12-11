@@ -239,7 +239,8 @@ describe('PR 3C: Fleet Calendar Follow-Up Fixes', () => {
         />
       );
 
-      const dayBtn = screen.getByRole('button', { name: new RegExp(`\\b${d}\\b`) }) as HTMLButtonElement;
+      const monthName = new Date(y, m - 1, d).toLocaleString('en-US', { month: 'long' });
+      const dayBtn = screen.getByRole('button', { name: new RegExp(`^${monthName} ${d}, ${y}\\b`) }) as HTMLButtonElement;
       expect(dayBtn.disabled).toBe(false);
       fireEvent.click(dayBtn);
       expect(onRangeSelect).toHaveBeenCalled();
