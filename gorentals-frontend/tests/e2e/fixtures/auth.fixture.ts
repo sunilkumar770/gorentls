@@ -20,41 +20,41 @@ type CustomFixtures = {
 };
 
 export const test = base.extend<CustomFixtures>({
-  testIds: async ({}, use) => {
+  testIds: async ({}, provide) => {
     const raw = fs.readFileSync(path.join(AUTH_DIR, 'ids.json'), 'utf-8');
-    await use(JSON.parse(raw) as TestIds);
+    await provide(JSON.parse(raw) as TestIds);
   },
-  renterContext: async ({ browser, contextOptions }, use) => {
+  renterContext: async ({ browser, contextOptions }, provide) => {
     const ctx = await browser.newContext({
       ...contextOptions,
       storageState: path.join(AUTH_DIR, 'renter.json'),
     });
-    await use(ctx);
+    await provide(ctx);
     await ctx.close();
   },
-  renterPage: async ({ renterContext }, use) => {
+  renterPage: async ({ renterContext }, provide) => {
     const page = await renterContext.newPage();
-    await use(page);
+    await provide(page);
   },
-  ownerContext: async ({ browser, contextOptions }, use) => {
+  ownerContext: async ({ browser, contextOptions }, provide) => {
     const ctx = await browser.newContext({
       ...contextOptions,
       storageState: path.join(AUTH_DIR, 'owner.json'),
     });
-    await use(ctx);
+    await provide(ctx);
     await ctx.close();
   },
-  ownerPage: async ({ ownerContext }, use) => {
+  ownerPage: async ({ ownerContext }, provide) => {
     const page = await ownerContext.newPage();
-    await use(page);
+    await provide(page);
   },
-  pendingOwnerPage: async ({ browser, contextOptions }, use) => {
+  pendingOwnerPage: async ({ browser, contextOptions }, provide) => {
     const ctx = await browser.newContext({
       ...contextOptions,
       storageState: path.join(AUTH_DIR, 'owner-pending.json'),
     });
     const page = await ctx.newPage();
-    await use(page);
+    await provide(page);
     await ctx.close();
   },
 });
