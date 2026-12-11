@@ -21,12 +21,6 @@ import path from 'path';
 import { NextRequest } from 'next/server';
 
 const TEST_JWT_SECRET = 'challenger-m4-sec2-secret-key-32chars!';
-vi.stubEnv('SUPABASE_JWT_SECRET', TEST_JWT_SECRET);
-vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-m4-sec2.supabase.co');
-vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-m4-sec2');
-vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-m4-sec2');
-vi.stubEnv('VAULT_HASH_KEY', 'test_vault_hash_master_key_challenger2');
-vi.stubEnv('COMPLIANCE_ENCRYPTION_KEY', 'test_compliance_encryption_key_32bytes_value!');
 
 function createTestToken(payload: Record<string, any>): string {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
@@ -81,6 +75,16 @@ vi.mock('@/utils/rateLimiter', () => ({
 }));
 
 const PROJECT_ROOT = path.resolve(__dirname, '../../..');
+
+
+beforeEach(() => {
+  vi.stubEnv('SUPABASE_JWT_SECRET', TEST_JWT_SECRET);
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-m4-sec2.supabase.co');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-m4-sec2');
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-m4-sec2');
+  vi.stubEnv('VAULT_HASH_KEY', 'test_vault_hash_master_key_challenger2');
+  vi.stubEnv('COMPLIANCE_ENCRYPTION_KEY', 'test_compliance_encryption_key_32bytes_value!');
+});
 
 describe('Milestone 4 Adversarial Stress Challenge (Challenger 2)', () => {
   beforeEach(() => {

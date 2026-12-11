@@ -19,12 +19,6 @@ import { NextRequest } from 'next/server';
 // Test Setup & Environment Variables
 // ----------------------------------------------------------------------------
 const TEST_JWT_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
-vi.stubEnv('SUPABASE_JWT_SECRET', TEST_JWT_SECRET);
-vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-m4.co');
-vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-m4');
-vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-m4');
-vi.stubEnv('VAULT_HASH_KEY', 'test_vault_hash_key_for_hmac_blind_index');
-vi.stubEnv('COMPLIANCE_ENCRYPTION_KEY', 'test_compliance_encryption_key_32bytes_min_length_value!');
 
 function createTestToken(payload: Record<string, any>): string {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
@@ -89,6 +83,16 @@ vi.mock('@/utils/rateLimiter', () => ({
 
 // Root project directory relative to __tests__/security/
 const PROJECT_ROOT = path.resolve(__dirname, '../../..');
+
+
+beforeEach(() => {
+  vi.stubEnv('SUPABASE_JWT_SECRET', TEST_JWT_SECRET);
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-m4.co');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-m4');
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-m4');
+  vi.stubEnv('VAULT_HASH_KEY', 'test_vault_hash_key_for_hmac_blind_index');
+  vi.stubEnv('COMPLIANCE_ENCRYPTION_KEY', 'test_compliance_encryption_key_32bytes_min_length_value!');
+});
 
 describe('Milestone 4: Sensitive Data Vaulting, Storage, Workers & CI/CD Hardening', () => {
 

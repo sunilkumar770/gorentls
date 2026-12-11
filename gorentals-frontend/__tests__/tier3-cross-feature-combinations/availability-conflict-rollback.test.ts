@@ -95,9 +95,6 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
   };
 
   describe('3.1.1 Pairwise Overlap Collision Matrix against Active Bookings', () => {
-    const bookingStart = futureISTDate(20);
-    const bookingEnd = futureISTDate(25);
-
     const setupBookingQuery = (hasCollision: boolean) => {
       setupAuth(OWNER_ID, 'gorentals_token');
 
@@ -150,7 +147,7 @@ describe('Tier 3: Conflict Prevention, Security RBAC & Error Containment', () =>
 
     it('detects Exact Match overlap and rejects with INVALID_DATE_RANGE', async () => {
       setupBookingQuery(true);
-      const res = await blockDatesAction(LISTING_ID, bookingStart, bookingEnd);
+      const res = await blockDatesAction(LISTING_ID, futureISTDate(20), futureISTDate(25));
       expect(res.error).toBe('INVALID_DATE_RANGE');
       expect(res.message).toContain('conflicts with an existing confirmed booking');
     });

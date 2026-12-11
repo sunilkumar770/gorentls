@@ -13,14 +13,6 @@ import { NextRequest } from 'next/server';
 import crypto from 'crypto';
 
 const TEST_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
-vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
-vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-m3-sec.co');
-vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-m3-sec');
-vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-m3-sec');
-vi.stubEnv('NEXT_PUBLIC_RAZORPAY_KEY_ID', 'rzp_test_demo');
-vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_demo');
-vi.stubEnv('RAZORPAY_KEY_SECRET', 'mock_key_secret');
-vi.stubEnv('CRON_SECRET', 'mock_cron_secret');
 
 
 function createTestToken(payload: Record<string, any>): string {
@@ -313,6 +305,18 @@ vi.mock('@/lib/cronAuth', () => ({
 vi.mock('@/lib/validateEnv', () => ({
   validateEnv: vi.fn(),
 }));
+
+
+beforeEach(() => {
+  vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-m3-sec.co');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-m3-sec');
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-m3-sec');
+  vi.stubEnv('NEXT_PUBLIC_RAZORPAY_KEY_ID', 'rzp_test_demo');
+  vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_demo');
+  vi.stubEnv('RAZORPAY_KEY_SECRET', 'mock_key_secret');
+  vi.stubEnv('CRON_SECRET', 'mock_cron_secret');
+});
 
 describe('Milestone 3: Payment Gateway & Financial Invariants Suite', () => {
   beforeEach(() => {

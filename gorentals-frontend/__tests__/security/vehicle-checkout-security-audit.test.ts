@@ -4,11 +4,6 @@ import { NextRequest } from 'next/server';
 import { generateTestJWT } from '../helpers/mockHarness';
 
 const TEST_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
-vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
-vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-security.co');
-vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-sec');
-vi.stubEnv('FEATURE_PLATFORM_COLLECTION', 'true');
-vi.stubEnv('LAUNCH_MODE', 'ONLINE_CHECKOUT');
 
 // Mock Razorpay route client
 vi.mock('@/lib/payments/razorpayClient', async (importOriginal) => {
@@ -74,6 +69,15 @@ import { POST as vehicleCheckoutHandler } from '@/app/api/payments/vehicle/check
 import { POST as vehicleWebhookHandler } from '@/app/api/webhooks/razorpay-vehicle/route';
 import { PATCH as publishPatchHandler, POST as publishPostHandler } from '@/app/api/owner/listings/[id]/publish/route';
 import { razorpayRouteClient } from '@/lib/payments/razorpayClient';
+
+
+beforeEach(() => {
+  vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-security.co');
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-sec');
+  vi.stubEnv('FEATURE_PLATFORM_COLLECTION', 'true');
+  vi.stubEnv('LAUNCH_MODE', 'ONLINE_CHECKOUT');
+});
 
 describe('Security & Penetration Audit Suite — Payment & Gate Hardening', () => {
   beforeEach(() => {

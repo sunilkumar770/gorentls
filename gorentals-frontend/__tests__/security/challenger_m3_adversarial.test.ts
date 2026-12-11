@@ -15,15 +15,6 @@ import { NextRequest } from 'next/server';
 import crypto from 'crypto';
 
 const JWT_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
-vi.stubEnv('SUPABASE_JWT_SECRET', JWT_SECRET);
-vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-m3-challenger.co');
-vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-m3-challenger');
-vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-m3-challenger');
-vi.stubEnv('NEXT_PUBLIC_RAZORPAY_KEY_ID', 'rzp_test_demo');
-vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_demo');
-vi.stubEnv('RAZORPAY_KEY_SECRET', 'mock_key_secret');
-vi.stubEnv('CRON_SECRET', 'mock_cron_secret_challenger');
-vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'mock_webhook_secret_challenger');
 
 function createTestToken(payload: Record<string, any>): string {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
@@ -320,6 +311,19 @@ import { POST as handleVehicleReturn } from '@/app/api/payments/vehicle/return/r
 import { GET as handleTurnoverGet } from '@/app/api/owner/kyc/turnover/route';
 import { POST as handlePayoutJob } from '@/app/api/jobs/payout-engine/route';
 import { POST as handleRefundRetryJob } from '@/app/api/jobs/refund-retry/route';
+
+
+beforeEach(() => {
+  vi.stubEnv('SUPABASE_JWT_SECRET', JWT_SECRET);
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-m3-challenger.co');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-m3-challenger');
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-m3-challenger');
+  vi.stubEnv('NEXT_PUBLIC_RAZORPAY_KEY_ID', 'rzp_test_demo');
+  vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_demo');
+  vi.stubEnv('RAZORPAY_KEY_SECRET', 'mock_key_secret');
+  vi.stubEnv('CRON_SECRET', 'mock_cron_secret_challenger');
+  vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'mock_webhook_secret_challenger');
+});
 
 describe('Empirical Adversarial Challenge: Milestone 3 Payment Security', () => {
   beforeEach(() => {

@@ -12,10 +12,6 @@ import { NextRequest } from 'next/server';
 import crypto from 'crypto';
 
 const TEST_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
-vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
-vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-auth-sec.co');
-vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-sec');
-vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-sec');
 
 // Mock cookies and headers for Next.js
 const mockCookieMap = new Map<string, string>();
@@ -204,6 +200,14 @@ function createTestToken(payloadOptions: {
   const sig = crypto.createHmac('sha256', TEST_SECRET).update(`${b64Header}.${b64Payload}`).digest('base64url');
   return `${b64Header}.${b64Payload}.${sig}`;
 }
+
+
+beforeEach(() => {
+  vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-auth-sec.co');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-sec');
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-sec');
+});
 
 describe('Empirical Adversarial Stress Suite: Milestone 2 Auth Security', () => {
   beforeEach(() => {

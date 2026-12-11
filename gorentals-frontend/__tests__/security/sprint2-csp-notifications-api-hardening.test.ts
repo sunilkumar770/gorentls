@@ -3,9 +3,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
-vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-s2.co');
-vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-s2');
-vi.stubEnv('SUPABASE_JWT_SECRET', 'test-jwt-secret-key-at-least-32-chars-long!');
 
 const mockPush = vi.fn();
 
@@ -51,6 +48,13 @@ import { POST as createListingPost } from '@/app/api/owner/listings/route';
 import { GET as metricsGet } from '@/app/api/owner/metrics/route';
 import { POST as setupFundAccountPost } from '@/app/api/owner/setup-fund-account/route';
 import KycPayoutStepPage from '@/app/(dashboard)/dashboard/kyc/payout/page';
+
+
+beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-s2.co');
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-s2');
+  vi.stubEnv('SUPABASE_JWT_SECRET', 'test-jwt-secret-key-at-least-32-chars-long!');
+});
 
 describe('Sprint 2: Owner API RBAC/Zod & KYC Payout Error Handling', () => {
   beforeEach(() => {

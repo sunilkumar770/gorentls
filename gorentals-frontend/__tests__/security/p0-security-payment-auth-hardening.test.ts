@@ -2,13 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import crypto from 'crypto';
 
-vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-p0.co');
-vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-p0');
-vi.stubEnv('SUPABASE_JWT_SECRET', 'test-jwt-secret-key-at-least-32-chars-long!');
-vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'whsec_test_p0_secret_123456');
-vi.stubEnv('RAZORPAY_KEY_SECRET', 'rzp_test_p0_secret_123456');
-vi.stubEnv('FEATURE_PLATFORM_COLLECTION', 'true');
-vi.stubEnv('LAUNCH_MODE', 'ONLINE_CHECKOUT');
 
 const TEST_USER_ID = 'renter-p0-1111';
 const TEST_OWNER_ID = 'owner-p0-2222';
@@ -183,6 +176,17 @@ vi.mock('@/lib/supabase', () => ({
 import { POST as verifyPost } from '@/app/api/payments/vehicle/verify/route';
 import { POST as webhookPost } from '@/app/api/webhooks/razorpay/route';
 import { POST as checkoutPost } from '@/app/api/payments/vehicle/checkout/route';
+
+
+beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-p0.co');
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-p0');
+  vi.stubEnv('SUPABASE_JWT_SECRET', 'test-jwt-secret-key-at-least-32-chars-long!');
+  vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'whsec_test_p0_secret_123456');
+  vi.stubEnv('RAZORPAY_KEY_SECRET', 'rzp_test_p0_secret_123456');
+  vi.stubEnv('FEATURE_PLATFORM_COLLECTION', 'true');
+  vi.stubEnv('LAUNCH_MODE', 'ONLINE_CHECKOUT');
+});
 
 describe('Sprint 1 P0 Security, Payment & Auth Hardening', () => {
   beforeEach(() => {
