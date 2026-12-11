@@ -68,6 +68,11 @@ function makeChain(result: { data: any; error: any }) {
   return chain;
 }
 
+function futureISTDate(daysAhead: number): string {
+  const d = new Date(Date.now() + daysAhead * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+}
+
 describe('PR 3C: Fleet Calendar Follow-Up Fixes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -95,6 +100,9 @@ describe('PR 3C: Fleet Calendar Follow-Up Fixes', () => {
     };
 
     it('returns 200 when get_listing_unavailable_ranges returns [] for 2-car fleet', async () => {
+      const start = futureISTDate(10);
+      const end20 = futureISTDate(20);
+      const expectedLastNight = futureISTDate(19);
       mockFrom.mockImplementation((table: string) => {
         if (table === 'listings') return makeChain({ data: listingRow, error: null });
         return makeChain({ data: [], error: null });
@@ -102,7 +110,7 @@ describe('PR 3C: Fleet Calendar Follow-Up Fixes', () => {
       mockRpc.mockResolvedValueOnce({ data: [], error: null });
 
       const req = new Request(
-        `http://localhost/api/payments/quote?listingId=${listingRow.id}&startDate=2026-12-10&endDate=2026-12-20&rentalMode=SELF_DRIVE`,
+        `http://localhost/api/payments/quote?listingId=${listingRow.id}&startDate=${start}&endDate=${end20}&rentalMode=SELF_DRIVE`,
         { headers: { Authorization: 'Bearer test-token' } }
       );
 
@@ -110,24 +118,26 @@ describe('PR 3C: Fleet Calendar Follow-Up Fixes', () => {
       expect(res.status).toBe(200);
       expect(mockRpc).toHaveBeenCalledWith('get_listing_unavailable_ranges', {
         p_listing_id: listingRow.id,
-        p_from_date: '2026-12-10',
-        p_to_date: '2026-12-19', // [) checkout-day adjustment
+        p_from_date: start,
+        p_to_date: expectedLastNight, // [) checkout-day adjustment
         p_quantity: 1,
       });
     });
 
     it('returns 409 when get_listing_unavailable_ranges returns a conflict range', async () => {
+      const start = futureISTDate(10);
+      const end15 = futureISTDate(15);
       mockFrom.mockImplementation((table: string) => {
         if (table === 'listings') return makeChain({ data: listingRow, error: null });
         return makeChain({ data: [], error: null });
       });
       mockRpc.mockResolvedValueOnce({
-        data: [{ start_date: '2026-12-12', end_date: '2026-12-14' }],
+        data: [{ start_date: futureISTDate(12), end_date: futureISTDate(14) }],
         error: null,
       });
 
       const req = new Request(
-        `http://localhost/api/payments/quote?listingId=${listingRow.id}&startDate=2026-12-10&endDate=2026-12-15&rentalMode=SELF_DRIVE`,
+        `http://localhost/api/payments/quote?listingId=${listingRow.id}&startDate=${start}&endDate=${end15}&rentalMode=SELF_DRIVE`,
         { headers: { Authorization: 'Bearer test-token' } }
       );
 
@@ -136,6 +146,8 @@ describe('PR 3C: Fleet Calendar Follow-Up Fixes', () => {
     });
 
     it('fails closed with 503 when get_listing_unavailable_ranges errors', async () => {
+      const start = futureISTDate(10);
+      const end15 = futureISTDate(15);
       mockFrom.mockImplementation((table: string) => {
         if (table === 'listings') return makeChain({ data: listingRow, error: null });
         return makeChain({ data: [], error: null });
@@ -146,7 +158,7 @@ describe('PR 3C: Fleet Calendar Follow-Up Fixes', () => {
       });
 
       const req = new Request(
-        `http://localhost/api/payments/quote?listingId=${listingRow.id}&startDate=2026-12-10&endDate=2026-12-15&rentalMode=SELF_DRIVE`,
+        `http://localhost/api/payments/quote?listingId=${listingRow.id}&startDate=${start}&endDate=${end15}&rentalMode=SELF_DRIVE`,
         { headers: { Authorization: 'Bearer test-token' } }
       );
 
@@ -199,7 +211,8 @@ describe('PR 3C: Fleet Calendar Follow-Up Fixes', () => {
   describe('Fix 3: Multi-unit Red-day click & inline plate allocation', () => {
     it('allows clicking a Red (0/10 Full) day in multi-unit mode', () => {
       const onRangeSelect = vi.fn();
-      const targetDay = '2026-12-15';
+      const targetDay = futureISTDate(15);
+      const [y, m, d] = targetDay.split('-').map(Number);
       render(
         <CalendarGrid
           selectedRange={undefined}
@@ -223,12 +236,12 @@ describe('PR 3C: Fleet Calendar Follow-Up Fixes', () => {
             },
           }}
           fleetTotalUnits={10}
-          currentMonth={new Date(2026, 11, 1)}
+          currentMonth={new Date(y, m - 1, 1)}
           onMonthChange={vi.fn()}
         />
       );
 
-      const dayBtn = screen.getByRole('button', { name: /15/ }) as HTMLButtonElement;
+      const dayBtn = screen.getByRole('button', { name: new RegExp(`\\b${d}\\b`) }) as HTMLButtonElement;
       expect(dayBtn.disabled).toBe(false);
       fireEvent.click(dayBtn);
       expect(onRangeSelect).toHaveBeenCalled();
@@ -236,16 +249,19 @@ describe('PR 3C: Fleet Calendar Follow-Up Fixes', () => {
 
     it('renders overlapping bookings in ActionPanel and calls onAllocateUnit on plate select', async () => {
       const onAllocateUnit = vi.fn().mockResolvedValue(undefined);
+      const targetDay = futureISTDate(15);
+      const nextDay = futureISTDate(16);
+      const [y, m, d] = targetDay.split('-').map(Number);
       render(
         <ActionPanel
-          selectedRange={{ from: new Date(2026, 11, 15), to: new Date(2026, 11, 15) }}
+          selectedRange={{ from: new Date(y, m - 1, d), to: new Date(y, m - 1, d) }}
           activeListing={{ id: 'l1', title: 'Swift Dzire', fleetTotalUnits: 10, fleetActiveUnits: 10 }}
           blockedRanges={[
             {
               id: 'booking-b1',
               bookingId: 'b1',
-              startDate: '2026-12-15',
-              endDate: '2026-12-16',
+              startDate: targetDay,
+              endDate: nextDay,
               reason: 'BOOKING',
               assignedPlate: null,
             },
@@ -273,7 +289,9 @@ describe('PR 3C: Fleet Calendar Follow-Up Fixes', () => {
       expect(screen.getByText(/Bookings on Selected Dates \(1\)/i)).toBeTruthy();
       expect(screen.getByText('Unassigned')).toBeTruthy();
 
-      const select = screen.getByLabelText(/Assign vehicle plate for booking 2026-12-15 to 2026-12-16/i);
+      const select = screen.getByLabelText(
+        new RegExp(`Assign vehicle plate for booking ${targetDay} to ${nextDay}`, 'i')
+      );
       fireEvent.change(select, { target: { value: 'unit-1' } });
 
       await waitFor(() => {

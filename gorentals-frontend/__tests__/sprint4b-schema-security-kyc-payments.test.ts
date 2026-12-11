@@ -6,6 +6,11 @@ import { PRICING_CONFIG, getIndianFinancialYear } from '@/lib/pricing';
 
 const repoRoot = path.resolve(process.cwd(), '..');
 
+function futureISTDate(daysAhead: number): string {
+  const d = new Date(Date.now() + daysAhead * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+}
+
 describe('Sprint 4B: Schema, RLS Security, Pricing, Booking Lock & PR #21 Follow-Ups', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -144,8 +149,8 @@ describe('Sprint 4B: Schema, RLS Security, Pricing, Booking Lock & PR #21 Follow
         body: JSON.stringify({
           listingId,
           rentalMode: 'SELF_DRIVE',
-          startDate: '2026-12-20',
-          endDate: '2026-12-22',
+          startDate: futureISTDate(10),
+          endDate: futureISTDate(12),
         }),
       });
       const res = await POST(req);
