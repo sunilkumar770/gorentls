@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST } from './route';
 
@@ -37,9 +37,13 @@ function makeContactRequest(body: unknown, headers: Record<string, string> = {})
 }
 
 describe('POST /api/contact', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
-    delete process.env.TURNSTILE_SECRET_KEY;
+    vi.stubEnv('TURNSTILE_SECRET_KEY', '');
 
     mockCheckRateLimit.mockResolvedValue({
       isBlocked: false,
@@ -137,7 +141,7 @@ describe('POST /api/contact', () => {
   });
 
   it('enforces Turnstile verification when TURNSTILE_SECRET_KEY is configured', async () => {
-    process.env.TURNSTILE_SECRET_KEY = 'secret-test-key';
+    vi.stubEnv('TURNSTILE_SECRET_KEY', 'secret-test-key');
     mockVerifyTurnstileToken.mockResolvedValue({ success: false, errorCodes: ['invalid-input-response'] });
 
     const res = await POST(

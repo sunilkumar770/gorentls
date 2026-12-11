@@ -15,13 +15,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: './gorentals-frontend/package-lock.json'
       - name: Install dependencies & Chromium
         working-directory: ./gorentals-frontend
         run: |
-          npm install --legacy-peer-deps
+          npm ci --legacy-peer-deps
           npx playwright install --with-deps chromium
       - name: Run Read-Only Prod Smoke
         working-directory: ./gorentals-frontend
@@ -30,22 +30,36 @@ jobs:
         run: npx playwright test --project=prod-smoke
 
   e2e-staging:
-    if: github.event_name == 'workflow_dispatch' || secrets.STAGING_BASE_URL != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Check staging secrets configuration
+        id: cfg
+        env:
+          STAGING_BASE_URL: ${{ secrets.STAGING_BASE_URL }}
+        run: |
+          if [ -n "$STAGING_BASE_URL" ]; then
+            echo "has_staging=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_staging=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping staging E2E: STAGING_BASE_URL secret is not configured."
+          fi
+      - if: steps.cfg.outputs.has_staging == 'true'
+        uses: actions/checkout@v4
+      - if: steps.cfg.outputs.has_staging == 'true'
+        uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: './gorentals-frontend/package-lock.json'
       - name: Install dependencies & Chromium
+        if: steps.cfg.outputs.has_staging == 'true'
         working-directory: ./gorentals-frontend
         run: |
-          npm install --legacy-peer-deps
+          npm ci --legacy-peer-deps
           npx playwright install --with-deps chromium
       - name: Run Staging E2E (Desktop + Mobile)
+        if: steps.cfg.outputs.has_staging == 'true'
         working-directory: ./gorentals-frontend
         env:
           PLAYWRIGHT_BASE_URL: ${{ secrets.STAGING_BASE_URL }}
@@ -56,7 +70,7 @@ jobs:
           RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_TEST_WEBHOOK_SECRET }}
         run: npx playwright test --project=desktop-chromium --project=mobile-chromium
       - name: Upload Playwright Report
-        if: failure()
+        if: failure() && steps.cfg.outputs.has_staging == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
