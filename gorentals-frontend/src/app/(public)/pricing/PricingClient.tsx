@@ -9,7 +9,7 @@ const TIERS = [
     name: 'Free to List',
     price: '₹0',
     period: 'to start',
-    description: 'No upfront cost. List as many items as you want.',
+    description: 'No upfront cost. List as many vehicles as you want.',
     features: [
       'Unlimited listings',
       'KYC-verified profile badge',
@@ -350,7 +350,7 @@ export default function PricingPage() {
           <div className="absolute bottom-0 left-0 translate-y-1/2 -translate-x-1/2 w-96 h-96 bg-indigo-700 rounded-full blur-3xl opacity-50" />
           
           <div className="relative z-10">
-            <h2 className="text-3xl sm:text-5xl font-bold mb-6 font-display">
+            <h2 className="text-3xl sm:text-5xl font-bold text-white mb-6 font-display">
               Ready to start earning?
             </h2>
             <p className="text-indigo-100 mb-10 max-w-md mx-auto text-lg">

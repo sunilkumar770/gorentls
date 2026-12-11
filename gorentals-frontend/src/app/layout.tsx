@@ -9,8 +9,6 @@ import { NotificationsProvider } from '@/components/providers/NotificationsProvi
 import { PwaRegister } from '@/components/providers/PwaRegister';
 import { AnalyticsTracker } from '@/components/providers/AnalyticsTracker';
 import { CookieConsent } from '@/components/layout/CookieConsent';
-import { ComplianceGateService } from '@/services/compliance';
-import { validateEnv } from '@/lib/validateEnv';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
@@ -79,45 +77,7 @@ export const viewport = {
   ],
 };
 
-export type ComplianceActiveMode =
-  | 'STANDARD'
-  | 'BETA_SAFE'
-  | 'DISCOVERY_ONLY'
-  | 'MAINTENANCE'
-  | 'sandbox'
-  | 'restricted_beta'
-  | string;
-
-async function getSafeActiveComplianceMode(
-  fetcher?: () => Promise<string>,
-  timeoutMs = 2500
-): Promise<ComplianceActiveMode> {
-  const envCheck = validateEnv('layout', { throwOnMissing: false });
-  if (!envCheck.ok) {
-    return 'DISCOVERY_ONLY';
-  }
-  if (!fetcher) {
-    return 'STANDARD';
-  }
-  try {
-    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-    const timeoutPromise = new Promise<string>((resolve) => {
-      timeoutHandle = setTimeout(() => {
-        console.warn(`[layout] ComplianceGateService timed out after ${timeoutMs}ms; using safe fallback mode.`);
-        resolve('STANDARD');
-      }, timeoutMs);
-    });
-    const result = await Promise.race([fetcher(), timeoutPromise]);
-    if (timeoutHandle) clearTimeout(timeoutHandle);
-    return result || 'STANDARD';
-  } catch (err) {
-    console.error('[layout] ComplianceGateService.getActiveMode() failed; falling back safely:', err);
-    return 'STANDARD';
-  }
-}
-
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const activeMode = await getSafeActiveComplianceMode(() => ComplianceGateService.getActiveMode());
   const headersList = await headers();
   const nonce = headersList.get('x-nonce') || '';
 
@@ -190,17 +150,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <AuthProvider initialUser={null}>
             <NotificationsProvider>
               <ChatProvider>
-              {/* Global Mode Banner */}
-              {activeMode === 'sandbox' && (
-                <div className="bg-amber-500 text-slate-950 text-center py-2 px-4 font-bold text-xs uppercase tracking-wider select-none z-50">
-                  🚧 System Sandbox Simulation Mode Active
-                </div>
-              )}
-              {activeMode === 'restricted_beta' && (
-                <div className="bg-blue-600 text-white text-center py-2 px-4 font-bold text-xs uppercase tracking-wider select-none z-50">
-                  🔒 Restricted Beta Mode Active
-                </div>
-              )}
               {children}
               <CookieConsent />
               <Toaster

@@ -150,28 +150,36 @@ function SignupForm() {
         <div className="absolute top-1/4 right-1/4 w-96 h-96 bg-[#4f46e5]/20 rounded-full blur-3xl" />
         <div className="absolute bottom-1/4 left-1/4 w-64 h-64 bg-[#F59E0B]/10 rounded-full blur-2xl" />
 
-        <div className="relative z-20 flex flex-col justify-end p-16 w-full">
-          {/* Stats cards */}
-          <div className="grid grid-cols-2 gap-3 mb-8 max-w-sm">
-            <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 text-white">
-              <div className="text-2xl font-bold mb-1">₹15K+</div>
-              <div className="text-xs text-white/70">avg monthly earnings</div>
+        <div className="relative z-20 flex flex-col justify-between p-12 lg:p-16 w-full">
+          <Link href="/" className="inline-flex items-center gap-2.5 self-start">
+            <LogoMark size={32} />
+            <span className="font-display text-xl font-bold tracking-tight text-white">
+              GoRentls
+            </span>
+          </Link>
+          <div>
+            {/* Stats cards */}
+            <div className="grid grid-cols-2 gap-3 mb-8 max-w-sm">
+              <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 text-white">
+                <div className="text-2xl font-bold mb-1">0%</div>
+                <div className="text-xs text-white/70">operator commission</div>
+              </div>
+              <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 text-white">
+                <div className="text-2xl font-bold mb-1">100%</div>
+                <div className="text-xs text-white/70">KYC-verified fleet</div>
+              </div>
             </div>
-            <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 text-white">
-              <div className="text-2xl font-bold mb-1">2,400+</div>
-              <div className="text-xs text-white/70">verified owners</div>
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F59E0B]/20 border border-[#F59E0B]/30 mb-4 self-start">
+              <Star className="w-4 h-4 text-[#F59E0B]" fill="currentColor" />
+              <span className="text-xs font-medium text-white">Hyderabad&apos;s #1 Rental Marketplace</span>
             </div>
+            <h2 className="text-4xl font-bold text-white mb-3 leading-tight tracking-tight">
+              Join the elite<br />community.
+            </h2>
+            <p className="text-base text-white/70 max-w-sm leading-relaxed">
+              Verified fleet operators. Token-secured bookings. KYC-verified travel-vehicle marketplace.
+            </p>
           </div>
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F59E0B]/20 border border-[#F59E0B]/30 mb-4 self-start">
-            <Star className="w-4 h-4 text-[#F59E0B]" fill="currentColor" />
-            <span className="text-xs font-medium text-white">Hyderabad&apos;s #1 Rental Marketplace</span>
-          </div>
-          <h2 className="text-4xl font-bold text-white mb-3 leading-tight tracking-tight">
-            Join the elite<br />community.
-          </h2>
-          <p className="text-base text-white/70 max-w-sm leading-relaxed">
-            Verified fleet operators. Token-secured bookings. KYC-verified travel-vehicle marketplace.
-          </p>
         </div>
       </div>
 
@@ -181,7 +189,9 @@ function SignupForm() {
           {/* Logo */}
           <div className="mb-8">
             <div className="flex items-center gap-2 mb-1">
-              <LogoMark size={36} />
+              <Link href="/" aria-label="GoRentls Home" className="shrink-0">
+                <LogoMark size={36} />
+              </Link>
               <h1 className="text-2xl font-bold text-[#0b1c30] tracking-tight">Create your GoRentls Account</h1>
             </div>
             <p className="text-sm text-[#464555] mt-1">Join Hyderabad&apos;s trusted rental community</p>
@@ -207,13 +217,13 @@ function SignupForm() {
                 key={role}
                 type="button"
                 onClick={() => setFormData({ ...formData, userType: role })}
-                className={`flex-1 py-2.5 text-sm font-semibold rounded-full transition-all duration-200 ${
+                className={`flex-1 px-3 py-2.5 text-sm font-semibold rounded-full transition-all duration-200 whitespace-nowrap ${
                   formData.userType === role
                     ? 'bg-[#3525cd] text-white shadow-sm'
                     : 'text-[#464555] hover:text-[#0b1c30]'
                 }`}
               >
-                {role === 'RENTER' ? '🔑 I want to Rent' : '📦 I want to Rental Store Owner'}
+                {role === 'RENTER' ? '🔑 Rent a Vehicle' : '🚘 List My Fleet'}
               </button>
             ))}
           </div>

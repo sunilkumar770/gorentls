@@ -612,9 +612,13 @@ function SearchPageContent() {
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
 
   // Truthful Location State Machine
+  const rawCityParam = searchParams.get('city');
+  const normalizedInitialCity =
+    rawCityParam?.trim().toUpperCase() === 'ALL' ? '' : rawCityParam || 'Hyderabad';
+
   const [locationState, setLocationState] = useState<LocationState>({
     source: 'manual_city',
-    cityName: searchParams.get('city') || 'Hyderabad',
+    cityName: normalizedInitialCity,
     localityName: undefined,
     lat: null,
     lng: null,
@@ -631,10 +635,11 @@ function SearchPageContent() {
     setRentalMode(searchParams.get('rental_mode') || searchParams.get('rentalMode') || '');
     const c = searchParams.get('city');
     if (c) {
+      const normalizedCity = c.trim().toUpperCase() === 'ALL' ? '' : c;
       setLocationState(prev => ({
         ...prev,
         source: 'manual_city',
-        cityName: c,
+        cityName: normalizedCity,
         lat: null,
         lng: null,
       }));
@@ -734,7 +739,7 @@ function SearchPageContent() {
       status: 'idle',
       errorMessage: null,
     });
-    updateUrl({ city: cityName });
+    updateUrl({ city: cityName || 'ALL' });
   };
 
   // Fetch Listings API Call
@@ -746,7 +751,10 @@ function SearchPageContent() {
       try {
         const data = await getListings({
           category,
-          city: locationState.source === 'geolocation' ? undefined : locationState.cityName,
+          city:
+            locationState.source === 'geolocation' || !locationState.cityName
+              ? undefined
+              : locationState.cityName,
           rental_mode: rentalMode || undefined,
         });
 
@@ -784,7 +792,7 @@ function SearchPageContent() {
   // Dynamic Truthful Sort Engine Options
   const sortOptions = useMemo(() => {
     const isGpsActive = locationState.source === 'geolocation' && locationState.lat != null;
-    const isCityActive = locationState.source === 'manual_city';
+    const isCityActive = locationState.source === 'manual_city' && Boolean(locationState.cityName);
 
     return [
       {
@@ -887,7 +895,7 @@ function SearchPageContent() {
     if (locationState.source === 'geolocation') {
       return locationState.localityName || 'Current Location (GPS)';
     }
-    return locationState.cityName;
+    return locationState.cityName || 'All Cities';
   }, [locationState]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -917,9 +925,9 @@ function SearchPageContent() {
   };
 
   return (
-    <main className="min-h-dvh bg-slate-50/60 dark:bg-slate-950 pb-20">
+    <main className="min-h-dvh bg-slate-50/60 dark:bg-slate-950 pb-20 pt-11 md:pt-0">
       {/* ── TOP HEADER / NAVIGATION BAR ───────────────────────────────── */}
-      <header className="sticky top-16 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200/80 dark:border-slate-800 shadow-xs transition-all">
+      <header className="md:sticky top-16 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-xs transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3">
           {/* DESKTOP ROW */}
           <div className="hidden md:flex items-center gap-3">
@@ -1076,7 +1084,7 @@ function SearchPageContent() {
       </header>
 
       {/* ── MAIN CONTENT CONTAINER ────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-7">
         {/* Dismissible Active Filter Chips */}
         {(rentalMode || category || radiusKm > 0 || submitted) && (
           <div className="flex flex-wrap items-center gap-2 mb-4" role="region" aria-label="Active filters">
@@ -1177,10 +1185,12 @@ function SearchPageContent() {
         {/* Sub-Header Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-              <span>Rental Listings in {locationPillLabel || 'All Cities'}</span>
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+              <span>Rental Listings in {locationPillLabel}</span>
               <span className="text-sm font-normal text-slate-500">
-                ({rankedListings.length} {rankedListings.length === 1 ? 'item' : 'items'})
+                {loading
+                  ? '(Searching...)'
+                  : `(${rankedListings.length} ${rankedListings.length === 1 ? 'item' : 'items'})`}
               </span>
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
@@ -1352,7 +1362,7 @@ function SearchPageContent() {
                     GoRentls is onboarding verified travel fleet partners
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto leading-relaxed">
-                    We are currently onboarding top travel agencies and commercial fleet operators for cars, tempo travellers, and tourist coaches in {locationState.cityName}. Be among the first fleet partners to list your vehicles!
+                    We are currently onboarding top travel agencies and commercial fleet operators for cars, tempo travellers, and tourist coaches in {locationState.cityName || 'all cities'}. Be among the first fleet partners to list your vehicles!
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2.5 justify-center pt-2">
@@ -1378,10 +1388,10 @@ function SearchPageContent() {
                 </div>
                 <div>
                   <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                    No active listings in {locationState.cityName} yet
+                    No active listings in {locationState.cityName || 'All Cities'} yet
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                    We don't have active rental vehicles listed in {locationState.cityName} right now. Switch to Hyderabad or another major metro city to explore available inventory.
+                    We don&apos;t have active rental vehicles listed in {locationState.cityName || 'all cities'} right now. Switch to Hyderabad or another major metro city to explore available inventory.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2.5 justify-center pt-2">
@@ -1409,7 +1419,7 @@ function SearchPageContent() {
                     No items found within {radiusKm} km
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                    No rentals were found within your {radiusKm} km GPS radius. Expand your radius to view items across {locationState.cityName}.
+                    No rentals were found within your {radiusKm} km GPS radius. Expand your radius to view items across {locationState.cityName || 'all cities'}.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2.5 justify-center pt-2">
@@ -1432,7 +1442,7 @@ function SearchPageContent() {
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto leading-relaxed">
                     {rentalMode
-                      ? `No car listings found offering ${rentalMode === 'WITH_DRIVER' ? 'Chauffeur / With Driver service' : 'Self-Drive'} in ${locationState.cityName}. Try switching driving options or clearing filters.`
+                      ? `No car listings found offering ${rentalMode === 'WITH_DRIVER' ? 'Chauffeur / With Driver service' : 'Self-Drive'} in ${locationState.cityName || 'all cities'}. Try switching driving options or clearing filters.`
                       : 'Try adjusting your search keywords or resetting your active filters to see all available inventory.'}
                   </p>
                 </div>

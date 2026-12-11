@@ -189,7 +189,7 @@ export default async function HowItWorksPage({
       <section
         id="renters"
         className={`py-16 md:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${
-          activeTab === 'renters' ? 'block' : 'hidden md:block'
+          activeTab === 'renters' ? 'block' : 'hidden'
         }`}
       >
         <div className="text-center max-w-3xl mx-auto mb-16">
@@ -256,7 +256,7 @@ export default async function HowItWorksPage({
       <section
         id="owners"
         className={`py-16 md:py-24 border-t border-border-subtle bg-surface-subtle/30 ${
-          activeTab === 'owners' ? 'block' : 'hidden md:block'
+          activeTab === 'owners' ? 'block' : 'hidden'
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

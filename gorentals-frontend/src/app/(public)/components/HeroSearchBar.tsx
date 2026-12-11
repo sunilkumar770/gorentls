@@ -12,7 +12,7 @@ const HERO_CITIES = [
   { label: 'Goa', value: 'Goa' },
   { label: 'Visakhapatnam', value: 'Visakhapatnam' },
   { label: 'Vijayawada', value: 'Vijayawada' },
-  { label: 'All Cities', value: '' },
+  { label: 'All Cities', value: 'ALL' },
 ] as const;
 
 const HERO_CATEGORIES = [

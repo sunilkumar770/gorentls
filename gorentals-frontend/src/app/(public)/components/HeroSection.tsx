@@ -92,6 +92,7 @@ export function HeroSection() {
                   alt="Cars and SUVs for rent in Hyderabad"
                   fill
                   sizes="(max-width: 768px) 50vw, 250px"
+                  priority={true}
                   className="object-cover group-hover:scale-105 transition-transform duration-500"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex flex-col justify-end p-4">
@@ -107,6 +108,7 @@ export function HeroSection() {
                   alt="Tourist buses and coaches for charter in Hyderabad"
                   fill
                   sizes="(max-width: 768px) 50vw, 250px"
+                  priority={true}
                   className="object-cover group-hover:scale-105 transition-transform duration-500"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex flex-col justify-end p-4">
