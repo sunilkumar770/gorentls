@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { futureISTDate } from './helpers/ist-dates';
 
 // ---------------------------------------------------------------------------
 // 1. Mock @/lib/supabase before importing route/service/components
@@ -68,15 +69,10 @@ function makeChain(result: { data: any; error: any }) {
   return chain;
 }
 
-function futureISTDate(daysAhead: number): string {
-  const d = new Date(Date.now() + daysAhead * 86_400_000);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
-}
-
 describe('PR 3C: Fleet Calendar Follow-Up Fixes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.LAUNCH_MODE = 'ONLINE_CHECKOUT';
+    vi.stubEnv('LAUNCH_MODE', 'ONLINE_CHECKOUT');
     mockRpc.mockResolvedValue({ data: [], error: null });
   });
 
@@ -143,6 +139,8 @@ describe('PR 3C: Fleet Calendar Follow-Up Fixes', () => {
 
       const res = await quoteGet(req);
       expect(res.status).toBe(409);
+      const body = await res.json();
+      expect(body.message).toBe('Selected dates are not available for this vehicle fleet.');
     });
 
     it('fails closed with 503 when get_listing_unavailable_ranges errors', async () => {

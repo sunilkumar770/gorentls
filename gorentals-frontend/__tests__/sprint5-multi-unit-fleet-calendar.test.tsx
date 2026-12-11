@@ -72,8 +72,8 @@ describe('Sprint 5: Option B Multi-Unit Fleet Calendar (Migration + Backend + UI
   beforeEach(() => {
     vi.clearAllMocks();
     mockAdminRpc.mockReset();
-    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
-    process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://test.supabase.co');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key');
     mockGetAuthToken.mockResolvedValue('valid-token');
     mockVerifyAndParseToken.mockResolvedValue({ sub: OWNER_ID, role: 'OWNER' });
   });

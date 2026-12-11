@@ -68,7 +68,7 @@ describe('ComplianceGateService Unit Tests', () => {
 
   it('should return true for verifyProductionReady if all gates are true and payments enabled', async () => {
     (process.env as any).NODE_ENV = 'production';
-    process.env.LAUNCH_MODE = 'ONLINE_CHECKOUT';
+    vi.stubEnv('LAUNCH_MODE', 'ONLINE_CHECKOUT');
     
     // Stub global mock to return true for gates and configure active mode
     globalMockConfig = {

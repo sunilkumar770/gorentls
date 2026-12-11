@@ -36,7 +36,7 @@ describe('verifyAndParseToken Security Hardening Tests', () => {
     });
 
     it('should throw an error for non-HS256/ES256 algorithms (e.g. RS256)', async () => {
-      process.env.SUPABASE_JWT_SECRET = 'test_secret_key_1234567890_test_secret_key_1234567890';
+      vi.stubEnv('SUPABASE_JWT_SECRET', 'test_secret_key_1234567890_test_secret_key_1234567890');
       await expect(verifyAndParseToken(rs256Token)).rejects.toThrow(
         'Unsupported JWT algorithm: RS256. Only HS256 and ES256 are accepted.'
       );
@@ -44,7 +44,7 @@ describe('verifyAndParseToken Security Hardening Tests', () => {
 
     it('should successfully verify a token with valid secret', async () => {
       const secretKey = new TextEncoder().encode('test_secret_key_1234567890_test_secret_key_1234567890');
-      process.env.SUPABASE_JWT_SECRET = 'test_secret_key_1234567890_test_secret_key_1234567890';
+      vi.stubEnv('SUPABASE_JWT_SECRET', 'test_secret_key_1234567890_test_secret_key_1234567890');
       
       const token = await new jose.SignJWT({ sub: 'user_456', role: 'owner', user_metadata: { full_name: 'Test Owner' } })
         .setProtectedHeader({ alg: 'HS256' })
@@ -59,7 +59,7 @@ describe('verifyAndParseToken Security Hardening Tests', () => {
     });
     it('should prevent privilege escalation by ignoring user_metadata user_type', async () => {
       const secretKey = new TextEncoder().encode('test_secret_key_1234567890_test_secret_key_1234567890');
-      process.env.SUPABASE_JWT_SECRET = 'test_secret_key_1234567890_test_secret_key_1234567890';
+      vi.stubEnv('SUPABASE_JWT_SECRET', 'test_secret_key_1234567890_test_secret_key_1234567890');
 
       // Attacker injects user_metadata: { user_type: 'ADMIN' }
       const forgedToken = await new jose.SignJWT({
@@ -79,7 +79,7 @@ describe('verifyAndParseToken Security Hardening Tests', () => {
 
     it('should respect server-set app_metadata for admin role resolution', async () => {
       const secretKey = new TextEncoder().encode('test_secret_key_1234567890_test_secret_key_1234567890');
-      process.env.SUPABASE_JWT_SECRET = 'test_secret_key_1234567890_test_secret_key_1234567890';
+      vi.stubEnv('SUPABASE_JWT_SECRET', 'test_secret_key_1234567890_test_secret_key_1234567890');
 
       const legitimateAdminToken = await new jose.SignJWT({
         sub: 'admin_user_123',
@@ -111,7 +111,7 @@ describe('verifyAndParseToken Security Hardening Tests', () => {
     });
 
     it('should throw an error for non-HS256 algorithms', async () => {
-      process.env.SUPABASE_JWT_SECRET = 'test_secret_key_1234567890_test_secret_key_1234567890';
+      vi.stubEnv('SUPABASE_JWT_SECRET', 'test_secret_key_1234567890_test_secret_key_1234567890');
       await expect(verifyAndParseToken(rs256Token)).rejects.toThrow(
         'Unsupported JWT algorithm: RS256. Only HS256 and ES256 are accepted.'
       );

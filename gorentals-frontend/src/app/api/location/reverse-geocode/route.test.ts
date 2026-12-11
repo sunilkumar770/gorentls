@@ -48,9 +48,9 @@ describe('POST /api/location/reverse-geocode Unit Tests', () => {
 
   it('should aggregate components across multiple Google candidate results when primary result lacks pincode', async () => {
     const originalFetch = global.fetch;
-    process.env.GOOGLE_MAPS_SERVER_API_KEY = 'test_mock_api_key';
+    vi.stubEnv('GOOGLE_MAPS_SERVER_API_KEY', 'test_mock_api_key');
 
-    global.fetch = vi.fn().mockImplementation((url: string) => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
       if (typeof url === 'string' && url.includes('googleapis.com')) {
         return Promise.resolve({
           ok: true,
@@ -82,7 +82,7 @@ describe('POST /api/location/reverse-geocode Unit Tests', () => {
         });
       }
       return originalFetch(url);
-    });
+    }));
 
     try {
       const req = new Request('http://localhost:3000/api/location/reverse-geocode', {
@@ -106,8 +106,8 @@ describe('POST /api/location/reverse-geocode Unit Tests', () => {
       expect(json.data.postalCode).toBe('500032'); // Extracted from 2nd result candidate!
       expect(json.data.confidence).toBe('high');
     } finally {
-      global.fetch = originalFetch;
-      delete process.env.GOOGLE_MAPS_SERVER_API_KEY;
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
     }
   });
 });

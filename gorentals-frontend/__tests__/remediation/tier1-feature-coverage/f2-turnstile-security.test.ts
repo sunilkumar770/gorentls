@@ -39,7 +39,7 @@ describe('Tier 1: Feature 2 (/contact Turnstile Security on Real Component)', ()
   // F2-2: Production Valid Key Resolution on REAL Turnstile Component
   it('F2-2: should render container and append script when site key is explicitly configured in production', () => {
     (process.env as any).NODE_ENV = 'production';
-    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = '0x4AAAAAAAPROD_KEY_12345';
+    vi.stubEnv('NEXT_PUBLIC_TURNSTILE_SITE_KEY', '0x4AAAAAAAPROD_KEY_12345');
 
     const { container } = render(React.createElement(Turnstile, { onVerify: vi.fn() }));
 

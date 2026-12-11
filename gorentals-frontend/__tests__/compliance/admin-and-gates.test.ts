@@ -502,9 +502,9 @@ describe('Admin Compliance Review & Gates Suite', () => {
   beforeEach(() => {
     resetStore();
     vi.clearAllMocks();
-    process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
-    process.env.COMPLIANCE_ENCRYPTION_KEY = 'test_compliance_encryption_key_32bytes_min_length_value!';
-    process.env.OWNER_COMPLIANCE_ONBOARDING = 'true';
+    vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
+    vi.stubEnv('COMPLIANCE_ENCRYPTION_KEY', 'test_compliance_encryption_key_32bytes_min_length_value!');
+    vi.stubEnv('OWNER_COMPLIANCE_ONBOARDING', 'true');
     delete process.env.FEATURE_OWNER_COMPLIANCE_ONBOARDING;
     delete process.env.FEATURE_PLATFORM_COLLECTION;
   });
@@ -1056,8 +1056,8 @@ describe('Admin Compliance Review & Gates Suite', () => {
     });
 
     it('bypasses listing gate when OWNER_COMPLIANCE_ONBOARDING feature flag is disabled', async () => {
-      process.env.OWNER_COMPLIANCE_ONBOARDING = 'false';
-      process.env.FEATURE_OWNER_COMPLIANCE_ONBOARDING = 'false';
+      vi.stubEnv('OWNER_COMPLIANCE_ONBOARDING', 'false');
+      vi.stubEnv('FEATURE_OWNER_COMPLIANCE_ONBOARDING', 'false');
 
       // Owner is unapproved, but flag is off
       const gate = await evaluateListingActivationGate(TEST_OWNER_ID, '36');
@@ -1065,10 +1065,10 @@ describe('Admin Compliance Review & Gates Suite', () => {
     });
 
     it('honors canonical OWNER_COMPLIANCE_ONBOARDING environment variable without FEATURE_ prefix', () => {
-      process.env.OWNER_COMPLIANCE_ONBOARDING = 'false';
+      vi.stubEnv('OWNER_COMPLIANCE_ONBOARDING', 'false');
       expect(getComplianceFeatureFlags().OWNER_COMPLIANCE_ONBOARDING).toBe(false);
 
-      process.env.OWNER_COMPLIANCE_ONBOARDING = 'true';
+      vi.stubEnv('OWNER_COMPLIANCE_ONBOARDING', 'true');
       expect(getComplianceFeatureFlags().OWNER_COMPLIANCE_ONBOARDING).toBe(true);
     });
   });

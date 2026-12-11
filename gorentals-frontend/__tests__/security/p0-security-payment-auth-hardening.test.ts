@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import crypto from 'crypto';
 
-process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock-supabase-p0.co';
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key-p0';
-process.env.SUPABASE_JWT_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
-process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec_test_p0_secret_123456';
-process.env.RAZORPAY_KEY_SECRET = 'rzp_test_p0_secret_123456';
-process.env.FEATURE_PLATFORM_COLLECTION = 'true';
-process.env.LAUNCH_MODE = 'ONLINE_CHECKOUT';
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-p0.co');
+vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-p0');
+vi.stubEnv('SUPABASE_JWT_SECRET', 'test-jwt-secret-key-at-least-32-chars-long!');
+vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'whsec_test_p0_secret_123456');
+vi.stubEnv('RAZORPAY_KEY_SECRET', 'rzp_test_p0_secret_123456');
+vi.stubEnv('FEATURE_PLATFORM_COLLECTION', 'true');
+vi.stubEnv('LAUNCH_MODE', 'ONLINE_CHECKOUT');
 
 const TEST_USER_ID = 'renter-p0-1111';
 const TEST_OWNER_ID = 'owner-p0-2222';

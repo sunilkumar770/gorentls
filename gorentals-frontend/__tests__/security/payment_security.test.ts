@@ -13,14 +13,14 @@ import { NextRequest } from 'next/server';
 import crypto from 'crypto';
 
 const TEST_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
-process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
-process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock-supabase-m3-sec.co';
-process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'mock-anon-key-m3-sec';
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key-m3-sec';
-process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID = 'rzp_test_demo';
-process.env.RAZORPAY_KEY_ID = 'rzp_test_demo';
-process.env.RAZORPAY_KEY_SECRET = 'mock_key_secret';
-process.env.CRON_SECRET = 'mock_cron_secret';
+vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-m3-sec.co');
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-m3-sec');
+vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-m3-sec');
+vi.stubEnv('NEXT_PUBLIC_RAZORPAY_KEY_ID', 'rzp_test_demo');
+vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_demo');
+vi.stubEnv('RAZORPAY_KEY_SECRET', 'mock_key_secret');
+vi.stubEnv('CRON_SECRET', 'mock_cron_secret');
 
 
 function createTestToken(payload: Record<string, any>): string {
@@ -369,7 +369,7 @@ describe('Milestone 3: Payment Gateway & Financial Invariants Suite', () => {
         .digest('hex');
 
       // Set a genuine production secret in env
-      process.env.RAZORPAY_WEBHOOK_SECRET = 'actual_production_secret_key_99999';
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'actual_production_secret_key_99999');
 
       const isValid = client.verifyWebhookSignature(rawBody, forgedSignature);
       expect(isValid).toBe(false);
@@ -380,7 +380,7 @@ describe('Milestone 3: Payment Gateway & Financial Invariants Suite', () => {
       const client = new RazorpayRouteClient();
 
       const secret = 'valid_production_webhook_secret_abc123';
-      process.env.RAZORPAY_WEBHOOK_SECRET = secret;
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', secret);
 
       const rawBody = JSON.stringify({ event: 'payment.captured', id: 'pay_legit_456' });
       const validSignature = crypto
@@ -410,7 +410,7 @@ describe('Milestone 3: Payment Gateway & Financial Invariants Suite', () => {
         listing: { owner_id: 'owner-uuid-999' },
       };
 
-      process.env.RAZORPAY_KEY_SECRET = 'mock_key_secret';
+      vi.stubEnv('RAZORPAY_KEY_SECRET', 'mock_key_secret');
 
       // Attacker provides an order ID that was created for a different booking
       const substitutedOrderId = 'order_attacker_substituted_999';
@@ -451,7 +451,7 @@ describe('Milestone 3: Payment Gateway & Financial Invariants Suite', () => {
         listing: { owner_id: 'owner-uuid-999' },
       };
 
-      process.env.RAZORPAY_KEY_SECRET = 'mock_key_secret';
+      vi.stubEnv('RAZORPAY_KEY_SECRET', 'mock_key_secret');
 
       const paymentId = 'pay_idempotent_test_456';
       const sig = crypto
@@ -490,7 +490,7 @@ describe('Milestone 3: Payment Gateway & Financial Invariants Suite', () => {
       const { POST: razorpayWebhookHandler } = await import('@/app/api/webhooks/razorpay/route');
 
       const webhookSecret = 'test_webhook_secret_key_route';
-      process.env.RAZORPAY_WEBHOOK_SECRET = webhookSecret;
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', webhookSecret);
 
       const bookingId = 'booking-webhook-order-test';
       mockBookingsTable[bookingId] = {
@@ -545,7 +545,7 @@ describe('Milestone 3: Payment Gateway & Financial Invariants Suite', () => {
       const { POST: razorpayWebhookHandler } = await import('@/app/api/webhooks/razorpay/route');
 
       const webhookSecret = 'test_webhook_secret_key_route';
-      process.env.RAZORPAY_WEBHOOK_SECRET = webhookSecret;
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', webhookSecret);
 
       const bookingId = 'booking-webhook-amount-test';
       const orderId = 'order_authoritative_match_789';
@@ -603,7 +603,7 @@ describe('Milestone 3: Payment Gateway & Financial Invariants Suite', () => {
       const { POST: vehicleWebhookHandler } = await import('@/app/api/webhooks/razorpay-vehicle/route');
 
       const secret = 'valid_vehicle_webhook_secret';
-      process.env.RAZORPAY_WEBHOOK_SECRET = secret;
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', secret);
 
       // Payload missing both 'x-razorpay-event-id' header and payload.id
       const payload = {

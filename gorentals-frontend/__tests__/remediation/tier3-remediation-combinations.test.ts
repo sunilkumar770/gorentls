@@ -6,8 +6,8 @@ describe('Tier 3: Cross-Feature Combinations (R1–R4 Remediation)', () => {
   // ─── T3-1: Date Selection -> Checkout Submission -> Mobile Safe-Area CTA ───
   it('T3-1: Rental booking date selection -> checkout submission -> mobile safe-area CTA pipeline', () => {
     // 1. User selects dates on booking interface
-    const startDate = '2026-11-10';
-    const endDate = '2026-11-15';
+    const startDate = '2026-11-10'; // audit-date-safe: static fixture
+    const endDate = '2026-11-15'; // audit-date-safe: static fixture
     const itemId = '11111111-1111-1111-1111-111111111111';
     const pricePerDay = 2500;
     const securityDeposit = 10000;

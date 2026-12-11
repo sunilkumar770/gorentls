@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { resolveAccountType, getOwnerWorkspaceState, buildViewer } from '@/lib/roleResolver';
 import { createMockToken, MOCK_USERS } from './remediation/helpers/testUtils';
 import { middleware } from '@/middleware';
@@ -9,9 +9,9 @@ describe('Admin Flow Canonical Unit Tests', () => {
   const TEST_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
 
   beforeEach(() => {
-    process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
-    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-anon-key';
+    vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://test.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'test-anon-key');
   });
   describe('Role Resolution for Administrative Accounts', () => {
     it('resolves account types correctly for ADMIN and SUPER_ADMIN', () => {

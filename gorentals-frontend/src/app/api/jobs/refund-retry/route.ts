@@ -72,14 +72,16 @@ async function handleRefundRetry(req: Request) {
               const amountINR = Number(refund.amount);
               const amountPaise = Math.round(amountINR * 100);
 
-              // Initialize refund with idempotency headers on the client
+              // Initialize refund with receipt idempotency
               const refundRes = await rzp.payments.refund(refund.payment_id, {
                 amount: amountPaise,
                 speed: 'optimum',
+                receipt: `refund_${refund.id}`.slice(0, 40),
                 notes: {
+                  outbox_id: refund.id,
                   booking_id: refund.booking_id,
-                  reason: refund.reason || 'Booking cancellation'
-                }
+                  reason: refund.reason || 'Booking cancellation',
+                },
               });
 
               rpRefundId = refundRes.id;
@@ -93,10 +95,18 @@ async function handleRefundRetry(req: Request) {
               .eq('id', refund.id);
 
             if (persistRefundErr) {
-              console.error(`[CRITICAL_ALERT] Failed to persist rp_refund_id=${rpRefundId} for outbox ${refund.id}:`, persistRefundErr);
+              console.error(
+                `[CRITICAL_ALERT] Razorpay refund ${rpRefundId} succeeded but failed to persist on outbox ${refund.id}:`,
+                persistRefundErr
+              );
+              throw new Error(
+                `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} initiated but rp_refund_id failed to persist`
+              );
             }
           } else {
-            console.info(`[refund-job] Reusing persisted rp_refund_id=${rpRefundId} for outbox ${refund.id}; skipping Razorpay API call.`);
+            console.info(
+              `[refund-job] Reusing persisted rp_refund_id=${rpRefundId} for outbox ${refund.id}; skipping Razorpay API call.`
+            );
           }
 
           // C. Call DB stored procedure process_refund_split to execute splits and post ledger entries
@@ -104,7 +114,7 @@ async function handleRefundRetry(req: Request) {
             p_booking_id: refund.booking_id,
             p_refund_amount: Number(refund.amount),
             p_reason: refund.reason || 'Cancelled booking',
-            p_rp_refund_id: rpRefundId
+            p_rp_refund_id: rpRefundId,
           });
 
           if (rpcError) {
@@ -117,31 +127,36 @@ async function handleRefundRetry(req: Request) {
             .from('refund_outbox')
             .update({
               status: 'COMPLETED',
-              updated_at: new Date().toISOString()
+              updated_at: new Date().toISOString(),
             })
             .eq('id', refund.id);
 
         } catch (apiErr: any) {
           console.error(`[CRITICAL_ALERT] Refund processing failed for outbox ${refund.id}:`, apiErr.message);
 
-          // E. Implement exponential backoff schedule
+          // E. Implement exponential backoff schedule (halt immediately on unpersisted live refund)
           const retryCount = refund.retry_count || 0;
-          if (retryCount >= 5) {
-            console.error(`[CRITICAL_ALERT] Refund retry limit exceeded: outbox_id=${refund.id}, booking_id=${refund.booking_id}, payment_id=${refund.payment_id}, amount=${refund.amount}. Marking as FAILED.`);
+          const mustHaltRetries =
+            retryCount >= 5 || String(apiErr?.message || '').startsWith('CRITICAL_MANUAL_REVIEW');
+
+          if (mustHaltRetries) {
+            console.error(
+              `[CRITICAL_ALERT] Refund halted (FAILED): outbox_id=${refund.id}, booking_id=${refund.booking_id}, payment_id=${refund.payment_id}, amount=${refund.amount}.`
+            );
           }
 
-          const nextRetry = retryCount >= 5
+          const nextRetry = mustHaltRetries
             ? null
-            : new Date(new Date().getTime() + Math.pow(2, retryCount + 1) * 60 * 1000).toISOString();
+            : new Date(Date.now() + Math.pow(2, retryCount + 1) * 60 * 1000).toISOString();
 
           await supabase
             .from('refund_outbox')
             .update({
-              status: retryCount >= 5 ? 'FAILED' : 'PENDING',
+              status: mustHaltRetries ? 'FAILED' : 'PENDING',
               retry_count: retryCount + 1,
               next_retry_at: nextRetry,
               last_error: apiErr.message,
-              updated_at: new Date().toISOString()
+              updated_at: new Date().toISOString(),
             })
             .eq('id', refund.id);
         }

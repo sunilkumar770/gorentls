@@ -17,14 +17,14 @@ import { NextRequest } from 'next/server';
 import crypto from 'crypto';
 
 const TEST_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
-process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
-process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock-supabase-m3-challenger2.co';
-process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'mock-anon-key-m3-challenger2';
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key-m3-challenger2';
-process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID = 'rzp_test_demo';
-process.env.RAZORPAY_KEY_ID = 'rzp_test_demo';
-process.env.RAZORPAY_KEY_SECRET = 'mock_key_secret';
-process.env.CRON_SECRET = 'mock_cron_secret';
+vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-m3-challenger2.co');
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-m3-challenger2');
+vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-m3-challenger2');
+vi.stubEnv('NEXT_PUBLIC_RAZORPAY_KEY_ID', 'rzp_test_demo');
+vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_demo');
+vi.stubEnv('RAZORPAY_KEY_SECRET', 'mock_key_secret');
+vi.stubEnv('CRON_SECRET', 'mock_cron_secret');
 
 function createTestToken(payload: Record<string, any>): string {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
@@ -368,7 +368,7 @@ describe('Milestone 3 Empirical Adversarial Stress Suite (Challenger M3 Sec 2)',
         listing: { owner_id: 'owner-uuid-111', title: 'Stress Camera' },
       };
 
-      process.env.RAZORPAY_KEY_SECRET = 'mock_key_secret';
+      vi.stubEnv('RAZORPAY_KEY_SECRET', 'mock_key_secret');
 
       const validSig = crypto
         .createHmac('sha256', 'mock_key_secret')
@@ -433,7 +433,7 @@ describe('Milestone 3 Empirical Adversarial Stress Suite (Challenger M3 Sec 2)',
         listing: { owner_id: 'owner-uuid-222' },
       };
 
-      process.env.RAZORPAY_KEY_SECRET = 'mock_key_secret';
+      vi.stubEnv('RAZORPAY_KEY_SECRET', 'mock_key_secret');
 
       const legitimateSig = crypto
         .createHmac('sha256', 'mock_key_secret')
@@ -502,7 +502,7 @@ describe('Milestone 3 Empirical Adversarial Stress Suite (Challenger M3 Sec 2)',
     it('2.1 webhook rejects zero amount advance payment (0 paise) with HTTP 400', async () => {
       const { POST: razorpayWebhookHandler } = await import('@/app/api/webhooks/razorpay/route');
 
-      process.env.RAZORPAY_WEBHOOK_SECRET = 'secret_amount_edge_cases';
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'secret_amount_edge_cases');
       const bookingId = 'booking-zero-amount';
       const orderId = 'order_zero_amount_123';
 
@@ -551,7 +551,7 @@ describe('Milestone 3 Empirical Adversarial Stress Suite (Challenger M3 Sec 2)',
     it('2.2 webhook rejects negative amount payment (-50000 paise) with HTTP 400', async () => {
       const { POST: razorpayWebhookHandler } = await import('@/app/api/webhooks/razorpay/route');
 
-      process.env.RAZORPAY_WEBHOOK_SECRET = 'secret_amount_edge_cases';
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'secret_amount_edge_cases');
       const bookingId = 'booking-neg-amount';
       const orderId = 'order_neg_amount_123';
 
@@ -600,7 +600,7 @@ describe('Milestone 3 Empirical Adversarial Stress Suite (Challenger M3 Sec 2)',
     it('2.3 webhook rejects fractional paise underpayment (49999.9 paise for 50000 expected) with HTTP 400', async () => {
       const { POST: razorpayWebhookHandler } = await import('@/app/api/webhooks/razorpay/route');
 
-      process.env.RAZORPAY_WEBHOOK_SECRET = 'secret_amount_edge_cases';
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'secret_amount_edge_cases');
       const bookingId = 'booking-fractional-amount';
       const orderId = 'order_fractional_123';
 
@@ -649,7 +649,7 @@ describe('Milestone 3 Empirical Adversarial Stress Suite (Challenger M3 Sec 2)',
     it('2.4 webhook rejects off-by-one underpayment (underpaid by exactly 1 paise) with HTTP 400', async () => {
       const { POST: razorpayWebhookHandler } = await import('@/app/api/webhooks/razorpay/route');
 
-      process.env.RAZORPAY_WEBHOOK_SECRET = 'secret_amount_edge_cases';
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'secret_amount_edge_cases');
       const bookingId = 'booking-off-by-one';
       const orderId = 'order_off_by_one_123';
 
@@ -698,7 +698,7 @@ describe('Milestone 3 Empirical Adversarial Stress Suite (Challenger M3 Sec 2)',
     it('2.5 webhook safely handles large number without integer overflow', async () => {
       const { POST: razorpayWebhookHandler } = await import('@/app/api/webhooks/razorpay/route');
 
-      process.env.RAZORPAY_WEBHOOK_SECRET = 'secret_amount_edge_cases';
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'secret_amount_edge_cases');
       const bookingId = 'booking-overflow-test';
       const orderId = 'order_overflow_123';
 
@@ -750,7 +750,7 @@ describe('Milestone 3 Empirical Adversarial Stress Suite (Challenger M3 Sec 2)',
       const { POST: vehicleWebhookHandler } = await import('@/app/api/webhooks/razorpay-vehicle/route');
 
       const secret = 'secret_vehicle_concurrent_replay';
-      process.env.RAZORPAY_WEBHOOK_SECRET = secret;
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', secret);
 
       const payload = {
         event: 'payment.captured',
@@ -845,8 +845,8 @@ describe('Milestone 3 Empirical Adversarial Stress Suite (Challenger M3 Sec 2)',
           delete process.env.ENABLE_PAYOUTS;
           delete process.env.ENABLE_REFUNDS;
         } else {
-          process.env.ENABLE_PAYOUTS = val;
-          process.env.ENABLE_REFUNDS = val;
+          vi.stubEnv('ENABLE_PAYOUTS', val);
+          vi.stubEnv('ENABLE_REFUNDS', val);
         }
 
         const payoutReq = new NextRequest('http://localhost:3000/api/jobs/payout-engine', {
@@ -885,7 +885,7 @@ describe('Milestone 3 Empirical Adversarial Stress Suite (Challenger M3 Sec 2)',
       }).toThrow(/Razorpay webhook secret is not configured/i);
 
       // Now set a legitimate live secret
-      process.env.RAZORPAY_WEBHOOK_SECRET = 'live_configured_secret_777';
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'live_configured_secret_777');
 
       const payload = JSON.stringify({ event: 'payment.captured', id: 'pay_12345' });
       const sandboxSig = crypto
@@ -911,8 +911,8 @@ describe('Milestone 3 Empirical Adversarial Stress Suite (Challenger M3 Sec 2)',
       const { RazorpayRouteClient } = await import('@/lib/payments/razorpayClient');
       const client = new RazorpayRouteClient();
 
-      process.env.RAZORPAY_WEBHOOK_SECRET_CURRENT = 'current_rotating_secret_aaa';
-      process.env.RAZORPAY_WEBHOOK_SECRET_PREVIOUS = 'previous_rotating_secret_bbb';
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET_CURRENT', 'current_rotating_secret_aaa');
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET_PREVIOUS', 'previous_rotating_secret_bbb');
       delete process.env.RAZORPAY_WEBHOOK_SECRET;
 
       const payload = JSON.stringify({ event: 'payment.captured', id: 'pay_rotate' });

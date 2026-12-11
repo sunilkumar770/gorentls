@@ -46,7 +46,7 @@ vi.mock('@/lib/supabase', () => ({
 describe('Phase 2 (P1) Onboarding Consolidation & Security Hardening Suite', () => {
   beforeEach(() => {
     mockKycDocumentAccessLogs.length = 0;
-    process.env.COMPLIANCE_ENCRYPTION_KEY = 'test_compliance_encryption_key_32bytes_min_length_value!';
+    vi.stubEnv('COMPLIANCE_ENCRYPTION_KEY', 'test_compliance_encryption_key_32bytes_min_length_value!');
   });
 
   describe('P1-00: GAP-01 — Encrypted PAN & GSTIN Cross-Check Validation', () => {

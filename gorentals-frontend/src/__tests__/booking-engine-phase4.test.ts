@@ -15,7 +15,7 @@ describe('Phase 4: Verification Checklist & Contract Compliance', () => {
 
   it('1. Concurrency & Overlap Barrier: blocks overlapping date selection attempts', () => {
     const unavailableRanges: UnavailableRange[] = [
-      { start_date: '2026-07-10', end_date: '2026-07-14', reason: 'BOOKED' },
+      { start_date: '2026-07-10', end_date: '2026-07-14', reason: 'BOOKED' }, // audit-date-safe: static fixture
     ];
 
     // User A booked 10th to 14th.
@@ -46,7 +46,7 @@ describe('Phase 4: Verification Checklist & Contract Compliance', () => {
 
   it('4. Barrier Detection: prevents picking drop-off across an unavailable bridge', () => {
     const unavailableRanges: UnavailableRange[] = [
-      { start_date: '2026-07-20', end_date: '2026-07-22', reason: 'OWNER_BLOCKED' },
+      { start_date: '2026-07-20', end_date: '2026-07-22', reason: 'OWNER_BLOCKED' }, // audit-date-safe: static fixture
     ];
     const pickup = new Date('2026-07-15');
     const barrier = getNextBlockedDateAfter(pickup, unavailableRanges);

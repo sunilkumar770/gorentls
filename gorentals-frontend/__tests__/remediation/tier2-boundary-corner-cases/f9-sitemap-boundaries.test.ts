@@ -21,8 +21,8 @@ describe('Tier 2: Feature 9 Boundaries (Sitemap Indexation Edge Cases)', () => {
   // F9-B1: Fallback on Missing NEXT_PUBLIC_SITE_URL
   it('F9-B1: should fallback to https://www.gorentls.com when NEXT_PUBLIC_SITE_URL is unset', async () => {
     delete process.env.NEXT_PUBLIC_SITE_URL;
-    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock.supabase.co';
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'mock-key';
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-key');
 
     const sitemapModule = await import('@/app/sitemap');
     const entries = await sitemapModule.default();
@@ -33,9 +33,9 @@ describe('Tier 2: Feature 9 Boundaries (Sitemap Indexation Edge Cases)', () => {
 
   // F9-B2: Graceful Recovery on Database Failure
   it('F9-B2: should return all static routes cleanly when dynamic database query throws', async () => {
-    process.env.NEXT_PUBLIC_SITE_URL = 'https://www.gorentls.com';
-    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock.supabase.co';
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'mock-key';
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://www.gorentls.com');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-key');
 
     const sitemapModule = await import('@/app/sitemap');
     // Function should NOT throw even though Supabase query rejects
@@ -50,9 +50,9 @@ describe('Tier 2: Feature 9 Boundaries (Sitemap Indexation Edge Cases)', () => {
 
   // F9-B3: URL Deduplication Guarantee
   it('F9-B3: should ensure zero duplicate URLs exist in the generated sitemap entries', async () => {
-    process.env.NEXT_PUBLIC_SITE_URL = 'https://www.gorentls.com';
-    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock.supabase.co';
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'mock-key';
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://www.gorentls.com');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-key');
 
     const sitemapModule = await import('@/app/sitemap');
     const entries = await sitemapModule.default();

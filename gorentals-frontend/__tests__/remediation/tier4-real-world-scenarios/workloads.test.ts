@@ -102,8 +102,8 @@ describe('Tier 4: Real-World Application Workloads (End-to-End User Journeys)', 
     // Step 2: Owner uses Availability Command Center to block maintenance period
     const blockedPeriod = {
       listingId: 'listing-001',
-      startDate: '2026-09-10',
-      endDate: '2026-09-12',
+      startDate: '2026-09-10', // audit-date-safe: static fixture
+      endDate: '2026-09-12', // audit-date-safe: static fixture
       reason: 'MAINTENANCE',
       status: 'BLOCKED',
     };

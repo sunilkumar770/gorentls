@@ -52,8 +52,8 @@ describe('P0 Owner Remediation: Security & Compliance Enforcement Suite', () => 
     mockStoreOnboardingProfiles.clear();
     mockOwnerAccounts.clear();
     mockUserProfiles.clear();
-    process.env.OWNER_COMPLIANCE_ONBOARDING = 'true';
-    process.env.ENCRYPTION_SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    vi.stubEnv('OWNER_COMPLIANCE_ONBOARDING', 'true');
+    vi.stubEnv('ENCRYPTION_SECRET', '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef');
   });
 
   describe('1. PAN Field Vaulting & Encryption Contract', () => {

@@ -4,11 +4,11 @@ import { NextRequest } from 'next/server';
 import { generateTestJWT } from '../helpers/mockHarness';
 
 const TEST_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
-process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
-process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock-supabase-security.co';
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key-sec';
-process.env.FEATURE_PLATFORM_COLLECTION = 'true';
-process.env.LAUNCH_MODE = 'ONLINE_CHECKOUT';
+vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-security.co');
+vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-sec');
+vi.stubEnv('FEATURE_PLATFORM_COLLECTION', 'true');
+vi.stubEnv('LAUNCH_MODE', 'ONLINE_CHECKOUT');
 
 // Mock Razorpay route client
 vi.mock('@/lib/payments/razorpayClient', async (importOriginal) => {
@@ -122,7 +122,7 @@ describe('Security & Penetration Audit Suite — Payment & Gate Hardening', () =
   describe('1. Vehicle Checkout Price Tampering & Four-Gate Protection', () => {
     it('1.0 rejects platform checkout when PLATFORM_COLLECTION is disabled (Phase 1 invariant)', async () => {
       const orig = process.env.FEATURE_PLATFORM_COLLECTION;
-      process.env.FEATURE_PLATFORM_COLLECTION = 'false';
+      vi.stubEnv('FEATURE_PLATFORM_COLLECTION', 'false');
       try {
         const token = generateTestJWT({ sub: TEST_RENTER_ID, role: 'RENTER' });
         const req = new NextRequest('http://localhost:3000/api/payments/vehicle/checkout', {
@@ -143,7 +143,7 @@ describe('Security & Penetration Audit Suite — Payment & Gate Hardening', () =
         expect(res.status).toBe(403);
         expect(data.code).toBe('PLATFORM_COLLECTION_DISABLED');
       } finally {
-        process.env.FEATURE_PLATFORM_COLLECTION = orig;
+        vi.stubEnv('FEATURE_PLATFORM_COLLECTION', orig);
       }
     });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
+import { futureISTDate } from '../helpers/ist-dates';
 
 // Mock cookies for Server Actions
 vi.mock('next/headers', () => ({
@@ -28,7 +29,7 @@ describe('Launch Mode Security Gate (Fail-Closed Enforcement)', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     if (originalEnv !== undefined) {
-      process.env.LAUNCH_MODE = originalEnv;
+      vi.stubEnv('LAUNCH_MODE', originalEnv);
     } else {
       delete process.env.LAUNCH_MODE;
     }
@@ -41,8 +42,8 @@ describe('Launch Mode Security Gate (Fail-Closed Enforcement)', () => {
 
       const res = await createBookingAction({
         listingId: 'test-listing-id',
-        startDate: '2026-12-01',
-        endDate: '2026-12-05',
+        startDate: futureISTDate(10),
+        endDate: futureISTDate(14),
       });
 
       expect(res).toEqual({
@@ -56,8 +57,8 @@ describe('Launch Mode Security Gate (Fail-Closed Enforcement)', () => {
 
       const res = await createBookingAction({
         listingId: 'test-listing-id',
-        startDate: '2026-12-01',
-        endDate: '2026-12-05',
+        startDate: futureISTDate(10),
+        endDate: futureISTDate(14),
       });
 
       expect(res).toEqual({
@@ -71,8 +72,8 @@ describe('Launch Mode Security Gate (Fail-Closed Enforcement)', () => {
 
       const res = await createBookingAction({
         listingId: 'test-listing-id',
-        startDate: '2026-12-01',
-        endDate: '2026-12-05',
+        startDate: futureISTDate(10),
+        endDate: futureISTDate(14),
       });
 
       expect(res).toEqual({
@@ -87,8 +88,8 @@ describe('Launch Mode Security Gate (Fail-Closed Enforcement)', () => {
       // Passes the gate check; hits next validation (payment model), proving gate let it through
       const res = await createBookingAction({
         listingId: 'test-listing-id',
-        startDate: '2026-12-01',
-        endDate: '2026-12-05',
+        startDate: futureISTDate(10),
+        endDate: futureISTDate(14),
         paymentModel: 'PLATFORM_ESCROW' as any,
       });
 

@@ -398,12 +398,12 @@ describe('Drop 1 Unit Tests: Booking Engine & Payment Flow Wiring', () => {
     const originalSecret = process.env.RAZORPAY_WEBHOOK_SECRET_PRIMARY;
 
     beforeEach(() => {
-      process.env.RAZORPAY_WEBHOOK_SECRET_PRIMARY = 'test_webhook_secret_xyz';
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET_PRIMARY', 'test_webhook_secret_xyz');
       mockAdminRpc.mockResolvedValue({ data: { success: true }, error: null });
     });
 
     afterEach(() => {
-      process.env.RAZORPAY_WEBHOOK_SECRET_PRIMARY = originalSecret;
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET_PRIMARY', originalSecret);
     });
 
     it('passes PAID and FULL_HELD to confirm_payment_and_booking RPC when 100% upfront payment is captured via webhook', async () => {

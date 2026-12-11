@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { futureISTDate } from '../helpers/ist-dates';
 import { NextRequest } from 'next/server';
 
 // Mock Supabase admin client
@@ -49,8 +50,8 @@ describe('POST /api/enquiries Route Handler', () => {
     customerName: 'Aarav Patel',
     customerPhone: '9876543210',
     customerEmail: 'aarav@example.com',
-    startDate: '2026-12-01',
-    endDate: '2026-12-05',
+    startDate: futureISTDate(10),
+    endDate: futureISTDate(14),
     pickupCity: 'Hyderabad',
     notes: 'Airport pickup required',
     consent: true,
@@ -82,7 +83,7 @@ describe('POST /api/enquiries Route Handler', () => {
 
   it('rejects invalid date range where end is before start with 400 INVALID_DATE_RANGE', async () => {
     const res = await postEnquiriesHandler(
-      createReq({ ...validPayload, startDate: '2026-12-10', endDate: '2026-12-05' }, '192.168.1.3')
+      createReq({ ...validPayload, startDate: futureISTDate(14), endDate: futureISTDate(10) }, '192.168.1.3')
     );
     expect(res.status).toBe(400);
     const json = await res.json();

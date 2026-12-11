@@ -16,14 +16,14 @@ describe('Health & KYC Readiness Endpoints', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.CRON_SECRET = 'test-cron-secret-12345';
+    vi.stubEnv('CRON_SECRET', 'test-cron-secret-12345');
   });
 
   afterEach(() => {
     if (origCronSecret === undefined) {
       delete process.env.CRON_SECRET;
     } else {
-      process.env.CRON_SECRET = origCronSecret;
+      vi.stubEnv('CRON_SECRET', origCronSecret);
     }
   });
 

@@ -18,7 +18,7 @@ describe('Owner Compliance Onboarding Wizard Suite', () => {
     window.scrollTo = vi.fn();
 
     // Default mock fetch handler
-    global.fetch = vi.fn().mockImplementation((url: string, options?: any) => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string, options?: any) => {
       const urlStr = String(url);
 
       if (urlStr.includes('/api/owner/onboarding/draft') && (!options || options.method === 'GET' || !options.method)) {
@@ -143,11 +143,11 @@ describe('Owner Compliance Onboarding Wizard Suite', () => {
         status: 200,
         json: async () => ({ success: true }),
       });
-    });
+    }));
   });
 
   afterEach(() => {
-    global.fetch = originalFetch;
+    vi.unstubAllGlobals();
   });
 
   it('1. resumes saved draft at step 2 with populated fields on initial load', async () => {

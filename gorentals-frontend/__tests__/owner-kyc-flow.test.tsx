@@ -155,7 +155,7 @@ describe('Owner KYC Form & Real-Time Flow', () => {
     realtimeKycCallback = null;
     realtimeProfileCallback = null;
     mockSelect.mockResolvedValue({ data: null, error: null });
-    global.fetch = vi.fn().mockImplementation((url: string) => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
       if (typeof url === 'string' && url.includes('/api/owner/kyc/draft')) {
         return Promise.resolve({
           ok: true,
@@ -166,7 +166,7 @@ describe('Owner KYC Form & Real-Time Flow', () => {
         ok: true,
         json: async () => ({ success: true }),
       });
-    });
+    }));
   });
 
   it('renders initial form with Stepper, single document upload, and no compliance link-outs', async () => {

@@ -15,15 +15,15 @@ import { NextRequest } from 'next/server';
 import crypto from 'crypto';
 
 const JWT_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
-process.env.SUPABASE_JWT_SECRET = JWT_SECRET;
-process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock-supabase-m3-challenger.co';
-process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'mock-anon-key-m3-challenger';
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key-m3-challenger';
-process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID = 'rzp_test_demo';
-process.env.RAZORPAY_KEY_ID = 'rzp_test_demo';
-process.env.RAZORPAY_KEY_SECRET = 'mock_key_secret';
-process.env.CRON_SECRET = 'mock_cron_secret_challenger';
-process.env.RAZORPAY_WEBHOOK_SECRET = 'mock_webhook_secret_challenger';
+vi.stubEnv('SUPABASE_JWT_SECRET', JWT_SECRET);
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-m3-challenger.co');
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-m3-challenger');
+vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-m3-challenger');
+vi.stubEnv('NEXT_PUBLIC_RAZORPAY_KEY_ID', 'rzp_test_demo');
+vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_demo');
+vi.stubEnv('RAZORPAY_KEY_SECRET', 'mock_key_secret');
+vi.stubEnv('CRON_SECRET', 'mock_cron_secret_challenger');
+vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'mock_webhook_secret_challenger');
 
 function createTestToken(payload: Record<string, any>): string {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
@@ -342,12 +342,12 @@ describe('Empirical Adversarial Challenge: Milestone 3 Payment Security', () => 
     mockCookieMap.clear();
     mockHeaderMap.clear();
 
-    process.env.SUPABASE_JWT_SECRET = JWT_SECRET;
-    process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID = 'rzp_test_demo';
-    process.env.RAZORPAY_KEY_ID = 'rzp_test_demo';
-    process.env.RAZORPAY_KEY_SECRET = 'mock_key_secret';
-    process.env.CRON_SECRET = 'mock_cron_secret_challenger';
-    process.env.RAZORPAY_WEBHOOK_SECRET = 'mock_webhook_secret_challenger';
+    vi.stubEnv('SUPABASE_JWT_SECRET', JWT_SECRET);
+    vi.stubEnv('NEXT_PUBLIC_RAZORPAY_KEY_ID', 'rzp_test_demo');
+    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_demo');
+    vi.stubEnv('RAZORPAY_KEY_SECRET', 'mock_key_secret');
+    vi.stubEnv('CRON_SECRET', 'mock_cron_secret_challenger');
+    vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'mock_webhook_secret_challenger');
   });
 
   // =========================================================================
@@ -371,7 +371,7 @@ describe('Empirical Adversarial Challenge: Milestone 3 Payment Security', () => 
     });
 
     it('1.2 strictly rejects signature signed with former sandbox secret when live secret is configured', () => {
-      process.env.RAZORPAY_WEBHOOK_SECRET = 'live_production_secret_999999999';
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'live_production_secret_999999999');
 
       const sandboxForgedSig = crypto
         .createHmac('sha256', 'sandbox_test_webhook_secret_key_123')
@@ -384,7 +384,7 @@ describe('Empirical Adversarial Challenge: Milestone 3 Payment Security', () => 
 
     it('1.3 rejects corrupted, truncated, and bit-flipped signatures without throwing errors', () => {
       const realSecret = 'legitimate_webhook_secret_123456';
-      process.env.RAZORPAY_WEBHOOK_SECRET = realSecret;
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', realSecret);
 
       const validSig = crypto.createHmac('sha256', realSecret).update(payload).digest('hex');
 
@@ -404,8 +404,8 @@ describe('Empirical Adversarial Challenge: Milestone 3 Payment Security', () => 
     });
 
     it('1.4 supports seamless zero-downtime rotation between CURRENT and PREVIOUS secrets', () => {
-      process.env.RAZORPAY_WEBHOOK_SECRET_CURRENT = 'active_new_secret_2026';
-      process.env.RAZORPAY_WEBHOOK_SECRET_PREVIOUS = 'expiring_old_secret_2025';
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET_CURRENT', 'active_new_secret_2026');
+      vi.stubEnv('RAZORPAY_WEBHOOK_SECRET_PREVIOUS', 'expiring_old_secret_2025');
       delete process.env.RAZORPAY_WEBHOOK_SECRET;
 
       const sigCurrent = crypto.createHmac('sha256', 'active_new_secret_2026').update(payload).digest('hex');
@@ -947,7 +947,7 @@ describe('Empirical Adversarial Challenge: Milestone 3 Payment Security', () => 
         if (val === undefined) {
           delete process.env.ENABLE_PAYOUTS;
         } else {
-          process.env.ENABLE_PAYOUTS = val;
+          vi.stubEnv('ENABLE_PAYOUTS', val);
         }
 
         const req = new NextRequest('https://gorentls.com/api/jobs/payout-engine', {
@@ -961,7 +961,7 @@ describe('Empirical Adversarial Challenge: Milestone 3 Payment Security', () => 
         expect(json.message).toBe('Payout engine is disabled by feature flag');
       }
 
-      process.env.ENABLE_PAYOUTS = origFlag;
+      vi.stubEnv('ENABLE_PAYOUTS', origFlag);
     });
 
     it('6.2 refund-retry fails closed across various falsy or undefined feature flag values', async () => {
@@ -972,7 +972,7 @@ describe('Empirical Adversarial Challenge: Milestone 3 Payment Security', () => 
         if (val === undefined) {
           delete process.env.ENABLE_REFUNDS;
         } else {
-          process.env.ENABLE_REFUNDS = val;
+          vi.stubEnv('ENABLE_REFUNDS', val);
         }
 
         const req = new NextRequest('https://gorentls.com/api/jobs/refund-retry', {
@@ -986,7 +986,7 @@ describe('Empirical Adversarial Challenge: Milestone 3 Payment Security', () => 
         expect(json.message).toBe('Refund engine is disabled by feature flag');
       }
 
-      process.env.ENABLE_REFUNDS = origFlag;
+      vi.stubEnv('ENABLE_REFUNDS', origFlag);
     });
   });
 });

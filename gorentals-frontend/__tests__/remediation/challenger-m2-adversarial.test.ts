@@ -12,10 +12,10 @@ import { NextRequest } from 'next/server';
 import crypto from 'crypto';
 
 const TEST_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
-process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
-process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock-supabase-auth-sec.co';
-process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'mock-anon-key-sec';
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key-sec';
+vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-auth-sec.co');
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-sec');
+vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-sec');
 
 // Mock cookies and headers for Next.js
 const mockCookieMap = new Map<string, string>();
@@ -606,32 +606,30 @@ describe('Empirical Adversarial Stress Suite: Milestone 2 Auth Security', () => 
       const { verifyTurnstileToken } = await import('@/utils/jwt');
 
       // Mock fetch to simulate Cloudflare endpoint outage
-      const originalFetch = global.fetch;
-      global.fetch = vi.fn().mockRejectedValue(new Error('Network connection timeout (CF unreachable)'));
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network connection timeout (CF unreachable)')));
 
       try {
-        process.env.TURNSTILE_SECRET_KEY = 'valid-test-key';
+        vi.stubEnv('TURNSTILE_SECRET_KEY', 'valid-test-key');
         const result = await verifyTurnstileToken('mock-user-token', '1.2.3.4');
         expect(result).toBe(false);
       } finally {
-        global.fetch = originalFetch;
+        vi.unstubAllGlobals();
       }
     });
 
     it('fails closed when Cloudflare returns HTTP 500 error response', async () => {
       const { verifyTurnstileToken } = await import('@/utils/jwt');
 
-      const originalFetch = global.fetch;
-      global.fetch = vi.fn().mockResolvedValue({
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
         json: async () => ({ success: false, 'error-codes': ['internal-error'] }),
-      } as any);
+      } as any));
 
       try {
-        process.env.TURNSTILE_SECRET_KEY = 'valid-test-key';
+        vi.stubEnv('TURNSTILE_SECRET_KEY', 'valid-test-key');
         const result = await verifyTurnstileToken('mock-user-token', '1.2.3.4');
         expect(result).toBe(false);
       } finally {
-        global.fetch = originalFetch;
+        vi.unstubAllGlobals();
       }
     });
   });

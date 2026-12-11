@@ -14,10 +14,10 @@ import { NextRequest } from 'next/server';
 import crypto from 'crypto';
 
 const TEST_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
-process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
-process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock-supabase-auth-sec.co';
-process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'mock-anon-key-sec';
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key-sec';
+vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-auth-sec.co');
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-sec');
+vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-sec');
 
 // Mock cookies and headers for Next.js
 const mockCookieMap = new Map<string, string>();
@@ -538,8 +538,7 @@ describe('Milestone 2 Security Audit & Invariants Suite', () => {
       const { verifyTurnstileToken } = await import('@/utils/jwt');
 
       vi.stubEnv('NODE_ENV', 'production');
-      const originalKey = process.env.TURNSTILE_SECRET_KEY;
-      delete process.env.TURNSTILE_SECRET_KEY;
+      vi.stubEnv('TURNSTILE_SECRET_KEY', '');
 
       try {
         const isValid = await verifyTurnstileToken('mock-client-turnstile-token');
@@ -547,7 +546,6 @@ describe('Milestone 2 Security Audit & Invariants Suite', () => {
         expect(isValid).toBe(false);
       } finally {
         vi.unstubAllEnvs();
-        if (originalKey !== undefined) process.env.TURNSTILE_SECRET_KEY = originalKey;
       }
     });
 

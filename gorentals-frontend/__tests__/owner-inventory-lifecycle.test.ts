@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { generateTestJWT } from './helpers/mockHarness';
+import { futureISTDate, pastISTDate } from './helpers/ist-dates';
 import { checkListingHasFutureBookings } from '@/lib/listingBookings';
 import { DELETE as deleteHandler } from '@/app/api/owner/listings/[id]/route';
 import { PATCH as archiveHandler } from '@/app/api/owner/listings/[id]/archive/route';
@@ -240,7 +241,7 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
           listing_id: LISTING_ID,
           status: 'COMPLETED',
           booking_status: 'COMPLETED',
-          end_date: '2026-08-01',
+          end_date: pastISTDate(30),
         },
       ]);
       const hasFuture = await checkListingHasFutureBookings(LISTING_ID);
@@ -254,14 +255,14 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
           listing_id: LISTING_ID,
           status: 'CANCELLED',
           booking_status: 'CANCELLED',
-          end_date: '2026-09-30',
+          end_date: futureISTDate(10),
         },
         {
           id: 'booking-3',
           listing_id: LISTING_ID,
           status: 'REJECTED',
           booking_status: 'REJECTED',
-          end_date: '2026-10-15',
+          end_date: futureISTDate(15),
         },
       ]);
       const hasFuture = await checkListingHasFutureBookings(LISTING_ID);
@@ -275,7 +276,7 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
           listing_id: LISTING_ID,
           status: 'CONFIRMED',
           booking_status: 'CONFIRMED',
-          end_date: '2026-09-20',
+          end_date: futureISTDate(10),
         },
       ]);
       const hasFuture = await checkListingHasFutureBookings(LISTING_ID);
@@ -289,7 +290,7 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
           listing_id: LISTING_ID,
           status: 'IN_USE',
           booking_status: 'IN_USE',
-          end_date: '2026-09-01', // Date in past, but not yet returned!
+          end_date: pastISTDate(10), // Date in past, but not yet returned!
         },
       ]);
       const hasFuture = await checkListingHasFutureBookings(LISTING_ID);
@@ -303,7 +304,7 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
           listing_id: LISTING_ID,
           status: 'EXPIRED',
           booking_status: 'EXPIRED',
-          end_date: '2026-10-30', // Future date, but expired!
+          end_date: futureISTDate(20), // Future date, but expired!
         },
       ]);
       const hasFuture = await checkListingHasFutureBookings(LISTING_ID);
@@ -318,7 +319,7 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
           status: 'PENDING_PAYMENT',
           booking_status: 'PENDING_PAYMENT',
           created_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(), // 3 hours ago
-          end_date: '2026-10-15',
+          end_date: futureISTDate(15),
         },
       ]);
       const hasFuture = await checkListingHasFutureBookings(LISTING_ID);
@@ -333,7 +334,7 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
           status: 'PENDING_PAYMENT',
           booking_status: 'PENDING_PAYMENT',
           created_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(), // 5 minutes ago
-          end_date: '2026-10-15',
+          end_date: futureISTDate(15),
         },
       ]);
       const hasFuture = await checkListingHasFutureBookings(LISTING_ID);
@@ -374,7 +375,7 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
           listing_id: LISTING_ID,
           status: 'CONFIRMED',
           booking_status: 'CONFIRMED',
-          end_date: '2026-09-25',
+          end_date: futureISTDate(10),
         },
       ]);
 
@@ -540,12 +541,12 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
 
     beforeEach(() => {
       origLaunchMode = process.env.LAUNCH_MODE;
-      process.env.LAUNCH_MODE = 'ONLINE_CHECKOUT';
+      vi.stubEnv('LAUNCH_MODE', 'ONLINE_CHECKOUT');
     });
 
     afterEach(() => {
       if (origLaunchMode !== undefined) {
-        process.env.LAUNCH_MODE = origLaunchMode;
+        vi.stubEnv('LAUNCH_MODE', origLaunchMode);
       } else {
         delete process.env.LAUNCH_MODE;
       }
@@ -568,8 +569,8 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
 
       const result = await createBookingAction({
         listingId: LISTING_ID,
-        startDate: '2027-01-01',
-        endDate: '2027-01-05',
+        startDate: futureISTDate(20),
+        endDate: futureISTDate(24),
         quoteId: '00000000-0000-0000-0000-000000000000',
       });
 
@@ -587,7 +588,7 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
       );
 
       const req = new NextRequest(
-        `https://www.gorentls.com/api/payments/quote?listingId=${LISTING_ID}&startDate=2027-01-01&endDate=2027-01-05`,
+        `https://www.gorentls.com/api/payments/quote?listingId=${LISTING_ID}&startDate=${futureISTDate(20)}&endDate=${futureISTDate(24)}`,
         {
           method: 'GET',
           headers: { Authorization: `Bearer ${token}` },
@@ -664,8 +665,7 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
       mockListings[0].is_published = false;
       mockListings[0].is_bookable = false;
 
-      const originalFetch = global.fetch;
-      global.fetch = vi.fn().mockImplementation(async (url: string, opts: any) => {
+      vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string, opts: any) => {
         if (url.includes(`/api/owner/listings/${LISTING_ID}/publish`)) {
           mockListings[0].status = 'active';
           mockListings[0].is_published = true;
@@ -680,7 +680,7 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
           };
         }
         return { ok: false, json: async () => ({ success: false }) };
-      });
+      }));
 
       try {
         const updated = await publishListing(LISTING_ID);
@@ -689,7 +689,7 @@ describe('Owner Inventory Lifecycle & Delete Guardrails', () => {
         expect(mockListings[0].is_bookable).toBe(true);
         expect(mockListings[0].archived_at).toBeNull();
       } finally {
-        global.fetch = originalFetch;
+        vi.unstubAllGlobals();
       }
     });
 

@@ -304,8 +304,8 @@ describe('Owner Compliance Server APIs Integration Contract', () => {
   beforeEach(() => {
     resetStore();
     vi.clearAllMocks();
-    process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
-    process.env.COMPLIANCE_ENCRYPTION_KEY = 'test_compliance_encryption_key_32bytes_min_length_value!';
+    vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
+    vi.stubEnv('COMPLIANCE_ENCRYPTION_KEY', 'test_compliance_encryption_key_32bytes_min_length_value!');
   });
 
   describe('1. Authentication Guard (Rule: 401 on Unauthenticated Requests)', () => {

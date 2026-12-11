@@ -64,8 +64,8 @@ describe('Database & Auth Remediation Regression Suite', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockRateLimitBlocked = false;
-    process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
-    process.env.COMPLIANCE_ENCRYPTION_KEY = VALID_KEY;
+    vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
+    vi.stubEnv('COMPLIANCE_ENCRYPTION_KEY', VALID_KEY);
   });
 
   // ───────────────────────────────────────────────────────────────────────────

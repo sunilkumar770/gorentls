@@ -33,8 +33,8 @@ describe('Direct PDF Invoice Download Suite', () => {
       pricePerDay: 2500,
     },
     totalDays: 3,
-    startDate: '2026-09-25',
-    endDate: '2026-09-28',
+    startDate: '2026-09-25', // audit-date-safe: static fixture
+    endDate: '2026-09-28', // audit-date-safe: static fixture
     subtotal: 7500,
     platformFee: 375,
     totalAmount: 7875,
@@ -85,8 +85,8 @@ describe('Direct PDF Invoice Download Suite', () => {
         owner: { fullName: 'Kiran Reddy' },
         listing: { title: 'DJI Ronin RS3 Gimbal', price_per_day: 1200 },
         total_days: 2,
-        start_date: '2026-10-01',
-        end_date: '2026-10-03',
+        start_date: '2026-10-01', // audit-date-safe: static fixture
+        end_date: '2026-10-03', // audit-date-safe: static fixture
         rental_amount: 2400,
         platform_fee: 120,
         total_amount: 2520,
@@ -137,10 +137,10 @@ describe('Direct PDF Invoice Download Suite', () => {
   describe('3. downloadRenterInvoice Direct Stream Execution', () => {
     it('fetches PDF from server route and triggers browser anchor download', async () => {
       const mockBlob = createMockPdfBlob(3500);
-      global.fetch = vi.fn().mockResolvedValue({
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
         ok: true,
         blob: vi.fn().mockResolvedValue(mockBlob),
-      } as any);
+      } as any));
 
       await downloadRenterInvoice(sampleBookingData);
 
@@ -153,10 +153,10 @@ describe('Direct PDF Invoice Download Suite', () => {
 
     it('rejects with error if PDF payload is below 1000 bytes guardrail', async () => {
       const tinyEmptyBlob = createMockPdfBlob(250);
-      global.fetch = vi.fn().mockResolvedValue({
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
         ok: true,
         blob: vi.fn().mockResolvedValue(tinyEmptyBlob),
-      } as any);
+      } as any));
 
       await expect(downloadRenterInvoice(sampleBookingData)).rejects.toThrow(
         'Generated PDF appears blank or corrupted'
@@ -164,11 +164,11 @@ describe('Direct PDF Invoice Download Suite', () => {
     });
 
     it('rejects with server error message if response is not ok', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
         ok: false,
         status: 404,
         json: vi.fn().mockResolvedValue({ error: 'Booking not found' }),
-      } as any);
+      } as any));
 
       await expect(downloadRenterInvoice(sampleBookingData)).rejects.toThrow('Booking not found');
     });
@@ -186,7 +186,7 @@ describe('Direct PDF Invoice Download Suite', () => {
 
     it('transitions to loading state while generating and triggers onSuccess', async () => {
       const mockBlob = createMockPdfBlob(4000);
-      global.fetch = vi.fn().mockImplementation(
+      vi.stubGlobal('fetch', vi.fn().mockImplementation(
         () =>
           new Promise((res) =>
             setTimeout(
@@ -198,7 +198,7 @@ describe('Direct PDF Invoice Download Suite', () => {
               50
             )
           )
-      );
+      ));
 
       const onSuccess = vi.fn();
       render(<InvoiceDownloadButton booking={sampleBookingData} onSuccess={onSuccess} />);
@@ -222,11 +222,11 @@ describe('Direct PDF Invoice Download Suite', () => {
     });
 
     it('displays user error message and triggers onError callback on failure', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
         ok: false,
         status: 500,
         json: vi.fn().mockResolvedValue({ error: 'Network download timeout' }),
-      } as any);
+      } as any));
 
       const onError = vi.fn();
       render(<InvoiceDownloadButton booking={sampleBookingData} onError={onError} />);
@@ -246,7 +246,7 @@ describe('Direct PDF Invoice Download Suite', () => {
     });
 
     it('respects disabled prop and ignores clicks when disabled', () => {
-      global.fetch = vi.fn();
+      vi.stubGlobal('fetch', vi.fn());
 
       render(<InvoiceDownloadButton booking={sampleBookingData} disabled={true} />);
 

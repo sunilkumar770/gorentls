@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   frontend:
     runs-on: ubuntu-latest
@@ -19,20 +23,37 @@ jobs:
           cache: 'npm'
           cache-dependency-path: './gorentals-frontend/package-lock.json'
 
-      - name: Install dependencies
+      - name: Install dependencies (deterministic lockfile)
         working-directory: ./gorentals-frontend
-        run: npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
+
+      - name: Static test harness audit
+        working-directory: ./gorentals-frontend
+        run: npm run test:audit-harness
+
+      - name: ESLint check
+        working-directory: ./gorentals-frontend
+        run: npm run lint
 
       - name: TypeScript check
         working-directory: ./gorentals-frontend
         run: npx tsc --noEmit
 
-      - name: Run unit tests
+      - name: Run unit tests (IST timezone)
         working-directory: ./gorentals-frontend
+        env:
+          TZ: Asia/Kolkata
         run: npm run test -- --run
 
-      - name: Verify Schema Contract & Drift
-        run: node scripts/verify_schema_contract.js --table=listings,user_profiles
+      - name: Run time-travel soak (+400 days, UTC timezone)
+        working-directory: ./gorentals-frontend
+        env:
+          TZ: UTC
+          TEST_CLOCK_OFFSET_DAYS: '400'
+        run: npm run test -- --run
+
+      - name: Verify Schema Contract & Drift (Core Tables)
+        run: node scripts/verify_schema_contract.js --table=listings,user_profiles,bookings,blocked_dates,fleet_units,payments,users,payouts
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://snxcehmbwdqrsyxjhene.supabase.co' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -63,10 +84,10 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Build and verify Java backend
-        run: chmod +x mvnw && ./mvnw -B test-compile -DskipTests=true
+      - name: Build and run Java backend tests
+        run: chmod +x mvnw && ./mvnw -B test
         env:
-          JWT_SECRET: test-secret-value-for-ci-minimum-32-chars
+          JWT_SECRET: test-secret-value-for-ci-minimum-64-chars-long-for-hmac-sha256-security
           DB_URL: jdbc:h2:mem:test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
           DB_USERNAME: sa
           DB_PASSWORD: sa
@@ -74,4 +95,3 @@ jobs:
           RAZORPAY_KEY_SECRET: fake_secret_for_tests
           RAZORPAY_WEBHOOK_SECRET: fake_webhook_secret_32chars_padded
           CORS_ALLOWED_ORIGINS: http://localhost:3000
-

@@ -113,8 +113,8 @@ describe('Tier 2: Boundary & Corner Cases — Concurrency, Races & Idempotency',
     const activeBooking = {
       id: 'bk-1',
       listingId: 'listing-1',
-      startDate: '2026-07-01',
-      endDate: '2026-07-05',
+      startDate: '2026-07-01', // audit-date-safe: static fixture
+      endDate: '2026-07-05', // audit-date-safe: static fixture
       status: 'CONFIRMED',
     };
 

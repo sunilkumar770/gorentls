@@ -223,14 +223,14 @@ function createMockAdminClient() {
 describe('Supabase Real Route Handlers & Integration Suite', () => {
   beforeEach(() => {
     store = initIntegrationStore();
-    process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321';
-    process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-key-32-chars-long-abc';
-    process.env.SUPABASE_JWT_SECRET = TEST_SECRET;
-    process.env.COMPLIANCE_ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-    process.env.COMPLIANCE_SANDBOX_MODE = 'true';
-    process.env.CRON_SECRET = 'test-cron-secret-32-chars-long-xyz';
-    process.env.RAZORPAY_KEY_ID = 'rzp_test_key_12345';
-    process.env.RAZORPAY_KEY_SECRET = 'rzp_test_secret_67890';
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://127.0.0.1:54321');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-key-32-chars-long-abc');
+    vi.stubEnv('SUPABASE_JWT_SECRET', TEST_SECRET);
+    vi.stubEnv('COMPLIANCE_ENCRYPTION_KEY', '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef');
+    vi.stubEnv('COMPLIANCE_SANDBOX_MODE', 'true');
+    vi.stubEnv('CRON_SECRET', 'test-cron-secret-32-chars-long-xyz');
+    vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_key_12345');
+    vi.stubEnv('RAZORPAY_KEY_SECRET', 'rzp_test_secret_67890');
   });
 
   describe('1. Canonical Compliance Health Check (/api/health)', () => {

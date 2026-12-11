@@ -23,8 +23,8 @@ describe('Tier 1: ActionPanel Component Tests (Selection Summary, Conflict Guard
   const bookingBlockedRanges: BlockedRange[] = [
     {
       id: 'bkg-1',
-      startDate: '2026-11-12',
-      endDate: '2026-11-16',
+      startDate: '2026-11-12', // audit-date-safe: static fixture
+      endDate: '2026-11-16', // audit-date-safe: static fixture
       reason: 'BOOKING',
     },
   ];
@@ -32,8 +32,8 @@ describe('Tier 1: ActionPanel Component Tests (Selection Summary, Conflict Guard
   const manualBlockedRanges: BlockedRange[] = [
     {
       id: 'manual-1',
-      startDate: '2026-11-12',
-      endDate: '2026-11-14',
+      startDate: '2026-11-12', // audit-date-safe: static fixture
+      endDate: '2026-11-14', // audit-date-safe: static fixture
       reason: 'MANUAL',
       reasonLabel: 'Maintenance',
     },

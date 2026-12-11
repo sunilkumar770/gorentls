@@ -401,7 +401,7 @@ describe('Sprint 4A Auth, Middleware, API Spine & Cron QA Gate', () => {
     }
 
     // 3. Valid CRON_SECRET -> 200
-    process.env.CRON_SECRET = 'sprint4a-cron-secret-value';
+    vi.stubEnv('CRON_SECRET', 'sprint4a-cron-secret-value');
     for (const h of handlers) {
       const res = await h.fn(
         new NextRequest(`http://localhost:3000/api/jobs/${h.name}`, {

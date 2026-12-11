@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { futureISTDate } from './helpers/ist-dates';
 import { createBookingAction } from '../src/app/actions/bookings';
 import { getSupabaseAdminClient, getSupabaseServerClient } from '../src/lib/supabase';
 
@@ -25,8 +26,8 @@ vi.mock('next/cache', () => ({
 describe('BUG-01 Concurrency Test: Advisory Lock on create_booking_transaction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key';
-    process.env.LAUNCH_MODE = 'ONLINE_CHECKOUT';
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key');
+    vi.stubEnv('LAUNCH_MODE', 'ONLINE_CHECKOUT');
   });
 
   it('should ensure only one booking is created when two concurrent requests race for overlapping dates', async () => {
@@ -114,15 +115,15 @@ describe('BUG-01 Concurrency Test: Advisory Lock on create_booking_transaction',
 
     const request1 = {
       listingId: 'listing-1',
-      startDate: '2027-01-01',
-      endDate: '2027-01-05',
+      startDate: futureISTDate(10),
+      endDate: futureISTDate(14),
       quoteId: 'quote-1'
     };
 
     const request2 = {
       listingId: 'listing-1',
-      startDate: '2027-01-01',
-      endDate: '2027-01-05',
+      startDate: futureISTDate(10),
+      endDate: futureISTDate(14),
       quoteId: 'quote-2'
     };
 

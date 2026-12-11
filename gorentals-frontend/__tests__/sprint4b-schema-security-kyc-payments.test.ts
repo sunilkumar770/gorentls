@@ -3,13 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
 import { PRICING_CONFIG, getIndianFinancialYear } from '@/lib/pricing';
+import { futureISTDate } from './helpers/ist-dates';
 
 const repoRoot = path.resolve(process.cwd(), '..');
-
-function futureISTDate(daysAhead: number): string {
-  const d = new Date(Date.now() + daysAhead * 86_400_000);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
-}
 
 describe('Sprint 4B: Schema, RLS Security, Pricing, Booking Lock & PR #21 Follow-Ups', () => {
   beforeEach(() => {
@@ -214,8 +210,7 @@ describe('Sprint 4B: Schema, RLS Security, Pricing, Booking Lock & PR #21 Follow
       expect(invoiceSrc).not.toContain('Hyderabad, India');
       expect(invoiceSrc).toContain('Commercial Travel Fleet Marketplace');
 
-      const prevFlag = process.env.ENABLE_VEHICLE_V2_PAYMENTS;
-      process.env.ENABLE_VEHICLE_V2_PAYMENTS = 'false';
+      vi.stubEnv('ENABLE_VEHICLE_V2_PAYMENTS', 'false');
       try {
         const { POST: vehicleCheckoutPost } = await import('@/app/api/payments/vehicle/checkout/route');
         const res = await vehicleCheckoutPost(
@@ -226,8 +221,7 @@ describe('Sprint 4B: Schema, RLS Security, Pricing, Booking Lock & PR #21 Follow
         );
         expect(res.status).toBe(410);
       } finally {
-        if (prevFlag === undefined) delete process.env.ENABLE_VEHICLE_V2_PAYMENTS;
-        else process.env.ENABLE_VEHICLE_V2_PAYMENTS = prevFlag;
+        vi.unstubAllEnvs();
       }
     });
   });

@@ -576,46 +576,6 @@ export default function ListingDetailClient({
           })
         }}
       />
-      <script 
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: safeJsonLd({
-            "@context": "https://schema.org",
-            "@type": "Product",
-            "name": listing.title,
-            "image": images,
-            "description": listing.description || `Rent ${listing.title} on GoRentls, India's premier travel-vehicle marketplace.`,
-            "category": listing.category || "Vehicles",
-            "offers": {
-              "@type": "Offer",
-              "priceCurrency": "INR",
-              "price": price,
-              "priceValidUntil": "2027-12-31",
-              "availability": listing.is_available !== false ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-              "seller": {
-                "@type": "LocalBusiness",
-                "name": listing.stores?.store_name || "Verified GoRentls Store Owner",
-                "image": (listing.stores as any)?.store_logo_url || "https://www.gorentls.com/logo.png",
-                "address": {
-                  "@type": "PostalAddress",
-                  "addressLocality": listing.city || "Hyderabad",
-                  "addressRegion": "Telangana",
-                  "addressCountry": "IN"
-                }
-              }
-            },
-            ...(reviewCount > 0 ? {
-              "aggregateRating": {
-                "@type": "AggregateRating",
-                "ratingValue": averageRating.toFixed(1),
-                "reviewCount": reviewCount,
-                "bestRating": "5",
-                "worstRating": "1"
-              }
-            } : {})
-          })
-        }}
-      />
       <div className="bg-surface-lowest py-4 px-4 sm:px-6 lg:px-8 border-b border-border-subtle/10 hidden md:block">
         <nav aria-label="breadcrumb">
           <ol className="max-w-7xl mx-auto flex items-center gap-3 text-caption font-semibold uppercase tracking-wider text-black dark:text-slate-400">

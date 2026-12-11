@@ -21,8 +21,8 @@ describe('Batch 1: BUG-03 & BUG-05 Payment Integrity Tests', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.RAZORPAY_WEBHOOK_SECRET = secret;
-    process.env.RAZORPAY_KEY_SECRET = secret;
+    vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', secret);
+    vi.stubEnv('RAZORPAY_KEY_SECRET', secret);
 
     mockSupabase = {
       from: vi.fn().mockReturnThis(),

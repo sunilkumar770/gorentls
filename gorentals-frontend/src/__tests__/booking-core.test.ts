@@ -39,18 +39,18 @@ describe('Booking Core - Pricing Engine', () => {
 
 describe('Booking Core - Availability & Range Barriers', () => {
   const mockUnavailable: UnavailableRange[] = [
-    { start_date: '2026-06-10', end_date: '2026-06-15', reason: 'BOOKED' },
-    { start_date: '2026-06-20', end_date: '2026-06-22', reason: 'OWNER_BLOCKED' },
+    { start_date: '2026-06-10', end_date: '2026-06-15', reason: 'BOOKED' }, // audit-date-safe: static fixture
+    { start_date: '2026-06-20', end_date: '2026-06-22', reason: 'OWNER_BLOCKED' }, // audit-date-safe: static fixture
   ];
 
   it('identifies the earliest blocked barrier strictly after start date', () => {
-    const startDate = new Date('2026-06-05');
+    const startDate = new Date('2026-06-05'); // audit-date-safe: static fixture
     const barrier = getNextBlockedDateAfter(startDate, mockUnavailable);
     expect(format(barrier!, 'yyyy-MM-dd')).toBe('2026-06-10');
   });
 
   it('returns null if there are no blocked dates after start date', () => {
-    const startDate = new Date('2026-06-25');
+    const startDate = new Date('2026-06-25'); // audit-date-safe: static fixture
     const barrier = getNextBlockedDateAfter(startDate, mockUnavailable);
     expect(barrier).toBeNull();
   });

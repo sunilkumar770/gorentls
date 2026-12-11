@@ -22,12 +22,12 @@ import { NextRequest } from 'next/server';
 // Test Configuration & Mock Environment
 // ----------------------------------------------------------------------------
 const TEST_JWT_SECRET = 'challenger-m4-secret-key-32-chars-minimum!';
-process.env.SUPABASE_JWT_SECRET = TEST_JWT_SECRET;
-process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock-supabase-m4-challenger.co';
-process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'mock-anon-key-m4-challenger';
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key-m4-challenger';
-process.env.VAULT_HASH_KEY = 'challenger_vault_hash_key_super_secret';
-process.env.COMPLIANCE_ENCRYPTION_KEY = 'challenger_compliance_encryption_key_32bytes_value!';
+vi.stubEnv('SUPABASE_JWT_SECRET', TEST_JWT_SECRET);
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-m4-challenger.co');
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key-m4-challenger');
+vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-m4-challenger');
+vi.stubEnv('VAULT_HASH_KEY', 'challenger_vault_hash_key_super_secret');
+vi.stubEnv('COMPLIANCE_ENCRYPTION_KEY', 'challenger_compliance_encryption_key_32bytes_value!');
 
 function createTestToken(payload: Record<string, any>): string {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');

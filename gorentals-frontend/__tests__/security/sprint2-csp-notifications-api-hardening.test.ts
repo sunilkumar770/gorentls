@@ -3,9 +3,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
-process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock-supabase-s2.co';
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key-s2';
-process.env.SUPABASE_JWT_SECRET = 'test-jwt-secret-key-at-least-32-chars-long!';
+vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-supabase-s2.co');
+vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'mock-service-role-key-s2');
+vi.stubEnv('SUPABASE_JWT_SECRET', 'test-jwt-secret-key-at-least-32-chars-long!');
 
 const mockPush = vi.fn();
 

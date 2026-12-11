@@ -25,7 +25,7 @@ describe('Tier 2: Feature 2 Boundaries (Turnstile Security Corner Cases on Real 
   // F2-B1: Empty String Site Key in Production on Real Turnstile Component
   it('F2-B1: should return null when site key is empty string in production', () => {
     (process.env as any).NODE_ENV = 'production';
-    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = '';
+    vi.stubEnv('NEXT_PUBLIC_TURNSTILE_SITE_KEY', '');
 
     const { container } = render(React.createElement(Turnstile, { onVerify: vi.fn() }));
 

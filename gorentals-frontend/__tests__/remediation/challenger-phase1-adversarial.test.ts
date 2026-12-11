@@ -201,13 +201,13 @@ describe('Challenger Phase 1 Adversarial Stress Harness', () => {
     });
 
     it('2.2 returns null immediately for empty token string', async () => {
-      process.env.SUPABASE_JWT_SECRET = TEST_HS256_SECRET;
+      vi.stubEnv('SUPABASE_JWT_SECRET', TEST_HS256_SECRET);
       const res = await verifyAndParseToken('');
       expect(res).toBeNull();
     });
 
     it('2.3 strictly rejects unsupported algorithms (none, RS256, HS384, HS512)', async () => {
-      process.env.SUPABASE_JWT_SECRET = TEST_HS256_SECRET;
+      vi.stubEnv('SUPABASE_JWT_SECRET', TEST_HS256_SECRET);
 
       // none algorithm attack
       const noneToken = 'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxMjMifQ.';
@@ -229,7 +229,7 @@ describe('Challenger Phase 1 Adversarial Stress Harness', () => {
     });
 
     it('2.4 handles missing or non-standard headers gracefully', async () => {
-      process.env.SUPABASE_JWT_SECRET = TEST_HS256_SECRET;
+      vi.stubEnv('SUPABASE_JWT_SECRET', TEST_HS256_SECRET);
 
       // Header with empty object {} (no alg, no kid)
       const emptyHeaderB64 = Buffer.from(JSON.stringify({})).toString('base64url');
@@ -248,7 +248,7 @@ describe('Challenger Phase 1 Adversarial Stress Harness', () => {
     });
 
     it('2.5 validates genuine HS256 token and fails safely on tampered signature', async () => {
-      process.env.SUPABASE_JWT_SECRET = TEST_HS256_SECRET;
+      vi.stubEnv('SUPABASE_JWT_SECRET', TEST_HS256_SECRET);
       const secret = new TextEncoder().encode(TEST_HS256_SECRET);
 
       const validToken = await new jose.SignJWT({
@@ -291,7 +291,7 @@ describe('Challenger Phase 1 Adversarial Stress Harness', () => {
 
     it('2.6 supports ES256 verification and fails closed on invalid ES256 secret formatting or keys', async () => {
       // 1. Secret is not valid JSON string -> fails closed safely returning null
-      process.env.SUPABASE_JWT_SECRET = 'plain_text_not_jwk_json';
+      vi.stubEnv('SUPABASE_JWT_SECRET', 'plain_text_not_jwk_json');
       const es256HeaderB64 = Buffer.from(JSON.stringify({ alg: 'ES256' })).toString('base64url');
       const payloadB64 = Buffer.from(JSON.stringify({ sub: 'test' })).toString('base64url');
       const es256DummyToken = `${es256HeaderB64}.${payloadB64}.fakesig`;
@@ -300,7 +300,7 @@ describe('Challenger Phase 1 Adversarial Stress Harness', () => {
       expect(invalidSecretResult).toBeNull();
 
       // 2. Secret is valid JWKS JSON but keys is empty -> fails closed returning null
-      process.env.SUPABASE_JWT_SECRET = JSON.stringify({ keys: [] });
+      vi.stubEnv('SUPABASE_JWT_SECRET', JSON.stringify({ keys: [] }));
       const emptyKeysResult = await verifyAndParseToken(es256DummyToken);
       expect(emptyKeysResult).toBeNull();
 
@@ -310,7 +310,7 @@ describe('Challenger Phase 1 Adversarial Stress Harness', () => {
       publicJwk.kid = 'es256_key_1';
       publicJwk.alg = 'ES256';
 
-      process.env.SUPABASE_JWT_SECRET = JSON.stringify({ keys: [publicJwk] });
+      vi.stubEnv('SUPABASE_JWT_SECRET', JSON.stringify({ keys: [publicJwk] }));
 
       const es256Token = await new jose.SignJWT({
         sub: 'usr_es256_success',
@@ -381,16 +381,16 @@ describe('Challenger Phase 1 Adversarial Stress Harness', () => {
     });
 
     it('4.2 returns STANDARD when fetcher is undefined', async () => {
-      process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key-123';
+      vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+      vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key-123');
 
       const mode = await getSafeActiveComplianceMode(undefined);
       expect(mode).toBe('STANDARD');
     });
 
     it('4.3 falls back to STANDARD when fetcher throws synchronous or asynchronous error', async () => {
-      process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key-123';
+      vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+      vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key-123');
 
       // Rejection with Error
       const failingFetcher = vi.fn(async () => {
@@ -408,19 +408,26 @@ describe('Challenger Phase 1 Adversarial Stress Harness', () => {
     });
 
     it('4.4 falls back to STANDARD on fetcher timeout without hanging or crashing', async () => {
-      process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key-123';
+      vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+      vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key-123');
 
-      // Hanging fetcher (takes 200ms, timeout is 30ms)
-      const hangingFetcher = vi.fn(() => new Promise<string>((resolve) => setTimeout(() => resolve('CUSTOM_MODE'), 200)));
+      vi.useFakeTimers();
+      try {
+        // Hanging fetcher (takes 200ms, timeout is 30ms)
+        const hangingFetcher = vi.fn(() => new Promise<string>((resolve) => setTimeout(() => resolve('CUSTOM_MODE'), 200)));
 
-      const mode = await getSafeActiveComplianceMode(hangingFetcher, 30);
-      expect(mode).toBe('STANDARD');
+        const modePromise = getSafeActiveComplianceMode(hangingFetcher, 30);
+        await vi.advanceTimersByTimeAsync(35);
+        const mode = await modePromise;
+        expect(mode).toBe('STANDARD');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('4.5 returns resolved active mode when fetcher resolves promptly', async () => {
-      process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key-123';
+      vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+      vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key-123');
 
       const modes = ['STANDARD', 'BETA_SAFE', 'MAINTENANCE', 'sandbox', 'restricted_beta'];
 

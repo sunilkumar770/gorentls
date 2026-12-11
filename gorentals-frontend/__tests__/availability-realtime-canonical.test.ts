@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { generateTestJWT } from './helpers/mockHarness';
+import { futureISTDate } from './helpers/ist-dates';
 import { getAvailabilityAction, blockDatesAction, unblockDatesAction } from '@/app/actions/availability';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 
@@ -72,10 +73,10 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
       const pastBlockEnd = '2020-01-05';
       const pastBkgStart = '2020-02-01';
       const pastBkgEnd = '2020-02-05';
-      const futureBlockStart = new Date(Date.now() + 20 * 864e5).toISOString().split('T')[0];
-      const futureBlockEnd = new Date(Date.now() + 25 * 864e5).toISOString().split('T')[0];
-      const futureBkgStart = new Date(Date.now() + 10 * 864e5).toISOString().split('T')[0];
-      const futureBkgEnd = new Date(Date.now() + 15 * 864e5).toISOString().split('T')[0];
+      const futureBlockStart = futureISTDate(20);
+      const futureBlockEnd = futureISTDate(25);
+      const futureBkgStart = futureISTDate(10);
+      const futureBkgEnd = futureISTDate(15);
 
       mockFromHandler.mockImplementation((table: string) => {
         if (table === 'users') {
@@ -162,10 +163,10 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
 
   describe('Bug 1 & Invariant Verification: Overview == Bookings == Active Blocked Periods', () => {
     it('guarantees live-order count matches booking-derived active blocked periods', async () => {
-      const act1Start = new Date(Date.now() + 10 * 864e5).toISOString().split('T')[0];
-      const act1End = new Date(Date.now() + 15 * 864e5).toISOString().split('T')[0];
-      const act2Start = new Date(Date.now() + 20 * 864e5).toISOString().split('T')[0];
-      const act2End = new Date(Date.now() + 25 * 864e5).toISOString().split('T')[0];
+      const act1Start = futureISTDate(10);
+      const act1End = futureISTDate(15);
+      const act2Start = futureISTDate(20);
+      const act2End = futureISTDate(25);
 
       const activeBookings = [
         { id: 'act-1', start_date: act1Start, end_date: act1End, booking_status: 'CONFIRMED' },
@@ -270,8 +271,8 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
         return {};
       });
 
-      const conflictStart = new Date(Date.now() + 7 * 864e5).toISOString().split('T')[0];
-      const conflictEnd = new Date(Date.now() + 9 * 864e5).toISOString().split('T')[0];
+      const conflictStart = futureISTDate(7);
+      const conflictEnd = futureISTDate(9);
 
       const res = await blockDatesAction(LISTING_ID, conflictStart, conflictEnd, 'MAINTENANCE');
       expect(res.error).toBe('INVALID_DATE_RANGE');
@@ -279,8 +280,8 @@ describe('Availability Command Center: Real-Time Data & Invariant Verification',
     });
 
     it('successfully inserts manual block and returns persistent data', async () => {
-      const futureBlockStart = new Date(Date.now() + 30 * 864e5).toISOString().split('T')[0];
-      const futureBlockEnd = new Date(Date.now() + 33 * 864e5).toISOString().split('T')[0];
+      const futureBlockStart = futureISTDate(30);
+      const futureBlockEnd = futureISTDate(33);
 
       mockFromHandler.mockImplementation((table: string) => {
         if (table === 'users') {

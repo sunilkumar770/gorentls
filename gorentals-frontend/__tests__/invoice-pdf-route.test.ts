@@ -73,8 +73,8 @@ describe('Server-Side PDF Generator & Route Handler Suite', () => {
       users: { full_name: 'Kavita Rao', email: 'kavita@example.com' },
     },
     total_days: 4,
-    start_date: '2026-10-10',
-    end_date: '2026-10-14',
+    start_date: '2026-10-10', // audit-date-safe: static fixture
+    end_date: '2026-10-14', // audit-date-safe: static fixture
     rental_amount: 14000,
     platform_fee: 700,
     total_amount: 14700,
@@ -115,8 +115,8 @@ describe('Server-Side PDF Generator & Route Handler Suite', () => {
             owner: { name: 'Test Owner', storeName: 'Test Store' },
             listing: { title: 'Test Sony A7', pricePerDay: 2000 },
             totalDays: 2,
-            startDate: '2026-10-01',
-            endDate: '2026-10-03',
+            startDate: '2026-10-01', // audit-date-safe: static fixture
+            endDate: '2026-10-03', // audit-date-safe: static fixture
             subtotal: 4000,
             platformFee: 200,
             totalAmount: 4200,

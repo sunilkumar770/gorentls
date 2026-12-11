@@ -17,7 +17,10 @@ export default defineConfig({
       '**/tests/e2e/**',
       '**/.next/**',
     ],
-    passWithNoTests: true,
+    unstubEnvs: true,
+    unstubGlobals: true,
+    restoreMocks: true,
+    passWithNoTests: false,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],

@@ -982,7 +982,7 @@ export async function getAdminOperationsMetrics() {
     await assertAdmin();
     const supabaseAdmin = getSupabaseAdminClient();
 
-    const todayDate = getTodayIST();
+    const todayDate = `${getTodayIST()}T00:00:00+05:30`;
 
     // ── 1. Today's Financial Summary ──
     const paymentsTodayPromise = supabaseAdmin

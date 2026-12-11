@@ -44,8 +44,7 @@ export function NotificationsProvider({
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    let promise: Promise<void>;
-    promise = (async () => {
+    const promise: Promise<void> = (async () => {
       try {
         const query: any = supabase
           .from('notifications')

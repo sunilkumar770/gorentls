@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getSafeOrigin } from '@/utils/origin';
 
 describe('VULN-07: Recovery Link Host Header Injection Protection Tests', () => {
@@ -44,7 +44,7 @@ describe('VULN-07: Recovery Link Host Header Injection Protection Tests', () => 
   });
 
   it('should prioritize explicit NEXT_PUBLIC_SITE_URL environment variable if configured', () => {
-    process.env.NEXT_PUBLIC_SITE_URL = 'https://custom.gorentls.com';
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://custom.gorentls.com');
     expect(getSafeOrigin('anything.com')).toBe('https://custom.gorentls.com');
   });
 });

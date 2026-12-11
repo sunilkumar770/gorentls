@@ -26,8 +26,8 @@ describe('Tier 4: Real-World Scenarios (R1–R4 Remediation)', () => {
     expect(listing.is_available).toBe(true);
 
     // Phase 2: Date Selection (3 days rental)
-    const startDate = '2026-11-20';
-    const endDate = '2026-11-23';
+    const startDate = '2026-11-20'; // audit-date-safe: static fixture
+    const endDate = '2026-11-23'; // audit-date-safe: static fixture
     const days = Math.ceil((new Date(endDate).getTime() - new Date(startDate).getTime()) / (1000 * 60 * 60 * 24));
     expect(days).toBe(3);
 
