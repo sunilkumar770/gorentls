@@ -6,6 +6,8 @@ import { adminService, type AdminListing } from '@/services/admin';
 import { formatCurrency } from '@/lib/utils';
 import { StatusBadge, Pagination, ActionBtn, Th, Td, Loader, TableWrap } from './shared';
 import { supabase } from '@/lib/supabase';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import toast from 'react-hot-toast';
 
 export default function ListingsTab() {
   const [listings, setListings] = useState<AdminListing[]>([]);
@@ -14,6 +16,7 @@ export default function ListingsTab() {
   const [totalPages, setTotalPages] = useState(0);
   const [filter, setFilter] = useState<'all' | 'pending'>('all');
   const [busy, setBusy] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -58,7 +61,7 @@ export default function ListingsTab() {
     } catch (e: any) {
       console.error(e);
       const errMsg = e.response?.data?.message || e.message || "An unexpected error occurred.";
-      alert("Action Failed: " + errMsg);
+      toast.error(`Action Failed: ${errMsg}`);
     } finally {
       setBusy(null);
     }
@@ -138,11 +141,7 @@ export default function ListingsTab() {
                       )}
                       <ActionBtn label="Delete" variant="danger"
                         disabled={busy === l.id}
-                        onClick={() => {
-                          if (window.confirm(`Are you sure you want to permanently delete/anonymize the listing "${l.title}"? This action cannot be undone.`)) {
-                            act(l.id, () => adminService.deleteListing(l.id));
-                          }
-                        }} />
+                        onClick={() => setPendingDelete({ id: l.id, label: l.title })} />
                     </div>
                   </Td>
                 </tr>
@@ -153,6 +152,28 @@ export default function ListingsTab() {
             onPrev={() => setPage(p => p - 1)} onNext={() => setPage(p => p + 1)} />
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title="Delete listing permanently?"
+        description={
+          pendingDelete
+            ? `Are you sure you want to permanently delete/anonymize the listing "${pendingDelete.label}"? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Listing"
+        variant="destructive"
+        loading={Boolean(pendingDelete && busy === pendingDelete.id)}
+        onConfirm={async () => {
+          if (!pendingDelete) return;
+          const target = pendingDelete;
+          await act(target.id, () => adminService.deleteListing(target.id));
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }

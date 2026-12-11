@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { ChevronDown, Search, MessageCircle, ShieldCheck, CreditCard, Package, ThumbsUp, ThumbsDown, Mail } from 'lucide-react';
+import { useState, useMemo, type FormEvent } from 'react';
+import { ChevronDown, Search, MessageCircle, ShieldCheck, CreditCard, Package, ThumbsUp, ThumbsDown, Mail, CheckCircle2, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Turnstile } from '@/components/ui/Turnstile';
+import toast from 'react-hot-toast';
 
 const FAQ_SECTIONS = [
   {
@@ -97,6 +99,74 @@ function FAQItem({ q, a, forceOpen }: { q: string; a: string; forceOpen: boolean
 
 export default function HelpPage() {
   const [search, setSearch] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedRefId, setSubmittedRefId] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileKey, setTurnstileKey] = useState(0);
+
+  const hasTurnstileKey = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+  const shouldRenderTurnstile = hasTurnstileKey || process.env.NODE_ENV !== 'production';
+
+  const handleSupportSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedMessage = message.trim();
+
+    if (trimmedName.length < 2) {
+      toast.error('Please enter your name (at least 2 characters).');
+      return;
+    }
+    if (!trimmedEmail) {
+      toast.error('Please enter a valid email address.');
+      return;
+    }
+    if (trimmedMessage.length < 10) {
+      toast.error('Please describe how we can help (at least 10 characters).');
+      return;
+    }
+    if (hasTurnstileKey && !turnstileToken) {
+      toast.error('Please complete the security verification.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          message: trimmedMessage,
+          turnstileToken: turnstileToken || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        toast.error(data.message || data.error || 'Failed to send support request. Please try again.');
+        setTurnstileToken('');
+        setTurnstileKey((k) => k + 1);
+        return;
+      }
+
+      setSubmittedRefId(typeof data.referenceId === 'string' ? data.referenceId : 'submitted');
+      setName('');
+      setEmail('');
+      setMessage('');
+      setTurnstileToken('');
+      setTurnstileKey((k) => k + 1);
+      toast.success('Support request sent! Our team will respond shortly.');
+    } catch {
+      toast.error('Unable to connect right now. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const filtered = useMemo(() => {
     return FAQ_SECTIONS.map(s => ({
@@ -162,28 +232,87 @@ export default function HelpPage() {
         <div className="mt-12 bg-[var(--primary)] rounded-[var(--r-xl)] p-10 text-white text-center">
           <h2 className="text-2xl font-display font-bold mb-2">Still have questions?</h2>
           <p className="text-white/80 text-sm mb-7">Our team is here to help, Monday to Saturday, 9am–6pm IST.</p>
-          <form className="max-w-md mx-auto space-y-4" onSubmit={(e) => { e.preventDefault(); alert('Support request dispatched!'); }}>
-            <Input 
-              type="email" 
-              placeholder="Your email address" 
-              required 
-              className="bg-card/10 border-white/20 text-white placeholder-white/50 focus:ring-white"
-            />
-            <textarea 
-              placeholder="How can we help you?" 
-              required 
-              rows={3}
-              className="w-full bg-card/10 border border-white/20 px-4 py-3 rounded-[var(--r-md)] text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-white transition-all text-sm resize-none"
-            />
-            <Button 
-              type="submit" 
-              variant="secondary"
-              size="md"
-              className="w-full bg-card text-[var(--primary)] hover:bg-card/90"
-            >
-              <Mail className="w-4 h-4 mr-2" /> Send Message
-            </Button>
-          </form>
+          {submittedRefId ? (
+            <div className="max-w-md mx-auto bg-white/10 border border-white/20 rounded-[var(--r-lg)] p-6 text-center space-y-3">
+              <div className="w-11 h-11 rounded-full bg-emerald-500/20 text-emerald-200 flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-bold text-white">Support request received</h3>
+              <p className="text-sm text-white/85">
+                We have received your message and will reply to your email within 4 business hours.
+              </p>
+              {submittedRefId !== 'submitted' && (
+                <p className="text-xs text-white/70">
+                  Reference ID: <code className="font-mono font-semibold text-white">{submittedRefId}</code>
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setSubmittedRefId(null)}
+                className="bg-card text-[var(--primary)] hover:bg-card/90 mt-2"
+              >
+                Send another message
+              </Button>
+            </div>
+          ) : (
+            <form className="max-w-md mx-auto space-y-4" onSubmit={handleSupportSubmit}>
+              <Input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your full name"
+                required
+                minLength={2}
+                maxLength={120}
+                disabled={submitting}
+                className="bg-card/10 border-white/20 text-white placeholder-white/50 focus:ring-white"
+              />
+              <Input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Your email address"
+                required
+                disabled={submitting}
+                className="bg-card/10 border-white/20 text-white placeholder-white/50 focus:ring-white"
+              />
+              <textarea
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="How can we help you?"
+                required
+                minLength={10}
+                maxLength={3000}
+                rows={3}
+                disabled={submitting}
+                className="w-full bg-card/10 border border-white/20 px-4 py-3 rounded-[var(--r-md)] text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-white transition-all text-sm resize-none"
+              />
+              {shouldRenderTurnstile && (
+                <div className="flex justify-center">
+                  <Turnstile key={turnstileKey} onVerify={setTurnstileToken} />
+                </div>
+              )}
+              <Button
+                type="submit"
+                variant="secondary"
+                size="md"
+                disabled={submitting}
+                className="w-full bg-card text-[var(--primary)] hover:bg-card/90"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Sending...
+                  </>
+                ) : (
+                  <>
+                    <Mail className="w-4 h-4 mr-2" /> Send Message
+                  </>
+                )}
+              </Button>
+            </form>
+          )}
         </div>
       </div>
     </div>

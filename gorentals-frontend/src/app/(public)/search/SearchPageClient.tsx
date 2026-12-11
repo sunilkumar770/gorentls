@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils';
 import { getListings } from '@/services/listings';
 import { Listing } from '@/types';
 import { WishlistButton } from '@/components/listing/WishlistButton';
+import toast from 'react-hot-toast';
 
 const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   car: Car,
@@ -649,7 +650,7 @@ function SearchPageContent() {
         status: 'error',
         errorMessage: 'Geolocation is not supported by your browser',
       }));
-      alert('Geolocation is not supported by your browser.');
+      toast.error('Geolocation is not supported by your browser.');
       return;
     }
 
@@ -713,9 +714,9 @@ function SearchPageContent() {
           errorMessage: error.message,
         }));
         if (error.code === error.PERMISSION_DENIED) {
-          alert('Location permission denied. You can select your city manually.');
+          toast.error('Location permission denied. You can select your city manually.');
         } else {
-          alert('Could not access current GPS location.');
+          toast.error('Could not access current GPS location.');
         }
       },
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
@@ -1076,6 +1077,103 @@ function SearchPageContent() {
 
       {/* ── MAIN CONTENT CONTAINER ────────────────────────────────────── */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5">
+        {/* Dismissible Active Filter Chips */}
+        {(rentalMode || category || radiusKm > 0 || submitted) && (
+          <div className="flex flex-wrap items-center gap-2 mb-4" role="region" aria-label="Active filters">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">
+              Active filters:
+            </span>
+
+            {category && (
+              <span className="inline-flex items-center gap-1.5 pl-3 pr-1.5 min-h-[36px] rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                <span>{CATEGORIES.find(c => c.value === category)?.label || category}</span>
+                <button
+                  type="button"
+                  onClick={() => handleCategorySelect('')}
+                  className="inline-flex items-center justify-center min-w-[28px] min-h-[28px] rounded-full hover:bg-indigo-100 dark:hover:bg-indigo-900/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
+                  aria-label="Remove category filter"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </span>
+            )}
+
+            {rentalMode === 'SELF_DRIVE' && (
+              <span className="inline-flex items-center gap-1.5 pl-3 pr-1.5 min-h-[36px] rounded-full text-xs font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                <Car className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Self-Drive</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRentalMode('');
+                    updateUrl({ rentalMode: '' });
+                  }}
+                  className="inline-flex items-center justify-center min-w-[28px] min-h-[28px] rounded-full hover:bg-blue-100 dark:hover:bg-blue-900/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
+                  aria-label="Remove Self-Drive filter"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </span>
+            )}
+
+            {rentalMode === 'WITH_DRIVER' && (
+              <span className="inline-flex items-center gap-1.5 pl-3 pr-1.5 min-h-[36px] rounded-full text-xs font-bold bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                <UserCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>With Driver</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRentalMode('');
+                    updateUrl({ rentalMode: '' });
+                  }}
+                  className="inline-flex items-center justify-center min-w-[28px] min-h-[28px] rounded-full hover:bg-purple-100 dark:hover:bg-purple-900/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 cursor-pointer"
+                  aria-label="Remove With Driver filter"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </span>
+            )}
+
+            {radiusKm > 0 && (
+              <span className="inline-flex items-center gap-1.5 pl-3 pr-1.5 min-h-[36px] rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Within {radiusKm} km</span>
+                <button
+                  type="button"
+                  onClick={() => setRadiusKm(0)}
+                  className="inline-flex items-center justify-center min-w-[28px] min-h-[28px] rounded-full hover:bg-emerald-100 dark:hover:bg-emerald-900/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 cursor-pointer"
+                  aria-label="Remove radius filter"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </span>
+            )}
+
+            {submitted && (
+              <span className="inline-flex items-center gap-1.5 pl-3 pr-1.5 min-h-[36px] rounded-full text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                <span>&ldquo;{submitted}&rdquo;</span>
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  className="inline-flex items-center justify-center min-w-[28px] min-h-[28px] rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 cursor-pointer"
+                  aria-label={`Remove search keyword ${submitted}`}
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={clearFilters}
+              aria-label="Clear all active filters"
+              className="inline-flex items-center min-h-[36px] px-3 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-300 transition cursor-pointer"
+            >
+              Clear all
+            </button>
+          </div>
+        )}
+
         {/* Sub-Header Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
@@ -1213,102 +1311,6 @@ function SearchPageContent() {
             )}
           </div>
         </div>
-
-        {/* Active Filter Pills Display */}
-        {(rentalMode || category || radiusKm > 0 || submitted) && (
-          <div className="flex flex-wrap items-center gap-2 mb-6 pt-1">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">
-              Active filters:
-            </span>
-
-            {category && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                <span>Category: {CATEGORIES.find(c => c.value === category)?.label || category}</span>
-                <button
-                  type="button"
-                  onClick={() => handleCategorySelect('')}
-                  className="hover:opacity-75 focus:outline-none p-0.5 rounded-full"
-                  aria-label="Remove category filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {rentalMode === 'SELF_DRIVE' && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                <Car className="w-3.5 h-3.5" />
-                <span>Driving: Self Drive</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRentalMode('');
-                    updateUrl({ rentalMode: '' });
-                  }}
-                  className="hover:opacity-75 focus:outline-none p-0.5 rounded-full"
-                  aria-label="Remove Self Drive filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {rentalMode === 'WITH_DRIVER' && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                <UserCheck className="w-3.5 h-3.5" />
-                <span>Driving: With Driver</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRentalMode('');
-                    updateUrl({ rentalMode: '' });
-                  }}
-                  className="hover:opacity-75 focus:outline-none p-0.5 rounded-full"
-                  aria-label="Remove With Driver filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {radiusKm > 0 && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                <Compass className="w-3.5 h-3.5" />
-                <span>Within {radiusKm} km</span>
-                <button
-                  type="button"
-                  onClick={() => setRadiusKm(0)}
-                  className="hover:opacity-75 focus:outline-none p-0.5 rounded-full"
-                  aria-label="Remove radius filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {submitted && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                <span>"{submitted}"</span>
-                <button
-                  type="button"
-                  onClick={clearSearch}
-                  className="hover:opacity-75 focus:outline-none p-0.5 rounded-full"
-                  aria-label="Remove search query"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline transition px-1"
-            >
-              Clear all
-            </button>
-          </div>
-        )}
 
         {/* ── LISTINGS GRID / CLASSIFIED EMPTY STATES ─────────────────── */}
         {loading ? (

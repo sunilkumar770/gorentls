@@ -6,6 +6,9 @@ import { adminService, type AdminOwnerPayoutAccount } from '@/services/admin';
 import { formatCurrency } from '@/lib/utils';
 import { Pagination, ActionBtn, Th, Td, Loader, TableWrap } from './shared';
 import { supabase } from '@/lib/supabase';
+import { Button } from '@/components/ui/Button';
+import { X } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 interface PayoutAccountsTabProps {
   onPayoutAltered: () => void;
@@ -18,6 +21,9 @@ export default function PayoutAccountsTab({ onPayoutAltered }: PayoutAccountsTab
   const [totalPages, setTotalPages] = useState(0);
   const [status, setStatus] = useState<string>('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [accountModal, setAccountModal] = useState<{ mode: 'verify' | 'reinstate'; accountId: string } | null>(null);
+  const [fundAccountIdInput, setFundAccountIdInput] = useState('');
+  const [verificationRefInput, setVerificationRefInput] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,24 +68,36 @@ export default function PayoutAccountsTab({ onPayoutAltered }: PayoutAccountsTab
       onPayoutAltered();
     } catch (e) {
       console.error(e);
-      alert('Action failed. Check logs.');
+      toast.error('Action failed. Check logs.');
     } finally {
       setBusy(null);
     }
   };
 
-  const handleVerify = async (accountId: string) => {
-    const fundAccountId = prompt('Enter RazorpayX Fund Account ID (Optional):');
-    if (fundAccountId === null) return;
-    const ref = prompt('Enter Penny-drop Verification Reference (Optional):');
-    if (ref === null) return;
-    await act(accountId, () => adminService.verifyOwnerPayoutAccount(accountId, fundAccountId || undefined, ref || undefined));
+  const openVerifyModal = (accountId: string) => {
+    setFundAccountIdInput('');
+    setVerificationRefInput('');
+    setAccountModal({ mode: 'verify', accountId });
   };
 
-  const handleReinstate = async (accountId: string) => {
-    const ref = prompt('Enter Verification Reference (Optional):');
-    if (ref === null) return;
-    await act(accountId, () => adminService.reinstateOwnerPayoutAccount(accountId, ref || undefined));
+  const openReinstateModal = (accountId: string) => {
+    setFundAccountIdInput('');
+    setVerificationRefInput('');
+    setAccountModal({ mode: 'reinstate', accountId });
+  };
+
+  const handleAccountModalSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accountModal) return;
+    const { mode, accountId } = accountModal;
+    const fundId = fundAccountIdInput.trim() || undefined;
+    const ref = verificationRefInput.trim() || undefined;
+    if (mode === 'verify') {
+      await act(accountId, () => adminService.verifyOwnerPayoutAccount(accountId, fundId, ref));
+    } else {
+      await act(accountId, () => adminService.reinstateOwnerPayoutAccount(accountId, ref));
+    }
+    setAccountModal(null);
   };
 
   return (
@@ -165,7 +183,7 @@ export default function PayoutAccountsTab({ onPayoutAltered }: PayoutAccountsTab
                     <div className="flex flex-wrap gap-1.5">
                       {a.status === 'PENDING' && (
                         <>
-                          <ActionBtn label="Verify" onClick={() => handleVerify(a.id)} variant="success" disabled={busy === a.id} />
+                          <ActionBtn label="Verify" onClick={() => openVerifyModal(a.id)} variant="success" disabled={busy === a.id} />
                           <ActionBtn label="Block" onClick={() => act(a.id, () => adminService.blockOwnerPayoutAccount(a.id))} variant="danger" disabled={busy === a.id} />
                         </>
                       )}
@@ -176,7 +194,7 @@ export default function PayoutAccountsTab({ onPayoutAltered }: PayoutAccountsTab
                         </>
                       )}
                       {(a.status === 'SUSPENDED' || a.status === 'BLOCKED') && (
-                        <ActionBtn label="Reinstate" onClick={() => handleReinstate(a.id)} variant="success" disabled={busy === a.id} />
+                        <ActionBtn label="Reinstate" onClick={() => openReinstateModal(a.id)} variant="success" disabled={busy === a.id} />
                       )}
                     </div>
                   </Td>
@@ -187,6 +205,86 @@ export default function PayoutAccountsTab({ onPayoutAltered }: PayoutAccountsTab
           <Pagination page={page} totalPages={totalPages}
             onPrev={() => setPage(p => p - 1)} onNext={() => setPage(p => p + 1)} />
         </>
+      )}
+
+      {accountModal && (
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="bg-surface-lowest border border-border-subtle rounded-3xl p-6 max-w-md w-full shadow-2xl relative space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-text-primary">
+                  {accountModal.mode === 'verify' ? 'Verify Payout Account' : 'Reinstate Payout Account'}
+                </h3>
+                <p className="text-xs text-text-secondary mt-1">
+                  {accountModal.mode === 'verify'
+                    ? 'Optionally record RazorpayX identifiers from manual or penny-drop verification.'
+                    : 'Optionally record a verification reference before reinstating this payout account.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAccountModal(null)}
+                disabled={busy === accountModal.accountId}
+                aria-label="Close modal"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-text-muted hover:text-text-primary hover:bg-surface-subtle transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAccountModalSubmit} className="space-y-4">
+              {accountModal.mode === 'verify' && (
+                <div>
+                  <label className="block text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5">
+                    RazorpayX Fund Account ID (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={fundAccountIdInput}
+                    onChange={(e) => setFundAccountIdInput(e.target.value)}
+                    placeholder="e.g. fa_00000000000001"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-border-subtle bg-surface-subtle text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary font-mono"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5">
+                  {accountModal.mode === 'verify'
+                    ? 'Penny-drop Verification Reference (Optional)'
+                    : 'Verification Reference (Optional)'}
+                </label>
+                <input
+                  type="text"
+                  value={verificationRefInput}
+                  onChange={(e) => setVerificationRefInput(e.target.value)}
+                  placeholder="e.g. UTR or manual verification ref"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-border-subtle bg-surface-subtle text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                />
+              </div>
+
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setAccountModal(null)}
+                  disabled={busy === accountModal.accountId}
+                  className="min-h-[44px] rounded-xl font-bold"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  loading={busy === accountModal.accountId}
+                  className="min-h-[44px] rounded-xl font-bold"
+                >
+                  {accountModal.mode === 'verify' ? 'Confirm Verification' : 'Reinstate Account'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

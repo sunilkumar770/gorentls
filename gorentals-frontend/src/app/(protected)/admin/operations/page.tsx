@@ -10,6 +10,7 @@ import { getAdminOperationsMetrics } from '@/app/actions/admin';
 import { triggerReconciliationAction } from '@/app/actions/reconciliation';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
+import toast from 'react-hot-toast';
 
 interface Metrics {
   financials: {
@@ -84,13 +85,13 @@ export default function AdminOperationsPage() {
     try {
       const res = await triggerReconciliationAction();
       if (res.error) {
-        alert(`Error triggering reconciliation: ${res.error}`);
+        toast.error(`Error triggering reconciliation: ${res.error}`);
       } else {
         setReconSuccessMsg('Reconciliation run completed successfully!');
         await loadMetrics();
       }
     } catch (err: any) {
-      alert(`Failed to trigger reconciliation: ${err.message || err}`);
+      toast.error(`Failed to trigger reconciliation: ${err.message || err}`);
     } finally {
       setReconTriggering(false);
     }

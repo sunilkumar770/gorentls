@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
-import { Shield, CheckCircle2, ArrowRight, Calendar, IndianRupee, Copy } from 'lucide-react';
+import { Shield, CheckCircle2, ArrowRight, Calendar, IndianRupee, Copy, PackageCheck, IdCard, KeyRound } from 'lucide-react';
 import { getBooking } from '@/services/bookings';
 import type { Booking } from '@/types';
 import { formatDate } from '@/lib/utils';
@@ -144,49 +144,49 @@ function PaymentSuccessContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f9fafb] flex items-center justify-center">
-        <div className="w-10 h-10 rounded-full border-4 border-[#4f46e5]/20 border-t-[#4f46e5] animate-spin" />
+      <div className="min-h-dvh bg-surface-subtle flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-4 border-brand-primary/20 border-t-brand-primary animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col relative">
+    <div className="min-h-dvh bg-surface-subtle flex flex-col relative">
       {showConfetti && (
         <canvas
           id="confetti-canvas"
           className="fixed inset-0 pointer-events-none z-50 w-full h-full"
         />
       )}
-      <nav className="bg-card border-b border-[#e2e8f0] sticky top-0 z-20">
+      <nav className="bg-surface-lowest border-b border-border-subtle sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 font-bold text-xl text-[#0f172a]">
-            <div className="w-8 h-8 bg-[#4f46e5] rounded-lg flex items-center justify-center text-white text-xs font-black shadow-sm">G</div>
+          <Link href="/" className="flex items-center gap-2 font-bold text-xl text-text-primary">
+            <div className="w-8 h-8 bg-brand-primary rounded-lg flex items-center justify-center text-white text-xs font-black shadow-sm">G</div>
             GoRentls
           </Link>
-          <Link href="/dashboard/bookings" className="text-sm font-medium text-[#64748b] hover:text-[#4f46e5] transition-colors">
-            My Bookings
+          <Link href="/my-rentals" className="text-sm font-medium text-text-secondary hover:text-brand-primary transition-colors">
+            My Rentals
           </Link>
         </div>
       </nav>
 
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-12 md:py-20">
-        <div className="bg-card rounded-3xl shadow-xl shadow-slate-200/50 border border-border overflow-hidden">
+        <div className="bg-surface-lowest rounded-3xl shadow-xl border border-border-subtle overflow-hidden">
           {/* Header Section */}
-          <div className="bg-[#eef2ff] px-8 py-10 text-center border-b border-red-50">
-            <div className="w-20 h-20 bg-card rounded-full flex items-center justify-center shadow-md mx-auto mb-6 ring-8 ring-indigo-50">
-              <CheckCircle2 className="w-12 h-12 text-[#4f46e5]" />
+          <div className="bg-indigo-50/70 dark:bg-indigo-950/30 px-8 py-10 text-center border-b border-border-subtle">
+            <div className="w-20 h-20 bg-surface-lowest rounded-full flex items-center justify-center shadow-md mx-auto mb-6 ring-8 ring-indigo-50 dark:ring-indigo-950/50">
+              <CheckCircle2 className="w-12 h-12 text-emerald-600 dark:text-emerald-400" />
             </div>
-            <h1 className="text-3xl font-extrabold text-[#0f172a] mb-2">Payment Successful!</h1>
-            <p className="text-[#4338ca] font-medium">Your rental is now confirmed and secured in escrow.</p>
+            <h1 className="text-3xl font-extrabold text-text-primary mb-2">Payment Successful!</h1>
+            <p className="text-brand-primary font-medium">Your booking token is confirmed and your travel dates are reserved.</p>
           </div>
 
           <div className="p-8 md:p-10">
             {booking ? (
               <div className="space-y-8">
                 {/* Booking Summary */}
-                <div className="flex gap-6 items-start pb-8 border-b border-border">
-                  <div className="w-28 h-24 bg-subtle rounded-2xl overflow-hidden flex-shrink-0 relative">
+                <div className="flex gap-6 items-start pb-8 border-b border-border-subtle">
+                  <div className="w-28 h-24 bg-surface-subtle rounded-2xl overflow-hidden flex-shrink-0 relative">
                     {(() => {
                       const imageUrl = booking.listing?.listing_images?.[0]?.image_url || booking.listing?.images?.[0];
                       if (imageUrl) {
@@ -200,7 +200,7 @@ function PaymentSuccessContent() {
                               const parent = (e.target as HTMLImageElement).parentElement;
                               if (parent) {
                                 const fallback = document.createElement('div');
-                                fallback.className = 'w-full h-full flex items-center justify-center text-2xl bg-slate-100';
+                                fallback.className = 'w-full h-full flex items-center justify-center text-2xl bg-surface-subtle';
                                 fallback.innerText = '📦';
                                 parent.appendChild(fallback);
                               }
@@ -209,20 +209,56 @@ function PaymentSuccessContent() {
                         );
                       }
                       return (
-                        <div className="w-full h-full flex items-center justify-center text-2xl bg-slate-100">📦</div>
+                        <div className="w-full h-full flex items-center justify-center text-2xl bg-surface-subtle">📦</div>
                       );
                     })()}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h2 className="text-xl font-bold text-[#0f172a] truncate">{booking.listing?.title}</h2>
+                    <h2 className="text-xl font-bold text-text-primary truncate">{booking.listing?.title}</h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 mt-3">
-                      <div className="flex items-center text-sm text-[#64748b]">
-                        <Calendar className="w-4 h-4 mr-2 text-[#4f46e5]" />
+                      <div className="flex items-center text-sm text-text-secondary">
+                        <Calendar className="w-4 h-4 mr-2 text-brand-primary" />
                         {formatDate(booking.startDate)} - {formatDate(booking.endDate)}
                       </div>
-                      <div className="flex items-center text-sm text-[#64748b]">
-                        <IndianRupee className="w-4 h-4 mr-2 text-[#4f46e5]" />
-                        Total Paid: <span className="ml-1 font-bold text-[#0f172a]">₹{booking.totalAmount.toLocaleString()}</span>
+                      <div className="flex items-center text-sm text-text-secondary">
+                        <IndianRupee className="w-4 h-4 mr-2 text-brand-primary" />
+                        Total Paid: <span className="ml-1 font-bold text-text-primary">₹{booking.totalAmount.toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* What Happens Next Pickup Steps */}
+                <div className="rounded-2xl border border-border-subtle bg-surface-subtle p-5 sm:p-6 space-y-4">
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-text-primary">
+                    What Happens Next
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
+                        <PackageCheck className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-text-primary">1. Operator Dispatch</p>
+                        <p className="text-xs text-text-secondary mt-0.5">Fleet operator confirms exact pickup coordinates and vehicle readiness.</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
+                        <IdCard className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-text-primary">2. Bring Valid ID</p>
+                        <p className="text-xs text-text-secondary mt-0.5">Carry your valid Govt ID and original Driving Licence (for Self-Drive) at handover.</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
+                        <KeyRound className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-text-primary">3. Counter Settlement</p>
+                        <p className="text-xs text-text-secondary mt-0.5">Inspect condition together and pay any remaining charter balance at the counter.</p>
                       </div>
                     </div>
                   </div>
@@ -232,39 +268,39 @@ function PaymentSuccessContent() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <InvoiceDownloadButton
                     booking={booking}
-                    className="flex items-center justify-center gap-2 px-6 py-4 bg-[#0f172a] text-white font-bold rounded-2xl hover:bg-[#1e293b] active:scale-[0.98] transition-all shadow-lg shadow-slate-200 dark:shadow-none disabled:opacity-70 group cursor-pointer"
+                    className="flex items-center justify-center gap-2 px-6 py-4 bg-text-primary text-text-inverse font-bold rounded-2xl hover:opacity-90 active:scale-[0.98] transition-all shadow-lg disabled:opacity-70 group cursor-pointer min-h-[52px]"
                     buttonText="Download Invoice"
                     loadingText="Generating PDF..."
                   />
                   <Link
-                    href="/dashboard/bookings"
-                    className="flex items-center justify-center gap-2 px-6 py-4 bg-card border-2 border-[#e2e8f0] text-[#0f172a] font-bold rounded-2xl hover:border-[#4f46e5] hover:text-[#4f46e5] transition-all group"
+                    href="/my-rentals"
+                    className="flex items-center justify-center gap-2 px-6 py-4 bg-surface-lowest border-2 border-border-subtle text-text-primary font-bold rounded-2xl hover:border-brand-primary hover:text-brand-primary transition-all group min-h-[52px]"
                   >
-                    Go to My Bookings
+                    Go to My Rentals
                     <ArrowRight className="w-5 h-5 group-hover:translate-x-0.5 transition-transform" />
                   </Link>
                 </div>
               </div>
             ) : (
               <div className="text-center py-10">
-                <p className="text-muted mb-6">Booking details not available.</p>
-                <Link href="/dashboard" className="text-[#4f46e5] font-bold hover:underline">
+                <p className="text-text-muted mb-6">Booking details not available.</p>
+                <Link href="/dashboard" className="text-brand-primary font-bold hover:underline">
                   Return to Dashboard
                 </Link>
               </div>
             )}
 
             {/* Security Footnote */}
-            <div className="mt-12 pt-8 border-t border-border flex items-center justify-center gap-3 text-[#94a3b8] text-xs font-medium uppercase tracking-wider">
+            <div className="mt-12 pt-8 border-t border-border-subtle flex items-center justify-center gap-3 text-text-muted text-xs font-medium uppercase tracking-wider">
               <Shield className="w-4 h-4" />
-              Secured Escrow Payment · GoRentls Trust & Safety
+              Verified Razorpay Booking Token · GoRentls Trust &amp; Safety
             </div>
           </div>
         </div>
 
-        <div className="mt-8 flex items-center justify-center gap-2 text-sm text-slate-500">
+        <div className="mt-8 flex items-center justify-center gap-2 text-sm text-text-secondary">
           <span>Booking Reference:</span>
-          <code className="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded text-xs font-mono truncate max-w-[200px] font-bold text-slate-800 dark:text-slate-200">
+          <code className="bg-surface-lowest border border-border-subtle px-2.5 py-1 rounded text-xs font-mono truncate max-w-[200px] font-bold text-text-primary">
             {bookingId}
           </code>
           <button 
@@ -272,8 +308,9 @@ function PaymentSuccessContent() {
               navigator.clipboard.writeText(bookingId);
               toast.success('Reference copied to clipboard!');
             }}
-            className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 transition-colors"
+            className="p-1.5 hover:bg-surface-hover rounded-lg text-text-muted hover:text-text-primary transition-colors min-h-[36px] min-w-[36px] inline-flex items-center justify-center"
             title="Copy Reference"
+            aria-label="Copy Booking Reference"
           >
             <Copy className="w-3.5 h-3.5" />
           </button>
@@ -286,8 +323,8 @@ function PaymentSuccessContent() {
 export default function PaymentSuccessPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center">
-        <div className="w-10 h-10 rounded-full border-4 border-[#4f46e5]/20 border-t-[#4f46e5] animate-spin" />
+      <div className="min-h-dvh bg-surface-subtle flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-4 border-brand-primary/20 border-t-brand-primary animate-spin" />
       </div>
     }>
       <PaymentSuccessContent />

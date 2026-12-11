@@ -14,6 +14,7 @@ import {
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getOrCreateConversation } from '@/services/messages';
@@ -31,6 +32,7 @@ export default function MyRentalsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(true);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [pendingCancelId, setPendingCancelId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const handleChatWithOwner = async (listingId: string) => {
@@ -101,8 +103,9 @@ export default function MyRentalsPage() {
     }
   };
 
-  const handleCancel = async (id: string) => {
-    if (!confirm('Are you sure you want to cancel this booking request?')) return;
+  const confirmCancelBooking = async () => {
+    if (!pendingCancelId) return;
+    const id = pendingCancelId;
     try {
       setCancellingId(id);
       await cancelBooking(id);
@@ -112,6 +115,7 @@ export default function MyRentalsPage() {
       toast.error('Failed to cancel booking');
     } finally {
       setCancellingId(null);
+      setPendingCancelId(null);
     }
   };
 
@@ -139,7 +143,7 @@ export default function MyRentalsPage() {
     const history: Booking[] = [];
     
     bookings.forEach(b => {
-      if (['PENDING_PAYMENT', 'CONFIRMED', 'IN_USE'].includes(b.status)) {
+      if (['PENDING_PAYMENT', 'PENDING_OWNER_REVIEW', 'CONFIRMED', 'IN_USE'].includes(b.status)) {
         active.push(b);
       } else {
         history.push(b);
@@ -149,27 +153,47 @@ export default function MyRentalsPage() {
     return { activeBookings: active, bookingHistory: history };
   }, [bookings]);
 
-  const getStatusStyle = (status: BookingStatus) => {
+  const getStatusStyle = (status: BookingStatus | string) => {
     const styles: Record<string, { color: string, bg: string, icon: any, label: string }> = {
-      PENDING_PAYMENT: { color: 'text-amber-700', bg: 'bg-amber-50', icon: Clock, label: 'Pending Payment' },
-      CONFIRMED: { color: 'text-red-700', bg: 'bg-red-50', icon: CheckCircle2, label: 'Confirmed' },
-      IN_USE: { color: 'text-blue-700', bg: 'bg-blue-50', icon: Package, label: 'In Use' },
-      RETURNED: { color: 'text-text', bg: 'bg-subtle', icon: CheckCircle2, label: 'Returned' },
-      COMPLETED: { color: 'text-red-700', bg: 'bg-red-50', icon: Check, label: 'Completed' },
-      CANCELLED: { color: 'text-muted', bg: 'bg-subtle', icon: XCircle, label: 'Cancelled' },
-      DISPUTED: { color: 'text-rose-700', bg: 'bg-rose-50', icon: AlertCircle, label: 'Disputed' },
+      PENDING_PAYMENT: { color: 'text-amber-700 dark:text-amber-300', bg: 'bg-amber-50 dark:bg-amber-950/40', icon: Clock, label: 'Pending Payment' },
+      PENDING_OWNER_REVIEW: { color: 'text-amber-700 dark:text-amber-300', bg: 'bg-amber-50 dark:bg-amber-950/40', icon: Clock, label: 'Under Review' },
+      CONFIRMED: { color: 'text-emerald-700 dark:text-emerald-300', bg: 'bg-emerald-50 dark:bg-emerald-950/40', icon: CheckCircle2, label: 'Confirmed' },
+      IN_USE: { color: 'text-blue-700 dark:text-blue-300', bg: 'bg-blue-50 dark:bg-blue-950/40', icon: Package, label: 'In Use' },
+      RETURNED: { color: 'text-slate-700 dark:text-slate-300', bg: 'bg-slate-100 dark:bg-slate-800/70', icon: CheckCircle2, label: 'Returned' },
+      COMPLETED: { color: 'text-emerald-700 dark:text-emerald-300', bg: 'bg-emerald-50 dark:bg-emerald-950/40', icon: Check, label: 'Completed' },
+      CANCELLED: { color: 'text-text-muted', bg: 'bg-subtle', icon: XCircle, label: 'Cancelled' },
+      EXPIRED: { color: 'text-slate-600 dark:text-slate-400', bg: 'bg-slate-100 dark:bg-slate-800/70', icon: Clock, label: 'Expired' },
+      REFUNDED: { color: 'text-indigo-700 dark:text-indigo-300', bg: 'bg-indigo-50 dark:bg-indigo-950/40', icon: CheckCircle2, label: 'Refunded' },
+      DISPUTED: { color: 'text-rose-700 dark:text-rose-300', bg: 'bg-rose-50 dark:bg-rose-950/40', icon: AlertCircle, label: 'Disputed' },
     };
-    return styles[status] || { color: 'text-muted', bg: 'bg-subtle', icon: Clock, label: status };
+    return styles[status] || { color: 'text-text-muted', bg: 'bg-subtle', icon: Clock, label: status };
   };
 
-  if (authLoading) return <div className="p-10 text-center">Loading session...</div>;
+  if (authLoading) {
+    return (
+      <div className="max-w-6xl mx-auto px-4 py-10 md:py-16 space-y-10" aria-busy="true" aria-label="Loading rentals">
+        <div className="space-y-3">
+          <Skeleton className="h-10 w-56 rounded-xl" />
+          <Skeleton className="h-5 w-full max-w-md rounded-lg" />
+        </div>
+        <Skeleton className="h-12 w-64 rounded-2xl" />
+        <div className="space-y-6">
+          <Skeleton className="h-6 w-40 rounded-lg" />
+          <div className="grid gap-6">
+            <Skeleton className="h-44 w-full rounded-3xl" />
+            <Skeleton className="h-44 w-full rounded-3xl" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <RenterRouteGuard>
       <div className="max-w-6xl mx-auto px-4 py-10 md:py-16">
       <header className="mb-10">
-        <h1 className="text-4xl font-extrabold text-[#0f172a] tracking-tight">My Rentals</h1>
-        <p className="text-[#64748b] mt-2 text-lg">Manage your active rentals, history, and favorites all in one place.</p>
+        <h1 className="text-4xl font-extrabold text-text-primary tracking-tight">My Rentals</h1>
+        <p className="text-text-secondary mt-2 text-lg">Manage your active rentals, history, and favorites all in one place.</p>
       </header>
 
       {/* Tabs */}
@@ -177,13 +201,13 @@ export default function MyRentalsPage() {
         <button
           onClick={() => setActiveTab('bookings')}
           className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold transition-all ${
-            activeTab === 'bookings' ? 'bg-card text-[#0f172a] shadow-sm' : 'text-[#64748b] hover:text-[#0f172a]'
+            activeTab === 'bookings' ? 'bg-card text-text-primary shadow-sm' : 'text-text-secondary hover:text-text-primary'
           }`}
         >
           <LayoutDashboard className="w-4 h-4" />
           Bookings
           {activeBookings.length > 0 && (
-            <span className="ml-1 bg-[#4f46e5] text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center">
+            <span className="ml-1 bg-brand-primary text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center">
               {activeBookings.length}
             </span>
           )}
@@ -191,7 +215,7 @@ export default function MyRentalsPage() {
         <button
           onClick={() => setActiveTab('favorites')}
           className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold transition-all ${
-            activeTab === 'favorites' ? 'bg-card text-[#0f172a] shadow-sm' : 'text-[#64748b] hover:text-[#0f172a]'
+            activeTab === 'favorites' ? 'bg-card text-text-primary shadow-sm' : 'text-text-secondary hover:text-text-primary'
           }`}
         >
           <Heart className="w-4 h-4" />
@@ -210,8 +234,8 @@ export default function MyRentalsPage() {
             {/* Active Section */}
             <section>
               <div className="flex items-center gap-2 mb-6">
-                <Clock className="w-5 h-5 text-[#4f46e5]" />
-                <h2 className="text-xl font-bold text-[#0f172a]">Active Rentals</h2>
+                <Clock className="w-5 h-5 text-brand-primary" />
+                <h2 className="text-xl font-bold text-text-primary">Active Rentals</h2>
               </div>
               
               {loadingBookings ? (
@@ -232,7 +256,7 @@ export default function MyRentalsPage() {
                       key={b.id} 
                       booking={b} 
                       status={getStatusStyle(b.status)}
-                      onCancel={() => handleCancel(b.id)}
+                      onCancel={() => setPendingCancelId(b.id)}
                       cancelling={cancellingId === b.id}
                       onDownload={() => handleDownloadReceipt(b.id)}
                       downloading={downloadingId === b.id}
@@ -246,8 +270,8 @@ export default function MyRentalsPage() {
             {/* History Section */}
             <section>
               <div className="flex items-center gap-2 mb-6">
-                <History className="w-5 h-5 text-[#64748b]" />
-                <h2 className="text-xl font-bold text-[#0f172a]">Rental History</h2>
+                <History className="w-5 h-5 text-text-secondary" />
+                <h2 className="text-xl font-bold text-text-primary">Rental History</h2>
               </div>
               
               {loadingBookings ? (
@@ -255,11 +279,11 @@ export default function MyRentalsPage() {
                   {[1].map(i => <Skeleton key={i} className="h-24 w-full rounded-2xl" />)}
                 </div>
               ) : bookingHistory.length === 0 ? (
-                <div className="bg-subtle rounded-2xl p-8 text-center text-muted border border-dashed border-slate-200">
+                <div className="bg-subtle rounded-2xl p-8 text-center text-text-muted border border-dashed border-border-subtle">
                   No past rentals to show.
                 </div>
               ) : (
-                <div className="bg-card rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100 shadow-sm">
+                <div className="bg-card rounded-2xl border border-border-subtle overflow-hidden divide-y divide-border-subtle shadow-sm">
                   {bookingHistory.map(b => (
                     <HistoryRow 
                       key={b.id} 
@@ -279,7 +303,7 @@ export default function MyRentalsPage() {
           <section>
             <div className="flex items-center gap-2 mb-6">
               <Heart className="w-5 h-5 text-rose-500" />
-              <h2 className="text-xl font-bold text-[#0f172a]">Saved Vehicles</h2>
+              <h2 className="text-xl font-bold text-text-primary">Saved Vehicles</h2>
             </div>
 
             {favLoading ? (
@@ -308,77 +332,159 @@ export default function MyRentalsPage() {
         )}
       </div>
     </div>
+    <ConfirmDialog
+      open={Boolean(pendingCancelId)}
+      onOpenChange={(open) => {
+        if (!open) setPendingCancelId(null);
+      }}
+      title="Cancel booking request?"
+      description="Are you sure you want to cancel this booking request? This action cannot be undone."
+      confirmLabel="Yes, Cancel Request"
+      cancelLabel="Keep Booking"
+      variant="destructive"
+      loading={Boolean(cancellingId)}
+      onConfirm={confirmCancelBooking}
+    />
     </RenterRouteGuard>
   );
 }
 
 // ── Components ──────────────────────────────────────────────────────────────
 
+const TRIP_PROGRESS_STEPS = [
+  'Requested',
+  'Token Paid',
+  'Confirmed',
+  'Active Trip',
+  'Completed',
+] as const;
+
+function getTripProgressStepIndex(status: string): number | null {
+  if (['CANCELLED', 'REJECTED', 'EXPIRED'].includes(status)) return null;
+  switch (status) {
+    case 'PENDING_PAYMENT':
+      return 0;
+    case 'PENDING':
+    case 'PENDING_OWNER_REVIEW':
+      return 1;
+    case 'CONFIRMED':
+      return 2;
+    case 'IN_USE':
+    case 'IN_PROGRESS':
+    case 'RETURNED':
+      return 3;
+    case 'COMPLETED':
+      return 4;
+    default:
+      return null;
+  }
+}
+
 function BookingCard({ booking, status, onCancel, cancelling, onDownload, downloading, onChat }: any) {
   const StatusIcon = status.icon;
   const image = booking.listing?.listing_images?.[0]?.image_url || booking.listing?.images?.[0];
+  const progressStepIndex = getTripProgressStepIndex(String(booking.status || ''));
+  const totalAmount = Number(booking.totalAmount ?? booking.total_amount ?? 0);
+  const advanceAmount = Number(booking.advanceAmount ?? booking.advance_amount ?? 0);
+  const pickupBalance = Math.max(
+    0,
+    Number(booking.remainingAmount ?? booking.remaining_amount ?? (advanceAmount > 0 ? totalAmount - advanceAmount : 0))
+  );
 
   return (
-    <div className="bg-card rounded-3xl border border-slate-200 p-5 md:p-6 shadow-sm hover:shadow-md transition-all group">
+    <div className="bg-card rounded-3xl border border-border-subtle p-5 md:p-6 shadow-sm hover:shadow-md transition-all group">
       <div className="flex flex-col md:flex-row gap-6">
         <div className="w-full md:w-56 h-40 bg-subtle rounded-2xl overflow-hidden flex-shrink-0 relative">
           {image ? (
-            <img src={image} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+            <img src={image} alt={booking.listing?.title || 'Vehicle'} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-slate-300"><Package /></div>
+            <div className="w-full h-full flex items-center justify-center text-text-muted"><Package /></div>
           )}
           <div className={`absolute top-3 left-3 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${status.bg} ${status.color} shadow-sm border border-white/20`}>
             {status.label}
           </div>
         </div>
 
-        <div className="flex-1 flex flex-col justify-between">
+        <div className="flex-1 flex flex-col justify-between min-w-0">
           <div>
-            <div className="flex justify-between items-start mb-2">
-              <div>
-                <Link href={`/listings/${booking.listing?.id}`} className="text-xl font-bold text-[#0f172a] hover:text-[#4f46e5] transition-colors line-clamp-1">
+            <div className="flex justify-between items-start gap-3 mb-2">
+              <div className="min-w-0">
+                <Link href={`/listings/${booking.listing?.id}`} className="text-xl font-bold text-text-primary hover:text-brand-primary transition-colors line-clamp-1">
                   {booking.listing?.title}
                 </Link>
                 {(booking.rentalMode === 'WITH_DRIVER' || booking.rental_mode === 'WITH_DRIVER') && (
-                  <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
-                    <UserCheck className="w-3 h-3 text-purple-600 shrink-0" />
+                  <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                    <UserCheck className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
                     <span>With Driver</span>
                   </span>
                 )}
                 {(booking.rentalMode === 'SELF_DRIVE' || booking.rental_mode === 'SELF_DRIVE') && (
-                  <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                    <Car className="w-3 h-3 text-blue-600 shrink-0" />
+                  <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                    <Car className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
                     <span>Self Drive</span>
                   </span>
                 )}
               </div>
-              <div className="text-right">
-                <p className="text-xs text-faint font-medium">TOTAL PAID</p>
-                <p className="text-lg font-black text-[#0f172a]">₹{booking.totalAmount.toLocaleString()}</p>
+              <div className="text-right shrink-0">
+                <p className="text-xs text-text-muted font-medium">TRIP TOTAL</p>
+                <p className="text-lg font-black text-text-primary">₹{totalAmount.toLocaleString('en-IN')}</p>
+                {advanceAmount > 0 && (
+                  <p className="text-[11px] font-medium text-text-secondary mt-0.5">
+                    Advance ₹{advanceAmount.toLocaleString('en-IN')} · Pickup ₹{pickupBalance.toLocaleString('en-IN')}
+                  </p>
+                )}
               </div>
             </div>
 
+            {progressStepIndex !== null && (
+              <div data-testid="trip-progress-bar" className="mt-4 pt-3 border-t border-border-subtle/70">
+                <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+                  {TRIP_PROGRESS_STEPS.map((stepLabel, idx) => {
+                    const reached = idx <= progressStepIndex;
+                    return (
+                      <div key={stepLabel} className="min-w-0">
+                        <div
+                          className={`h-1.5 rounded-full transition-colors ${
+                            reached ? 'bg-emerald-500' : 'bg-surface-subtle'
+                          }`}
+                        />
+                        <p
+                          className={`mt-1.5 text-[10px] sm:text-[11px] leading-tight text-center truncate ${
+                            reached
+                              ? 'text-emerald-600 dark:text-emerald-400 font-bold'
+                              : 'text-text-muted font-medium'
+                          }`}
+                        >
+                          {stepLabel}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-4 mt-4">
               <div className="bg-subtle p-3 rounded-xl">
-                <p className="text-[10px] font-bold text-faint uppercase mb-1">Duration</p>
-                <div className="flex items-center text-sm font-semibold text-[#334155]">
-                  <Calendar className="w-3.5 h-3.5 mr-1.5 text-[#4f46e5]" />
-                  {format(new Date(booking.startDate), 'MMM d')} - {format(new Date(booking.endDate), 'MMM d, yyyy')}
+                <p className="text-[10px] font-bold text-text-muted uppercase mb-1">Duration</p>
+                <div className="flex items-center text-sm font-semibold text-text-secondary">
+                  <Calendar className="w-3.5 h-3.5 mr-1.5 text-brand-primary shrink-0" />
+                  <span className="truncate">{format(new Date(booking.startDate), 'MMM d')} - {format(new Date(booking.endDate), 'MMM d, yyyy')}</span>
                 </div>
               </div>
               <div className="bg-subtle p-3 rounded-xl">
-                <p className="text-[10px] font-bold text-faint uppercase mb-1">Location</p>
-                <div className="flex items-center text-sm font-semibold text-[#334155]">
-                  <MapPin className="w-3.5 h-3.5 mr-1.5 text-[#4f46e5]" />
-                  {booking.listing?.city || 'Goa, India'}
+                <p className="text-[10px] font-bold text-text-muted uppercase mb-1">Location</p>
+                <div className="flex items-center text-sm font-semibold text-text-secondary">
+                  <MapPin className="w-3.5 h-3.5 mr-1.5 text-brand-primary shrink-0" />
+                  <span className="truncate">{booking.listing?.city || 'Hyderabad, India'}</span>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 mt-6 pt-6 border-t border-border">
+          <div className="flex flex-wrap gap-3 mt-6 pt-6 border-t border-border-subtle">
             {booking.status === 'PENDING_PAYMENT' && (
-              <Link href={`/checkout/${booking.id}`} className="px-5 py-2.5 bg-[#4f46e5] text-white text-sm font-bold rounded-xl hover:bg-[#4338ca] shadow-sm transition-all">
+              <Link href={`/checkout/${booking.id}`} className="min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 bg-brand-primary text-white text-sm font-bold rounded-xl hover:bg-brand-hover shadow-sm transition-all">
                 Complete Payment
               </Link>
             )}
@@ -387,9 +493,9 @@ function BookingCard({ booking, status, onCancel, cancelling, onDownload, downlo
               <button 
                 onClick={onDownload}
                 disabled={downloading}
-                className="flex items-center gap-2 px-5 py-2.5 bg-[#0f172a] text-white text-sm font-bold rounded-xl hover:bg-[#1e293b] shadow-sm transition-all disabled:opacity-50"
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-text-primary text-text-inverse text-sm font-bold rounded-xl hover:opacity-90 shadow-sm transition-all disabled:opacity-50"
               >
-                {downloading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Download className="w-4 h-4" />}
+                {downloading ? <div className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" /> : <Download className="w-4 h-4" />}
                 Download Receipt
               </button>
             )}
@@ -397,24 +503,24 @@ function BookingCard({ booking, status, onCancel, cancelling, onDownload, downlo
               <button 
                 onClick={onCancel}
                 disabled={cancelling}
-                className="px-5 py-2.5 border border-slate-200 text-muted text-sm font-bold rounded-xl hover:bg-rose-50 hover:text-rose-600 hover:border-rose-100 transition-all disabled:opacity-50"
+                className="min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 border border-border-subtle text-text-muted text-sm font-bold rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-800 transition-all disabled:opacity-50"
               >
                 {cancelling ? 'Cancelling...' : 'Cancel Request'}
               </button>
             )}
             {booking.status === 'IN_USE' && (
-              <Link href={`/my-rentals/${booking.id}/return`} className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow-sm transition-all">
+              <Link href={`/my-rentals/${booking.id}/return`} className="min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow-sm transition-all">
                 Initiate Return
               </Link>
             )}
             {(booking.status === 'CONFIRMED' || booking.status === 'IN_USE') && (
-              <Link href={`/my-rentals/${booking.id}/dispute`} className="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold rounded-xl shadow-sm transition-all">
+              <Link href={`/my-rentals/${booking.id}/dispute`} className="min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold rounded-xl shadow-sm transition-all">
                 Open Dispute
               </Link>
             )}
             <button 
               onClick={onChat}
-              className="px-5 py-2.5 border border-slate-200 text-muted text-sm font-bold rounded-xl hover:bg-subtle transition-all"
+              className="min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 border border-border-subtle text-text-muted text-sm font-bold rounded-xl hover:bg-subtle transition-all"
             >
               Chat with Owner
             </button>
@@ -434,7 +540,7 @@ function HistoryRow({ booking, status, onDownload, downloading }: any) {
         </div>
         <div>
           <div className="flex items-center gap-2">
-            <h4 className="font-bold text-[#0f172a] truncate">{booking.listing?.title}</h4>
+            <h4 className="font-bold text-text-primary truncate">{booking.listing?.title}</h4>
             {(booking.rentalMode === 'WITH_DRIVER' || booking.rental_mode === 'WITH_DRIVER') && (
               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800 shrink-0">
                 <UserCheck className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
@@ -448,7 +554,7 @@ function HistoryRow({ booking, status, onDownload, downloading }: any) {
               </span>
             )}
           </div>
-          <p className="text-xs text-faint">
+          <p className="text-xs text-text-muted">
             {format(new Date(booking.startDate), 'MMM d, yyyy')} · ₹{booking.totalAmount}
           </p>
         </div>
@@ -463,14 +569,14 @@ function HistoryRow({ booking, status, onDownload, downloading }: any) {
             onClick={onDownload}
             disabled={downloading}
             title="Download Receipt"
-            className="p-2 text-faint hover:text-[#0f172a] hover:bg-card rounded-lg border border-transparent hover:border-slate-200 transition-all"
+            className="p-2 text-text-muted hover:text-text-primary hover:bg-card rounded-lg border border-transparent hover:border-border-subtle transition-all"
           >
-            {downloading ? <div className="w-4 h-4 border-2 border-slate-400 border-t-slate-800 rounded-full animate-spin" /> : <Download className="w-4 h-4" />}
+            {downloading ? <div className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" /> : <Download className="w-4 h-4" />}
           </button>
           <Link 
             href={`/listings/${booking.listing?.id}`}
             title="View Item"
-            className="p-2 text-faint hover:text-[#4f46e5] hover:bg-card rounded-lg border border-transparent hover:border-slate-200 transition-all"
+            className="p-2 text-text-muted hover:text-brand-primary hover:bg-card rounded-lg border border-transparent hover:border-border-subtle transition-all"
           >
             <ArrowRight className="w-4 h-4" />
           </Link>
@@ -485,12 +591,12 @@ function FavoriteCard({ fav, onRemove }: any) {
   const image = listing?.listing_images?.[0]?.image_url || listing?.images?.[0];
 
   return (
-    <div className="bg-card rounded-3xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 group">
+    <div className="bg-card rounded-3xl border border-border-subtle overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 group">
       <div className="aspect-[4/3] bg-subtle relative overflow-hidden">
         {image ? (
-          <img src={image} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+          <img src={image} alt={listing.title || 'Vehicle'} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-slate-300"><Package className="w-10 h-10" /></div>
+          <div className="w-full h-full flex items-center justify-center text-text-muted"><Package className="w-10 h-10" /></div>
         )}
         <button 
           onClick={onRemove}
@@ -499,25 +605,25 @@ function FavoriteCard({ fav, onRemove }: any) {
           <Trash2 className="w-4 h-4" />
         </button>
         <div className="absolute bottom-4 left-4">
-          <div className="bg-card/90 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-[#4f46e5] shadow-sm">
+          <div className="bg-card/90 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-brand-primary shadow-sm">
             ₹{listing.pricePerDay}/day
           </div>
         </div>
       </div>
       <div className="p-5">
         <Link href={`/listings/${listing.id}`} className="block">
-          <h3 className="text-lg font-bold text-[#0f172a] hover:text-[#4f46e5] transition-colors line-clamp-1 mb-1">
+          <h3 className="text-lg font-bold text-text-primary hover:text-brand-primary transition-colors line-clamp-1 mb-1">
             {listing.title}
           </h3>
-          <div className="flex items-center text-sm text-faint">
+          <div className="flex items-center text-sm text-text-muted">
             <MapPin className="w-3.5 h-3.5 mr-1" />
-            {listing.city || 'Goa, India'}
+            {listing.city || 'Hyderabad, India'}
           </div>
         </Link>
         
         <Link 
           href={`/listings/${listing.id}`}
-          className="mt-6 w-full py-3 bg-subtle text-[#0f172a] font-bold text-sm rounded-xl flex items-center justify-center gap-2 hover:bg-[#4f46e5] hover:text-white transition-all"
+          className="mt-6 w-full py-3 bg-subtle text-text-primary font-bold text-sm rounded-xl flex items-center justify-center gap-2 hover:bg-brand-primary hover:text-white transition-all"
         >
           Check Availability
           <ArrowRight className="w-4 h-4" />
@@ -529,16 +635,16 @@ function FavoriteCard({ fav, onRemove }: any) {
 
 function EmptyState({ title, desc, icon, action }: any) {
   return (
-    <div className="bg-card rounded-3xl border border-slate-200 border-dashed p-16 text-center">
-      <div className="w-16 h-16 bg-subtle rounded-2xl flex items-center justify-center mx-auto mb-6 text-slate-300">
+    <div className="bg-card rounded-3xl border border-border-subtle border-dashed p-16 text-center">
+      <div className="w-16 h-16 bg-subtle rounded-2xl flex items-center justify-center mx-auto mb-6 text-text-muted">
         {icon}
       </div>
-      <h3 className="text-xl font-bold text-[#0f172a] mb-2">{title}</h3>
-      <p className="text-muted max-w-sm mx-auto mb-8">{desc}</p>
+      <h3 className="text-xl font-bold text-text-primary mb-2">{title}</h3>
+      <p className="text-text-muted max-w-sm mx-auto mb-8">{desc}</p>
       {action && (
         <Link 
           href={action.href}
-          className="inline-flex items-center justify-center px-8 py-3 bg-[#0f172a] text-white font-bold rounded-xl hover:bg-[#1e293b] transition-all shadow-lg shadow-slate-200"
+          className="inline-flex items-center justify-center px-8 py-3 bg-text-primary text-text-inverse font-bold rounded-xl hover:opacity-90 transition-all shadow-lg"
         >
           {action.label}
         </Link>

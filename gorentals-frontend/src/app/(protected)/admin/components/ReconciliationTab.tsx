@@ -10,6 +10,7 @@ import {
 import { Loader, TableWrap, Th, Td } from './shared';
 import { AlertCircle, CheckCircle, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import toast from 'react-hot-toast';
 
 interface ReconciliationRun {
   id: string;
@@ -91,7 +92,7 @@ export default function ReconciliationTab() {
     try {
       const res = await triggerReconciliationAction();
       if (res.error) {
-        alert('Error triggering reconciliation: ' + res.error);
+        toast.error(`Error triggering reconciliation: ${res.error}`);
       } else {
         await loadData();
       }
@@ -104,13 +105,13 @@ export default function ReconciliationTab() {
 
   const handleResolveResult = async (id: string) => {
     if (!resolveNotes.trim()) {
-      alert('Please enter resolution notes.');
+      toast.error('Please enter resolution notes.');
       return;
     }
     try {
       const res = await resolveReconciliationResultAction(id, resolveNotes);
       if (res.error) {
-        alert('Failed to resolve mismatch: ' + res.error);
+        toast.error(`Failed to resolve mismatch: ${res.error}`);
       } else {
         setResolvingId(null);
         setResolveNotes('');

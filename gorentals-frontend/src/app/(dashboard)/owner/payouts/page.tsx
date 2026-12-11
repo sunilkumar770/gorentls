@@ -141,13 +141,13 @@ export default function PayoutsPage() {
   const maskedAccount = payoutAccount?.bank_account_number_masked || null;
 
   return (
-    <PageContainer className="py-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-normal">
+    <PageContainer className="min-h-dvh py-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-normal">
       <div>
         <Typography variant="h1" className="text-text-primary tracking-tight font-display font-black">
           Payouts
         </Typography>
         <p className="text-text-secondary mt-1 font-medium text-sm">
-          Track your rental earnings, escrow status, and RazorpayX bank settlement account
+          Track your rental earnings, active trip holdings, and RazorpayX bank settlement account
         </p>
       </div>
 
@@ -166,10 +166,11 @@ export default function PayoutsPage() {
           <div className="w-10 h-10 rounded-2xl bg-brand-50 dark:bg-brand-950/30 text-brand-primary dark:text-brand-400 flex items-center justify-center text-xl mb-4">
             <Landmark className="w-5 h-5" />
           </div>
-          <Typography variant="body-xs" className="font-bold text-text-muted uppercase tracking-widest">Escrow Held</Typography>
+          <Typography variant="body-xs" className="font-bold text-text-muted uppercase tracking-widest">Active Trip Holdings</Typography>
           <Typography variant="h2" className="text-2xl font-black text-text-primary mt-1">
             {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : `₹${escrowHeld.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
           </Typography>
+          <p className="text-xs text-text-muted mt-1">Confirmed &amp; active rentals</p>
         </div>
 
         <div className="bg-surface-lowest dark:bg-surface-subtle p-6 rounded-3xl border border-border-subtle/50 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(11,28,48,0.02)]">
@@ -206,11 +207,11 @@ export default function PayoutsPage() {
                 variant="outline"
                 onClick={() => setShowModal(true)}
                 disabled={linking}
-                className="rounded-full font-bold min-h-[40px]"
+                className="rounded-full font-bold min-h-[44px]"
               >
                 Update Bank Account
               </Button>
-              <Button asChild variant="outline" className="rounded-full font-bold min-h-[40px]">
+              <Button asChild variant="outline" className="rounded-full font-bold min-h-[44px]">
                 <Link href="/dashboard/kyc/payout">UPI Settings</Link>
               </Button>
             </div>
@@ -251,11 +252,13 @@ export default function PayoutsPage() {
 
       {/* Bank Account Linking Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
           <div className="bg-surface-lowest dark:bg-surface-default border border-border-subtle rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl relative space-y-6">
             <button
+              type="button"
               onClick={() => setShowModal(false)}
-              className="absolute top-6 right-6 text-text-muted hover:text-text-primary p-1 rounded-full transition-colors"
+              aria-label="Close bank account modal"
+              className="absolute top-4 right-4 text-text-muted hover:text-text-primary min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -318,14 +321,14 @@ export default function PayoutsPage() {
                   type="button"
                   variant="outline"
                   onClick={() => setShowModal(false)}
-                  className="w-1/2 rounded-full font-bold"
+                  className="w-1/2 rounded-full font-bold min-h-[44px]"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={linking}
-                  className="w-1/2 rounded-full font-bold"
+                  className="w-1/2 rounded-full font-bold min-h-[44px]"
                 >
                   {linking ? (
                     <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Saving...</>
@@ -339,7 +342,7 @@ export default function PayoutsPage() {
         </div>
       )}
 
-      <Button asChild variant="outline" className="rounded-full font-bold">
+      <Button asChild variant="outline" className="rounded-full font-bold min-h-[44px]">
         <Link href="/dashboard">
           Return to Command Center <ArrowRight className="w-4 h-4 ml-1.5" />
         </Link>

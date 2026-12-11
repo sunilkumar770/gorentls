@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Send, ArrowLeft, ShieldCheck, Check, CheckCheck, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 
 interface MobileChatProps {
   conversationId: string;
@@ -153,7 +154,7 @@ export function MobileChat({ conversationId, currentUserId }: MobileChatProps) {
     } catch (err) {
       console.error("[MobileChat] Failed to send message:", err);
       setMessages((prev) => prev.filter((m) => m.tempId !== tempId));
-      alert("Failed to send message. Please try again.");
+      toast.error("Failed to send message. Please try again.");
     } finally {
       setIsSending(false);
     }

@@ -549,7 +549,36 @@ function UnifiedBookingsContent() {
               Review, approve, and track reservations for your rental listings in real time
             </p>
           </div>
+          <Button asChild variant="outline" className="rounded-xl font-bold min-h-[44px] shrink-0 self-start sm:self-auto">
+            <Link href="/owner/listings">
+              <Calendar className="w-4 h-4 mr-2" /> Manage Fleet &amp; Calendars
+            </Link>
+          </Button>
         </div>
+
+        {/* Pending Action Banner */}
+        {pendingList.length > 0 && ownerTab !== 'pending' && (
+          <div
+            data-testid="owner-pending-banner"
+            className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-900 dark:text-amber-200"
+          >
+            <div className="flex items-center gap-3">
+              <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+              <span className="text-sm font-semibold">
+                {pendingList.length} pending booking {pendingList.length === 1 ? 'request requires' : 'requests require'} your approval
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setOwnerTab('pending')}
+              className="min-h-[44px] rounded-xl font-bold border-amber-300 dark:border-amber-700 bg-white/80 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 shrink-0"
+            >
+              Review Pending Requests
+            </Button>
+          </div>
+        )}
 
         {/* Operational Error Banner */}
         {ownerError && (
@@ -797,18 +826,18 @@ function UnifiedBookingsContent() {
                     {/* Financial Metrics Strip */}
                     <div className="grid grid-cols-3 gap-3 md:border-l md:border-border-subtle md:pl-6 shrink-0 bg-surface-base/50 p-3 rounded-2xl md:bg-transparent md:p-0">
                       <div>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Advance Held</p>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Advance Online</p>
                         <p className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">
                           ₹{(booking.advanceAmount || 0).toLocaleString('en-IN')}
                         </p>
-                        <span className="text-[9px] text-text-muted font-medium">Booking Advance</span>
+                        <span className="text-[9px] text-text-muted font-medium">Paid via Razorpay</span>
                       </div>
                       <div>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Collect on Handover</p>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Collect at Pickup</p>
                         <p className="text-sm font-extrabold text-brand-primary mt-0.5">
                           ₹{(booking.remainingAmount || 0).toLocaleString('en-IN')}
                         </p>
-                        <span className="text-[9px] text-text-muted font-medium">Direct Collect (Cash/UPI)</span>
+                        <span className="text-[9px] text-text-muted font-medium">Cash / UPI at Counter</span>
                       </div>
                       <div>
                         <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Total Gross</p>
@@ -887,10 +916,19 @@ function UnifiedBookingsContent() {
                         variant="outline"
                         size="sm"
                         leftIcon={<Eye className="w-3.5 h-3.5" />}
-                        className="rounded-xl font-bold min-h-[40px]"
+                        className="rounded-xl font-bold min-h-[44px]"
                       >
                         Details
                       </Button>
+
+                      {(booking.listing?.id || booking.listingId) && (
+                        <Button asChild variant="outline" size="sm" className="rounded-xl font-bold min-h-[44px]">
+                          <Link href={`/owner/listings/${booking.listing?.id || booking.listingId}/edit`}>
+                            <Calendar className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
+                            Calendar
+                          </Link>
+                        </Button>
+                      )}
 
                       {isPendingTab && !expired && (
                         <>
@@ -902,7 +940,7 @@ function UnifiedBookingsContent() {
                             variant="success"
                             size="sm"
                             leftIcon={<Check className="w-3.5 h-3.5" />}
-                            className="shadow-sm font-bold min-h-[40px] rounded-xl flex-1 sm:flex-none"
+                            className="shadow-sm font-bold min-h-[44px] rounded-xl flex-1 sm:flex-none"
                           >
                             Approve Request
                           </Button>
@@ -914,7 +952,7 @@ function UnifiedBookingsContent() {
                             variant="outline"
                             size="sm"
                             leftIcon={<X className="w-3.5 h-3.5" />}
-                            className="font-bold min-h-[40px] rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 border-rose-200 dark:border-rose-900/50 flex-1 sm:flex-none"
+                            className="font-bold min-h-[44px] rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 border-rose-200 dark:border-rose-900/50 flex-1 sm:flex-none"
                           >
                             Decline
                           </Button>
@@ -929,7 +967,7 @@ function UnifiedBookingsContent() {
                           variant="primary"
                           size="sm"
                           leftIcon={<Package className="w-3.5 h-3.5" />}
-                          className="font-bold min-h-[40px] rounded-xl shadow-sm bg-brand-primary hover:bg-brand-hover text-white"
+                          className="font-bold min-h-[44px] rounded-xl shadow-sm bg-brand-primary hover:bg-brand-hover text-white"
                         >
                           Mark Handed Over
                         </Button>
@@ -948,7 +986,7 @@ function UnifiedBookingsContent() {
                             variant="outline"
                             size="sm"
                             leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-                            className="font-bold min-h-[40px] rounded-xl border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50"
+                            className="font-bold min-h-[44px] rounded-xl border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50"
                           >
                             Mark Returned
                           </Button>
@@ -968,7 +1006,7 @@ function UnifiedBookingsContent() {
                             variant="primary"
                             size="sm"
                             leftIcon={<Check className="w-3.5 h-3.5" />}
-                            className="font-bold min-h-[40px] rounded-xl shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white"
+                            className="font-bold min-h-[44px] rounded-xl shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white"
                           >
                             Verify & Complete
                           </Button>

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { MapPin, ArrowRight } from 'lucide-react';
+import { HeroSearchBar } from './HeroSearchBar';
 
 export function HeroSection() {
   return (
@@ -25,17 +26,26 @@ export function HeroSection() {
               <span className="text-brand-primary">Drive anywhere.</span>
             </h1>
 
-            <p className="text-body-lg text-text-secondary max-w-lg mb-10 leading-relaxed">
+            <p className="text-body-lg text-text-secondary max-w-lg mb-7 leading-relaxed">
               Rent verified cars, bikes, tempo travellers, and tourist coaches directly from trusted travel agencies and commercial fleet operators. Advance token booking with counter pickup.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-              <Link
-                href="/search"
-                className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full bg-brand-primary text-white font-semibold text-base hover:bg-brand-hover transition-colors shadow-md hover:shadow-lg active:scale-[0.98]"
-              >
-                Browse Fleet <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Link>
+            <div className="w-full space-y-4">
+              <HeroSearchBar />
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-semibold">
+                <Link
+                  href="/search"
+                  className="inline-flex items-center gap-1.5 text-brand-primary hover:text-brand-hover transition-colors"
+                >
+                  Browse all vehicles <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/owner"
+                  className="inline-flex items-center text-text-secondary hover:text-text-primary transition-colors"
+                >
+                  List your fleet
+                </Link>
+              </div>
             </div>
           </div>
 

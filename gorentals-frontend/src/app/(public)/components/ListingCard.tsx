@@ -3,9 +3,27 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Car, UserCheck, ShieldCheck, Users, Fuel } from 'lucide-react';
+import { Car, UserCheck, ShieldCheck, Users, MapPin } from 'lucide-react';
 import { getListing, getAvailability } from '@/services/listings';
 import { WishlistButton } from '@/components/listing/WishlistButton';
+
+const CATEGORY_LABELS: Record<string, string> = {
+  cars: 'Cars & SUVs',
+  bikes: 'Bikes & Scooters',
+  vans: 'Travel Vans',
+  tempo_travellers: 'Tempo Travellers',
+  mini_buses: 'Mini Buses',
+  buses: 'Tourist Coaches',
+};
+
+function formatCategoryLabel(rawCategory?: string | null): string {
+  if (!rawCategory) return 'Travel Vehicle';
+  const normalized = String(rawCategory).trim().toLowerCase();
+  if (CATEGORY_LABELS[normalized]) return CATEGORY_LABELS[normalized];
+  return normalized
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
 
 interface ListingCardProps {
   listing?: any;
@@ -18,7 +36,7 @@ export function ListingCard({ listing, item }: ListingCardProps) {
   if (!activeListing) return null;
 
   // Graceful degradation parameters for unmapped asset arrays
-  const fallbackImage = 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=600&q=80';
+  const fallbackImage = '/assets/images/hero/car.jpg';
   
   // Safe extraction of the image path
   const imageObj = activeListing.images?.[0];
@@ -74,18 +92,25 @@ export function ListingCard({ listing, item }: ListingCardProps) {
     >
       {/* Visual Canvas Container: Implements rigid ratios to eliminate Cumulative Layout Shift (CLS) */}
       <div className="relative aspect-4/3 w-full overflow-hidden bg-[var(--surface-raised)]">
-        <Image
-          src={displayImage}
-          alt={activeListing.title || 'Rental Asset listing'}
-          fill
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          priority={false}
-          className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
-        />
+        <Link
+          href={`/listings/${activeListing.id}`}
+          onMouseEnter={prefetchData}
+          aria-label={`View ${activeListing.title || 'vehicle'} photos`}
+          className="block relative h-full w-full"
+        >
+          <Image
+            src={displayImage}
+            alt={activeListing.title || 'Rental Asset listing'}
+            fill
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            priority={false}
+            className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
+          />
+        </Link>
         <div className="absolute top-3 left-3 z-10">
           <WishlistButton listingId={activeListing.id} size="sm" />
         </div>
-        <div className="absolute top-4 right-4 z-10 rounded-full bg-[var(--surface-base)]/85 backdrop-blur-md px-3 py-1.5 text-xs font-black tracking-tight text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-sm whitespace-nowrap">
+        <div className="pointer-events-none absolute top-4 right-4 z-10 rounded-full bg-[var(--surface-base)]/85 backdrop-blur-md px-3 py-1.5 text-xs font-black tracking-tight text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-sm whitespace-nowrap">
           {isPriceRange && <span className="text-[10px] font-normal text-[var(--text-secondary)] mr-1">From </span>}
           ₹{'\u00A0'}{dailyRate.toLocaleString('en-IN')}{'\u00A0'}<span className="text-[var(--text-tertiary)] font-medium">/ day</span>
         </div>
@@ -96,7 +121,7 @@ export function ListingCard({ listing, item }: ListingCardProps) {
         <div className="space-y-1">
           <div className="flex items-center justify-between">
             <span className="inline-block text-xs font-bold tracking-wider text-brand-primary uppercase">
-              {activeListing.category || 'General Asset'}
+              {formatCategoryLabel(categoryStr)}
             </span>
             {averageRating ? (
               <div className="flex items-center gap-1 text-xs font-bold text-[var(--trust-gold)]">
@@ -143,9 +168,21 @@ export function ListingCard({ listing, item }: ListingCardProps) {
               </span>
             )}
           </div>
-          <h3 className="text-lg font-bold leading-snug tracking-tight text-[var(--text-primary)] line-clamp-1">
-            {activeListing.title || 'Untitled Rental'}
-          </h3>
+          <Link
+            href={`/listings/${activeListing.id}`}
+            onMouseEnter={prefetchData}
+            className="block pt-0.5"
+          >
+            <h3 className="text-lg font-bold leading-snug tracking-tight text-[var(--text-primary)] group-hover:text-brand-primary transition-colors line-clamp-1">
+              {activeListing.title || 'Untitled Rental'}
+            </h3>
+          </Link>
+          {activeListing.city && (
+            <div className="flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)]">
+              <MapPin className="w-3.5 h-3.5 text-brand-primary shrink-0" aria-hidden="true" />
+              <span className="truncate">{activeListing.city}</span>
+            </div>
+          )}
           <p className="text-xs font-medium text-[var(--text-tertiary)] line-clamp-2">
             {activeListing.description || (activeListing.city ? `Verified rental in ${activeListing.city}` : 'Verified commercial travel vehicle')}
           </p>

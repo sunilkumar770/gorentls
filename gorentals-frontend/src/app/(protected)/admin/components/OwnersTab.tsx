@@ -7,6 +7,8 @@ import { adminService, type AdminUser } from '@/services/admin';
 import { useDebounce } from '@/hooks/useDebounce';
 import { StatusBadge, Pagination, ActionBtn, Th, Td, SearchBar, Loader, TableWrap } from './shared';
 import { supabase } from '@/lib/supabase';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import toast from 'react-hot-toast';
 
 export default function OwnersTab() {
   const [owners, setOwners] = useState<AdminUser[]>([]);
@@ -14,6 +16,7 @@ export default function OwnersTab() {
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | null>(null);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
 
@@ -38,7 +41,7 @@ export default function OwnersTab() {
     } catch (e: any) {
       console.error(e);
       const errMsg = e.response?.data?.message || e.message || "An unexpected error occurred.";
-      alert("Action Failed: " + errMsg);
+      toast.error(`Action Failed: ${errMsg}`);
     } finally {
       setBusy(null);
     }
@@ -127,11 +130,7 @@ export default function OwnersTab() {
                       )}
                       <ActionBtn label="Delete" variant="danger"
                         disabled={busy === o.id}
-                        onClick={() => {
-                          if (window.confirm(`Are you sure you want to permanently delete/anonymize the owner "${o.fullName}"? This action cannot be undone.`)) {
-                            act(o.id, () => adminService.deleteUser(o.id));
-                          }
-                        }} />
+                        onClick={() => setPendingDelete({ id: o.id, label: o.fullName })} />
                     </div>
                   </Td>
                 </tr>
@@ -142,6 +141,28 @@ export default function OwnersTab() {
             onPrev={() => setPage(p => p - 1)} onNext={() => setPage(p => p + 1)} />
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title="Delete owner permanently?"
+        description={
+          pendingDelete
+            ? `Are you sure you want to permanently delete/anonymize the owner "${pendingDelete.label}"? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Owner"
+        variant="destructive"
+        loading={Boolean(pendingDelete && busy === pendingDelete.id)}
+        onConfirm={async () => {
+          if (!pendingDelete) return;
+          const target = pendingDelete;
+          await act(target.id, () => adminService.deleteUser(target.id));
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }

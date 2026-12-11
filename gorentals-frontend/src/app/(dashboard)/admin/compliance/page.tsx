@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import toast from 'react-hot-toast';
 
 interface QueueItem {
   ownerId: string;
@@ -208,7 +209,7 @@ export default function AdminCompliancePage() {
       }
       setPreviewDoc({ id: docId, url: data.signedUrl, fileName, mimeType });
     } catch (err: any) {
-      alert(`Could not load document preview: ${err.message}`);
+      toast.error(`Could not load document preview: ${err.message}`);
     } finally {
       setPreviewLoading(false);
     }
