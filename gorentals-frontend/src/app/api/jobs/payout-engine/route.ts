@@ -145,14 +145,15 @@ async function handlePayoutEngine(req: Request) {
             continue;
           }
 
-          // A. Mark payout as PROCESSING to lock it and prevent double execution
-          const { error: lockError } = await supabase
+          // A. Mark payout as PROCESSING to lock it and prevent double execution (CAS)
+          const { data: lockedRows, error: lockError } = await supabase
             .from('payouts')
             .update({ status: 'PROCESSING', updated_at: new Date().toISOString() })
             .eq('id', payout.id)
-            .eq('status', 'PENDING'); // CAS (Compare and Swap) guarantee
+            .eq('status', 'PENDING') // CAS (Compare and Swap) guarantee
+            .select('id');
 
-          if (lockError) {
+          if (lockError || !lockedRows || lockedRows.length === 0) {
             console.warn(`[payout-job] Failed to lock payout ${payout.id} (possible concurrent execution). Skipping.`);
             continue;
           }

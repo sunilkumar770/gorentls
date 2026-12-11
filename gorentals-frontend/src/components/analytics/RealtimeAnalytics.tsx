@@ -11,6 +11,7 @@ import { Typography } from '@/components/ui/Typography';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { getCustomRangeAnalytics } from '@/app/actions/analytics';
+import { getTodayIST } from '@/lib/date-utils';
 
 interface RealtimeAnalyticsProps {
   ownerId: string;
@@ -74,10 +75,10 @@ export function RealtimeAnalytics({ ownerId, initialStats }: RealtimeAnalyticsPr
   const [customStartDate, setCustomStartDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 7);
-    return d.toISOString().split('T')[0];
+    return getTodayIST(d);
   });
   const [customEndDate, setCustomEndDate] = useState(() => {
-    return new Date().toISOString().split('T')[0];
+    return getTodayIST();
   });
   const [customData, setCustomData] = useState<{ dataPoints: AnalyticsDataPoint[] } | null>(null);
   const [isLoading, setIsLoading] = useState(false);

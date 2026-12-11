@@ -334,7 +334,7 @@ export async function POST(req: Request) {
           break;
         }
 
-        const { error: cancelError } = await supabase
+        const { data: cancelledRows, error: cancelError } = await supabase
           .from('bookings')
           .update({
             status: 'CANCELLED',
@@ -343,13 +343,19 @@ export async function POST(req: Request) {
             updated_at: new Date().toISOString()
           })
           .eq('id', failedBooking.id)
-          .eq('status', 'PENDING_PAYMENT');  // Atomic guard
+          .eq('status', 'PENDING_PAYMENT')  // Atomic guard
+          .select('id');
 
         if (cancelError) {
           console.error('[CRITICAL_ALERT] payment.failed: could not cancel booking', {
             bookingId: failedBooking.id,
             orderId: failedOrderId,
             error: cancelError.message
+          });
+        } else if (!cancelledRows || cancelledRows.length === 0) {
+          console.warn('[webhook] payment.failed: 0-row CAS miss — booking status changed concurrently', {
+            bookingId: failedBooking.id,
+            orderId: failedOrderId
           });
         } else {
           console.log('[webhook] payment.failed → booking CANCELLED', {

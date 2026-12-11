@@ -1,5 +1,5 @@
 // gorentals-frontend/__tests__/compliance/health-endpoints.test.ts
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { GET as getKycHealth } from '@/app/api/health/kyc/route';
 import { GET as getGeneralHealth } from '@/app/api/health/route';
 
@@ -12,17 +12,43 @@ vi.mock('@/lib/supabase-admin', () => ({
 }));
 
 describe('Health & KYC Readiness Endpoints', () => {
+  const origCronSecret = process.env.CRON_SECRET;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env.CRON_SECRET = 'test-cron-secret-12345';
   });
 
+  afterEach(() => {
+    if (origCronSecret === undefined) {
+      delete process.env.CRON_SECRET;
+    } else {
+      process.env.CRON_SECRET = origCronSecret;
+    }
+  });
+
+  function makeAuthedRequest() {
+    return new Request('http://localhost/api/health/kyc', {
+      headers: { 'x-cron-secret': 'test-cron-secret-12345' },
+    });
+  }
+
   describe('GET /api/health/kyc', () => {
-    it('returns healthy 200 when all 6 wizard tables exist', async () => {
+    it('returns 401 without disclosing schema or errors when unauthenticated', async () => {
+      const response = await getKycHealth(new Request('http://localhost/api/health/kyc'));
+      const json = await response.json();
+
+      expect(response.status).toBe(401);
+      expect(json).toEqual({ error: 'Unauthorized' });
+      expect(mockFrom).not.toHaveBeenCalled();
+    });
+
+    it('returns healthy 200 when all 6 wizard tables exist (authenticated)', async () => {
       mockFrom.mockReturnValue({
         select: vi.fn().mockResolvedValue({ error: null }),
       });
 
-      const response = await getKycHealth();
+      const response = await getKycHealth(makeAuthedRequest());
       const json = await response.json();
 
       expect(response.status).toBe(200);
@@ -37,7 +63,7 @@ describe('Health & KYC Readiness Endpoints', () => {
       expect(json.tables.owner_consents.exists).toBe(true);
     });
 
-    it('returns degraded 503 with missingTables list when tables are not yet migrated', async () => {
+    it('returns degraded 503 with missingTables list without raw DB errors when tables are missing', async () => {
       mockFrom.mockImplementation((table: string) => {
         if (table === 'kyc_drafts' || table === 'owner_tax_profiles') {
           return {
@@ -51,7 +77,7 @@ describe('Health & KYC Readiness Endpoints', () => {
         };
       });
 
-      const response = await getKycHealth();
+      const response = await getKycHealth(makeAuthedRequest());
       const json = await response.json();
 
       expect(response.status).toBe(503);
@@ -59,6 +85,7 @@ describe('Health & KYC Readiness Endpoints', () => {
       expect(json.allTablesReady).toBe(false);
       expect(json.missingTables).toContain('kyc_drafts');
       expect(json.missingTables).toContain('owner_tax_profiles');
+      expect(json.tables.kyc_drafts).toEqual({ exists: false });
     });
 
     it('returns degraded 503 when a database connectivity error occurs on table check', async () => {
@@ -68,7 +95,7 @@ describe('Health & KYC Readiness Endpoints', () => {
         }),
       });
 
-      const response = await getKycHealth();
+      const response = await getKycHealth(makeAuthedRequest());
       const json = await response.json();
 
       expect(response.status).toBe(503);

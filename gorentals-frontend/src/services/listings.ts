@@ -3,6 +3,7 @@
 // Supports both direct Supabase query and Spring Boot API fallback
 
 import { supabase } from '@/lib/supabase';
+import { getTodayIST } from '@/lib/date-utils';
 import type { Listing, SearchFilters } from '@/types';
 
 function mapListingResponse(data: any): Listing {
@@ -468,7 +469,7 @@ export async function getOwnerListings(): Promise<Listing[]> {
 
   if (listingIds.length > 0) {
     try {
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = getTodayIST();
       const { data: bookings } = await supabase
         .from('bookings')
         .select('listing_id, start_date, end_date, status, booking_status')
