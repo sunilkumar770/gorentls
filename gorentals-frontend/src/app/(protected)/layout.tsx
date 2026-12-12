@@ -6,6 +6,9 @@ import { Navbar } from '@/components/layout/Navbar';
 import { getLightweightUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 
+export const preferredRegion = 'bom1';
+export const maxDuration = 15;
+
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };

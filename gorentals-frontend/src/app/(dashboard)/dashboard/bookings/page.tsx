@@ -109,7 +109,7 @@ function UnifiedBookingsContent() {
     bookings: renterBookings,
     loading: renterLoading,
     refetch: refetchRenterBookings
-  } = useRenterBookings(user?.id);
+  } = useRenterBookings(authLoading || isOwnerUser ? undefined : user?.id);
 
   // Tab state for owner operations
   const [ownerTab, setOwnerTab] = useState<OwnerTab>('pending');
@@ -550,7 +550,7 @@ function UnifiedBookingsContent() {
             </p>
           </div>
           <Button asChild variant="outline" className="rounded-xl font-bold min-h-[44px] shrink-0 self-start sm:self-auto">
-            <Link href="/owner/listings">
+            <Link href="/dashboard/listings">
               <Calendar className="w-4 h-4 mr-2" /> Manage Fleet &amp; Calendars
             </Link>
           </Button>

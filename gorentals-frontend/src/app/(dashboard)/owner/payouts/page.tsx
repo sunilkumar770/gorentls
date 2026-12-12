@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
 import { toast } from 'react-hot-toast';
+import { getSwrCache, setSwrCache, invalidateSwrCache } from '@/lib/swrCache';
 
 export const preferredRegion = 'bom1';
 export const maxDuration = 15;
@@ -38,62 +39,87 @@ export default function PayoutsPage() {
 
   useEffect(() => {
     if (!user?.id) return;
-    
-    async function loadPayoutData() {
-      setLoading(true);
+    let cancelled = false;
+    const ownerId = user.id;
+    const cacheKey = `owner-payouts:${ownerId}`;
+
+    async function loadPayoutData(isSilent: boolean) {
+      if (!isSilent) setLoading(true);
       try {
         // Fetch payout account by canonical owner_id
         const { data: account } = await supabase
           .from('owner_payout_accounts')
           .select('id, owner_id, fund_account_id, bank_account_number_masked, ifsc, status, created_at')
-          .eq('owner_id', user!.id)
+          .eq('owner_id', ownerId)
           .maybeSingle();
-        
-        setPayoutAccount(account as any);
+
+        if (cancelled) return;
+        const typedAccount = (account as PayoutAccount | null) || null;
+        setPayoutAccount(typedAccount);
 
         // Fetch owner's listing IDs to query bookings correctly
         const { data: listings } = await supabase
           .from('listings')
           .select('id')
-          .eq('owner_id', user!.id);
+          .eq('owner_id', ownerId);
 
         const listingIds = (listings || []).map((l: any) => l.id);
 
+        let totalEarned = 0;
+        let totalEscrow = 0;
+
         if (listingIds.length > 0) {
-          // Fetch ledger balances from completed bookings
-          const { data: completedBookings } = await supabase
-            .from('bookings')
-            .select('total_amount, security_deposit')
-            .in('listing_id', listingIds)
-            .eq('status', 'COMPLETED');
+          // Fetch ledger balances from completed & active bookings in parallel
+          const [{ data: completedBookings }, { data: escrowBookings }] = await Promise.all([
+            supabase
+              .from('bookings')
+              .select('total_amount, security_deposit')
+              .in('listing_id', listingIds)
+              .eq('status', 'COMPLETED'),
+            supabase
+              .from('bookings')
+              .select('total_amount, security_deposit')
+              .in('listing_id', listingIds)
+              .in('status', ['CONFIRMED', 'IN_USE']),
+          ]);
 
-          const { data: escrowBookings } = await supabase
-            .from('bookings')
-            .select('total_amount, security_deposit')
-            .in('listing_id', listingIds)
-            .in('status', ['CONFIRMED', 'IN_USE']);
-
-          const totalEarned = (completedBookings || []).reduce(
+          totalEarned = (completedBookings || []).reduce(
             (sum, b) => sum + (Number(b.total_amount) || 0), 0
           );
-          const totalEscrow = (escrowBookings || []).reduce(
+          totalEscrow = (escrowBookings || []).reduce(
             (sum, b) => sum + (Number(b.total_amount) || 0) + (Number(b.security_deposit) || 0), 0
           );
-
-          setLedgerBalance(totalEarned);
-          setEscrowHeld(totalEscrow);
-        } else {
-          setLedgerBalance(0);
-          setEscrowHeld(0);
         }
+
+        if (cancelled) return;
+        setLedgerBalance(totalEarned);
+        setEscrowHeld(totalEscrow);
+        setSwrCache(cacheKey, {
+          payoutAccount: typedAccount,
+          ledgerBalance: totalEarned,
+          escrowHeld: totalEscrow,
+        });
       } catch (err) {
         console.error('[Payouts] Failed to load data:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled && !isSilent) setLoading(false);
       }
     }
 
-    loadPayoutData();
+    const cached = getSwrCache<{ payoutAccount: PayoutAccount | null; ledgerBalance: number; escrowHeld: number }>(cacheKey);
+    if (cached) {
+      setPayoutAccount(cached.data.payoutAccount);
+      setLedgerBalance(cached.data.ledgerBalance);
+      setEscrowHeld(cached.data.escrowHeld);
+      setLoading(false);
+      void loadPayoutData(true);
+    } else {
+      void loadPayoutData(false);
+    }
+
+    return () => {
+      cancelled = true;
+    };
   }, [user?.id]);
 
   const handleSubmitBankDetails = async (e: React.FormEvent) => {
@@ -130,6 +156,7 @@ export default function PayoutsPage() {
         .eq('owner_id', user.id)
         .maybeSingle();
       setPayoutAccount(account as any);
+      invalidateSwrCache(`owner-payouts:${user.id}`);
     } catch (err) {
       toast.error('Failed to connect to bank setup service');
     } finally {

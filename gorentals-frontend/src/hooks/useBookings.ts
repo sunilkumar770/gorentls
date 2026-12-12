@@ -7,6 +7,22 @@ import { toast } from 'react-hot-toast';
 
 import { resolveImageUrl } from '@/lib/utils';
 import { getOwnerBookingsAction, type OwnerBookingItem } from '@/app/actions/bookings';
+import { getSwrCache, setSwrCache } from '@/lib/swrCache';
+
+function getOwnerCacheUserId(): string {
+  try {
+    if (typeof window !== 'undefined') {
+      const userStr = window.localStorage.getItem('gorentals_user');
+      if (userStr) {
+        const u = JSON.parse(userStr);
+        if (u && u.id) return String(u.id);
+      }
+    }
+  } catch {
+    // ignore storage access errors
+  }
+  return 'owner';
+}
 
 function mapBooking(data: any): Booking {
   const listingData = Array.isArray(data.listings) ? data.listings[0] : data.listings;
@@ -84,18 +100,21 @@ const OWNER_BOOKING_QUERY = `
 // ── Renter: my bookings ─────────────────────────────────────────────
 export function useRenterBookings(userId?: string) {
   const [bookings, setBookings] = useState<Booking[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
 
-  const refetch = useCallback(async () => {
-    if (userId === undefined) return;
+  const refetch = useCallback(async (isSilent = false) => {
+    if (userId === undefined) {
+      setLoading(false);
+      return;
+    }
     if (!userId) {
       setBookings([]);
       setLoading(false);
       return;
     }
     try {
-      setLoading(true);
+      if (!isSilent) setLoading(true);
       setError(null);
       const { data, error: err } = await supabase
         .from('bookings')
@@ -103,16 +122,34 @@ export function useRenterBookings(userId?: string) {
         .eq('renter_id', userId)
         .order('created_at', { ascending: false });
       if (err) throw err;
-      setBookings((data || []).map(mapBooking));
+      const mapped = (data || []).map(mapBooking);
+      setBookings(mapped);
+      setSwrCache(`renter-bookings:${userId}`, mapped);
     } catch (err: unknown) {
       const _err = err as { message?: string };
       setError(_err?.message ?? 'Failed to load bookings.');
     } finally {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
     }
   }, [userId]);
 
-  useEffect(() => { refetch(); }, [refetch]);
+  useEffect(() => {
+    if (!userId) {
+      if (userId === '') {
+        setBookings([]);
+      }
+      setLoading(false);
+      return;
+    }
+    const cached = getSwrCache<Booking[]>(`renter-bookings:${userId}`);
+    if (cached) {
+      setBookings(cached.data);
+      setLoading(false);
+      void refetch(true);
+    } else {
+      void refetch(false);
+    }
+  }, [userId, refetch]);
 
   return { bookings, loading, error, refetch };
 }
@@ -212,8 +249,10 @@ export function useOwnerBookings(options: UseOwnerBookingsOptions = {}) {
         throw new Error(res.error);
       }
       const data = res.data || [];
+      const mapped = data.map(mapOwnerItemToBooking);
       setRawItems(data);
-      setBookings(data.map(mapOwnerItemToBooking));
+      setBookings(mapped);
+      setSwrCache(`owner-bookings:${getOwnerCacheUserId()}`, { bookings: mapped, rawItems: data });
     } catch (err: unknown) {
       const _err = err as { message?: string };
       setError(_err?.message ?? 'Failed to load bookings.');
@@ -228,7 +267,17 @@ export function useOwnerBookings(options: UseOwnerBookingsOptions = {}) {
       return;
     }
 
-    refetch();
+    const cached = getSwrCache<{ bookings: EnrichedOwnerBooking[]; rawItems: OwnerBookingItem[] }>(
+      `owner-bookings:${getOwnerCacheUserId()}`
+    );
+    if (cached) {
+      setRawItems(cached.data.rawItems);
+      setBookings(cached.data.bookings);
+      setLoading(false);
+      refetch(true);
+    } else {
+      refetch();
+    }
 
     let userId = 'anon';
     try {

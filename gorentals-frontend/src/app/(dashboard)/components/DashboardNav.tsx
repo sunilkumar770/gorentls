@@ -69,6 +69,11 @@ export function DashboardNav({
   // Hydration-safe localStorage reading via mounted state
   const [savedMode, setSavedMode] = useState<string | null>(null)
   const [modeReady, setModeReady] = useState(false)
+  const [pendingHref, setPendingHref] = useState<string | null>(null)
+
+  useEffect(() => {
+    setPendingHref(null)
+  }, [pathname])
 
   useEffect(() => {
     try {
@@ -123,13 +128,19 @@ export function DashboardNav({
           <div className="hidden md:flex flex-1 items-center gap-1 overflow-x-auto scrollbar-hide scroll-fade-right flex-nowrap shrink px-2 mx-2">
             {nav.map((item) => {
               const isMessages = item.label === 'Messages'
+              const isActive = (pendingHref ?? pathname) === item.href
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  onClick={() => {
+                    if (item.href !== pathname) {
+                      setPendingHref(item.href)
+                    }
+                  }}
                   className={cn(
                     'relative shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-medium transition-all min-h-[40px] active:scale-[0.98] duration-100 ease-in-out transform',
-                    pathname === item.href
+                    isActive
                       ? 'bg-brand-selected text-brand-600 border border-brand-selected-border/30'
                       : 'text-text-secondary hover:bg-surface-subtle hover:text-text-primary'
                   )}

@@ -363,33 +363,20 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
   if (!payload || isTokenExpired(payload)) redirect('/login?clear=true&from=/dashboard');
   
   const userId = payload.sub;
+  const payloadRole = String(payload.role || (payload as { userType?: string }).userType || '').toUpperCase();
+  const shouldPrefetchKyc = ['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(payloadRole);
 
-  const supabase = getSupabaseServerClientCached(token);
-  const { data: dbUser } = await supabase
-    .from('users')
-    .select('full_name, user_type')
-    .eq('id', userId)
-    .maybeSingle();
-
-  // Pre-fetch auth and renter data in parallel to defeat waterfalls
-  const renterDataPromise = getRenterData(userId, token);
-
-  const user = await getCurrentUserFull();
+  // Parallelize full user load and owner KYC lookup without firing renter queries for owners
+  const [user, prefetchedKycData] = await Promise.all([
+    getCurrentUserFull(),
+    shouldPrefetchKyc ? getOwnerKycState(userId) : Promise.resolve(null),
+  ]);
   if (!user) {
     redirect('/login?clear=true&from=/dashboard');
   }
 
-  if (dbUser?.user_type) {
-    user.role = dbUser.user_type;
-    user.userType = dbUser.user_type;
-  }
-
-  if (dbUser?.full_name) {
-    user.fullName = dbUser.full_name;
-  }
-
   const resolvedParams = await searchParams;
-  const accountType = resolveAccountType(dbUser?.user_type || user.role, user.userType);
+  const accountType = resolveAccountType(user.role, user.userType);
   const isOwner = accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN';
 
   // Option A (Strict Owner Isolation): Owners NEVER view renter mode, regardless of KYC status
@@ -408,7 +395,7 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
 
   // Canonical Owner Workspace: Render Owner Command Center directly on /dashboard
   if ((workspaceState === 'OWNER_READY' || workspaceState === 'OWNER_SETUP' || accountType === 'OWNER') && !isExplicitRenterView) {
-    const kycData = await getOwnerKycState(user.id);
+    const kycData = prefetchedKycData ?? await getOwnerKycState(user.id);
     const isOwnerVerified = user.isVerified || kycData.state === 'approved';
     const listingCount = user.listingCount ?? 0;
     const isSetupMode = resolvedParams?.state === 'setup' || workspaceState === 'OWNER_SETUP' || listingCount === 0 || kycData.state !== 'approved';
@@ -503,6 +490,8 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
       </div>
     );
   }
+
+  const renterDataPromise = getRenterData(userId, token);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-normal">

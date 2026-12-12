@@ -19,6 +19,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getOrCreateConversation } from '@/services/messages';
 import { RenterRouteGuard } from '@/components/auth/RenterRouteGuard';
+import { getSwrCache, setSwrCache, invalidateSwrCache } from '@/lib/swrCache';
 
 
 type TabType = 'bookings' | 'favorites';
@@ -47,7 +48,15 @@ export default function MyRentalsPage() {
 
   useEffect(() => {
     if (!authLoading && user) {
-      loadBookings();
+      const cacheKey = `renter-bookings:${user.id}`;
+      const cached = getSwrCache<Booking[]>(cacheKey);
+      if (cached) {
+        setBookings(cached.data);
+        setLoadingBookings(false);
+        void loadBookings(true);
+      } else {
+        void loadBookings(false);
+      }
       
       // Subscribe to real-time booking updates via Supabase Realtime
       const channel = supabase
@@ -62,7 +71,8 @@ export default function MyRentalsPage() {
           },
           (payload) => {
             console.log('[Realtime] Booking update received:', payload);
-            loadBookings(); // Refresh list on any change
+            invalidateSwrCache(cacheKey);
+            void loadBookings(true); // Refresh list silently on any change
             const newStatus = (payload.new as { status?: string })?.status;
             if (newStatus) {
               toast.success(`Booking status updated to ${newStatus.replace(/_/g, ' ')}`, {
@@ -81,9 +91,9 @@ export default function MyRentalsPage() {
    
   }, [user, authLoading]);
 
-  const loadBookings = async () => {
+  const loadBookings = async (isSilent = false) => {
     try {
-      setLoadingBookings(true);
+      if (!isSilent) setLoadingBookings(true);
       // getMyBookings already returns normalized Booking[]
       const bookingsArray = await getMyBookings();
       
@@ -95,11 +105,14 @@ export default function MyRentalsPage() {
       });
       
       setBookings(sorted);
+      if (user?.id) {
+        setSwrCache(`renter-bookings:${user.id}`, sorted);
+      }
     } catch (err) {
       console.error('Failed to load rentals:', err);
       toast.error('Failed to load your rentals');
     } finally {
-      setLoadingBookings(false);
+      if (!isSilent) setLoadingBookings(false);
     }
   };
 
@@ -110,7 +123,10 @@ export default function MyRentalsPage() {
       setCancellingId(id);
       await cancelBooking(id);
       toast.success('Booking cancelled');
-      await loadBookings();
+      if (user?.id) {
+        invalidateSwrCache(`renter-bookings:${user.id}`);
+      }
+      await loadBookings(true);
     } catch (err) {
       toast.error('Failed to cancel booking');
     } finally {

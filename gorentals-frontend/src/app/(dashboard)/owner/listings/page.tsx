@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { toast } from 'react-hot-toast'
 import { supabase } from '@/lib/supabase'
+import { getSwrCache, setSwrCache, invalidateSwrCache } from '@/lib/swrCache'
 import { 
   CheckCircle2, 
   Circle, 
@@ -55,39 +56,53 @@ export default function OwnerListingsPage() {
   const [blockedDeleteModalItem, setBlockedDeleteModalItem] = useState<Listing | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
 
-  const fetchListings = () => {
+  const fetchListings = (isSilent = false) => {
     if (!user) return
-    setLoading(true)
+    if (!isSilent) setLoading(true)
     setError(null)
-    getOwnerListings()
-      .then(data => {
-        setListings(data || [])
-        setLoading(false)
-      })
-      .catch(err => {
-        console.error('Failed to load listings:', err)
-        setError(err?.message || 'Failed to load inventory listings')
-        setLoading(false)
-      })
 
-    Promise.resolve(
+    const bankPromise = Promise.resolve(
       supabase
         .from('owner_payout_accounts')
         .select('status')
         .eq('owner_id', user.id)
         .maybeSingle()
     )
-      .then((res: any) => {
-        setIsBankLinked(res?.data?.status === 'VERIFIED')
-      })
+      .then((res: any) => res?.data?.status === 'VERIFIED')
       .catch((err: any) => {
         console.warn('Bank link check skipped:', err)
+        return isBankLinked
+      })
+
+    Promise.all([getOwnerListings(), bankPromise])
+      .then(([data, bankLinked]) => {
+        const normalizedListings = data || []
+        setListings(normalizedListings)
+        setIsBankLinked(bankLinked)
+        setSwrCache(`owner-listings:${user.id}`, {
+          listings: normalizedListings,
+          isBankLinked: bankLinked,
+        })
+        if (!isSilent) setLoading(false)
+      })
+      .catch(err => {
+        console.error('Failed to load listings:', err)
+        setError(err?.message || 'Failed to load inventory listings')
+        if (!isSilent) setLoading(false)
       })
   }
 
   useEffect(() => {
     if (!authLoading && user) {
-      fetchListings()
+      const cached = getSwrCache<{ listings: Listing[]; isBankLinked: boolean }>(`owner-listings:${user.id}`)
+      if (cached) {
+        setListings(cached.data.listings)
+        setIsBankLinked(cached.data.isBankLinked)
+        setLoading(false)
+        fetchListings(true)
+      } else {
+        fetchListings(false)
+      }
     }
   }, [user, authLoading])
 
@@ -174,7 +189,8 @@ export default function OwnerListingsPage() {
       await archiveListing(archiveModalItem.id)
       toast.success(`"${archiveModalItem.title}" has been taken offline.`)
       setArchiveModalItem(null)
-      fetchListings()
+      if (user?.id) invalidateSwrCache(`owner-listings:${user.id}`)
+      fetchListings(true)
     } catch (err: any) {
       console.error('Archive failed:', err)
       toast.error(err?.message || 'Failed to turn off bookings')
@@ -188,7 +204,8 @@ export default function OwnerListingsPage() {
     try {
       await restoreListing(item.id)
       toast.success(`"${item.title}" is now active and bookable.`)
-      fetchListings()
+      if (user?.id) invalidateSwrCache(`owner-listings:${user.id}`)
+      fetchListings(true)
     } catch (err: any) {
       console.error('Restore failed:', err)
       toast.error(err?.message || 'Failed to restore listing')
@@ -213,7 +230,8 @@ export default function OwnerListingsPage() {
       await deleteListing(deleteModalItem.id)
       toast.success(`"${deleteModalItem.title}" has been deleted.`)
       setDeleteModalItem(null)
-      fetchListings()
+      if (user?.id) invalidateSwrCache(`owner-listings:${user.id}`)
+      fetchListings(true)
     } catch (err: any) {
       console.error('Delete failed:', err)
       if (err?.code === 'LISTING_HAS_FUTURE_BOOKINGS') {
@@ -237,7 +255,8 @@ export default function OwnerListingsPage() {
     try {
       await publishListing(listingId)
       toast.success('Listing published successfully!')
-      fetchListings()
+      if (user?.id) invalidateSwrCache(`owner-listings:${user.id}`)
+      fetchListings(true)
     } catch (err: any) {
       console.error('Publish failed:', err)
       toast.error(err?.message || 'Failed to publish listing')
@@ -261,7 +280,8 @@ export default function OwnerListingsPage() {
         return
       }
       toast.success(data.message || 'Submitted for verification!')
-      fetchListings()
+      if (user?.id) invalidateSwrCache(`owner-listings:${user.id}`)
+      fetchListings(true)
     } catch (err: any) {
       toast.error(err?.message || 'Failed to submit for verification')
     } finally {
@@ -291,7 +311,7 @@ export default function OwnerListingsPage() {
           <h3 className="font-bold text-text-primary text-base">Unable to Load Inventory</h3>
           <p className="text-xs text-text-secondary">{error}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={fetchListings} className="gap-1.5 min-h-[44px]">
+        <Button variant="outline" size="sm" onClick={() => fetchListings(false)} className="gap-1.5 min-h-[44px]">
           <RefreshCw className="w-4 h-4" /> Retry
         </Button>
       </div>

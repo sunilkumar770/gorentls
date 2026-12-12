@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Suspense } from 'react';
 import { Inter, Manrope } from 'next/font/google';
 import { headers } from 'next/headers';
 import { Toaster } from 'react-hot-toast';
@@ -9,6 +10,7 @@ import { NotificationsProvider } from '@/components/providers/NotificationsProvi
 import { PwaRegister } from '@/components/providers/PwaRegister';
 import { AnalyticsTracker } from '@/components/providers/AnalyticsTracker';
 import { CookieConsent } from '@/components/layout/CookieConsent';
+import { NavigationProgress } from '@/components/layout/NavigationProgress';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
@@ -150,6 +152,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <AuthProvider initialUser={null}>
             <NotificationsProvider>
               <ChatProvider>
+              <Suspense fallback={null}>
+                <NavigationProgress />
+              </Suspense>
               {children}
               <CookieConsent />
               <Toaster
