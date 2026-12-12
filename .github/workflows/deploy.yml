@@ -52,6 +52,21 @@ jobs:
           TEST_CLOCK_OFFSET_DAYS: '400'
         run: npm run test -- --run
 
+      - name: Verify Supabase migration filenames & unique timestamps
+        run: |
+          node -e "
+            const fs = require('fs');
+            const files = fs.readdirSync('supabase/migrations').filter(f => f.endsWith('.sql')).sort();
+            const seen = new Set();
+            for (const f of files) {
+              const m = f.match(/^(\d{12,14})_[a-z0-9_]+\.sql$/i);
+              if (!m) { console.error('Invalid migration filename:', f); process.exit(1); }
+              if (seen.has(m[1])) { console.error('Duplicate migration version:', m[1], f); process.exit(1); }
+              seen.add(m[1]);
+            }
+            console.log('Verified ' + files.length + ' Supabase migration filenames with 0 duplicates.');
+          "
+
       - name: Verify Schema Contract & Drift (Core Tables)
         run: node scripts/verify_schema_contract.js --table=listings,user_profiles,bookings,blocked_dates,fleet_units,payments,users,payouts
         env:

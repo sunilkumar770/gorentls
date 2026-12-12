@@ -81,8 +81,8 @@ async function assertTargetUserMutable(
 
 export async function verifyUserKYCAction(userId: string) {
   try {
-    uuidSchema.parse(userId);
     const adminProfile = await assertAdmin();
+    uuidSchema.parse(userId);
 
     const supabaseAdmin = getSupabaseAdminClient();
 
@@ -164,8 +164,8 @@ export async function verifyUserKYCAction(userId: string) {
 
 export async function rejectUserKYCAction(userId: string, reason: string) {
   try {
-    uuidSchema.parse(userId);
     const adminProfile = await assertAdmin();
+    uuidSchema.parse(userId);
 
     const supabaseAdmin = getSupabaseAdminClient();
 
@@ -371,7 +371,7 @@ export async function suspendUserAction(userId: string) {
       .eq('owner_id', userId);
 
     if (listingErr) {
-      console.warn(`[adminActions] Failed to unpublish listings for suspended user ${userId}:`, listingErr.message);
+      throw new Error(`User suspended, but failed to unpublish owned listings: ${listingErr.message}`);
     }
 
     await writeAuditLog(
@@ -415,7 +415,7 @@ export async function unsuspendUserAction(userId: string) {
       ban_duration: 'none',
     });
     if (unbanErr) {
-      console.warn(`[adminActions] Auth unban warning for ${userId}:`, unbanErr.message);
+      throw new Error(`User reactivated in DB, but failed to clear Auth ban: ${unbanErr.message}`);
     }
 
     await writeAuditLog(
@@ -442,8 +442,8 @@ export async function verifyOwnerAction(ownerId: string) {
 
 export async function approveListingAction(listingId: string) {
   try {
-    uuidSchema.parse(listingId);
     const adminProfile = await assertAdmin();
+    uuidSchema.parse(listingId);
 
     const supabaseAdmin = getSupabaseAdminClient();
 
@@ -522,8 +522,8 @@ export async function approveListingAction(listingId: string) {
 
 export async function rejectListingAction(listingId: string) {
   try {
-    uuidSchema.parse(listingId);
     const adminProfile = await assertAdmin();
+    uuidSchema.parse(listingId);
 
     const supabaseAdmin = getSupabaseAdminClient();
 
@@ -645,7 +645,7 @@ export async function deleteUserAction(userId: string) {
         .eq('owner_id', userId);
 
       if (unpubErr) {
-        console.warn(`[adminActions] Failed to unpublish listings for deleted user ${userId}:`, unpubErr.message);
+        throw new Error(`User deactivated, but failed to unpublish owned listings: ${unpubErr.message}`);
       }
     }
 
@@ -654,7 +654,7 @@ export async function deleteUserAction(userId: string) {
       ban_duration: '876000h',
     });
     if (authBanErr) {
-      console.warn(`[adminActions] Auth ban warning for ${userId}:`, authBanErr.message);
+      throw new Error(`User deactivated, but failed to ban Auth identity: ${authBanErr.message}`);
     }
 
     await writeAuditLog(
@@ -737,8 +737,8 @@ async function writeAuditLog(
 
 export async function holdPayoutAction(payoutId: string) {
   try {
-    uuidSchema.parse(payoutId);
     const admin = await assertAdmin();
+    uuidSchema.parse(payoutId);
     const supabaseAdmin = getSupabaseAdminClient();
 
     // 1. Fetch payout
@@ -785,8 +785,8 @@ export async function holdPayoutAction(payoutId: string) {
 
 export async function releasePayoutAction(payoutId: string) {
   try {
-    uuidSchema.parse(payoutId);
     const admin = await assertAdmin();
+    uuidSchema.parse(payoutId);
     const supabaseAdmin = getSupabaseAdminClient();
 
     // 1. Fetch payout
@@ -833,8 +833,8 @@ export async function releasePayoutAction(payoutId: string) {
 
 export async function forceSuccessPayoutAction(payoutId: string) {
   try {
-    uuidSchema.parse(payoutId);
     const admin = await assertAdmin();
+    uuidSchema.parse(payoutId);
     const supabaseAdmin = getSupabaseAdminClient();
 
     // 1. Fetch payout
@@ -878,69 +878,20 @@ export async function forceSuccessPayoutAction(payoutId: string) {
     });
 
     if (rpcErr) {
-      const isMissingRpc = rpcErr.code === 'PGRST202' || rpcErr.code === '42883';
-      if (!isMissingRpc) {
-        // Roll back CAS lock so the payout is not permanently wedged in PROCESSING
-        await supabaseAdmin
-          .from('payouts')
-          .update({
-            status: previousStatus,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', payoutId)
-          .eq('status', 'PROCESSING');
-        throw rpcErr;
-      }
-
-      // Legacy fallback only when RPC does not exist; guarded by the CAS lock above
-      const nowIso = new Date().toISOString();
-      const { error: updateErr } = await supabaseAdmin
+      // Always roll back CAS lock so the payout is never wedged in PROCESSING
+      const { error: rollbackErr } = await supabaseAdmin
         .from('payouts')
         .update({
-          status: 'SUCCESS',
-          rp_payout_id: rpPayoutId,
-          executed_at: nowIso,
-          updated_at: nowIso,
+          status: previousStatus,
+          updated_at: new Date().toISOString(),
         })
         .eq('id', payoutId)
         .eq('status', 'PROCESSING');
-      if (updateErr) throw updateErr;
 
-      const { error: bookingUpdateErr } = await supabaseAdmin
-        .from('bookings')
-        .update({
-          escrow_status: 'PAID_OUT',
-          status: 'COMPLETED',
-          booking_status: 'COMPLETED',
-          updated_at: nowIso,
-        })
-        .eq('id', payout.booking_id);
-      if (bookingUpdateErr) throw bookingUpdateErr;
-
-      // Double-entry ledger rows matching process_payout_success (direction is NOT NULL)
-      const { error: ledgerErr } = await supabaseAdmin
-        .from('ledger_transactions')
-        .insert([
-          {
-            booking_id: payout.booking_id,
-            account: 'OWNER_ESCROW',
-            direction: 'DEBIT',
-            amount: Number(payout.net_amount),
-            description: 'Net payout transferred to owner bank/UPI (Force Success)',
-            reference_id: rpPayoutId,
-            created_at: nowIso,
-          },
-          {
-            booking_id: payout.booking_id,
-            account: 'BANK_SETTLEMENT',
-            direction: 'CREDIT',
-            amount: Number(payout.net_amount),
-            description: 'Net payout transferred to owner bank/UPI (Force Success)',
-            reference_id: rpPayoutId,
-            created_at: nowIso,
-          },
-        ]);
-      if (ledgerErr) throw ledgerErr;
+      if (rollbackErr) {
+        console.error(`[adminActions] CRITICAL: Failed to roll back payout ${payoutId} from PROCESSING:`, rollbackErr);
+      }
+      throw rpcErr;
     }
 
     // 4. Write audit log
@@ -964,8 +915,8 @@ export async function forceSuccessPayoutAction(payoutId: string) {
 
 export async function forceFailedPayoutAction(payoutId: string, reason: string) {
   try {
-    uuidSchema.parse(payoutId);
     const admin = await assertAdmin();
+    uuidSchema.parse(payoutId);
     const supabaseAdmin = getSupabaseAdminClient();
 
     // 1. Fetch payout
@@ -1017,8 +968,8 @@ export async function verifyOwnerPayoutAccountAction(
   verificationRef?: string
 ) {
   try {
-    uuidSchema.parse(accountId);
     const admin = await assertAdmin();
+    uuidSchema.parse(accountId);
     const supabaseAdmin = getSupabaseAdminClient();
 
     // 1. Fetch account
@@ -1072,8 +1023,8 @@ export async function verifyOwnerPayoutAccountAction(
 
 export async function suspendOwnerPayoutAccountAction(accountId: string) {
   try {
-    uuidSchema.parse(accountId);
     const admin = await assertAdmin();
+    uuidSchema.parse(accountId);
     const supabaseAdmin = getSupabaseAdminClient();
 
     // 1. Fetch account
@@ -1146,8 +1097,8 @@ export async function suspendOwnerPayoutAccountAction(accountId: string) {
 
 export async function blockOwnerPayoutAccountAction(accountId: string) {
   try {
-    uuidSchema.parse(accountId);
     const admin = await assertAdmin();
+    uuidSchema.parse(accountId);
     const supabaseAdmin = getSupabaseAdminClient();
 
     // 1. Fetch account
@@ -1223,8 +1174,8 @@ export async function reinstateOwnerPayoutAccountAction(
   verificationRef?: string
 ) {
   try {
-    uuidSchema.parse(accountId);
     const admin = await assertAdmin();
+    uuidSchema.parse(accountId);
     const supabaseAdmin = getSupabaseAdminClient();
 
     // 1. Fetch account
@@ -1509,73 +1460,82 @@ export async function auditLedgerAction(bookingId?: string) {
     await assertAdmin();
     const supabaseAdmin = getSupabaseAdminClient();
 
-    let query = supabaseAdmin
-      .from('ledger_transactions')
-      .select('booking_id, direction, amount');
-
     if (bookingId) {
-      query = query.eq('booking_id', bookingId);
-    }
+      uuidSchema.parse(bookingId);
 
-    const { data, error } = await query;
-    if (error) {
-      console.error('[auditLedgerAction] Database query error:', error);
-      return { error: error.message || 'Failed to query ledger transactions' };
-    }
+      const { data, error } = await supabaseAdmin
+        .from('ledger_transactions')
+        .select('booking_id, direction, amount')
+        .eq('booking_id', bookingId);
 
-    if (!data || data.length === 0) {
-      return { success: true, balanced: true, totalCredits: 0, totalDebits: 0, imbalanceCount: 0 };
-    }
-
-    let totalCredits = 0;
-    let totalDebits = 0;
-    const balances: Record<string, { debits: number; credits: number }> = {};
-
-    data.forEach((tx: any) => {
-      const amt = Number(tx.amount) || 0;
-      const bId = tx.booking_id || 'unassigned';
-      if (!balances[bId]) {
-        balances[bId] = { debits: 0, credits: 0 };
+      if (error) {
+        console.error('[auditLedgerAction] Database query error:', error);
+        return { error: error.message || 'Failed to query ledger transactions' };
       }
-      if (tx.direction === 'DEBIT') {
-        balances[bId].debits += amt;
-        totalDebits += amt;
-      } else {
-        balances[bId].credits += amt;
-        totalCredits += amt;
+
+      if (!data || data.length === 0) {
+        return { success: true, balanced: true, totalCredits: 0, totalDebits: 0, imbalanceCount: 0 };
       }
-    });
 
-    let hasImbalance = false;
-    let imbalanceCount = 0;
+      let totalCreditsPaise = 0;
+      let totalDebitsPaise = 0;
 
-    if (Math.abs(totalCredits - totalDebits) > 0.001) {
-      hasImbalance = true;
+      for (const tx of data as Array<{ direction: string; amount: number | string }>) {
+        const paise = Math.round((Number(tx.amount) || 0) * 100);
+        if (tx.direction === 'DEBIT') {
+          totalDebitsPaise += paise;
+        } else if (tx.direction === 'CREDIT') {
+          totalCreditsPaise += paise;
+        } else {
+          return { error: `Invalid ledger direction: ${String(tx.direction)}` };
+        }
+      }
+
+      const totalCredits = totalCreditsPaise / 100;
+      const totalDebits = totalDebitsPaise / 100;
+
+      if (totalCreditsPaise !== totalDebitsPaise) {
+        console.error(
+          `[auditLedgerAction] Fail closed: Ledger imbalance for booking ${bookingId}. Credits=${totalCredits}, Debits=${totalDebits}`
+        );
+        return {
+          error: 'Ledger Imbalance Detected',
+          imbalanceCount: 1,
+          totalCredits,
+          totalDebits,
+        };
+      }
+
+      return {
+        success: true,
+        balanced: true,
+        totalCredits,
+        totalDebits,
+        imbalanceCount: 0,
+      };
     }
 
-    Object.values(balances).forEach(b => {
-      if (Math.abs(b.credits - b.debits) > 0.001) {
-        imbalanceCount++;
-        hasImbalance = true;
-      }
-    });
+    // Global audit: execute in Postgres via check_ledger_imbalances() RPC (exact NUMERIC, no 1,000-row cap)
+    const { data: imbalances, error: rpcErr } = await supabaseAdmin.rpc('check_ledger_imbalances');
+    if (rpcErr) {
+      console.error('[auditLedgerAction] check_ledger_imbalances RPC error:', rpcErr);
+      return { error: rpcErr.message || 'Failed to execute global ledger audit RPC' };
+    }
 
-    if (hasImbalance) {
-      console.error('[auditLedgerAction] Fail closed: Ledger imbalance detected. Credits=' + totalCredits + ', Debits=' + totalDebits);
+    const imbalanceRows = Array.isArray(imbalances) ? imbalances : [];
+    if (imbalanceRows.length > 0) {
+      console.error(`[auditLedgerAction] Fail closed: ${imbalanceRows.length} imbalanced booking(s) detected.`);
       return {
         error: 'Ledger Imbalance Detected',
-        imbalanceCount,
-        totalCredits,
-        totalDebits
+        imbalanceCount: imbalanceRows.length,
+        imbalancedBookings: imbalanceRows,
       };
     }
 
     return {
       success: true,
       balanced: true,
-      totalCredits,
-      totalDebits,
-      imbalanceCount: 0
+      imbalanceCount: 0,
     };
   } catch (err: any) {
     console.error('[auditLedgerAction] Unexpected failure:', err);
@@ -1585,8 +1545,8 @@ export async function auditLedgerAction(bookingId?: string) {
 
 export async function approveKYCAction(userId: string) {
   try {
-    uuidSchema.parse(userId);
     const adminProfile = await assertAdmin();
+    uuidSchema.parse(userId);
 
     console.log(`[adminActions] Triggering RazorpayX contact + fund account creation for ${userId}...`);
     const setupResult = await setupOwnerKycPayoutAccount(userId);
@@ -1660,8 +1620,8 @@ export async function approveKYCAction(userId: string) {
 
 export async function rejectKYCAction(userId: string, reason: string) {
   try {
-    uuidSchema.parse(userId);
     const adminProfile = await assertAdmin();
+    uuidSchema.parse(userId);
     const supabaseAdmin = getSupabaseAdminClient();
 
     const { error: profileErr } = await supabaseAdmin

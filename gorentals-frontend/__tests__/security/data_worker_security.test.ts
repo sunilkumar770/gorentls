@@ -372,7 +372,8 @@ describe('Milestone 4: Sensitive Data Vaulting, Storage, Workers & CI/CD Hardeni
       const adminPath = path.resolve(__dirname, '../../src/app/actions/admin.ts');
       const adminContent = fs.readFileSync(adminPath, 'utf8');
       expect(adminContent).toContain("error: 'Ledger Imbalance Detected'");
-      expect(adminContent).toContain("totalCredits - totalDebits");
+      expect(adminContent).toContain("totalCreditsPaise !== totalDebitsPaise");
+      expect(adminContent).toContain("check_ledger_imbalances");
     });
 
     it('verifies resolveDisputeAction fails closed on missing dispute or query error', async () => {

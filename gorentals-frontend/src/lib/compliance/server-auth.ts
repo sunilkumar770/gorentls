@@ -304,59 +304,73 @@ export async function resolveAuthenticatedAdmin(
     };
   }
 
-  // 5. Verify admin status via verified database records or app_metadata
+  // 5. Verify admin status and active account state strictly against database records (fail-closed)
   let isAdmin = false;
 
   const adminClient = getSupabaseAdminClient();
   try {
     // Check users table (authoritative ground truth)
-    const { data: dbUser } = await adminClient
+    const { data: dbUser, error: userErr } = await adminClient
       .from('users')
-      .select('id, user_type, email')
+      .select('id, user_type, email, is_active')
       .eq('id', userId)
       .maybeSingle();
 
+    if (userErr) {
+      console.error('[resolveAuthenticatedAdmin] Database user lookup error:', userErr);
+      return {
+        context: null,
+        errorResponse: NextResponse.json(
+          { success: false, error: 'Forbidden: Administrative verification failed' },
+          { status: 403 }
+        ),
+      };
+    }
+
     if (dbUser) {
+      // Fail closed if account is suspended, soft-deleted, or uninitialized
+      if (dbUser.is_active === false || dbUser.is_active === null) {
+        return {
+          context: null,
+          errorResponse: NextResponse.json(
+            { success: false, error: 'Forbidden: Administrative account is deactivated' },
+            { status: 403 }
+          ),
+        };
+      }
+
       if (dbUser.user_type) {
         const dbRole = dbUser.user_type.replace(/^ROLE_/, '').toUpperCase();
         if (dbRole === 'ADMIN' || dbRole === 'SUPER_ADMIN') {
           isAdmin = true;
           userRole = dbRole;
+          userEmail = dbUser.email || userEmail;
         } else {
-          // Explicitly set to false if database confirms user is not an admin
           isAdmin = false;
         }
       } else {
         isAdmin = false;
       }
     } else {
-      // Fallback: check admin_users table if user record not present in public.users
-      try {
-        const { data: dbAdmin } = await adminClient
-          .from('admin_users')
-          .select('role')
-          .eq('user_id', userId)
-          .maybeSingle();
+      // Fallback only to authoritative admin_users table (never stale JWT claims)
+      const { data: dbAdmin } = await adminClient
+        .from('admin_users')
+        .select('role')
+        .eq('user_id', userId)
+        .maybeSingle();
 
-        if (
-          dbAdmin?.role &&
-          (dbAdmin.role.toUpperCase() === 'ADMIN' ||
-            dbAdmin.role.toUpperCase() === 'SUPER_ADMIN')
-        ) {
-          isAdmin = true;
-          userRole = dbAdmin.role.toUpperCase();
-        }
-      } catch {
-        // Table check non-fatal
-      }
-
-      // Check server-verified app_metadata claim if DB record was absent
-      if (!isAdmin && (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN')) {
+      if (
+        dbAdmin?.role &&
+        (dbAdmin.role.toUpperCase() === 'ADMIN' ||
+          dbAdmin.role.toUpperCase() === 'SUPER_ADMIN')
+      ) {
         isAdmin = true;
+        userRole = dbAdmin.role.toUpperCase();
       }
     }
   } catch (dbErr) {
-    console.warn('[resolveAuthenticatedAdmin] Database role check warning:', dbErr);
+    console.error('[resolveAuthenticatedAdmin] Database role check error:', dbErr);
+    isAdmin = false;
   }
 
   if (!isAdmin) {
