@@ -3,6 +3,12 @@
 import { getLightweightUser } from '@/lib/auth';
 import { getSupabaseAdminClient } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+
+const inviteTeamMemberSchema = z.object({
+  email: z.string().trim().email('A valid email destination address is required.'),
+  role: z.enum(['ADMIN', 'SUPER_ADMIN']),
+});
 
 export interface InviteTeamMemberInput {
   email: string;
@@ -19,14 +25,20 @@ export async function inviteTeamMemberAction(payload: InviteTeamMemberInput) {
 
     const supabaseAdmin = getSupabaseAdminClient();
 
-    // Verify actor in database
+    const parsed = inviteTeamMemberSchema.safeParse(payload);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0]?.message || 'Invalid invitation payload.' };
+    }
+    const validPayload = parsed.data;
+
+    // Verify actor in database (including is_active status)
     const { data: dbActor, error: actorErr } = await supabaseAdmin
       .from('users')
-      .select('id, user_type')
+      .select('id, user_type, is_active')
       .eq('id', actor.id)
       .maybeSingle();
 
-    if (actorErr || !dbActor) {
+    if (actorErr || !dbActor || dbActor.is_active === false || dbActor.is_active === null) {
       throw new Error('Access Denied: Inadequate administrative clearing permissions.');
     }
 
@@ -36,14 +48,11 @@ export async function inviteTeamMemberAction(payload: InviteTeamMemberInput) {
     }
 
     // Privilege Escalation Guard: Only SUPER_ADMIN can invite another SUPER_ADMIN
-    if (payload.role === 'SUPER_ADMIN' && verifiedRole !== 'SUPER_ADMIN') {
+    if (validPayload.role === 'SUPER_ADMIN' && verifiedRole !== 'SUPER_ADMIN') {
       return { success: false, error: 'Access Denied: Only Super Administrators can invite or provision Super Admin members.' };
     }
 
-    const cleanEmail = payload.email.trim().toLowerCase();
-    if (!cleanEmail) {
-      return { success: false, error: 'A valid email destination address is required.' };
-    }
+    const cleanEmail = validPayload.email.toLowerCase();
 
     // 2. Dispatch invitation via the high-privilege service client context
     const { data: inviteData, error: inviteError } = await supabaseAdmin.auth.admin.inviteUserByEmail(cleanEmail, {
@@ -74,7 +83,7 @@ export async function inviteTeamMemberAction(payload: InviteTeamMemberInput) {
       .from('admin_audit_logs')
       .insert({
         admin_user_id: actor.id,
-        admin_email: actor.email || 'admin@gorentals.com',
+        admin_email: actor.email || 'admin@gorentls.com',
         action: 'TEAM_INVITE',
         entity_type: 'users',
         entity_id: inviteData.user?.id,

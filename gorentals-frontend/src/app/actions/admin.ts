@@ -41,7 +41,34 @@ async function assertAdmin() {
     throw new Error('Unauthorized: Insufficient administrative privileges.');
   }
 
-  return adminProfile;
+  return { ...adminProfile, verifiedRole };
+}
+
+async function assertTargetUserMutable(
+  supabaseAdmin: ReturnType<typeof getSupabaseAdminClient>,
+  actor: { id: string; verifiedRole: string },
+  targetUserId: string,
+  actionLabel: string
+) {
+  uuidSchema.parse(targetUserId);
+  if (targetUserId === actor.id) {
+    throw new Error(`You cannot ${actionLabel} your own account.`);
+  }
+
+  const { data: targetUser, error } = await supabaseAdmin
+    .from('users')
+    .select('id, user_type')
+    .eq('id', targetUserId)
+    .maybeSingle();
+
+  if (error || !targetUser) {
+    throw new Error('Target user not found.');
+  }
+
+  const targetRole = (targetUser.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+  if (targetRole === 'SUPER_ADMIN' && actor.verifiedRole !== 'SUPER_ADMIN') {
+    throw new Error(`Forbidden: Only a SUPER_ADMIN can ${actionLabel} a SUPER_ADMIN account.`);
+  }
 }
 
 export async function verifyUserKYCAction(userId: string) {
@@ -107,6 +134,16 @@ export async function verifyUserKYCAction(userId: string) {
       });
 
     if (notifErr) throw notifErr;
+
+    await writeAuditLog(
+      supabaseAdmin,
+      adminProfile.id,
+      adminProfile.email,
+      'VERIFY_USER_KYC',
+      'USER',
+      userId,
+      'User KYC verification approved by admin.'
+    );
 
     revalidatePath('/admin');
     return { success: true };
@@ -176,6 +213,16 @@ export async function rejectUserKYCAction(userId: string, reason: string) {
         });
       if (notifErr) throw notifErr;
     }
+
+    await writeAuditLog(
+      supabaseAdmin,
+      adminProfile.id,
+      adminProfile.email,
+      'REJECT_USER_KYC',
+      'USER',
+      userId,
+      `User KYC verification rejected. Reason: ${reason}`
+    );
 
     revalidatePath('/admin');
     return { success: true };
@@ -265,6 +312,16 @@ export async function requestChangesKYCAction(storeId: string, adminNotes: strin
         is_read: false
       });
 
+    await writeAuditLog(
+      supabaseAdmin,
+      adminProfile.id,
+      adminProfile.email,
+      'REQUEST_CHANGES_KYC',
+      'STORE',
+      storeId,
+      `Requested KYC changes. Notes: ${adminNotes}`
+    );
+
     revalidatePath('/admin');
     revalidatePath('/owner/verification');
     return { success: true };
@@ -276,9 +333,9 @@ export async function requestChangesKYCAction(storeId: string, adminNotes: strin
 
 export async function suspendUserAction(userId: string) {
   try {
-    await assertAdmin();
-
+    const adminProfile = await assertAdmin();
     const supabaseAdmin = getSupabaseAdminClient();
+    await assertTargetUserMutable(supabaseAdmin, adminProfile, userId, 'suspend');
 
     const { error } = await supabaseAdmin
       .from('users')
@@ -290,6 +347,16 @@ export async function suspendUserAction(userId: string) {
 
     if (error) throw error;
 
+    await writeAuditLog(
+      supabaseAdmin,
+      adminProfile.id,
+      adminProfile.email,
+      'SUSPEND_USER',
+      'USER',
+      userId,
+      'User account suspended by admin.'
+    );
+
     revalidatePath('/admin');
     return { success: true };
   } catch (err: any) {
@@ -300,9 +367,9 @@ export async function suspendUserAction(userId: string) {
 
 export async function unsuspendUserAction(userId: string) {
   try {
-    await assertAdmin();
-
+    const adminProfile = await assertAdmin();
     const supabaseAdmin = getSupabaseAdminClient();
+    await assertTargetUserMutable(supabaseAdmin, adminProfile, userId, 'unsuspend');
 
     const { error } = await supabaseAdmin
       .from('users')
@@ -313,6 +380,16 @@ export async function unsuspendUserAction(userId: string) {
       .eq('id', userId);
 
     if (error) throw error;
+
+    await writeAuditLog(
+      supabaseAdmin,
+      adminProfile.id,
+      adminProfile.email,
+      'UNSUSPEND_USER',
+      'USER',
+      userId,
+      'User account unsuspended by admin.'
+    );
 
     revalidatePath('/admin');
     return { success: true };
@@ -328,7 +405,7 @@ export async function verifyOwnerAction(ownerId: string) {
 
 export async function approveListingAction(listingId: string) {
   try {
-    await assertAdmin();
+    const adminProfile = await assertAdmin();
 
     const supabaseAdmin = getSupabaseAdminClient();
 
@@ -385,6 +462,16 @@ export async function approveListingAction(listingId: string) {
 
     if (error) throw error;
 
+    await writeAuditLog(
+      supabaseAdmin,
+      adminProfile.id,
+      adminProfile.email,
+      'APPROVE_LISTING',
+      'LISTING',
+      listingId,
+      'Listing approved and marked bookable by admin.'
+    );
+
     revalidatePath('/admin');
     revalidatePath('/search');
     revalidatePath('/');
@@ -397,7 +484,7 @@ export async function approveListingAction(listingId: string) {
 
 export async function rejectListingAction(listingId: string) {
   try {
-    await assertAdmin();
+    const adminProfile = await assertAdmin();
 
     const supabaseAdmin = getSupabaseAdminClient();
 
@@ -406,6 +493,7 @@ export async function rejectListingAction(listingId: string) {
       .update({
         is_published: false,
         is_available: false,
+        is_bookable: false,
         status: 'draft',
         verification_status: 'REJECTED',
         updated_at: new Date().toISOString()
@@ -414,7 +502,19 @@ export async function rejectListingAction(listingId: string) {
 
     if (error) throw error;
 
+    await writeAuditLog(
+      supabaseAdmin,
+      adminProfile.id,
+      adminProfile.email,
+      'REJECT_LISTING',
+      'LISTING',
+      listingId,
+      'Listing rejected and marked non-bookable by admin.'
+    );
+
     revalidatePath('/admin');
+    revalidatePath('/search');
+    revalidatePath('/');
     return { success: true };
   } catch (err: any) {
     console.error(`[adminActions] rejectListing failed for ${listingId}:`, err.message || err);
@@ -424,16 +524,63 @@ export async function rejectListingAction(listingId: string) {
 
 export async function deleteUserAction(userId: string) {
   try {
-    await assertAdmin();
-
+    const adminProfile = await assertAdmin();
     const supabaseAdmin = getSupabaseAdminClient();
+    await assertTargetUserMutable(supabaseAdmin, adminProfile, userId, 'delete');
 
+    // Prevent deleting users with active bookings or pending payouts
+    const { data: activeBookings, error: bkgErr } = await supabaseAdmin
+      .from('bookings')
+      .select('id')
+      .eq('renter_id', userId)
+      .in('status', ['PENDING_PAYMENT', 'CONFIRMED', 'IN_USE'])
+      .limit(1);
+
+    if (bkgErr) throw bkgErr;
+    if (activeBookings && activeBookings.length > 0) {
+      throw new Error('Cannot delete user with active bookings.');
+    }
+
+    const { data: pendingPayouts, error: payErr } = await supabaseAdmin
+      .from('payouts')
+      .select('id')
+      .eq('owner_id', userId)
+      .in('status', ['PENDING', 'PROCESSING'])
+      .limit(1);
+
+    if (payErr) throw payErr;
+    if (pendingPayouts && pendingPayouts.length > 0) {
+      throw new Error('Cannot delete user with pending payouts.');
+    }
+
+    // Soft-deactivate user record to preserve financial/booking referential integrity
     const { error } = await supabaseAdmin
       .from('users')
-      .delete()
+      .update({
+        is_active: false,
+        updated_at: new Date().toISOString()
+      })
       .eq('id', userId);
 
     if (error) throw error;
+
+    // Ban Supabase Auth identity so existing/future sessions cannot authenticate
+    const { error: authBanErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+      ban_duration: '876000h',
+    });
+    if (authBanErr) {
+      console.warn(`[adminActions] Auth ban warning for ${userId}:`, authBanErr.message);
+    }
+
+    await writeAuditLog(
+      supabaseAdmin,
+      adminProfile.id,
+      adminProfile.email,
+      'DELETE_USER',
+      'USER',
+      userId,
+      'User soft-deactivated and Auth account banned by admin.'
+    );
 
     revalidatePath('/admin');
     return { success: true };
@@ -612,45 +759,74 @@ export async function forceSuccessPayoutAction(payoutId: string) {
       throw new Error('Payout is already successful.');
     }
 
-    // 2. Update status to SUCCESS
-    const { error: updateErr } = await supabaseAdmin
+    // 2. Atomic CAS lock to prevent concurrent/duplicate execution
+    const { data: lockedPayout, error: lockErr } = await supabaseAdmin
       .from('payouts')
       .update({
-        status: 'SUCCESS',
-        executed_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
+        status: 'PROCESSING',
+        updated_at: new Date().toISOString(),
       })
-      .eq('id', payoutId);
+      .eq('id', payoutId)
+      .neq('status', 'SUCCESS')
+      .neq('status', 'PROCESSING')
+      .select('id')
+      .maybeSingle();
 
-    if (updateErr) throw updateErr;
+    if (lockErr) throw lockErr;
+    if (!lockedPayout) {
+      throw new Error('Payout is already processed or in progress.');
+    }
 
-    // 3. Update booking escrow to PAID_OUT
-    const { error: bookingUpdateErr } = await supabaseAdmin
-      .from('bookings')
-      .update({
-        escrow_status: 'PAID_OUT',
-        status: 'COMPLETED',
-        booking_status: 'COMPLETED',
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', payout.booking_id);
-
-    if (bookingUpdateErr) throw bookingUpdateErr;
-
-    // 4. Insert Ledger row for double entry
     const rpPayoutId = payout.rp_payout_id || `pout_force_${payoutId.replace(/-/g, '').substring(0, 10)}`;
-    const { error: ledgerErr } = await supabaseAdmin
-      .from('ledger_transactions')
-      .insert({
-        booking_id: payout.booking_id,
-        account: 'OWNER_ESCROW',
-        amount: Number(payout.net_amount),
-        description: 'Net payout transferred to owner bank/UPI (Force Success)',
-        reference_id: rpPayoutId,
-        created_at: new Date().toISOString()
-      });
 
-    if (ledgerErr) throw ledgerErr;
+    // 3. Execute atomic DB RPC process_payout_success (payout + booking + ledger in 1 transaction)
+    const { error: rpcErr } = await supabaseAdmin.rpc('process_payout_success', {
+      p_booking_id: payout.booking_id,
+      p_rp_payout_id: rpPayoutId,
+    });
+
+    if (rpcErr) {
+      const isMissingRpc = rpcErr.code === 'PGRST202' || rpcErr.code === '42883';
+      if (!isMissingRpc) {
+        throw rpcErr;
+      }
+
+      // Legacy fallback only when RPC does not exist; guarded by the CAS lock above
+      const { error: updateErr } = await supabaseAdmin
+        .from('payouts')
+        .update({
+          status: 'SUCCESS',
+          rp_payout_id: rpPayoutId,
+          executed_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', payoutId)
+        .eq('status', 'PROCESSING');
+      if (updateErr) throw updateErr;
+
+      const { error: bookingUpdateErr } = await supabaseAdmin
+        .from('bookings')
+        .update({
+          escrow_status: 'PAID_OUT',
+          status: 'COMPLETED',
+          booking_status: 'COMPLETED',
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', payout.booking_id);
+      if (bookingUpdateErr) throw bookingUpdateErr;
+
+      const { error: ledgerErr } = await supabaseAdmin
+        .from('ledger_transactions')
+        .insert({
+          booking_id: payout.booking_id,
+          account: 'OWNER_ESCROW',
+          amount: Number(payout.net_amount),
+          description: 'Net payout transferred to owner bank/UPI (Force Success)',
+          reference_id: rpPayoutId,
+          created_at: new Date().toISOString()
+        });
+      if (ledgerErr) throw ledgerErr;
+    }
 
     // 5. Write audit log
     await writeAuditLog(
@@ -1342,6 +1518,16 @@ export async function approveKYCAction(userId: string) {
 
     if (userErr) throw userErr;
 
+    await writeAuditLog(
+      supabaseAdmin,
+      adminProfile.id,
+      adminProfile.email,
+      'APPROVE_KYC',
+      'USER',
+      userId,
+      'Owner KYC and RazorpayX payout account approved by admin.'
+    );
+
     // Send notifications, revalidate
     revalidatePath('/admin');
     return { success: true };
@@ -1393,6 +1579,16 @@ export async function rejectKYCAction(userId: string, reason: string) {
       .eq('id', userId);
 
     if (userErr) throw userErr;
+
+    await writeAuditLog(
+      supabaseAdmin,
+      adminProfile.id,
+      adminProfile.email,
+      'REJECT_KYC',
+      'USER',
+      userId,
+      `Owner KYC rejected by admin. Reason: ${reason}`
+    );
 
     revalidatePath('/admin');
     return { success: true };

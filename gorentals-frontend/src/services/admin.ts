@@ -496,7 +496,7 @@ export const adminService = {
 
     const content: AuditLog[] = (data || []).map((d: any) => ({
       id: String(d.id),
-      adminEmail: d.admin_email || 'admin@gorentals.com',
+      adminEmail: d.admin_email || 'admin@gorentls.com',
       action: d.action,
       entityType: d.entity_type || '',
       entityId: d.entity_id || '',
