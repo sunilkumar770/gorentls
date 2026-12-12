@@ -25,6 +25,11 @@ BEGIN
     WHERE n.nspname = 'public'
       AND p.prosecdef = TRUE
       AND p.prokind = 'f'
+      AND p.proowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_depend d
+        WHERE d.objid = p.oid AND d.deptype = 'e'
+      )
   LOOP
     EXECUTE format(
       'ALTER FUNCTION %I.%I(%s) SET search_path = public, pg_temp;',
