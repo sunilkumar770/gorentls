@@ -332,7 +332,7 @@ function UnifiedBookingsContent() {
         toast.error(res.message || res.error);
         return;
       }
-      toast.success('Equipment marked as returned! Ready for condition verification.');
+      toast.success('Vehicle marked as returned! Ready for condition verification.');
       refetchOwnerBookings();
       setReturnConfirmBooking(null);
     } catch (err) {
@@ -1022,7 +1022,7 @@ function UnifiedBookingsContent() {
 
         {/* ── Handover Confirmation Modal ────────────────────────────── */}
         {handoverConfirmBooking && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+          <div className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
             <div className="bg-surface-lowest dark:bg-slate-900 border border-border-subtle rounded-3xl p-6 max-w-md w-full my-auto max-h-[90vh] overflow-y-auto shadow-2xl space-y-5 animate-in zoom-in-95">
               <div className="flex items-center gap-3 text-brand-primary">
                 <div className="w-10 h-10 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center">
@@ -1216,7 +1216,7 @@ function UnifiedBookingsContent() {
 
         {/* ── Decline Confirmation Modal ────────────────────────────── */}
         {declineConfirmBooking && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+          <div className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
             <div className="bg-surface-lowest dark:bg-slate-900 border border-border-subtle rounded-3xl p-6 max-w-md w-full my-auto max-h-[90vh] overflow-y-auto shadow-2xl space-y-5 animate-in zoom-in-95">
               <div className="flex items-center gap-3 text-rose-600">
                 <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/50 flex items-center justify-center">
@@ -1273,7 +1273,7 @@ function UnifiedBookingsContent() {
 
         {/* ── Return Confirmation Modal ────────────────────────────── */}
         {returnConfirmBooking && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+          <div className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
             <div className="bg-surface-lowest dark:bg-slate-900 border border-border-subtle rounded-3xl p-6 max-w-md w-full my-auto max-h-[90vh] overflow-y-auto shadow-2xl space-y-5 animate-in zoom-in-95">
               <div className="flex items-center gap-3 text-brand-primary">
                 <div className="w-10 h-10 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center">
@@ -1329,7 +1329,7 @@ function UnifiedBookingsContent() {
 
         {/* ── Complete & Payout Verification Modal ────────────────────── */}
         {completeConfirmBooking && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+          <div className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
             <div className="bg-surface-lowest dark:bg-slate-900 border border-border-subtle rounded-3xl p-6 max-w-md w-full my-auto max-h-[90vh] overflow-y-auto shadow-2xl space-y-5 animate-in zoom-in-95">
               <div className="flex items-center gap-3 text-emerald-600">
                 <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center">
@@ -1471,7 +1471,7 @@ function UnifiedBookingsContent() {
 
         {/* ── Booking Details Drawer / Modal ────────────────────────── */}
         {selectedDetailsBooking && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+          <div className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
             <div className="bg-surface-lowest dark:bg-slate-900 border border-border-subtle rounded-3xl p-6 sm:p-8 max-w-lg w-full my-auto shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b border-border-subtle pb-4">
                 <div>

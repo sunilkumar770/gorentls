@@ -245,7 +245,7 @@ export default function BookingDetailPage() {
             <div className="p-8 space-y-8">
               <div>
                 <Typography variant="h2" className="text-3xl font-bold tracking-tight">
-                  {booking.listing?.title ?? 'Equipment Rental'}
+                  {booking.listing?.title ?? 'Vehicle Rental'}
                 </Typography>
                 <div className="flex items-center gap-2 mt-2 text-slate-500 dark:text-slate-400 font-medium flex-wrap">
                   <div className="flex items-center gap-1.5">
@@ -349,7 +349,7 @@ export default function BookingDetailPage() {
                       CONFIRMED:          "Your booking is confirmed! You can cancel up to 24 hours before pickup.",
                       CANCELLED:          "This booking has been cancelled.",
                       COMPLETED:          "This rental has been completed. Leave a review for the owner!",
-                      EXPIRED:            "This booking has expired. You can rebook the item.",
+                      EXPIRED:            "This booking has expired. You can rebook the vehicle.",
                       REJECTED:           "This booking request was rejected by the owner.",
                     }[booking.status as string] ?? "Manage your booking below.")}
               </p>
@@ -407,7 +407,7 @@ export default function BookingDetailPage() {
                     <p className="text-[11px] mt-1 text-indigo-100 font-medium leading-relaxed">
                       {isRenter 
                         ? `The owner has confirmed your request. Prepare for pickup on ${startDate.toLocaleDateString()}.`
-                        : `You have confirmed this booking. Prepare the item for pickup on ${startDate.toLocaleDateString()}.`}
+                        : `You have confirmed this booking. Prepare the vehicle for pickup on ${startDate.toLocaleDateString()}.`}
                     </p>
                   </div>
                 )}
@@ -437,7 +437,7 @@ export default function BookingDetailPage() {
                       <Package className="w-4 h-4" /> Currently Renting
                     </p>
                     <p className="text-[11px] mt-1 text-indigo-100 font-medium leading-relaxed">
-                      The renter currently has your item. You will be notified when they initiate the return.
+                      The renter currently has your vehicle. You will be notified when they initiate the return.
                     </p>
                   </div>
                 )}
@@ -501,7 +501,7 @@ export default function BookingDetailPage() {
         isOpen={isReviewModalOpen}
         onClose={() => setIsReviewModalOpen(false)}
         bookingId={booking.id}
-        listingTitle={booking.listing?.title ?? 'Equipment'}
+        listingTitle={booking.listing?.title ?? 'Vehicle'}
         onSuccess={() => setHasReviewed(true)}
       />
     </div>

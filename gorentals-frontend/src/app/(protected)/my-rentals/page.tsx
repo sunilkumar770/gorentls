@@ -70,7 +70,6 @@ export default function MyRentalsPage() {
             filter: `renter_id=eq.${user.id}`,
           },
           (payload) => {
-            console.log('[Realtime] Booking update received:', payload);
             invalidateSwrCache(cacheKey);
             void loadBookings(true); // Refresh list silently on any change
             const newStatus = (payload.new as { status?: string })?.status;

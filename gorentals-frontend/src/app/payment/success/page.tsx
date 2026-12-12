@@ -9,6 +9,7 @@ import type { Booking } from '@/types';
 import { formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { InvoiceDownloadButton } from '@/components/InvoiceDownloadButton';
+import { invalidateSwrCache } from '@/lib/swrCache';
 
 function PaymentSuccessContent() {
   const params = useSearchParams();
@@ -87,6 +88,7 @@ function PaymentSuccessContent() {
   }, [loading, showConfetti]);
 
   useEffect(() => {
+    invalidateSwrCache('renter-bookings:');
     if (!bookingId) {
       setLoading(false);
       return;

@@ -9,6 +9,7 @@ import { ArrowLeft, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { renterReturnBookingAction } from "@/app/actions/bookings";
 import { toast } from "react-hot-toast";
+import { invalidateSwrCache } from "@/lib/swrCache";
 
 export default function ReturnProcessPage() {
   const router = useRouter();
@@ -59,6 +60,7 @@ export default function ReturnProcessPage() {
         return;
       }
 
+      invalidateSwrCache("renter-bookings:");
       setStep(3); // Show Success Screen
     } catch (err) {
       console.error("[ReturnProcessPage] Failed to process return:", err);
@@ -140,7 +142,7 @@ export default function ReturnProcessPage() {
             <div className="mb-2">
               <h3 className="text-lg font-bold">Upload condition photos</h3>
               <p className="text-xs text-text-secondary mt-1">
-                Provide up to 4 photos showing the item's current state from multiple angles.
+                Provide up to 4 photos showing the vehicle's current state from multiple angles.
               </p>
             </div>
 
@@ -242,10 +244,10 @@ export default function ReturnProcessPage() {
 
             <div className="pt-6">
               <button
-                onClick={() => router.push("/dashboard")}
+                onClick={() => router.push("/my-rentals")}
                 className="px-8 py-3.5 bg-brand-600 hover:bg-brand-700 text-text-inverse rounded-2xl font-bold hover:scale-[1.02] active:scale-95 transition-all shadow-md shadow-brand-600/10"
               >
-                Return to Dashboard
+                Return to My Rentals
               </button>
             </div>
           </div>

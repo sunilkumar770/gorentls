@@ -18,6 +18,7 @@ import { deleteFile, uploadFile } from "@/services/storage";
 import { PageContainer } from "@/components/layout/PageContainer";
 import Link from "next/link";
 import { trackEvent } from "@/lib/analytics";
+import { invalidateSwrCache } from "@/lib/swrCache";
 
 // ─── STEP INDICATOR ────────────────────────────────────────────
 function StepIcon({ stepId, current }: { stepId: number; current: number }) {
@@ -590,6 +591,12 @@ export default function CreateListingPage() {
         city: form.city,
         published: data.published,
       });
+
+      if (user?.id) {
+        invalidateSwrCache(`owner-listings:${user.id}`);
+      } else {
+        invalidateSwrCache("owner-listings:");
+      }
 
       if (isDraft) {
         toast.success("Draft saved");

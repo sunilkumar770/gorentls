@@ -22,6 +22,7 @@ import type { VerifiedAddress } from '@/types';
 import { AvailabilityManager } from '@/components/availability';
 import { DrivingOptionsSection } from '@/components/listing/DrivingOptionsSection';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { invalidateSwrCache } from '@/lib/swrCache';
 
 const CONDITIONS = ['New', 'Like New', 'Good', 'Fair'];
 
@@ -323,6 +324,7 @@ export default function EditListingPage() {
       if (data.listing) {
         setListing((prev) => (prev ? { ...prev, ...data.listing } : data.listing));
       }
+      invalidateSwrCache('owner-listings:');
       setSaveSuccess(true);
       toast.success(data.message || (submitForVerification ? 'Submitted for verification!' : 'Draft saved!'));
       setTimeout(() => setSaveSuccess(false), 3000);
@@ -344,6 +346,7 @@ export default function EditListingPage() {
     try {
       setIsLifecycleLoading(true);
       await publishListing(listing.id);
+      invalidateSwrCache('owner-listings:');
       setListing((prev) => (prev ? { ...prev, is_published: true, status: 'active', is_bookable: true } : null));
       toast.success('Listing published live!');
     } catch (err: any) {
@@ -359,10 +362,12 @@ export default function EditListingPage() {
     try {
       if (listing.status === 'archived') {
         await restoreListing(listing.id);
+        invalidateSwrCache('owner-listings:');
         setListing(prev => prev ? { ...prev, status: 'active', is_bookable: true } : null);
         toast.success(`"${listing.title}" is now active and live for bookings!`);
       } else {
         await archiveListing(listing.id);
+        invalidateSwrCache('owner-listings:');
         setListing(prev => prev ? { ...prev, status: 'archived', is_bookable: false } : null);
         toast.success(`"${listing.title}" taken offline. Renters cannot place new bookings.`);
       }
@@ -386,6 +391,7 @@ export default function EditListingPage() {
       setIsLifecycleLoading(true);
       try {
         await deleteListing(listing.id);
+        invalidateSwrCache('owner-listings:');
         toast.success('Listing deleted successfully');
         setConfirmAction(null);
         router.push('/dashboard/listings');
@@ -510,7 +516,7 @@ export default function EditListingPage() {
               value={form.description}
               onChange={handleChange}
               rows={4}
-              placeholder="Describe your item — condition, accessories included, any usage notes..."
+              placeholder="Describe your vehicle — condition, features included, any usage notes..."
               className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground text-sm placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-2 focus:ring-primary/30 transition"
             />
           </div>

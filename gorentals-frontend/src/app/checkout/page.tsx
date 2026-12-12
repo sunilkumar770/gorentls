@@ -40,6 +40,7 @@ import { supabase } from '@/lib/supabase';
 import { ComplianceGateService, EnvMode } from '@/services/compliance';
 import { computeTripAdvancePct } from '@gorentals/booking-core/pricing';
 import { getToken } from '@/lib/cookies';
+import { invalidateSwrCache } from '@/lib/swrCache';
 
 const loadRazorpayScript = (): Promise<boolean> => {
   return new Promise((resolve) => {
@@ -535,7 +536,6 @@ function CheckoutContent() {
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ bookingId: targetBookingId })
                 });
-                console.log('[checkout] Booking cancelled on modal dismiss', targetBookingId);
               } catch (err) {
                 console.warn('[checkout] Could not cancel pending booking on dismiss', err);
               }
@@ -555,7 +555,8 @@ function CheckoutContent() {
             });
 
             if (confirmRes.error) throw new Error(confirmRes.error);
-            
+
+            invalidateSwrCache(user?.id ? `renter-bookings:${user.id}` : 'renter-bookings:');
             toast.success('Payment verified & booking confirmed!');
             trackEvent('payment_success', { bookingId: targetBookingId, amount: totalToday, mode: 'live' });
             trackEvent('booking_completed', { bookingId: targetBookingId, amount: totalToday, mode: 'live' });
@@ -773,7 +774,7 @@ function CheckoutContent() {
               <div className="space-y-4">
                 {[
                   'I will perform structural handover inspection before marking items "In Use".',
-                  'I acknowledge that failure to return the item on time triggers auto-billing of late fees.',
+                  'I acknowledge that failure to return the vehicle on time triggers auto-billing of late fees.',
                   'I accept that security deposit holds are strictly managed under standard dispute windows.',
                 ].map((text, idx) => (
                   <div key={idx} className="flex gap-3 text-xs text-text-secondary font-medium">
@@ -1061,10 +1062,10 @@ function CheckoutContent() {
         <>
           <div 
             onClick={() => setIsMobileDrawerOpen(false)}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity duration-300"
+            className="fixed inset-0 z-[300] bg-black/60 backdrop-blur-sm transition-opacity duration-300"
           />
 
-          <div className="fixed bottom-0 left-0 right-0 z-50 max-h-[85vh] bg-surface-lowest rounded-t-[2.5rem] border-t border-border-subtle p-6 pb-safe shadow-[0_-15px_40px_rgba(11,28,48,0.15)] flex flex-col transition-transform duration-300 animate-in slide-in-from-bottom duration-300">
+          <div className="fixed bottom-0 left-0 right-0 z-[301] max-h-[85vh] bg-surface-lowest rounded-t-[2.5rem] border-t border-border-subtle p-6 pb-safe shadow-[0_-15px_40px_rgba(11,28,48,0.15)] flex flex-col transition-transform duration-300 animate-in slide-in-from-bottom duration-300">
             <div className="flex justify-between items-center pb-4 border-b border-border-subtle/40">
               <h3 className="text-lg font-black text-text-primary">Booking Invoice Details</h3>
               <button

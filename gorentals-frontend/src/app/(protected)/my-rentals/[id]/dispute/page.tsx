@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { openDisputeAction } from "@/app/actions/escrow";
 import { toast } from "react-hot-toast";
+import { invalidateSwrCache } from "@/lib/swrCache";
 
 export default function DisputeSubmissionPage() {
   const router = useRouter();
@@ -63,6 +64,7 @@ export default function DisputeSubmissionPage() {
         evidenceUrls: photos,
       });
 
+      invalidateSwrCache("renter-bookings:");
       toast.success("Dispute raised successfully");
       setIsSuccess(true);
     } catch (err: any) {
@@ -111,10 +113,10 @@ export default function DisputeSubmissionPage() {
 
         <div className="pt-8">
           <button
-            onClick={() => router.push("/dashboard")}
+            onClick={() => router.push("/my-rentals")}
             className="px-8 py-3.5 bg-brand-600 hover:bg-brand-700 text-white rounded-2xl font-bold hover:scale-[1.02] active:scale-95 transition-all shadow-md shadow-brand-600/10"
           >
-            Return to Dashboard
+            Return to My Rentals
           </button>
         </div>
       </div>

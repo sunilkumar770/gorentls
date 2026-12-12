@@ -676,7 +676,7 @@ export default function OwnerKYCPage() {
                 Live Video Call Verification Scheduled!
               </Typography>
               <p className="mt-3 text-text-secondary max-w-lg leading-relaxed text-sm font-sans mx-auto">
-                Our trust & safety team has scheduled a live video inspection to certify your store and equipment inventory.
+                Our trust & safety team has scheduled a live video inspection to certify your store and fleet inventory.
               </p>
             </div>
 
