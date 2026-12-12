@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
+import Image from "next/image"
 import { Mail, Lock, AlertCircle, ArrowRight, Key, ShieldCheck } from "lucide-react"
 import { useAuth } from "@/hooks/useAuth"
 import { Alert } from "@/components/ui/Alert"
@@ -199,14 +200,15 @@ function LoginForm() {
     ) : (
     <div className="min-h-dvh flex bg-[#f8f9ff]">
       {/* Left Panel — Cinematic (desktop only) */}
-      <div className="hidden md:flex md:flex-1 relative bg-[#1E293B] overflow-hidden group">
+      <div className="hidden lg:flex lg:flex-1 relative bg-[#1E293B] overflow-hidden group">
         <div className="absolute inset-0 bg-gradient-to-r from-[#1E293B]/80 to-transparent z-10 pointer-events-none" />
-        <div
-          className="absolute inset-0 bg-cover bg-center transition-transform duration-[20s] ease-out group-hover:scale-105"
-          style={{
-            backgroundImage:
-              "url('https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1200&q=80')",
-          }}
+        <Image
+          src="/assets/images/hero/car.jpg"
+          alt="Verified GoRentls rental vehicles"
+          fill
+          priority
+          sizes="(max-width: 1024px) 0px, 50vw"
+          className="object-cover object-center transition-transform duration-[20s] ease-out group-hover:scale-105"
         />
         <div className="relative z-20 flex flex-col justify-between p-12 lg:p-16 w-full max-w-2xl text-white">
           <Link href="/" className="inline-flex items-center gap-2.5 self-start">

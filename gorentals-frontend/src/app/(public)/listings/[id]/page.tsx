@@ -63,7 +63,7 @@ export default async function ListingDetailPage({ params }: Props) {
     notFound();
   }
 
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://gorentals-frontend.vercel.app';
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.gorentls.com';
   const images = listing.listing_images?.length > 0 
     ? listing.listing_images.map(img => img.image_url) 
     : [];

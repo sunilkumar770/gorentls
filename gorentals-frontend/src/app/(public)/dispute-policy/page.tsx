@@ -9,19 +9,19 @@ export const metadata = {
 const SECTIONS = [
   {
     title: '1. Dispute Initiation',
-    body: 'If a dispute arises (regarding item condition, security deposits, cancellations, or damages), either owner or renter can file a dispute within 24 hours of the rental return or cancellation date. Disputes must be filed through the GoRentls platform.',
+    body: 'If a dispute arises (regarding vehicle condition, security deposits, cancellations, or damages), either owner or renter can file a dispute within 24 hours of the rental return or cancellation date. Disputes must be filed through the GoRentls platform.',
   },
   {
     title: '2. Dispute States',
-    body: 'Disputes move through the following states: (1) OPEN: dispute is filed and awaits renter/owner evidence; (2) UNDER_REVIEW: GoRentls support is manually reviewing the evidence; (3) RESOLVED: GoRentls has issued a final resolution (payout, partial payout, or refund); (4) REJECTED: dispute claim was rejected due to lack of evidence or policy violations.',
+    body: 'Disputes move through the following states: (1) Open: dispute is filed and awaits renter/owner evidence; (2) Under Review: GoRentls support is manually reviewing the evidence; (3) Resolved: GoRentls has issued a final resolution (payout, partial payout, or refund); (4) Rejected: dispute claim was rejected due to lack of evidence or policy violations.',
   },
   {
     title: '3. Evidence Submission Guidelines',
-    body: 'Parties must submit clear evidence to support their claim. This includes: (1) Timestamped high-resolution photos or videos of the item; (2) In-app message logs showing agreement; (3) Delivery receipts or tracking logs. Counter-evidence must be submitted within 24 hours of dispute notification.',
+    body: 'Parties must submit clear evidence to support their claim. This includes: (1) Timestamped high-resolution photos or videos of the vehicle; (2) In-app message logs showing agreement; (3) Delivery receipts or tracking logs. Counter-evidence must be submitted within 24 hours of dispute notification.',
   },
   {
     title: '4. Intermediary Status and Liabilities',
-    body: 'GoRentls serves solely as a marketplace technology platform intermediary. GoRentls does not inspect, certify, guarantee, or warranty the condition, safety, or legality of any listed items. We mediate disputes in good faith based on user-submitted evidence, but do not assume liability for transactions.',
+    body: 'GoRentls serves solely as a marketplace technology platform intermediary. GoRentls does not inspect, certify, guarantee, or warranty the condition, safety, or legality of any listed vehicles. We mediate disputes in good faith based on user-submitted evidence, but do not assume liability for transactions.',
   },
   {
     title: '5. Resolution and Payout Rules',
@@ -46,7 +46,7 @@ export default function DisputePolicyPage() {
         {/* Disclaimer Highlight */}
         <div className="bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/30 rounded-2xl p-6 mb-8 text-rose-700 dark:text-rose-400 text-xs font-medium leading-relaxed">
           <p className="font-bold uppercase tracking-wider mb-2">⚠️ Intermediary Disclaimer</p>
-          GoRentls is a technology platform. GoRentls is not the owner of listed items. Verification does not constitute: inspection, warranty, certification, endorsement, guarantee of item condition. Dispute resolution is mediated based strictly on evidence provided by the parties.
+          GoRentls is a technology platform. GoRentls is not the owner of listed vehicles. Verification does not constitute: inspection, warranty, certification, endorsement, guarantee of vehicle condition. Dispute resolution is mediated based strictly on evidence provided by the parties.
         </div>
 
         {/* Content card */}

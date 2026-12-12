@@ -44,6 +44,9 @@ if (missingVars.length > 0) {
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   transpilePackages: ['@gorentals/booking-core'],
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'date-fns'],
+  },
   images: {
     // Hardened Protection: Restrict resource lookups exclusively to trusted cloud locations
     remotePatterns: [

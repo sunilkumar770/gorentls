@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export const metadata = {
   title: 'Damage & Security Policy',
-  description: 'Understand GoRentls rules regarding item damage, reporting procedures, security deposits, and liability.',
+  description: 'Understand GoRentls rules regarding vehicle damage, reporting procedures, security deposits, and liability.',
   alternates: { canonical: 'https://www.gorentls.com/damage-policy' },
 };
 
@@ -13,11 +13,11 @@ const SECTIONS = [
   },
   {
     title: '2. Handover Condition Documentation',
-    body: 'To protect both parties, owners and renters must document the condition of the item at both handover and return. We highly recommend taking high-resolution, timestamped photographs and videos of all sides and functional parts of the item prior to use.',
+    body: 'To protect both parties, owners and renters must document the condition of the vehicle at both handover and return. We highly recommend taking high-resolution, timestamped photographs and videos of all sides and functional parts of the vehicle prior to use.',
   },
   {
     title: '3. Damage Reporting Timeline',
-    body: 'If an item is damaged during the rental period, the owner must report the damage within 24 hours of the rental return. Damage reports must be accompanied by clear photo/video evidence from both handover and return to be eligible for claim processing.',
+    body: 'If a vehicle is damaged during the rental period, the owner must report the damage within 24 hours of the rental return. Damage reports must be accompanied by clear photo/video evidence from both handover and return to be eligible for claim processing.',
   },
   {
     title: '4. Security Deposit Deductions',
@@ -25,7 +25,7 @@ const SECTIONS = [
   },
   {
     title: '5. Intermediary Disclaimer',
-    body: 'GoRentls is a technology platform. GoRentls is not the owner of listed items. Verification does not constitute: inspection, warranty, certification, endorsement, guarantee of item condition. Renter accepts all risks associated with the condition and operation of the rented items.',
+    body: 'GoRentls is a technology platform. GoRentls is not the owner of listed vehicles. Verification does not constitute: inspection, warranty, certification, endorsement, guarantee of vehicle condition. Renter accepts all risks associated with the condition and operation of the rented vehicles.',
   },
   {
     title: '6. Disputes & Resolution',
@@ -50,7 +50,7 @@ export default function DamagePolicyPage() {
         {/* Disclaimer Highlight */}
         <div className="bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/30 rounded-2xl p-6 mb-8 text-rose-700 dark:text-rose-400 text-xs font-medium leading-relaxed">
           <p className="font-bold uppercase tracking-wider mb-2">⚠️ Intermediary Disclaimer</p>
-          GoRentls is a technology platform. GoRentls is not the owner of listed items. Verification does not constitute: inspection, warranty, certification, endorsement, guarantee of item condition. Renters are advised to perform physical verification of items at handover.
+          GoRentls is a technology platform. GoRentls is not the owner of listed vehicles. Verification does not constitute: inspection, warranty, certification, endorsement, guarantee of vehicle condition. Renters are advised to perform physical verification of vehicles at handover.
         </div>
 
         {/* Content card */}

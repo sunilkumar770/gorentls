@@ -178,7 +178,7 @@ export function PhotoEvidenceUploader({
             >
               <img
                 src={photo.previewUrl}
-                alt="Evidence preview"
+                alt="Vehicle condition evidence preview"
                 className="w-full h-full object-cover"
               />
 

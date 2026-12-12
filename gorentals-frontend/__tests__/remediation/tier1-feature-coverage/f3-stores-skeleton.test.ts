@@ -94,7 +94,7 @@ describe('Tier 1: Feature 3 (/stores Streaming Skeleton, Error Boundary & Empty 
     fireEvent.click(retryBtn);
 
     // Wait for second fetch attempt to resolve to empty state
-    await screen.findByText('No verified fleet operators yet in this area');
+    await screen.findByText('No verified fleet operators listed yet');
     expect(attempts).toBe(2);
   });
 
@@ -105,11 +105,11 @@ describe('Tier 1: Feature 3 (/stores Streaming Skeleton, Error Boundary & Empty 
     render(React.createElement(StoresPage));
 
     // Wait for empty state to render
-    const headline = await screen.findByText('No verified fleet operators yet in this area');
+    const headline = await screen.findByText('No verified fleet operators listed yet');
     expect(headline).not.toBeNull();
 
     const subtext = screen.getByText(
-      'No verified operators yet in this area — check back soon or browse all vehicles'
+      'No verified fleet operators listed yet — check back soon or browse all vehicles'
     );
     expect(subtext).not.toBeNull();
 
@@ -146,7 +146,7 @@ describe('Tier 1: Feature 3 (/stores Streaming Skeleton, Error Boundary & Empty 
     fireEvent.change(searchInput, { target: { value: 'NonExistentStore12345' } });
 
     // Verify empty state is rendered with Clear Filters button
-    await screen.findByText('No verified fleet operators yet in this area');
+    await screen.findByText('No verified fleet operators listed yet');
     const clearFiltersBtn = screen.getByRole('button', { name: /Clear Filters/i });
     expect(clearFiltersBtn).not.toBeNull();
 

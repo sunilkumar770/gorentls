@@ -221,10 +221,14 @@ export default function StoresPage() {
                   <Store className="w-10 h-10 text-brand-600" strokeWidth={1.5} />
                 </div>
                 <h3 className="text-2xl font-bold text-text-primary mb-3">
-                  No verified fleet operators yet in this area
+                  {!selectedCity || selectedCity.toLowerCase() === 'all cities'
+                    ? 'No verified fleet operators listed yet'
+                    : `No verified fleet operators yet in ${selectedCity}`}
                 </h3>
                 <p className="text-text-secondary text-base max-w-md mb-8 leading-relaxed">
-                  No verified operators yet in this area — check back soon or browse all vehicles
+                  {!selectedCity || selectedCity.toLowerCase() === 'all cities'
+                    ? 'No verified fleet operators listed yet — check back soon or browse all vehicles'
+                    : `No verified fleet operators yet in ${selectedCity} — check back soon or browse all vehicles`}
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3 w-full sm:w-auto">
                   <Button asChild variant="primary" size="md" className="rounded-full px-6 font-bold shadow-sm">

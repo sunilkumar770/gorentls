@@ -66,6 +66,10 @@ export async function generateStaticParams() {
   }
 }
 
+function formatCategoryCopy(label: string): string {
+  return label.toLowerCase().replace(/\bsuvs\b/g, 'SUVs');
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ category: string; city: string }> }): Promise<Metadata> {
   const { category, city: cityRaw } = await params;
   const catNormalized = category.toLowerCase().replace(/-/g, '_');
@@ -81,7 +85,7 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
   const city = cityRaw.charAt(0).toUpperCase() + cityRaw.slice(1);
 
   const title = `Verified ${cat} Rentals in ${city}`;
-  const description = `Rent high-quality ${cat.toLowerCase()} in ${city} from KYC-verified local owners. Secure escrow payments, 100% refundable security deposits, and 24/7 client protection.`;
+  const description = `Rent high-quality ${formatCategoryCopy(cat)} in ${city} from KYC-verified local owners. Secure escrow payments, 100% refundable security deposits, and 24/7 client protection.`;
 
   // Fetch listings context to evaluate tiered indexability
   const listings = await getListings({
@@ -418,7 +422,7 @@ export default async function LocalLandingPage({ params }: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] pb-24 pt-20">
+    <div className="min-h-screen bg-[var(--bg)] pb-24 pt-4">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema).replace(/</g, '\\u003c') }}
@@ -461,7 +465,7 @@ export default async function LocalLandingPage({ params }: Props) {
             Premium {catLabel} Rental in {city}
           </h1>
           <p className="text-[var(--text-muted)] text-lg max-w-2xl leading-relaxed font-medium">
-            Rent verified {catLabel.toLowerCase()} directly from registered travel agencies and fleet operators in {city}. Enjoy transparent pricing, commercial permits, and safe escrow protection on every charter.
+            Rent verified {formatCategoryCopy(catLabel)} directly from registered travel agencies and fleet operators in {city}. Enjoy transparent pricing, commercial permits, and safe escrow protection on every charter.
           </p>
         </div>
       </section>
@@ -469,7 +473,7 @@ export default async function LocalLandingPage({ params }: Props) {
       {/* Listings Grid */}
       <ListingGrid
         listings={listings}
-        emptyStateDescription={`Be the first to list ${catLabel.toLowerCase()} on GoRentls in ${city} and earn secure payouts.`}
+        emptyStateDescription={`Be the first to list ${formatCategoryCopy(catLabel)} on GoRentls in ${city} and earn secure payouts.`}
       />
 
       {/* Deep Localized SEO Content: Render only for Hyderabad */}
@@ -484,7 +488,7 @@ export default async function LocalLandingPage({ params }: Props) {
                   <Compass className="w-3.5 h-3.5" /> Local Hyderabad Guide
                 </div>
                 <h2 className="text-3xl font-display font-bold text-[var(--text)]">
-                  Guide to renting {catLabel.toLowerCase()} in Hyderabad
+                  Guide to renting {formatCategoryCopy(catLabel)} in Hyderabad
                 </h2>
                 <p className="text-[var(--text-muted)] leading-relaxed text-base font-medium">
                   {seoData.intro}
@@ -514,7 +518,7 @@ export default async function LocalLandingPage({ params }: Props) {
                   <h3 className="text-xl font-display font-bold text-[var(--text)] mb-1 flex items-center gap-2">
                     <HelpCircle className="w-5 h-5 text-[var(--primary)]" /> FAQ Desk
                   </h3>
-                  <p className="text-[var(--text-faint)] text-xs font-semibold">Common questions about renting {catLabel.toLowerCase()} in Hyderabad.</p>
+                  <p className="text-[var(--text-faint)] text-xs font-semibold">Common questions about renting {formatCategoryCopy(catLabel)} in Hyderabad.</p>
                 </div>
                 
                 <div className="space-y-4 divide-y divide-[var(--border)]">

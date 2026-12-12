@@ -297,7 +297,7 @@ export function CheckoutFormRenderer({ bookingData, listingData, paymentConfig }
             <div className="w-20 h-16 rounded-2xl overflow-hidden bg-surface-subtle shrink-0">
               <img
                 src={vehicleImage}
-                alt={listingData?.title || 'Selected vehicle'}
+                alt={listingData?.title || 'Selected commercial vehicle'}
                 className="w-full h-full object-cover"
               />
             </div>

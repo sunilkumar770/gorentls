@@ -28,7 +28,7 @@ const RENTER_STEPS = [
   {
     step: '01',
     title: 'Browse & Discover Verified Fleets',
-    desc: 'Search 500+ verified cars, bikes, tempo travellers, and tourist buses across Hyderabad and major travel routes. Filter by seating capacity, AC/non-AC, driver option, and commercial permits.',
+    desc: 'Search verified cars, bikes, tempo travellers, and tourist buses across Hyderabad and major travel routes. Filter by seating capacity, AC/non-AC, driver option, and commercial permits.',
     icon: Search,
     perks: ['KYC & Permit verified fleets', 'Transparent per-day rates & KM limits', 'Real-time vehicle availability'],
   },
@@ -141,7 +141,7 @@ export default async function HowItWorksPage({
   const activeTab = resolvedParams?.tab === 'owners' ? 'owners' : 'renters';
 
   return (
-    <main className="min-h-screen bg-surface-base text-text-primary selection:bg-brand-primary/10 selection:text-brand-primary">
+    <div className="min-h-screen bg-surface-base text-text-primary selection:bg-brand-primary/10 selection:text-brand-primary">
       {/* Hero Section */}
       <section className="relative overflow-hidden pt-20 pb-16 md:pt-28 md:pb-24 border-b border-border-subtle bg-gradient-to-b from-surface-subtle/50 to-surface-base">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
@@ -437,6 +437,6 @@ export default async function HowItWorksPage({
           </div>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

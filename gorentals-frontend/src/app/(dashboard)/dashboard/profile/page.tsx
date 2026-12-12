@@ -286,7 +286,8 @@ export default function ProfilePage() {
 
       // Allow visual confirmation before navigation
       setTimeout(() => {
-        window.location.href = '/dashboard'
+        router.push('/dashboard')
+        router.refresh()
       }, 500)
     } catch (err: any) {
       const errMsg = err?.message || 'Network error while switching role';

@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   ShieldCheck,
   Building2,
@@ -40,6 +41,7 @@ export function StoreOnboardingWizard({
   onboardingStatus,
   onSuccess,
 }: StoreOnboardingWizardProps) {
+  const router = useRouter();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [isPending, startTransition] = useTransition();
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -265,7 +267,10 @@ export function StoreOnboardingWizard({
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           <button
             type="button"
-            onClick={() => (window.location.href = '/dashboard')}
+            onClick={() => {
+              router.push('/dashboard');
+              router.refresh();
+            }}
             className="w-full sm:w-auto px-8 py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-full text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95"
           >
             Go to Command Center
@@ -319,7 +324,10 @@ export function StoreOnboardingWizard({
         </div>
 
         <button
-          onClick={() => (window.location.href = '/dashboard/listings')}
+          onClick={() => {
+            router.push('/dashboard/listings');
+            router.refresh();
+          }}
           className="w-full sm:w-auto px-8 py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-full text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95"
         >
           Add Your First Listing

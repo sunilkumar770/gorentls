@@ -88,7 +88,7 @@ export default async function HomePage() {
   const listings = await getPublishedListings()
 
   return (
-    <main className="min-h-dvh bg-surface-base">
+    <div className="min-h-dvh bg-surface-base">
       <HeroSection />
       <div className="space-y-8 md:space-y-12">
         <CategoryGrid />
@@ -97,6 +97,6 @@ export default async function HomePage() {
         <TrustBand />
         <OwnerCTABand />
       </div>
-    </main>
+    </div>
   )
 }

@@ -194,7 +194,7 @@ export default function PricingPage() {
   }
 
   return (
-    <main className="min-h-dvh bg-slate-50 dark:bg-slate-950 selection:bg-indigo-500/10 selection:text-indigo-500">
+    <div className="min-h-dvh bg-slate-50 dark:bg-slate-950 selection:bg-indigo-500/10 selection:text-indigo-500">
       {/* Hero */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-12 text-center">
         <div className="inline-flex items-center gap-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 text-xs uppercase tracking-widest font-bold px-3 py-1.5 rounded-full mb-8 border border-indigo-100 dark:border-indigo-900/50">
@@ -368,6 +368,6 @@ export default function PricingPage() {
           </div>
         </div>
       </section>
-    </main>
+    </div>
   )
 }

@@ -271,9 +271,10 @@ export function Navbar() {
                       <Link
                         href="/search"
                         className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                        aria-label="Search Rentals"
+                        aria-label="Search available vehicles"
                       >
-                        <Search className="w-4.5 h-4.5" />
+                        <Search className="w-4.5 h-4.5" aria-hidden="true" />
+                        <span className="sr-only">Search available vehicles</span>
                       </Link>
                       <Link
                         href="/login"

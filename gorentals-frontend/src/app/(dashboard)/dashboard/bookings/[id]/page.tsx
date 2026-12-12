@@ -199,7 +199,7 @@ export default function BookingDetailPage() {
                   return (
                     <img 
                       src={imageUrl} 
-                      alt={booking.listing?.title || 'Vehicle Image'} 
+                      alt={booking.listing?.title || 'Booked vehicle image'} 
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         (e.target as HTMLImageElement).style.display = 'none';

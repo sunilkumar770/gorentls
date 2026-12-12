@@ -193,7 +193,7 @@ function PaymentSuccessContent() {
                         return (
                           <img 
                             src={imageUrl} 
-                            alt={booking.listing?.title} 
+                            alt={booking.listing?.title || 'Booked vehicle image'} 
                             className="w-full h-full object-cover"
                             onError={(e) => {
                               (e.target as HTMLImageElement).style.display = 'none';

@@ -225,7 +225,7 @@ export default function ForgotPasswordPage() {
         {/* Logo */}
         <Link href="/" className="flex items-center gap-3 z-10">
           <div className="w-10 h-10 bg-white/20 rounded-2xl flex items-center justify-center transition-transform hover:scale-105">
-            <LogoMark size={24} className="brightness-0 invert" />
+            <LogoMark size={28} />
           </div>
           <span className="text-2xl font-bold text-white tracking-tight">GoRentls</span>
         </Link>

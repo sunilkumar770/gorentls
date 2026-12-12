@@ -627,6 +627,13 @@ function SearchPageContent() {
     errorMessage: null,
   });
 
+  // Reset scroll to top on navigation to /search
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.scrollY > 0) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, []);
+
   // Sync Search URL Parameters
   useEffect(() => {
     setQuery(searchParams.get('q') ?? '');
@@ -925,7 +932,7 @@ function SearchPageContent() {
   };
 
   return (
-    <main className="min-h-dvh bg-slate-50/60 dark:bg-slate-950 pb-20 pt-11 md:pt-0">
+    <div className="min-h-dvh bg-slate-50/60 dark:bg-slate-950 pb-20 pt-11 md:pt-0">
       {/* ── TOP HEADER / NAVIGATION BAR ───────────────────────────────── */}
       <header className="md:sticky top-16 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-xs transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3">
@@ -1271,7 +1278,7 @@ function SearchPageContent() {
                   }}
                   className={cn(
                     "px-2.5 py-1 rounded-lg font-bold text-xs transition-colors",
-                    !rentalMode ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    !rentalMode ? "bg-indigo-600 text-white shadow-xs" : "bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                   )}
                 >
                   All Drive
@@ -1286,7 +1293,7 @@ function SearchPageContent() {
                   }}
                   className={cn(
                     "px-2.5 py-1 rounded-lg font-bold text-xs transition-colors flex items-center gap-1",
-                    rentalMode === 'SELF_DRIVE' ? "bg-blue-600 text-white shadow-xs" : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    rentalMode === 'SELF_DRIVE' ? "bg-blue-600 text-white shadow-xs" : "bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                   )}
                 >
                   <Car className="w-3.5 h-3.5 shrink-0" />
@@ -1302,7 +1309,7 @@ function SearchPageContent() {
                   }}
                   className={cn(
                     "px-2.5 py-1 rounded-lg font-bold text-xs transition-colors flex items-center gap-1",
-                    rentalMode === 'WITH_DRIVER' ? "bg-purple-600 text-white shadow-xs" : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    rentalMode === 'WITH_DRIVER' ? "bg-purple-600 text-white shadow-xs" : "bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                   )}
                 >
                   <UserCheck className="w-3.5 h-3.5 shrink-0" />
@@ -1382,33 +1389,43 @@ function SearchPageContent() {
                 </div>
               </>
             ) : emptyStateReason === 'NO_CITY_INVENTORY' ? (
-              <>
-                <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 flex items-center justify-center mx-auto">
-                  <MapPin className="w-7 h-7" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                    No active listings in {locationState.cityName || 'All Cities'} yet
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                    We don&apos;t have active rental vehicles listed in {locationState.cityName || 'all cities'} right now. Switch to Hyderabad or another major metro city to explore available inventory.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2.5 justify-center pt-2">
-                  <button
-                    onClick={() => handleSelectCity('Hyderabad')}
-                    className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition"
-                  >
-                    Switch to Hyderabad
-                  </button>
-                  <button
-                    onClick={() => setIsLocationModalOpen(true)}
-                    className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition"
-                  >
-                    All Cities
-                  </button>
-                </div>
-              </>
+              (() => {
+                const isAlreadyHyderabad = (locationState.cityName || '').toLowerCase() === 'hyderabad';
+                const hasNoCity = !locationState.cityName;
+                return (
+                  <>
+                    <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 flex items-center justify-center mx-auto">
+                      <MapPin className="w-7 h-7" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                        No active listings in {locationState.cityName || 'All Cities'} yet
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
+                        {isAlreadyHyderabad || hasNoCity
+                          ? 'No active vehicles are listed here yet. Browse all cities or list your own fleet.'
+                          : `We don't have active rental vehicles listed in ${locationState.cityName} right now. Browse all cities or try another location.`}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2.5 justify-center pt-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCity('')}
+                        className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition cursor-pointer"
+                      >
+                        Browse All Cities
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsLocationModalOpen(true)}
+                        className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition cursor-pointer"
+                      >
+                        Change Location
+                      </button>
+                    </div>
+                  </>
+                );
+              })()
             ) : emptyStateReason === 'NO_RADIUS_MATCHES' ? (
               <>
                 <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 flex items-center justify-center mx-auto">
@@ -1503,7 +1520,7 @@ function SearchPageContent() {
         onSelectCity={handleSelectCity}
         onDetectGps={handleDetectGps}
       />
-    </main>
+    </div>
   );
 }
 

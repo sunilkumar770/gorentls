@@ -22,11 +22,11 @@ describe('Tier 2: Feature 3 Boundaries (/stores Corner & Edge Cases on Real Comp
 
     render(React.createElement(StoresPage));
 
-    const emptyHeadline = await screen.findByText('No verified fleet operators yet in this area');
+    const emptyHeadline = await screen.findByText('No verified fleet operators listed yet');
     expect(emptyHeadline).not.toBeNull();
 
     const emptyMessage = screen.getByText(
-      'No verified operators yet in this area — check back soon or browse all vehicles'
+      'No verified fleet operators listed yet — check back soon or browse all vehicles'
     );
     expect(emptyMessage).not.toBeNull();
 
@@ -77,7 +77,7 @@ describe('Tier 2: Feature 3 Boundaries (/stores Corner & Edge Cases on Real Comp
     fireEvent.change(searchInput, { target: { value: attackString } });
 
     // No exception thrown, and empty state is rendered
-    await screen.findByText('No verified fleet operators yet in this area');
+    await screen.findByText('No verified fleet operators listed yet');
     expect(document.querySelector('script[src*="alert"]')).toBeNull();
   });
 
@@ -104,7 +104,7 @@ describe('Tier 2: Feature 3 Boundaries (/stores Corner & Edge Cases on Real Comp
     const searchInput = screen.getByPlaceholderText(/Search by operator name or city/i);
     fireEvent.change(searchInput, { target: { value: 'Tirupati' } });
 
-    await screen.findByText('No verified fleet operators yet in this area');
+    await screen.findByText('No verified fleet operators listed yet');
     const clearBtn = screen.getByRole('button', { name: /Clear Filters/i });
     expect(clearBtn).not.toBeNull();
   });

@@ -708,7 +708,7 @@ export default function AdminCompliancePage() {
                           {previewDoc.mimeType.startsWith('image/') ? (
                             <img
                               src={previewDoc.url}
-                              alt={previewDoc.fileName}
+                              alt={previewDoc.fileName || 'Compliance document preview'}
                               className="max-h-full max-w-full object-contain"
                             />
                           ) : (

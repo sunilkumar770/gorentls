@@ -15,18 +15,18 @@ const SECTIONS = [
   },
   {
     icon: Info,
-    title: '2. Equipment Condition & Handover',
-    content: 'The Owner agrees to deliver the equipment in good, safe, working order. The Renter is responsible for inspecting the item at the time of handover and documenting any pre-existing wear or damage by uploading photos/videos. By proceeding with handover, the Renter accepts the item as is.',
+    title: '2. Vehicle Condition & Handover',
+    content: 'The Owner agrees to deliver the vehicle in good, safe, working order. The Renter is responsible for inspecting the vehicle at the time of handover and documenting any pre-existing wear or damage by uploading photos/videos. By proceeding with handover, the Renter accepts the vehicle as is.',
   },
   {
     icon: Shield,
     title: '3. Use and Liability',
-    content: 'The Renter agrees to use the equipment only for its intended purpose and in compliance with all local laws and safety guidelines. The Renter assumes all risk of loss, theft, damage, or destruction of the equipment during the rental period. Sub-leasing or transferring the equipment to third parties is strictly prohibited.',
+    content: 'The Renter agrees to use the vehicle only for its intended purpose and in compliance with all local laws and safety guidelines. The Renter assumes all risk of loss, theft, damage, or destruction of the vehicle during the rental period. Sub-leasing or transferring the vehicle to third parties is strictly prohibited.',
   },
   {
     icon: CheckCircle,
     title: '4. Returns and Late Fees',
-    content: 'The Renter must return the equipment to the Owner on or before the rental end date and time in the same condition received. Late returns without prior Owner approval are subject to additional daily rental rates plus a late fee of up to 50% of the daily rate.',
+    content: 'The Renter must return the vehicle to the Owner on or before the rental end date and time in the same condition received. Late returns without prior Owner approval are subject to additional daily rental rates plus a late fee of up to 50% of the daily rate.',
   },
 ];
 

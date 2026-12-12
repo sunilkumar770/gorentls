@@ -108,7 +108,7 @@ export default function ReturnProcessPage() {
         </div>
       </div>
 
-      <main className="max-w-md mx-auto px-4 mt-6">
+      <div className="max-w-md mx-auto px-4 mt-6">
         {/* Mobile Step Badge */}
         <div className="md:hidden flex items-center justify-between mb-4 px-1 text-xs font-bold text-text-secondary">
           <span className="text-brand-primary uppercase tracking-wider">Vehicle Return Inspection</span>
@@ -250,7 +250,7 @@ export default function ReturnProcessPage() {
             </div>
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }

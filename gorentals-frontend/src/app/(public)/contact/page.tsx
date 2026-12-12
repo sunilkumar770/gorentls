@@ -85,7 +85,7 @@ export default function ContactPage() {
             <div className="space-y-4">
               <h3 className="text-lg font-display font-bold text-[var(--text)] mb-2">Office Location</h3>
               <p className="text-[var(--text-muted)] text-sm leading-relaxed">
-                Our main office is located in the Hitec City tech cluster in Hyderabad. We handle developer operations, customer success, and disputes from this central workspace.
+                Our main office is located in the Hitec City tech cluster in Hyderabad. We handle fleet onboarding, customer support, and booking assistance from this central workspace.
               </p>
               <div className="border border-[var(--border)] rounded-[var(--r-md)] p-4 bg-[var(--bg)] space-y-2">
                 <p className="text-xs font-bold text-[var(--primary)] uppercase tracking-wider">Registered Mailing Address</p>
