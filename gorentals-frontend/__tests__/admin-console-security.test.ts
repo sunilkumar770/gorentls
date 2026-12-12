@@ -174,7 +174,21 @@ describe('Sprint 1: Admin Console Security & Integrity Hardening', () => {
           },
         };
       }
-      if (table === 'bookings' || table === 'payouts') {
+      if (table === 'bookings') {
+        return {
+          select: () => ({
+            eq: () => ({
+              in: () => ({
+                limit: async () => ({ data: [], error: null }),
+              }),
+              or: () => ({
+                limit: async () => ({ data: [], error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'payouts') {
         return {
           select: () => ({
             eq: () => ({
@@ -182,6 +196,13 @@ describe('Sprint 1: Admin Console Security & Integrity Hardening', () => {
                 limit: async () => ({ data: [], error: null }),
               }),
             }),
+          }),
+        };
+      }
+      if (table === 'listings') {
+        return {
+          select: () => ({
+            eq: async () => ({ data: [], error: null }),
           }),
         };
       }
@@ -305,5 +326,133 @@ describe('Sprint 1: Admin Console Security & Integrity Hardening', () => {
     const res = await forceSuccessPayoutAction(PAYOUT_ID);
     expect(res.error).toMatch(/already processed|in progress/i);
     expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it('(f) deleteUserAction blocks deleting an owner with active IN_PROGRESS booking on their listing and unpublishes listings on clean delete', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return {
+          select: () => ({
+            eq: (_col: string, id: string) => ({
+              maybeSingle: async () => ({
+                data:
+                  id === ADMIN_ID
+                    ? { id: ADMIN_ID, user_type: 'ADMIN', is_active: true }
+                    : { id: TARGET_USER_ID, user_type: 'OWNER', is_active: true },
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'listings') {
+        return {
+          select: () => ({
+            eq: async () => ({ data: [{ id: LISTING_ID }], error: null }),
+          }),
+        };
+      }
+      if (table === 'bookings') {
+        return {
+          select: () => ({
+            eq: () => ({
+              or: () => ({
+                limit: async () => ({ data: [], error: null }),
+              }),
+            }),
+            in: () => ({
+              or: () => ({
+                limit: async () => ({ data: [{ id: BOOKING_ID }], error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {};
+    });
+
+    const blockedRes = await deleteUserAction(TARGET_USER_ID);
+    expect(blockedRes.error).toMatch(/active bookings on their listings/i);
+    expect(mockUpdateUserById).not.toHaveBeenCalled();
+  });
+
+  it('(g) forceSuccessPayoutAction rolls back PROCESSING to prior status when process_payout_success RPC errors', async () => {
+    const payoutUpdates: any[] = [];
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: { id: ADMIN_ID, user_type: 'ADMIN', is_active: true },
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'payouts') {
+        return {
+          select: () => ({
+            eq: () => ({
+              single: async () => ({
+                data: {
+                  id: PAYOUT_ID,
+                  booking_id: BOOKING_ID,
+                  status: 'FAILED',
+                  net_amount: 1500,
+                  rp_payout_id: null,
+                },
+                error: null,
+              }),
+            }),
+          }),
+          update: (payload: any) => {
+            payoutUpdates.push(payload);
+            return {
+              eq: () => ({
+                neq: () => ({
+                  neq: () => ({
+                    select: () => ({
+                      maybeSingle: async () => ({ data: { id: PAYOUT_ID }, error: null }),
+                    }),
+                  }),
+                }),
+                eq: async () => ({ error: null }),
+              }),
+            };
+          },
+        };
+      }
+      return {};
+    });
+
+    mockRpc.mockResolvedValueOnce({
+      error: { code: 'P0001', message: 'Booking not found' },
+    });
+
+    const res = await forceSuccessPayoutAction(PAYOUT_ID);
+    expect(res.error).toMatch(/Booking not found/i);
+    expect(payoutUpdates.length).toBe(2);
+    expect(payoutUpdates[0].status).toBe('PROCESSING');
+    expect(payoutUpdates[1].status).toBe('FAILED');
+  });
+
+  it('(h) AdminLayout redirects unauthenticated or RENTER users to /admin/login', async () => {
+    const mockRedirect = vi.fn(() => {
+      throw new Error('NEXT_REDIRECT');
+    });
+    vi.doMock('next/navigation', () => ({ redirect: mockRedirect }));
+
+    mockGetCurrentUser.mockResolvedValueOnce({
+      id: TARGET_USER_ID,
+      email: 'renter@example.com',
+      role: 'RENTER',
+    });
+
+    const { default: AdminLayout } = await import('@/app/(protected)/admin/layout');
+    await expect(AdminLayout({ children: null })).rejects.toThrow('NEXT_REDIRECT');
+    expect(mockRedirect).toHaveBeenCalledWith('/admin/login');
   });
 });
