@@ -13,6 +13,10 @@ export async function GET() {
     if (!user || !user.id) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
+    const role = String(user.role || user.userType || '').replace(/^ROLE_/, '').toUpperCase();
+    if (!['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    }
 
     const admin = getSupabaseAdminClient();
 

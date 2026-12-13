@@ -69,7 +69,7 @@ export default function AdminOperationsPage() {
 
   useEffect(() => {
     if (!authLoading && (!user || !isAdmin)) {
-      router.push('/login?from=/admin/operations');
+      router.replace('/admin/login?from=/admin/operations');
     }
   }, [authLoading, user, isAdmin, router]);
 

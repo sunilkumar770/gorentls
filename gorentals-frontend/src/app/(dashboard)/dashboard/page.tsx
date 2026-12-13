@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { Key, Calendar, MessageSquare, Package, Store, ShieldCheck, Loader2 } from 'lucide-react'
-import { getCurrentUserFull } from '@/lib/auth'
+import { getCurrentUserFull, resolveServerAuthSession } from '@/lib/auth'
 import { OwnerDashboardContent } from '@/app/(dashboard)/owner/components/OwnerDashboardContent'
 import { AutoApproveToggle } from '@/app/(dashboard)/components/AutoApproveToggle'
 import { getOwnerKycState } from '@/lib/kyc/getOwnerKycState'
@@ -13,7 +13,6 @@ export const preferredRegion = 'bom1'; // Pin serverless execution to Mumbai (As
 export const maxDuration = 15;        // Prevent long server execution hangs
 
 import { redirect } from 'next/navigation'
-import { cookies } from 'next/headers'
 import { BookingCard } from '../components/BookingCard'
 import Link from 'next/link'
 import { resolveImageUrl } from '@/lib/utils'
@@ -24,7 +23,6 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { MessagePreview } from '../components/MessagePreview'
 import { Booking, Profile, BookingStatus, PaymentStatus } from '@/types'
 import { getSupabaseServerClientCached } from '@/lib/supabase'
-import { parseToken, isTokenExpired, verifyAndParseToken } from '@/utils/jwt'
 import { resolveAccountType, getOwnerWorkspaceState } from '@/lib/roleResolver'
 
 interface DbBooking {
@@ -352,24 +350,9 @@ interface PageProps {
 }
 
 export default async function RenterDashboardPage({ searchParams }: PageProps) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value || '';
-  
-  if (!token) redirect('/login?clear=true&from=/dashboard');
-  let payload = parseToken(token);
-  if (!payload || isTokenExpired(payload)) {
-    payload = await verifyAndParseToken(token);
-  }
-  if (!payload || isTokenExpired(payload)) redirect('/login?clear=true&from=/dashboard');
-  
-  const userId = payload.sub;
-  const payloadRole = String(payload.role || (payload as { userType?: string }).userType || '').toUpperCase();
-  const shouldPrefetchKyc = ['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(payloadRole);
-
-  // Parallelize full user load and owner KYC lookup without firing renter queries for owners
-  const [user, prefetchedKycData] = await Promise.all([
+  const [user, resolvedSession] = await Promise.all([
     getCurrentUserFull(),
-    shouldPrefetchKyc ? getOwnerKycState(userId) : Promise.resolve(null),
+    resolveServerAuthSession(),
   ]);
   if (!user) {
     redirect('/login?clear=true&from=/dashboard');
@@ -377,6 +360,8 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
 
   const resolvedParams = await searchParams;
   const accountType = resolveAccountType(user.role, user.userType);
+  const shouldPrefetchKyc = ['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(accountType);
+  const prefetchedKycData = shouldPrefetchKyc ? await getOwnerKycState(user.id) : null;
   const isOwner = accountType === 'OWNER' || accountType === 'ADMIN' || accountType === 'SUPER_ADMIN';
 
   // Option A (Strict Owner Isolation): Owners NEVER view renter mode, regardless of KYC status
@@ -491,7 +476,7 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
     );
   }
 
-  const renterDataPromise = getRenterData(userId, token);
+  const renterDataPromise = getRenterData(user.id, resolvedSession?.token || '');
 
   return (
     <div className="space-y-8 animate-in fade-in duration-normal">

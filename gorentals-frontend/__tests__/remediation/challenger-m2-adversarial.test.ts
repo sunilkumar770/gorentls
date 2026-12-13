@@ -432,6 +432,7 @@ describe('Empirical Adversarial Stress Suite: Milestone 2 Auth Security', () => 
       const ownerId = 'store-owner-uuid-empty-otp';
       const bookingId = 'vehicle-booking-empty-otp-db';
 
+      mockUsersTable[ownerId] = { id: ownerId, user_type: 'OWNER', is_active: true };
       mockVehicleBookingsTable[bookingId] = {
         id: bookingId,
         store_id: ownerId,
@@ -472,6 +473,7 @@ describe('Empirical Adversarial Stress Suite: Milestone 2 Auth Security', () => 
       const ownerId = 'store-owner-uuid-leading-zero';
       const bookingId = 'vehicle-booking-leading-zero';
 
+      mockUsersTable[ownerId] = { id: ownerId, user_type: 'OWNER', is_active: true };
       // OTP starts with '0'
       mockVehicleBookingsTable[bookingId] = {
         id: bookingId,
@@ -536,6 +538,7 @@ describe('Empirical Adversarial Stress Suite: Milestone 2 Auth Security', () => 
       const imposterId = 'imposter-uuid-bad';
       const bookingId = 'vehicle-booking-imposter-test';
 
+      mockUsersTable[imposterId] = { id: imposterId, user_type: 'OWNER', is_active: true };
       mockVehicleBookingsTable[bookingId] = {
         id: bookingId,
         store_id: legitimateOwnerId,
@@ -574,6 +577,7 @@ describe('Empirical Adversarial Stress Suite: Milestone 2 Auth Security', () => 
       const ownerId = 'store-owner-uuid-conflict';
       const bookingId = 'vehicle-booking-already-handed-over';
 
+      mockUsersTable[ownerId] = { id: ownerId, user_type: 'OWNER', is_active: true };
       mockVehicleBookingsTable[bookingId] = {
         id: bookingId,
         store_id: ownerId,

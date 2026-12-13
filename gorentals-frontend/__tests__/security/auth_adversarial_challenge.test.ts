@@ -410,6 +410,7 @@ describe('Milestone 2 Adversarial Empirical Challenge Suite', () => {
         const ownerId = 'store-owner-adv-999';
         const bookingId = `adv-booking-${idx}`;
 
+        mockUsersTable[ownerId] = { id: ownerId, user_type: 'OWNER', is_active: true };
         mockVehicleBookingsTable[bookingId] = {
           id: bookingId,
           store_id: ownerId,
@@ -463,6 +464,7 @@ describe('Milestone 2 Adversarial Empirical Challenge Suite', () => {
       const ownerId = 'store-owner-null-otp';
       const bookingId = 'adv-booking-null-otp-in-db';
 
+      mockUsersTable[ownerId] = { id: ownerId, user_type: 'OWNER', is_active: true };
       mockVehicleBookingsTable[bookingId] = {
         id: bookingId,
         store_id: ownerId,

@@ -36,7 +36,7 @@ export async function generateRecoveryLinkAction(email: string, type: 'reset' | 
 
     // Generate recovery or magic login link using Supabase Admin Auth API
     if (type === 'reset') {
-      const redirectTo = `${origin}/auth/callback?next=${encodeURIComponent('/reset-password')}`;
+      const redirectTo = `${origin}/auth/callback?next=${encodeURIComponent('/reset-password')}&flow=recovery`;
       
       const { data, error } = await supabase.auth.admin.generateLink({
         type: 'recovery',

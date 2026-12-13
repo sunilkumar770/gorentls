@@ -76,8 +76,8 @@ describe('Field-Level Encryption & Blind Indexing Engine', () => {
     it('rejects tampered ciphertext with authentication tag failure', () => {
       const enc = encryptSensitiveField(samplePan);
       const parts = enc.ciphertext.split(':');
-      // Tamper with ciphertext payload
-      const tamperedHex = '00' + parts[4].slice(2);
+      // Tamper with ciphertext payload (flip byte deterministically so random 0x00 prefix never collides)
+      const tamperedHex = (parts[4].startsWith('00') ? 'ff' : '00') + parts[4].slice(2);
       const tamperedEnvelope = `${parts[0]}:${parts[1]}:${parts[2]}:${parts[3]}:${tamperedHex}`;
 
       expect(() => decryptSensitiveField(tamperedEnvelope)).toThrow();
@@ -86,8 +86,8 @@ describe('Field-Level Encryption & Blind Indexing Engine', () => {
     it('rejects tampered authentication tag', () => {
       const enc = encryptSensitiveField(samplePan);
       const parts = enc.ciphertext.split(':');
-      // Tamper with auth tag
-      const tamperedTag = '00' + parts[3].slice(2);
+      // Tamper with auth tag (flip byte deterministically so random 0x00 prefix never collides)
+      const tamperedTag = (parts[3].startsWith('00') ? 'ff' : '00') + parts[3].slice(2);
       const tamperedEnvelope = `${parts[0]}:${parts[1]}:${parts[2]}:${tamperedTag}:${parts[4]}`;
 
       expect(() => decryptSensitiveField(tamperedEnvelope)).toThrow();

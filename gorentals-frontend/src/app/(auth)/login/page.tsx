@@ -168,7 +168,7 @@ function LoginForm() {
 
       if (result?.data) {
         const profile = buildProfile(result.data);
-        login(result.data.accessToken, profile);
+        login(result.data.accessToken, profile, result.data.refreshToken);
 
         const redirectPath = resolveRedirectDestination(
           params.get('redirect'),
@@ -245,6 +245,13 @@ function LoginForm() {
               Secure sign-in — KYC-verified travel marketplace
             </p>
           </div>
+
+          {/* Password Reset Success Banner */}
+          {params.get('reset') === 'success' && (
+            <Alert variant="success" className="rounded-2xl mb-5 text-sm leading-relaxed">
+              Password updated successfully. Please sign in with your new password.
+            </Alert>
+          )}
 
           {/* OAuth Error */}
           {oauthError && (

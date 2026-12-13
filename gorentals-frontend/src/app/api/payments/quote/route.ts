@@ -28,6 +28,30 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Unauthorized', message: 'Invalid or expired token' }, { status: 401 });
     }
 
+    // Verify caller account is active in public.users before allowing quote/booking_intent persistence
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      const adminUserClient = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL,
+        process.env.SUPABASE_SERVICE_ROLE_KEY
+      );
+      const { data: activeUser, error: activeUserErr } = await adminUserClient
+        .from('users')
+        .select('is_active')
+        .eq('id', userClaims.sub)
+        .maybeSingle();
+      if (
+        activeUserErr ||
+        !activeUser ||
+        activeUser.is_active === false ||
+        activeUser.is_active === null
+      ) {
+        return NextResponse.json(
+          { error: 'Forbidden', message: 'User account is deactivated or unavailable' },
+          { status: 403 }
+        );
+      }
+    }
+
     // 2. Parse query parameters
     const { searchParams } = new URL(req.url);
     const listingId = searchParams.get('listingId');

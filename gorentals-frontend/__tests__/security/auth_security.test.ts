@@ -427,6 +427,7 @@ describe('Milestone 2 Security Audit & Invariants Suite', () => {
       const ownerId = 'store-owner-uuid-4444';
       const bookingId = 'vehicle-booking-otp-test-1';
 
+      mockUsersTable[ownerId] = { id: ownerId, user_type: 'OWNER', is_active: true };
       mockVehicleBookingsTable[bookingId] = {
         id: bookingId,
         store_id: ownerId,
@@ -480,6 +481,7 @@ describe('Milestone 2 Security Audit & Invariants Suite', () => {
       const ownerId = 'store-owner-uuid-4444';
       const bookingId = 'vehicle-booking-otp-test-2';
 
+      mockUsersTable[ownerId] = { id: ownerId, user_type: 'OWNER', is_active: true };
       mockVehicleBookingsTable[bookingId] = {
         id: bookingId,
         store_id: ownerId,

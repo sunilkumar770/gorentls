@@ -124,6 +124,9 @@ function createMockSupabaseAdmin() {
             const s = mockUserSettingsTable[queryState.filters.user_id];
             return { data: s || { auto_approve_bookings: false }, error: null };
           }
+          if (table === 'users') {
+            return { data: { id: queryState.filters.id, user_type: 'OWNER', is_active: true }, error: null };
+          }
           return { data: null, error: null };
         }),
         single: vi.fn(async () => {
@@ -902,7 +905,7 @@ describe('Empirical Adversarial Challenge: Milestone 3 Payment Security', () => 
   // =========================================================================
   describe('Challenge 5: Owner Turnover Calculation & Fail-Closed Invariants', () => {
     it('5.1 includes SUCCESS status payouts and excludes FAILED/REJECTED/CANCELLED payouts', async () => {
-      mockCurrentUser = { id: 'owner_turnover_challenger_1' };
+      mockCurrentUser = { id: 'owner_turnover_challenger_1', role: 'OWNER' };
 
       const now = new Date();
       mockPayoutsTable = [
@@ -928,7 +931,7 @@ describe('Empirical Adversarial Challenge: Milestone 3 Payment Security', () => 
     });
 
     it('5.2 returns HTTP 500 and fails closed when payouts query encounters database error', async () => {
-      mockCurrentUser = { id: 'owner_turnover_challenger_2' };
+      mockCurrentUser = { id: 'owner_turnover_challenger_2', role: 'OWNER' };
       mockPayoutsError = { code: '57P01', message: 'Database connection aborted by administrator' };
 
       const res = await handleTurnoverGet();

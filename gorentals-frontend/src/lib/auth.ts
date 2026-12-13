@@ -4,6 +4,66 @@ import { cookies } from 'next/headers';
 import { Profile, UserRole } from '@/types';
 import { getSupabaseServerClientCached, getSupabaseAdminClient } from '@/lib/supabase';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
+import { AUTH_TOKEN_COOKIE, LEGACY_TOKEN_COOKIE } from '@/lib/auth-cookies';
+
+interface ResolvedServerSession {
+  userId: string;
+  email?: string;
+  token: string;
+  verifiedPayload: any;
+}
+
+export const resolveServerAuthSession = cache(async (): Promise<ResolvedServerSession | null> => {
+  const cookieStore = await cookies();
+  const token =
+    cookieStore.get(AUTH_TOKEN_COOKIE)?.value || cookieStore.get(LEGACY_TOKEN_COOKIE)?.value;
+
+  if (token) {
+    try {
+      const verifiedPayload = await verifyAndParseToken(token);
+      if (verifiedPayload && !isTokenExpired(verifiedPayload) && verifiedPayload.sub) {
+        return {
+          userId: verifiedPayload.sub,
+          email: verifiedPayload.email,
+          token,
+          verifiedPayload,
+        };
+      }
+    } catch {
+      // Invalid or unverified token; fall back to Supabase SSR cookies
+    }
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (supabaseUrl && supabaseAnonKey) {
+    try {
+      const { createServerClient } = await import('@supabase/ssr');
+      const ssrClient = createServerClient(supabaseUrl, supabaseAnonKey, {
+        cookies: {
+          getAll() {
+            return cookieStore.getAll();
+          },
+          setAll() {},
+        },
+      });
+      const [{ data: { user } }, { data: { session } }] = await Promise.all([
+        ssrClient.auth.getUser(),
+        ssrClient.auth.getSession(),
+      ]);
+      if (user?.id) {
+        return {
+          userId: user.id,
+          email: user.email,
+          token: session?.access_token || '',
+          verifiedPayload: null,
+        };
+      }
+    } catch {}
+  }
+
+  return null;
+});
 
 
 /**
@@ -13,43 +73,13 @@ import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
  */
 export const getLightweightUser = cache(async (): Promise<Profile | null> => {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
-
-    let authUser: { id: string; email?: string } | null = null;
-    let verifiedPayload: any = null;
-
-    if (token) {
-      verifiedPayload = await verifyAndParseToken(token);
-      if (verifiedPayload && !isTokenExpired(verifiedPayload) && verifiedPayload.sub) {
-        authUser = { id: verifiedPayload.sub, email: verifiedPayload.email };
-      }
-    }
-
-    // Fall back to Supabase SSR session validation if no direct token cookie
-    if (!authUser) {
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (supabaseUrl && supabaseAnonKey) {
-        try {
-          const { createServerClient } = await import('@supabase/ssr');
-          const ssrClient = createServerClient(supabaseUrl, supabaseAnonKey, {
-            cookies: {
-              getAll() { return cookieStore.getAll(); },
-              setAll() {},
-            },
-          });
-          const { data: { user } } = await ssrClient.auth.getUser();
-          if (user) {
-            authUser = { id: user.id, email: user.email };
-          }
-        } catch {}
-      }
-    }
-
-    if (!authUser) {
+    const resolvedSession = await resolveServerAuthSession();
+    if (!resolvedSession) {
       return null;
     }
+
+    const { userId, email, token, verifiedPayload } = resolvedSession;
+    const authUser = { id: userId, email };
 
     let dbUser: {
       id?: string;
@@ -111,7 +141,7 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
       userLookupFailed = true;
     }
 
-    if (userLookupFailed || !dbUser || dbUser.is_active === false) {
+    if (userLookupFailed || !dbUser || dbUser.is_active === false || dbUser.is_active === null) {
       return null;
     }
     const isActive = true;
@@ -157,15 +187,10 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
  */
 export const getCurrentUser = cache(async (): Promise<Profile | null> => {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
-    if (!token) return null;
+    const resolvedSession = await resolveServerAuthSession();
+    if (!resolvedSession) return null;
 
-    const payload = await verifyAndParseToken(token);
-    if (!payload || isTokenExpired(payload)) {
-      return null;
-    }
-
+    const { userId, token } = resolvedSession;
     const supabase = getSupabaseServerClientCached(token);
 
     let userData: any = null;
@@ -174,7 +199,7 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
     const res = await supabase
       .from('users')
       .select('id, email, phone, full_name, user_type, is_active, created_at, updated_at, user_profiles(*)')
-      .eq('id', payload.sub)
+      .eq('id', userId)
       .maybeSingle();
     userData = res.data;
     userError = res.error;
@@ -185,7 +210,7 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
         const adminRes = await adminClient
           .from('users')
           .select('id, email, phone, full_name, user_type, is_active, created_at, updated_at, user_profiles(*)')
-          .eq('id', payload.sub)
+          .eq('id', userId)
           .maybeSingle();
         if (!adminRes.error && adminRes.data) {
           userData = adminRes.data;
@@ -198,7 +223,7 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
       }
     }
 
-    if (userError || !userData || userData.is_active === false) {
+    if (userError || !userData || userData.is_active === false || userData.is_active === null) {
       if (userError || !userData) {
         console.warn('[getCurrentUser] Database query failed or user row missing:', userError?.message || userError);
       }
@@ -251,15 +276,10 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
  */
 export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
-    if (!token) return null;
+    const resolvedSession = await resolveServerAuthSession();
+    if (!resolvedSession) return null;
 
-    // Verify token cryptographically before hitting the database
-    const payload = await verifyAndParseToken(token);
-    if (!payload || isTokenExpired(payload)) {
-      return null;
-    }
+    const { userId, token } = resolvedSession;
 
     let userData: any = null;
     let userErr: any = null;
@@ -286,7 +306,7 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
             profile_picture
           )
         `)
-        .eq('id', payload.sub)
+        .eq('id', userId)
         .maybeSingle();
       userData = res.data;
       userErr = res.error;
@@ -315,7 +335,7 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
                 profile_picture
               )
             `)
-            .eq('id', payload.sub)
+            .eq('id', userId)
             .maybeSingle();
           if (!adminRes.error && adminRes.data) {
             userData = adminRes.data;
@@ -331,7 +351,7 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
       userErr = e;
     }
 
-    if (userErr || !userData || userData.is_active === false) {
+    if (userErr || !userData || userData.is_active === false || userData.is_active === null) {
       if (userErr || !userData) {
         console.warn('[getCurrentUserFull] Database query failed or user row missing:', userErr?.message || userErr);
       }
@@ -347,7 +367,7 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
       const { data: initialSettings, error: settingsError } = await supabase
         .from('user_settings')
         .select('auto_approve_bookings')
-        .eq('user_id', payload.sub)
+        .eq('user_id', userId)
         .maybeSingle();
       let settingsData = initialSettings;
 
@@ -361,7 +381,7 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
           const adminSettings = await adminClient
             .from('user_settings')
             .select('auto_approve_bookings')
-            .eq('user_id', payload.sub)
+            .eq('user_id', userId)
             .maybeSingle();
           if (adminSettings.data) {
             settingsData = adminSettings.data;
@@ -384,7 +404,7 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
       const { count } = await supabase
         .from('listings')
         .select('id', { count: 'exact', head: true })
-        .eq('owner_id', payload.sub)
+        .eq('owner_id', userId)
         .neq('status', 'deleted');
       listingCount = count ?? 0;
     } catch {

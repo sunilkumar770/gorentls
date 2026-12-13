@@ -6,6 +6,10 @@ import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { getSupabaseAdminClient } from '@/lib/supabase';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 import * as jose from 'jose';
+import {
+  clearAuthCookies,
+  getAuthCookieOptions,
+} from '@/lib/auth-cookies';
 
 export async function POST(req: Request) {
   try {
@@ -91,11 +95,15 @@ export async function POST(req: Request) {
     const normalizedRole = role.toUpperCase(); // 'OWNER' | 'RENTER'
 
     // Fetch current user from database
-    const { data: currentUser } = await adminClient
+    const { data: currentUser, error: userFetchErr } = await adminClient
       .from('users')
-      .select('user_type, email, full_name')
+      .select('user_type, email, full_name, is_active')
       .eq('id', userId)
       .maybeSingle();
+
+    if (userFetchErr || (currentUser && (currentUser.is_active === false || currentUser.is_active === null))) {
+      return NextResponse.json({ error: 'Account has been deactivated.' }, { status: 403 });
+    }
 
     // Guard: Prevent admin accounts from accidental role demotion
     if (currentUser?.user_type === 'ADMIN' || currentUser?.user_type === 'SUPER_ADMIN') {
@@ -265,21 +273,13 @@ export async function POST(req: Request) {
     }
 
     // Write updated token cookie or clear stale cookie if new token was not produced
-    const isProd = process.env.NODE_ENV === 'production';
-    const host = req.headers.get('host') || '';
-    const domain = (isProd && host.includes('gorentls.com')) ? 'gorentls.com' : undefined;
+    const hostHeader = req.headers.get('x-forwarded-host') || req.headers.get('host') || '';
+    const cookieOpts = getAuthCookieOptions(hostHeader);
 
     if (newToken) {
-      cookieStore.set('gorentals_token', newToken, {
-        httpOnly: true,
-        secure: isProd,
-        sameSite: 'lax',
-        maxAge: 60 * 60 * 24, // 1 day
-        path: '/',
-        domain,
-      });
+      cookieStore.set('gorentals_token', newToken, cookieOpts);
     } else {
-      cookieStore.delete('gorentals_token');
+      clearAuthCookies(cookieStore, hostHeader);
     }
 
     // Clear server-side cache and revalidate layout trees
@@ -304,16 +304,9 @@ export async function POST(req: Request) {
     });
 
     if (newToken) {
-      response.cookies.set('gorentals_token', newToken, {
-        httpOnly: true,
-        secure: isProd,
-        sameSite: 'lax',
-        maxAge: 60 * 60 * 24,
-        path: '/',
-        domain,
-      });
+      response.cookies.set('gorentals_token', newToken, cookieOpts);
     } else {
-      response.cookies.delete('gorentals_token');
+      clearAuthCookies(response.cookies, hostHeader);
     }
 
     return response;

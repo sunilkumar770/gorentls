@@ -48,6 +48,7 @@ vi.mock('@/lib/supabase', () => ({
           if (table === 'owner_tax_profiles') return { data: mockTaxProfile, error: null };
           if (table === 'owner_gst_registrations') return { data: mockGstReg, error: null };
           if (table === 'store_fy_tax_accumulators') return { data: { cumulative_gross_paise_fy: 0, net_tds_deducted_paise_fy: 0 }, error: null };
+          if (table === 'users') return { data: { id: TEST_RENTER_ID, user_type: 'RENTER', is_active: true }, error: null };
           return { data: null, error: null };
         }),
         insert: vi.fn(() => ({

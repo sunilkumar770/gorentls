@@ -3,6 +3,40 @@ import { NextResponse, NextRequest } from 'next/server'
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt'
 import { checkRateLimit } from '@/utils/rateLimiter'
 import { RATE_LIMIT_EXCLUDED } from '@/lib/rateLimitConfig'
+import {
+  AUTH_TOKEN_COOKIE,
+  LEGACY_TOKEN_COOKIE,
+  getAuthCookieOptions,
+  clearAuthCookies,
+  copyResponseCookies,
+} from '@/lib/auth-cookies'
+
+async function fetchEdgeUserRole(userId: string): Promise<{ role: string; isActive: boolean } | null> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey) return null;
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/users?id=eq.${encodeURIComponent(userId)}&select=user_type,is_active&limit=1`,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          Accept: 'application/json',
+        },
+        cache: 'no-store',
+      }
+    );
+    if (!res.ok) return null;
+    const rows = (await res.json()) as Array<{ user_type?: string | null; is_active?: boolean | null }>;
+    const row = rows?.[0];
+    if (!row) return null;
+    const normalized = String(row.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+    return { role: normalized, isActive: row.is_active !== false && row.is_active !== null };
+  } catch {
+    return null;
+  }
+}
 
 // Protected paths matching
 const PROTECTED_PATHS = [
@@ -51,6 +85,28 @@ const DECOMMISSIONED_CATEGORIES = new Set([
 
 export async function baseMiddleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Canonical host redirect: apex gorentls.com -> www.gorentls.com (GET/HEAD page routes only;
+  // NEVER redirect POST webhooks, /api/*, /monitoring, /_next/*, or preview/local hosts).
+  const rawHost =
+    request.headers.get('x-forwarded-host') ||
+    request.headers.get('host') ||
+    request.nextUrl.hostname;
+  const normalizedHost = rawHost.split(',')[0].split(':')[0].trim().toLowerCase();
+  if (
+    normalizedHost === 'gorentls.com' &&
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    !pathname.startsWith('/api/') &&
+    !pathname.startsWith('/monitoring') &&
+    !pathname.startsWith('/_next/') &&
+    !pathname.startsWith('/.well-known/')
+  ) {
+    const canonicalUrl = request.nextUrl.clone();
+    canonicalUrl.protocol = 'https:';
+    canonicalUrl.hostname = 'www.gorentls.com';
+    canonicalUrl.port = '';
+    return NextResponse.redirect(canonicalUrl, 308);
+  }
 
   // 1. HTTP 410 Gone for decommissioned non-vehicle rental paths (/rent/cameras, etc.)
   if (pathname.startsWith('/rent/')) {
@@ -287,6 +343,11 @@ export async function baseMiddleware(request: NextRequest) {
     !token &&
     !hasSupabaseAuthCookie;
 
+  const hostHeader =
+    request.headers.get('x-forwarded-host') ||
+    request.headers.get('host') ||
+    request.nextUrl.hostname;
+
   // 2. If token is invalid or missing, fall back to Supabase session validation
   // Skip Supabase auth round-trip on unauthenticated GET requests to public marketing/SEO pages
   if (!isPublicGetFastPath && (!userId || !role)) {
@@ -304,11 +365,16 @@ export async function baseMiddleware(request: NextRequest) {
             cookiesToSet.forEach(({ name, value }) =>
               request.cookies.set(name, value)
             );
-            response = NextResponse.next({
+            const updatedHeaders = new Headers(request.headers);
+            const serialized = request.cookies.toString();
+            if (serialized) updatedHeaders.set('cookie', serialized);
+            const nextRes = NextResponse.next({
               request: {
-                headers: request.headers,
+                headers: updatedHeaders,
               },
             });
+            copyResponseCookies(response, nextRes);
+            response = nextRes;
             cookiesToSet.forEach(({ name, value, options }) =>
               response.cookies.set(name, value, options)
             );
@@ -321,14 +387,9 @@ export async function baseMiddleware(request: NextRequest) {
         const { data: { session } } = await supabase.auth.getSession();
 
         if (supabaseUser && session?.access_token) {
-          // Synchronize token cookie
-          response.cookies.set('gorentals_token', session.access_token, {
-            path: '/',
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            domain: request.nextUrl.hostname.endsWith('gorentls.com') ? 'gorentls.com' : undefined,
-          });
+          // Write to BOTH request.cookies (for same-request RSC cookies()) and response.cookies
+          request.cookies.set(AUTH_TOKEN_COOKIE, session.access_token);
+          response.cookies.set(AUTH_TOKEN_COOKIE, session.access_token, getAuthCookieOptions(hostHeader));
           userId = supabaseUser.id;
           const rawRole = (supabaseUser?.app_metadata?.user_type || supabaseUser?.app_metadata?.role || (supabaseUser?.role && supabaseUser.role !== 'authenticated' && supabaseUser.role !== 'anon' ? supabaseUser.role : 'RENTER')) as string;
           role = rawRole.replace(/^ROLE_/, '').toUpperCase();
@@ -341,13 +402,10 @@ export async function baseMiddleware(request: NextRequest) {
 
   // 3. Clear token cookie if session/token is confirmed invalid
   if (!userId || !role) {
-    if (request.cookies.has('gorentals_token')) {
-      request.cookies.delete('gorentals_token');
-      response.cookies.delete('gorentals_token');
-    }
-    if (request.cookies.has('token')) {
-      request.cookies.delete('token');
-      response.cookies.delete('token');
+    if (request.cookies.has(AUTH_TOKEN_COOKIE) || request.cookies.has(LEGACY_TOKEN_COOKIE)) {
+      request.cookies.delete(AUTH_TOKEN_COOKIE);
+      request.cookies.delete(LEGACY_TOKEN_COOKIE);
+      clearAuthCookies(response.cookies, hostHeader);
     }
   }
 
@@ -360,10 +418,24 @@ export async function baseMiddleware(request: NextRequest) {
       );
     }
     if (isAdminApi && role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
-      return NextResponse.json(
-        { error: 'Forbidden: administrative privilege required' },
-        { status: 403 }
-      );
+      const dbCheck = await fetchEdgeUserRole(userId);
+      if (dbCheck?.isActive && (dbCheck.role === 'ADMIN' || dbCheck.role === 'SUPER_ADMIN')) {
+        role = dbCheck.role;
+      } else {
+        return NextResponse.json(
+          { error: 'Forbidden: administrative privilege required' },
+          { status: 403 }
+        );
+      }
+    }
+    if (isAdminApi && (role === 'ADMIN' || role === 'SUPER_ADMIN')) {
+      const dbCheck = await fetchEdgeUserRole(userId);
+      if (dbCheck && !dbCheck.isActive) {
+        return NextResponse.json(
+          { error: 'Forbidden: administrative account deactivated' },
+          { status: 403 }
+        );
+      }
     }
     if (isOwnerApi && role !== 'OWNER' && role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
       return NextResponse.json(
@@ -372,6 +444,10 @@ export async function baseMiddleware(request: NextRequest) {
       );
     }
     const apiRequestHeaders = new Headers(request.headers);
+    const serializedApiCookies = request.cookies.toString();
+    if (serializedApiCookies) {
+      apiRequestHeaders.set('cookie', serializedApiCookies);
+    }
     apiRequestHeaders.set('x-user-id', userId);
     apiRequestHeaders.set('x-user-role', role);
 
@@ -380,17 +456,7 @@ export async function baseMiddleware(request: NextRequest) {
         headers: apiRequestHeaders,
       },
     });
-    response.cookies.getAll().forEach((cookie) => {
-      apiResponse.cookies.set(cookie.name, cookie.value, {
-        path: cookie.path,
-        domain: cookie.domain,
-        expires: cookie.expires,
-        httpOnly: cookie.httpOnly,
-        maxAge: cookie.maxAge,
-        sameSite: cookie.sameSite as 'lax' | 'strict' | 'none' | undefined,
-        secure: cookie.secure,
-      });
-    });
+    copyResponseCookies(response, apiResponse);
     return apiResponse;
   }
 
@@ -398,23 +464,12 @@ export async function baseMiddleware(request: NextRequest) {
   if (isProtected || isAdminPath) {
     if (!userId || !role) {
       // Redirect unauthenticated requests to login, encoding original path+query inside redirect only
-      const loginUrl = new URL('/login', request.url);
+      const loginPath = isAdminPath ? '/admin/login' : '/login';
+      const loginUrl = new URL(loginPath, request.url);
       loginUrl.searchParams.set('redirect', `${pathname}${request.nextUrl.search}`);
 
       const redirectResponse = NextResponse.redirect(loginUrl);
-      
-      // Copy all cookies from the updated response to the redirect response
-      response.cookies.getAll().forEach(cookie => {
-        redirectResponse.cookies.set(cookie.name, cookie.value, {
-          path: cookie.path,
-          domain: cookie.domain,
-          httpOnly: cookie.httpOnly,
-          maxAge: cookie.maxAge,
-          secure: cookie.secure,
-          sameSite: cookie.sameSite,
-          expires: cookie.expires,
-        });
-      });
+      copyResponseCookies(response, redirectResponse);
       return redirectResponse;
     }
 
@@ -443,6 +498,16 @@ export async function baseMiddleware(request: NextRequest) {
           }
         }
       } catch {}
+
+      // Second fallback: Query authoritative public.users via Edge REST if JWT claims are still stale
+      if (!isAdmin && userId) {
+        const dbCheck = await fetchEdgeUserRole(userId);
+        if (dbCheck?.isActive && (dbCheck.role === 'ADMIN' || dbCheck.role === 'SUPER_ADMIN')) {
+          role = dbCheck.role;
+          isAdmin = true;
+          isSuperAdmin = dbCheck.role === 'SUPER_ADMIN';
+        }
+      }
     }
 
     if (isAdminPath && !isAdmin) {
@@ -450,7 +515,9 @@ export async function baseMiddleware(request: NextRequest) {
       const dashUrl = request.nextUrl.clone();
       dashUrl.pathname = '/dashboard';
       dashUrl.search = '';
-      return NextResponse.redirect(dashUrl);
+      const redirectResponse = NextResponse.redirect(dashUrl);
+      copyResponseCookies(response, redirectResponse);
+      return redirectResponse;
     }
 
     // Option A: Strict Owner Isolation
@@ -469,15 +536,7 @@ export async function baseMiddleware(request: NextRequest) {
         }
 
         const redirectResponse = NextResponse.redirect(redirectUrl);
-        response.cookies.getAll().forEach(cookie => {
-          redirectResponse.cookies.set(cookie.name, cookie.value, {
-            path: cookie.path,
-            domain: cookie.domain,
-            secure: cookie.secure,
-            sameSite: cookie.sameSite,
-            expires: cookie.expires,
-          });
-        });
+        copyResponseCookies(response, redirectResponse);
         return redirectResponse;
       }
     }
@@ -485,52 +544,43 @@ export async function baseMiddleware(request: NextRequest) {
     // Note: /owner and /create-listing RBAC is authoritatively handled by downstream Server Components
     // with full database profile access to prevent edge-vs-database ping-pong redirect loops.
 
-    // Inject identity headers for downstream Server Components & Server Actions
-    request.headers.set('x-user-id', userId);
+    // Inject identity headers and synced cookies for downstream Server Components & Server Actions
+    const requestHeaders = new Headers(request.headers);
+    const serializedCookies = request.cookies.toString();
+    if (serializedCookies) {
+      requestHeaders.set('cookie', serializedCookies);
+    }
+    requestHeaders.set('x-user-id', userId);
     if (role) {
-      request.headers.set('x-user-role', role);
+      requestHeaders.set('x-user-role', role);
     }
 
     const nextResponse = NextResponse.next({
       request: {
-        headers: request.headers,
+        headers: requestHeaders,
       },
     });
-
-    // Copy cookies from response to nextResponse
-    response.cookies.getAll().forEach(cookie => {
-      nextResponse.cookies.set(cookie.name, cookie.value, {
-        path: cookie.path,
-        domain: cookie.domain,
-        secure: cookie.secure,
-        sameSite: cookie.sameSite,
-        expires: cookie.expires,
-      });
-    });
+    copyResponseCookies(response, nextResponse);
 
     return nextResponse;
   }
  
   // Inject identity headers for authenticated users on public/hybrid routes (e.g. /owner)
   if (userId && role) {
-    request.headers.set('x-user-id', userId);
-    request.headers.set('x-user-role', role);
+    const requestHeaders = new Headers(request.headers);
+    const serializedCookies = request.cookies.toString();
+    if (serializedCookies) {
+      requestHeaders.set('cookie', serializedCookies);
+    }
+    requestHeaders.set('x-user-id', userId);
+    requestHeaders.set('x-user-role', role);
 
     const nextResponse = NextResponse.next({
       request: {
-        headers: request.headers,
+        headers: requestHeaders,
       },
     });
-
-    response.cookies.getAll().forEach(cookie => {
-      nextResponse.cookies.set(cookie.name, cookie.value, {
-        path: cookie.path,
-        domain: cookie.domain,
-        secure: cookie.secure,
-        sameSite: cookie.sameSite,
-        expires: cookie.expires,
-      });
-    });
+    copyResponseCookies(response, nextResponse);
 
     return nextResponse;
   }

@@ -28,15 +28,17 @@ export async function POST(req: NextRequest) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
-    let effectiveRole = String(payload.role || '').replace(/^ROLE_/, '').toUpperCase();
-    if (effectiveRole === 'AUTHENTICATED' || !effectiveRole) {
-      const { data: dbUser } = await supabase
-        .from('users')
-        .select('user_type')
-        .eq('id', userId)
-        .maybeSingle();
-      effectiveRole = String(dbUser?.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+    const { data: dbUser, error: dbErr } = await supabase
+      .from('users')
+      .select('user_type, is_active')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (dbErr || !dbUser || dbUser.is_active === false || dbUser.is_active === null) {
+      return NextResponse.json({ error: 'Forbidden: account deactivated or unavailable' }, { status: 403 });
     }
+
+    const effectiveRole = String(dbUser.user_type || '').replace(/^ROLE_/, '').toUpperCase();
 
     if (!['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(effectiveRole)) {
       return NextResponse.json({ error: 'Forbidden: owner privileges required' }, { status: 403 });

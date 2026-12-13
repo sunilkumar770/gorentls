@@ -88,9 +88,11 @@ export async function resolveAuthenticatedOwner(
   if (!token) {
     try {
       const cookieStore = await cookies();
-      token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value || null;
+      token = cookieStore?.get('gorentals_token')?.value || cookieStore?.get('token')?.value || null;
     } catch {
       // In certain test harnesses, cookies() may not be initialized
+    }
+    if (!token && typeof req.cookies?.get === 'function') {
       token = req.cookies.get('gorentals_token')?.value || req.cookies.get('token')?.value || null;
     }
   }
@@ -130,10 +132,26 @@ export async function resolveAuthenticatedOwner(
     return { context: null, errorResponse: userRateLimitResponse };
   }
 
-  // 5. Query or initialize authoritative owner_accounts record using admin client
+  // 5. Query authoritative user status and owner_accounts record using admin client
   const adminClient = getSupabaseAdminClient();
 
   try {
+    const { data: dbUser, error: userErr } = await adminClient
+      .from('users')
+      .select('user_type, is_active')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (userErr || !dbUser || dbUser.is_active === false || dbUser.is_active === null) {
+      return {
+        context: null,
+        errorResponse: NextResponse.json(
+          { success: false, error: 'Forbidden: User account is deactivated or unavailable' },
+          { status: 403 }
+        ),
+      };
+    }
+
     const { data: existingOwner, error: ownerError } = await adminClient
       .from('owner_accounts')
       .select('*')

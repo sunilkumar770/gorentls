@@ -19,16 +19,19 @@ import {
 } from 'lucide-react';
 import { LogoMark } from '@/components/ui/Logo';
 import { supabase } from '@/lib/supabase';
+import { deleteTokenAction } from '@/app/actions/auth';
+import { safeStorage } from '@/lib/safeStorage';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
   
   // ── States ──────────────────────────────────────────────────────────
   const [loading, setLoading] = useState(true);
-  const [sessionChecked, setSessionChecked] = useState(false);
+  const [, setSessionChecked] = useState(false);
   const [hasSession, setHasSession] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [step, setStep] = useState<1 | 2>(1); // 1: Form, 2: Success Redirect
+  const [targetLoginPath, setTargetLoginPath] = useState('/login?reset=success');
   
   // Password states
   const [newPassword, setNewPassword] = useState('');
@@ -39,25 +42,41 @@ export default function ResetPasswordPage() {
   // Redirect countdown state
   const [redirectCountdown, setRedirectCountdown] = useState(5);
 
-  // Check for active auth session on mount
+  // Check for active auth session on mount and subscribe to PASSWORD_RECOVERY events
   useEffect(() => {
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') {
+        if (session) {
+          setHasSession(true);
+          setLoading(false);
+          setSessionChecked(true);
+        }
+      }
+    });
+
     const verifySession = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        if (session) {
-          setHasSession(true);
-        } else {
-          setHasSession(false);
-        }
+        if (!active) return;
+        setHasSession(Boolean(session));
       } catch (err) {
         console.error('[ResetPassword] Session verification error:', err);
-        setHasSession(false);
+        if (active) setHasSession(false);
       } finally {
-        setLoading(false);
-        setSessionChecked(true);
+        if (active) {
+          setLoading(false);
+          setSessionChecked(true);
+        }
       }
     };
     verifySession();
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   // ── Success State Redirect Effect ──────────────────────────────────
@@ -68,13 +87,13 @@ export default function ResetPasswordPage() {
         setRedirectCountdown((prev) => prev - 1);
       }, 1000);
     } else if (step === 2 && redirectCountdown === 0) {
-      router.push('/login');
+      router.replace(targetLoginPath);
     }
     return () => clearInterval(interval);
-  }, [step, redirectCountdown, router]);
+  }, [step, redirectCountdown, router, targetLoginPath]);
 
   // ── Password Validation Rules ──────────────────────────────────────
-  const hasMinLength = newPassword.length >= 6;
+  const hasMinLength = newPassword.length >= 8;
   const hasNumber = /\d/.test(newPassword);
   const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(newPassword);
   const passwordsMatch = newPassword && newPassword === confirmPassword;
@@ -90,6 +109,29 @@ export default function ResetPasswordPage() {
 
     setSubmitting(true);
     try {
+      // 1. Capture portal before revoking session
+      let portalPath = '/login?reset=success';
+      try {
+        const { data: { user: currentUser } } = await supabase.auth.getUser();
+        if (currentUser) {
+          const { data: profile } = await supabase
+            .from('users')
+            .select('user_type')
+            .eq('id', currentUser.id)
+            .maybeSingle();
+          const role = String(profile?.user_type || currentUser.app_metadata?.user_type || '')
+            .replace(/^ROLE_/, '')
+            .toUpperCase();
+          if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
+            portalPath = '/admin/login?reset=success';
+          }
+        }
+      } catch {
+        // Default to /login?reset=success
+      }
+      setTargetLoginPath(portalPath);
+
+      // 2. Write new password
       const { error } = await supabase.auth.updateUser({
         password: newPassword
       });
@@ -98,7 +140,12 @@ export default function ResetPasswordPage() {
         throw error;
       }
 
-      toast.success('Password updated successfully!');
+      // 3. OWASP ASVS: Globally revoke all sessions & clear httpOnly cookies before redirecting
+      await supabase.auth.signOut({ scope: 'global' }).catch(() => {});
+      await deleteTokenAction().catch(() => {});
+      safeStorage.removeItem('gorentals_user');
+
+      toast.success('Password updated! Please sign in with your new password.');
       setStep(2);
     } catch (error: unknown) {
       const err = error as Error;
@@ -292,7 +339,7 @@ export default function ResetPasswordPage() {
                       <div className={`w-5 h-5 rounded-full flex items-center justify-center ${hasMinLength ? 'bg-status-success-bg border border-status-success-border/30 text-status-success-text' : 'bg-surface-raised border border-border-subtle text-text-muted'}`}>
                         {hasMinLength ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
                       </div>
-                      <span className="text-xs font-semibold text-text-secondary">Min 6 characters</span>
+                      <span className="text-xs font-semibold text-text-secondary">Min 8 characters</span>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -361,7 +408,7 @@ export default function ResetPasswordPage() {
 
               <div className="mt-8">
                 <Link
-                  href="/login"
+                  href={targetLoginPath}
                   className="inline-flex items-center gap-2 text-sm font-bold text-brand-primary hover:text-brand-hover transition-colors"
                 >
                   Return to secure gateway immediately

@@ -27,6 +27,11 @@ function isLoginClearRedirect(): boolean {
   );
 }
 
+function isResetPasswordRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.location.pathname === '/reset-password';
+}
+
 interface AuthContextType {
   user: any;
   token: string | null;
@@ -79,7 +84,7 @@ export function AuthProvider({
 
     async function initAuthSessionPipeline() {
       try {
-        if (isLoginClearRedirect()) {
+        if (isLoginClearRedirect() || isResetPasswordRoute()) {
           if (isMounted) {
             tokenRef.current = null;
             setUser(null);
@@ -184,6 +189,13 @@ export function AuthProvider({
 
     // Bind clean listener channel for active token authentication mutations
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if ((event as string) === 'PASSWORD_RECOVERY' || isResetPasswordRoute()) {
+        tokenRef.current = null;
+        setUser(null);
+        setTokenState(null);
+        setIsLoading(false);
+        return;
+      }
       if (event === 'SIGNED_OUT') {
         const hadClientSession = Boolean(tokenRef.current) || hasStaleClientSession();
         tokenRef.current = null;
@@ -194,7 +206,7 @@ export function AuthProvider({
         } else {
           safeStorage.removeItem('gorentals_user');
         }
-      } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
+      } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') && session) {
         if (isLoginClearRedirect()) {
           setIsLoading(false);
           return;

@@ -20,7 +20,12 @@ export async function verifyActiveSession(): Promise<
     };
   }
 
-  const claims = await verifyAndParseToken(token);
+  let claims: any = null;
+  try {
+    claims = await verifyAndParseToken(token);
+  } catch {
+    claims = null;
+  }
   if (!claims || !claims.sub || isTokenExpired(claims)) {
     return {
       ok: false,
@@ -47,7 +52,7 @@ export async function verifyActiveSession(): Promise<
       };
     }
 
-    if (!dbUser || dbUser.is_active === false) {
+    if (!dbUser || dbUser.is_active === false || dbUser.is_active === null) {
       return {
         ok: false,
         error: 'PERMISSION_DENIED',
@@ -56,7 +61,7 @@ export async function verifyActiveSession(): Promise<
     }
 
     if (dbUser.user_type) {
-      effectiveRole = String(dbUser.user_type).toUpperCase();
+      effectiveRole = String(dbUser.user_type).replace(/^ROLE_/, '').toUpperCase();
     }
   } catch {
     return {

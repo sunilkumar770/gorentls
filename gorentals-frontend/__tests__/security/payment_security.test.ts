@@ -127,6 +127,9 @@ function createMockSupabaseAdmin() {
             const s = mockUserSettingsTable[queryState.filters.user_id];
             return { data: s || { auto_approve_bookings: false }, error: null };
           }
+          if (table === 'users') {
+            return { data: { id: queryState.filters.id, user_type: 'OWNER', is_active: true }, error: null };
+          }
           return { data: null, error: null };
         }),
         single: vi.fn(async () => {

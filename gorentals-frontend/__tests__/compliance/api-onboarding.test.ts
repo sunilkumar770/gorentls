@@ -25,6 +25,7 @@ import { GET as statusHandler } from '@/app/api/owner/onboarding/status/route';
 
 // In-Memory Database Store for testing
 interface InMemoryStore {
+  users: any[];
   owner_accounts: any[];
   owner_onboarding_drafts: any[];
   owner_verification_results: any[];
@@ -48,6 +49,14 @@ const TEST_OWNER_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 
 function resetStore() {
   store = {
+    users: [
+      {
+        id: TEST_USER_ID,
+        email: 'owner@example.com',
+        user_type: 'OWNER',
+        is_active: true,
+      },
+    ],
     owner_accounts: [
       {
         id: TEST_OWNER_ID,

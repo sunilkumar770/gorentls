@@ -24,9 +24,14 @@ export async function GET(
 
     let user: any = null;
 
-    // Check Authorization header bearer token
+    // Check Authorization header bearer token or fallback auth cookie
     const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : undefined;
+    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : undefined;
+    const cookieToken =
+      typeof request.cookies?.get === 'function'
+        ? request.cookies.get('gorentals_token')?.value || request.cookies.get('token')?.value
+        : undefined;
+    const token = bearerToken || cookieToken;
 
     if (token) {
       try {
@@ -36,15 +41,14 @@ export async function GET(
           user = {
             id: payload.sub,
             email: payload.email,
-            app_metadata: (payload as any).app_metadata || { role: payload.role },
           };
         }
       } catch {}
 
-      if (!user) {
+      if (!user && bearerToken) {
         try {
           const tokenClient = createClient(supabaseUrl, supabaseAnonKey);
-          const { data, error } = await tokenClient.auth.getUser(token);
+          const { data, error } = await tokenClient.auth.getUser(bearerToken);
           if (!error && data?.user) {
             user = data.user;
           }
@@ -98,7 +102,17 @@ export async function GET(
       return NextResponse.json({ error: 'Booking not found' }, { status: 404 });
     }
 
-    // 3. Authorization check — renter, owner, or platform admin only
+    // 3. Authorization check — verify active status & DB role (renter, owner, or DB-confirmed admin only)
+    const { data: dbUser, error: dbUserErr } = await admin
+      .from('users')
+      .select('user_type, is_active')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (dbUserErr || (dbUser && (dbUser.is_active === false || dbUser.is_active === null))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const renterId = booking.renter_id || booking.renter?.id;
     const listingData = Array.isArray(booking.listings) ? booking.listings[0] : booking.listings;
     const ownerId = booking.owner_id || listingData?.owner_id || listingData?.users?.id;
@@ -106,23 +120,8 @@ export async function GET(
     const isRenter = user.id === renterId;
     const isOwner = user.id === ownerId;
 
-    let isAdmin =
-      user.app_metadata?.role?.toLowerCase() === 'admin' ||
-      user.app_metadata?.role?.toUpperCase() === 'SUPER_ADMIN' ||
-      user.app_metadata?.user_type?.toUpperCase() === 'ADMIN' ||
-      user.app_metadata?.user_type?.toUpperCase() === 'SUPER_ADMIN';
-
-    if (!isAdmin) {
-      const { data: dbUser } = await admin
-        .from('users')
-        .select('user_type')
-        .eq('id', user.id)
-        .maybeSingle();
-      const verifiedDbRole = dbUser?.user_type?.replace(/^ROLE_/, '').toUpperCase();
-      if (verifiedDbRole === 'ADMIN' || verifiedDbRole === 'SUPER_ADMIN') {
-        isAdmin = true;
-      }
-    }
+    const verifiedDbRole = String(dbUser?.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+    const isAdmin = verifiedDbRole === 'ADMIN' || verifiedDbRole === 'SUPER_ADMIN';
 
     if (!isRenter && !isOwner && !isAdmin) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });

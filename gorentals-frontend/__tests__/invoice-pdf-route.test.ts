@@ -46,13 +46,25 @@ vi.mock('@supabase/supabase-js', () => ({
 
 vi.mock('@/lib/supabase-admin', () => ({
   getSupabaseAdminClient: vi.fn(() => ({
-    from: vi.fn(() => ({
+    from: vi.fn((table: string) => ({
       select: vi.fn(() => ({
-        eq: vi.fn(() => ({
-          maybeSingle: vi.fn(async () => ({
-            data: mockBookingRecord,
-            error: mockFetchError,
-          })),
+        eq: vi.fn((_col: string, val: any) => ({
+          maybeSingle: vi.fn(async () => {
+            if (table === 'users') {
+              const isAdminUser =
+                val === 'usr-admin-7788' || currentAuthenticatedUser?.app_metadata?.role === 'admin';
+              return {
+                data: currentAuthenticatedUser
+                  ? { id: val, user_type: isAdminUser ? 'ADMIN' : 'RENTER', is_active: true }
+                  : null,
+                error: null,
+              };
+            }
+            return {
+              data: mockBookingRecord,
+              error: mockFetchError,
+            };
+          }),
         })),
       })),
     })),

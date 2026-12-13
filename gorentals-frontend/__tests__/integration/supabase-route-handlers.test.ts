@@ -54,8 +54,8 @@ let store: IntegrationStore;
 function initIntegrationStore(): IntegrationStore {
   return {
     users: [
-      { id: TEST_USER_ID, email: 'owner@example.com', user_type: 'USER' },
-      { id: 'admin-user-id', email: 'admin@gorentls.com', user_type: 'ADMIN' },
+      { id: TEST_USER_ID, email: 'owner@example.com', user_type: 'OWNER', is_active: true },
+      { id: 'admin-user-id', email: 'admin@gorentls.com', user_type: 'ADMIN', is_active: true },
     ],
     user_profiles: [
       { user_id: TEST_USER_ID, kyc_status: 'PENDING', full_name: 'Test Owner' },

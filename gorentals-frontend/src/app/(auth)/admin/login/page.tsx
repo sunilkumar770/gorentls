@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useCallback, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { adminSignIn, buildProfile } from '@/services/auth';
@@ -12,7 +12,7 @@ import { Turnstile } from '@/components/ui/Turnstile';
 import { Lock, Mail, ShieldAlert } from 'lucide-react';
 import { LogoMark } from '@/components/ui/Logo';
 
-export default function AdminLoginPage() {
+function AdminLoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -20,7 +20,9 @@ export default function AdminLoginPage() {
   const [loading, setLoading] = useState(false);
 
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { login } = useAuth();
+  const resetSuccess = searchParams.get('reset') === 'success';
 
   const handleTurnstileVerify = useCallback((token: string) => {
     setTurnstileToken(token);
@@ -79,6 +81,12 @@ export default function AdminLoginPage() {
             </div>
           </div>
 
+          {resetSuccess && (
+            <div className="mb-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-300">
+              Password updated successfully. Please sign in with your new credentials.
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="space-y-4">
               <Input
@@ -134,5 +142,19 @@ export default function AdminLoginPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#0f1115] flex items-center justify-center">
+          <div className="w-8 h-8 border-2 border-amber-500/30 border-t-amber-500 rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <AdminLoginForm />
+    </Suspense>
   );
 }

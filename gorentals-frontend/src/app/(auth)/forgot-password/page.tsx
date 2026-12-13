@@ -84,7 +84,7 @@ export default function ForgotPasswordPage() {
     setLinkType('reset');
     setLoading(true);
     try {
-      const redirectTo = `${getRedirectOrigin()}/auth/callback?next=${encodeURIComponent('/reset-password')}`;
+      const redirectTo = `${getRedirectOrigin()}/auth/callback?next=${encodeURIComponent('/reset-password')}&flow=recovery`;
       const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
         redirectTo: redirectTo
       });
@@ -145,7 +145,7 @@ export default function ForgotPasswordPage() {
     setLoading(true);
     try {
       if (linkType === 'reset') {
-        const redirectTo = `${getRedirectOrigin()}/auth/callback?next=${encodeURIComponent('/reset-password')}`;
+        const redirectTo = `${getRedirectOrigin()}/auth/callback?next=${encodeURIComponent('/reset-password')}&flow=recovery`;
         const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
           redirectTo: redirectTo
         });

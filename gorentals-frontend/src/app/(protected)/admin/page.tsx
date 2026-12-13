@@ -104,7 +104,7 @@ function AdminDashboard() {
 
   useEffect(() => {
     if (!authLoading && (!user || !isAdmin)) {
-      router.push('/login?from=/admin');
+      router.replace('/admin/login?from=/admin');
     }
   }, [authLoading, user, isAdmin, router]);
 

@@ -86,6 +86,26 @@ export async function verifyHybridRequestAuth(
     authMethod = 'BEARER';
   }
 
+function extractExactCookieToken(cookieHeader: string, cookieName: string): string | null {
+  const parts = cookieHeader.split(';');
+  for (const part of parts) {
+    const trimmed = part.trim();
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx === -1) continue;
+    const name = trimmed.slice(0, eqIdx).trim();
+    if (name === cookieName) {
+      const rawVal = trimmed.slice(eqIdx + 1).trim();
+      if (!rawVal) return null;
+      try {
+        return decodeURIComponent(rawVal);
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
   // 2. Fall back to cookies if no Bearer header
   if (!token) {
     if ('cookies' in req && typeof (req as NextRequest).cookies?.get === 'function') {
@@ -95,12 +115,9 @@ export async function verifyHybridRequestAuth(
         null;
     } else {
       const cookieHeader = req.headers.get('cookie') || '';
-      const match =
-        cookieHeader.match(/gorentals_token=([^;]+)/) ||
-        cookieHeader.match(/token=([^;]+)/);
-      if (match) {
-        token = decodeURIComponent(match[1]);
-      }
+      token =
+        extractExactCookieToken(cookieHeader, 'gorentals_token') ||
+        extractExactCookieToken(cookieHeader, 'token');
     }
     if (token) {
       authMethod = 'COOKIE';
@@ -131,30 +148,45 @@ export async function verifyHybridRequestAuth(
       };
     }
 
-    // 5. Query user role from public.users to ensure freshness & prevent revoked access
+    // 5. Query user role from public.users to ensure freshness & prevent revoked access (fail-closed)
     let dbUserRole: string | undefined;
     try {
       const supabaseAdmin = getSupabaseAdminClient();
-      const { data: dbUser } = await supabaseAdmin
+      const { data: dbUser, error: dbErr } = await supabaseAdmin
         .from('users')
         .select('user_type, full_name, is_active')
         .eq('id', claims.sub)
         .maybeSingle();
 
-      if (dbUser) {
-        if (dbUser.is_active === false) {
-          return {
-            auth: null,
-            errorResponse: NextResponse.json(
-              { error: 'Forbidden', message: 'Account has been deactivated. Please contact support.' },
-              { status: 403 }
-            ),
-          };
-        }
-        dbUserRole = dbUser.user_type;
+      if (dbErr || !dbUser) {
+        return {
+          auth: null,
+          errorResponse: NextResponse.json(
+            { error: 'Forbidden', message: 'User account not found or verification failed.' },
+            { status: 403 }
+          ),
+        };
       }
-    } catch {
-      // In disconnected or mocked test environments, proceed with claims
+
+      if (dbUser.is_active === false || dbUser.is_active === null) {
+        return {
+          auth: null,
+          errorResponse: NextResponse.json(
+            { error: 'Forbidden', message: 'Account has been deactivated. Please contact support.' },
+            { status: 403 }
+          ),
+        };
+      }
+      dbUserRole = dbUser.user_type;
+    } catch (dbCheckErr) {
+      console.error('[verifyHybridRequestAuth] Database verification error (failing closed):', dbCheckErr);
+      return {
+        auth: null,
+        errorResponse: NextResponse.json(
+          { error: 'Forbidden', message: 'Account verification failed.' },
+          { status: 403 }
+        ),
+      };
     }
 
     const verifiedRole = extractSafeVerifiedRole(claims, dbUserRole);
