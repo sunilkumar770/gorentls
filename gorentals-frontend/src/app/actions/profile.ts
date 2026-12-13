@@ -243,10 +243,10 @@ export async function updateProfileAction(rawInput: Record<string, unknown>): Pr
           if (input.store.storeType) kycUpdate.store_type = input.store.storeType;
         }
         if (normalizedStorePhone !== undefined) kycUpdate.store_phone = normalizedStorePhone;
-        if (input.address !== undefined) kycUpdate.store_address_line1 = input.address || null;
-        if (input.city !== undefined) kycUpdate.store_city = input.city || null;
-        if (input.state !== undefined) kycUpdate.store_state = input.state || null;
-        if (resolvedPostal !== undefined) kycUpdate.store_pincode = resolvedPostal || null;
+        if (input.address && input.address.trim()) kycUpdate.store_address_line1 = input.address.trim();
+        if (input.city && input.city.trim()) kycUpdate.store_city = input.city.trim();
+        if (input.state && input.state.trim()) kycUpdate.store_state = input.state.trim();
+        if (resolvedPostal && resolvedPostal.trim()) kycUpdate.store_pincode = resolvedPostal.trim();
         if (input.formatted_address !== undefined) kycUpdate.formatted_address = input.formatted_address || null;
         if (input.place_id !== undefined) kycUpdate.place_id = input.place_id || null;
         if (input.latitude !== undefined) kycUpdate.latitude = input.latitude;

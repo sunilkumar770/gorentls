@@ -65,6 +65,7 @@ function createChainBuilder(resolved: { data?: any; error?: any; count?: number 
     eq: vi.fn(() => builder),
     in: vi.fn(() => builder),
     is: vi.fn(() => builder),
+    not: vi.fn(() => builder),
     or: vi.fn(() => builder),
     order: vi.fn(() => builder),
     limit: vi.fn(() => builder),
@@ -276,5 +277,113 @@ describe('Track 4 — Admin Console, KYC Parity, Listing Gates & Compliance Hard
     expect(accessInsertSpy).toHaveBeenCalledWith(
       expect.objectContaining({ admin_user_id: ADMIN_ID, store_id: null, signed_url_ttl_seconds: expect.any(Number) })
     );
+  });
+
+  it('9. updateProfileAction omits empty address/city/state/pincode so owner_kyc_applications NOT NULL constraints never receive null', async () => {
+    mockGetCurrentUser.mockResolvedValueOnce({
+      id: OWNER_ID,
+      role: 'OWNER',
+      userType: 'OWNER',
+      email: 'owner@gorentls.com',
+      isActive: true,
+    });
+    const kycUpdateSpy = vi.fn();
+    mockAdminClient.from.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return createChainBuilder({
+          data: {
+            id: OWNER_ID,
+            email: 'owner@gorentls.com',
+            phone: '+919876543210',
+            full_name: 'Owner Name',
+            user_type: 'OWNER',
+            is_active: true,
+            user_profiles: { kyc_status: 'APPROVED' },
+          },
+          error: null,
+        });
+      }
+      if (table === 'owner_kyc_applications') {
+        const selectBuilder = createChainBuilder({ data: { id: 'kyc-1' }, error: null });
+        const updateBuilder = createChainBuilder({ data: null, error: null });
+        return {
+          select: () => selectBuilder,
+          update: (payload: any) => {
+            kycUpdateSpy(payload);
+            return updateBuilder;
+          },
+        };
+      }
+      return createChainBuilder({ data: null, error: null });
+    });
+
+    const { updateProfileAction } = await import('@/app/actions/profile');
+    const res = await updateProfileAction({
+      fullName: 'Updated Name',
+      address: '',
+      city: '   ',
+      state: '',
+      pincode: '',
+    });
+
+    expect(res.success).toBe(true);
+    expect(kycUpdateSpy).not.toHaveBeenCalled();
+  });
+
+  it('10. approveOwnerKyc fails closed when users lookup errors instead of demoting/skipping role guard', async () => {
+    const { approveOwnerKyc } = await import('@/services/adminKycOrchestrator');
+    const usersUpdateSpy = vi.fn();
+    mockAdminClient.from.mockImplementation((table: string) => {
+      if (table === 'users') {
+        const selectBuilder = createChainBuilder({ data: null, error: { message: 'transient DB read error' } });
+        const updateBuilder = createChainBuilder({ data: null, error: null });
+        return {
+          select: () => selectBuilder,
+          update: (p: any) => {
+            usersUpdateSpy(p);
+            return updateBuilder;
+          },
+        };
+      }
+      return createChainBuilder({ data: [], error: null });
+    });
+
+    await expect(approveOwnerKyc(OWNER_ID, { id: ADMIN_ID, email: ADMIN_ACTOR.email })).rejects.toMatchObject({
+      message: expect.stringMatching(/transient DB read error/i),
+    });
+    expect(usersUpdateSpy).not.toHaveBeenCalled();
+  });
+
+  it('11. rejectOwnerKyc writes reviewed_by and reviewed_at on owner_kyc_applications and revalidates /admin/kyc-stores', async () => {
+    const { rejectOwnerKyc } = await import('@/services/adminKycOrchestrator');
+    const kycUpdateSpy = vi.fn();
+    mockAdminClient.from.mockImplementation((table: string) => {
+      if (table === 'owner_kyc_applications') {
+        const b = createChainBuilder({ data: [], error: null });
+        b.update = vi.fn((p: any) => {
+          kycUpdateSpy(p);
+          return b;
+        });
+        return b;
+      }
+      return createChainBuilder({ data: [], error: null });
+    });
+
+    const res = await rejectOwnerKyc(OWNER_ID, 'Blurry registration certificate', {
+      id: ADMIN_ID,
+      email: ADMIN_ACTOR.email,
+    });
+    expect(res.success).toBe(true);
+    expect(kycUpdateSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'REJECTED',
+        rejection_reason: 'Blurry registration certificate',
+        reviewed_by: ADMIN_ID,
+        reviewed_at: expect.any(String),
+      })
+    );
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/admin/kyc-stores');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/admin/kyc-review');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/admin/compliance');
   });
 });

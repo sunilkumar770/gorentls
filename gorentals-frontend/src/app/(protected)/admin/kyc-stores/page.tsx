@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { 
@@ -130,7 +130,15 @@ export default function AdminKYCStoresPage() {
       const rows = (data as unknown as StoreKYCApplication[]) || [];
       setApplications(rows);
       setTotalCount(count || 0);
-      setSelectedApp((prev) => (prev ? rows.find((r) => r.id === prev.id) ?? null : null));
+      setSelectedApp((prev) => {
+        if (!prev) return null;
+        const next = rows.find((r) => r.id === prev.id) ?? null;
+        if (!next) {
+          setShowScheduleModal(false);
+          setShowRejectModal(false);
+        }
+        return next;
+      });
     } catch (err) {
       console.error('Error fetching stores:', err);
       toast.error('Failed to load Store KYC applications');
@@ -152,9 +160,14 @@ export default function AdminKYCStoresPage() {
     Boolean(isAdmin)
   );
 
-  // Fetch signed URLs when an application is selected
+  const selectedAppId = selectedApp?.id ?? null;
+  const selectedAppRef = useRef<StoreKYCApplication | null>(selectedApp);
+  selectedAppRef.current = selectedApp;
+
+  // Fetch signed URLs only when selected application ID changes (prevent realtime object churn flicker)
   useEffect(() => {
-    if (!selectedApp) {
+    const activeApp = selectedAppRef.current;
+    if (!selectedAppId || !activeApp) {
       setSignedUrls({});
       return;
     }
@@ -171,7 +184,7 @@ export default function AdminKYCStoresPage() {
 
       try {
         for (const field of fields) {
-          const path = selectedApp[field.key as keyof StoreKYCApplication] as string | null;
+          const path = activeApp[field.key as keyof StoreKYCApplication] as string | null;
           if (path) {
             const { data, error } = await supabase.storage
               .from('kyc-documents')
@@ -193,16 +206,17 @@ export default function AdminKYCStoresPage() {
     };
 
     fetchUrls();
-  }, [selectedApp]);
+  }, [selectedAppId]);
 
   useEffect(() => {
-    if (selectedApp) {
-      setNotes(selectedApp.admin_notes || '');
-      setGoogleUrl(selectedApp.google_business_url || '');
-      setGoogleRatingInput(selectedApp.google_rating ? String(selectedApp.google_rating) : '');
-      setGoogleReviewCountInput(selectedApp.google_review_count ? String(selectedApp.google_review_count) : '');
+    const activeApp = selectedAppRef.current;
+    if (selectedAppId && activeApp) {
+      setNotes(activeApp.admin_notes || '');
+      setGoogleUrl(activeApp.google_business_url || '');
+      setGoogleRatingInput(activeApp.google_rating ? String(activeApp.google_rating) : '');
+      setGoogleReviewCountInput(activeApp.google_review_count ? String(activeApp.google_review_count) : '');
     }
-  }, [selectedApp]);
+  }, [selectedAppId]);
 
   // Export current page rows to CSV
   const handleCopyPage = () => {

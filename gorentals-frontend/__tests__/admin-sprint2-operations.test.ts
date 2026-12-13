@@ -91,8 +91,17 @@ describe('Sprint 2 & 2.1: Admin Operations, Schema Parity & Unified KYC Orchestr
           }),
         };
       }
+      const makeUpdateChain = () => {
+        const chain: any = {
+          eq: () => chain,
+          not: () => chain,
+          then: (onFulfilled: any, onRejected: any) =>
+            Promise.resolve({ error: null }).then(onFulfilled, onRejected),
+        };
+        return chain;
+      };
       return {
-        update: () => ({ eq: async () => ({ error: null }) }),
+        update: () => makeUpdateChain(),
         insert: async () => ({ error: null }),
       };
     });
@@ -135,8 +144,17 @@ describe('Sprint 2 & 2.1: Admin Operations, Schema Parity & Unified KYC Orchestr
           }),
         };
       }
+      const makeUpdateChain = () => {
+        const chain: any = {
+          eq: () => chain,
+          not: () => chain,
+          then: (onFulfilled: any, onRejected: any) =>
+            Promise.resolve({ error: null }).then(onFulfilled, onRejected),
+        };
+        return chain;
+      };
       return {
-        update: () => ({ eq: async () => ({ error: null }) }),
+        update: () => makeUpdateChain(),
         insert: async (row: any) => {
           if (table === 'admin_audit_logs') auditLogs.push(row);
           return { error: null };

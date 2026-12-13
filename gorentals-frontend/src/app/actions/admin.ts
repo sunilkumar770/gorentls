@@ -90,21 +90,39 @@ async function resolveStoreOwnerUserId(
 ): Promise<string> {
   const validId = uuidSchema.parse(idOrOwnerUserId.trim());
 
-  const { data: byApp } = await supabaseAdmin
+  const { data: byApp, error: byAppErr } = await supabaseAdmin
     .from('owner_kyc_applications')
     .select('user_id')
     .eq('id', validId)
     .maybeSingle();
-  if (byApp?.user_id) return byApp.user_id;
+  if (byAppErr) throw byAppErr;
 
-  const { data: byStore } = await supabaseAdmin
-    .from('store_onboarding_profiles')
-    .select('owner_user_id')
-    .eq('store_id', validId)
+  let candidateUserId = validId;
+  if (byApp?.user_id) {
+    candidateUserId = byApp.user_id;
+  } else {
+    const { data: byStore, error: byStoreErr } = await supabaseAdmin
+      .from('store_onboarding_profiles')
+      .select('owner_user_id')
+      .eq('store_id', validId)
+      .maybeSingle();
+    if (byStoreErr) throw byStoreErr;
+    if (byStore?.owner_user_id) {
+      candidateUserId = byStore.owner_user_id;
+    }
+  }
+
+  const { data: verifiedUser, error: verifiedUserErr } = await supabaseAdmin
+    .from('users')
+    .select('id')
+    .eq('id', candidateUserId)
     .maybeSingle();
-  if (byStore?.owner_user_id) return byStore.owner_user_id;
+  if (verifiedUserErr) throw verifiedUserErr;
+  if (!verifiedUser?.id) {
+    throw new Error('Store owner user record not found.');
+  }
 
-  return validId;
+  return verifiedUser.id;
 }
 
 export async function verifyUserKYCAction(userId: string) {
@@ -114,15 +132,24 @@ export async function verifyUserKYCAction(userId: string) {
     const supabaseAdmin = getSupabaseAdminClient();
     const actor = { id: adminProfile.id, email: adminProfile.email };
 
-    const [{ data: targetUser, error: userErr }, { data: ownerKyc }, { data: storeProfile }] =
-      await Promise.all([
-        supabaseAdmin.from('users').select('user_type').eq('id', userId).maybeSingle(),
-        supabaseAdmin.from('owner_kyc_applications').select('id').eq('user_id', userId).maybeSingle(),
-        supabaseAdmin.from('store_onboarding_profiles').select('store_id').eq('owner_user_id', userId).maybeSingle(),
-      ]);
+    const [
+      { data: targetUser, error: userErr },
+      { data: ownerKyc, error: ownerKycErr },
+      { data: storeProfile, error: storeProfileErr },
+    ] = await Promise.all([
+      supabaseAdmin.from('users').select('user_type').eq('id', userId).maybeSingle(),
+      supabaseAdmin.from('owner_kyc_applications').select('id').eq('user_id', userId).maybeSingle(),
+      supabaseAdmin.from('store_onboarding_profiles').select('store_id').eq('owner_user_id', userId).maybeSingle(),
+    ]);
     if (userErr) throw userErr;
+    if (ownerKycErr) throw ownerKycErr;
+    if (storeProfileErr) throw storeProfileErr;
 
-    const normalizedRole = String(targetUser?.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+    if (!targetUser) {
+      return { error: 'User not found.' };
+    }
+
+    const normalizedRole = String(targetUser.user_type || '').replace(/^ROLE_/, '').toUpperCase();
     if (normalizedRole === 'OWNER' || Boolean(ownerKyc?.id || storeProfile?.store_id)) {
       return await approveOwnerKyc(userId, actor);
     }
@@ -301,11 +328,13 @@ export async function approveListingAction(listingId: string) {
     const supabaseAdmin = getSupabaseAdminClient();
 
     // Compliance Gate & Category Evaluation
-    const { data: listingData } = await supabaseAdmin
+    const { data: listingData, error: listingFetchErr } = await supabaseAdmin
       .from('listings')
       .select('owner_id, state, location, category, seating_capacity, driver_option, permit_type')
       .eq('id', listingId)
       .maybeSingle();
+
+    if (listingFetchErr) throw listingFetchErr;
 
     if (!listingData) {
       return { error: 'Listing not found.' };

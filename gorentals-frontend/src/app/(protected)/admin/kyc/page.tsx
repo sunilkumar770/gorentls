@@ -76,7 +76,7 @@ export default function AdminKYCPage() {
       const { data, error } = await supabase
         .from('users')
         .select('id, full_name, email, created_at, user_profiles!inner(kyc_status, kyc_document_type, kyc_document_id, kyc_document_url)')
-        .eq('user_type', 'RENTER')
+        .in('user_type', ['RENTER', 'ROLE_RENTER'])
         .eq('user_profiles.kyc_status', 'SUBMITTED')
         .order('created_at', { ascending: true });
 

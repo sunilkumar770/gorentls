@@ -156,7 +156,7 @@ export interface AdminListing {
   price_per_day?: number;
   rentalPricePerDay?: number;
   ownerName?: string;
-  owner?: { fullName?: string; email?: string };
+  owner?: { fullName?: string; email?: string; phone?: string };
 }
 
 export interface PageResponse<T> {

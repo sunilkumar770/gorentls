@@ -115,7 +115,7 @@ export async function approveOwnerKyc(
     .eq('user_id', userId);
   if (profileErr) throw profileErr;
 
-  // 3. Reconcile store_onboarding_profiles & unlock vehicle/listing gates (check { error } explicitly!)
+  // 3. Reconcile store_onboarding_profiles & unlock vehicle/listing gates (skip partial DRAFT rows missing PAN vault fields)
   const { error: storeErr } = await supabaseAdmin
     .from('store_onboarding_profiles')
     .update({
@@ -127,7 +127,10 @@ export async function approveOwnerKyc(
       reviewed_by: actor.id,
       updated_at: nowIso,
     })
-    .eq('owner_user_id', userId);
+    .eq('owner_user_id', userId)
+    .not('pan_ciphertext', 'is', null)
+    .not('pan_hash', 'is', null)
+    .not('pan_last4', 'is', null);
   if (storeErr) throw storeErr;
 
   // 4. Sync canonical owner_accounts compliance & marketplace status
@@ -141,14 +144,19 @@ export async function approveOwnerKyc(
     .eq('user_id', userId);
   if (ownerAccountErr) throw ownerAccountErr;
 
-  // 5. Promote users.user_type to OWNER unless account is already ADMIN / SUPER_ADMIN
-  const { data: existingUser } = await supabaseAdmin
+  // 5. Promote users.user_type to OWNER unless account is already ADMIN / SUPER_ADMIN (fail-closed on DB read error)
+  const { data: existingUser, error: existingUserErr } = await supabaseAdmin
     .from('users')
     .select('user_type')
     .eq('id', userId)
     .maybeSingle();
 
-  const currentRole = String(existingUser?.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+  if (existingUserErr) throw existingUserErr;
+  if (!existingUser) {
+    throw new Error('Target user not found.');
+  }
+
+  const currentRole = String(existingUser.user_type || '').replace(/^ROLE_/, '').toUpperCase();
   if (currentRole !== 'ADMIN' && currentRole !== 'SUPER_ADMIN') {
     const { error: userErr } = await supabaseAdmin
       .from('users')
@@ -216,6 +224,8 @@ export async function rejectOwnerKyc(
     .update({
       status: 'REJECTED',
       rejection_reason: cleanReason,
+      reviewed_by: actor.id,
+      reviewed_at: nowIso,
       updated_at: nowIso,
     })
     .eq('user_id', userId)
@@ -233,7 +243,7 @@ export async function rejectOwnerKyc(
     .eq('user_id', userId);
   if (profileErr) throw profileErr;
 
-  // 3. Reconcile store_onboarding_profiles & owner_accounts
+  // 3. Reconcile store_onboarding_profiles (skip partial DRAFT rows missing PAN vault fields) & owner_accounts
   const { error: storeErr } = await supabaseAdmin
     .from('store_onboarding_profiles')
     .update({
@@ -245,7 +255,10 @@ export async function rejectOwnerKyc(
       reviewed_by: actor.id,
       updated_at: nowIso,
     })
-    .eq('owner_user_id', userId);
+    .eq('owner_user_id', userId)
+    .not('pan_ciphertext', 'is', null)
+    .not('pan_hash', 'is', null)
+    .not('pan_last4', 'is', null);
   if (storeErr) throw storeErr;
 
   const { error: ownerAccountErr } = await supabaseAdmin
@@ -279,6 +292,9 @@ export async function rejectOwnerKyc(
   );
 
   revalidatePath('/admin');
+  revalidatePath('/admin/kyc-stores');
+  revalidatePath('/admin/kyc-review');
+  revalidatePath('/admin/compliance');
   revalidatePath('/owner/verification');
   revalidatePath('/dashboard');
 

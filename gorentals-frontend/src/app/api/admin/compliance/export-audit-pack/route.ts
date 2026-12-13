@@ -174,7 +174,7 @@ export async function GET(req: NextRequest) {
     const userAgent = req.headers.get('user-agent') || 'unknown';
 
     try {
-      await adminClient.from('kyc_document_access_logs').insert({
+      const { error: logErr } = await adminClient.from('kyc_document_access_logs').insert({
         admin_user_id: admin.userId,
         store_id: null,
         object_path: `EXPORT_SHA256:${exportSha256Checksum.slice(0, 16)}`,
@@ -182,6 +182,9 @@ export async function GET(req: NextRequest) {
         ip_address: clientIp,
         user_agent: userAgent,
       });
+      if (logErr) {
+        console.warn('[export-audit-pack] Audit log insert warning:', logErr.message || logErr);
+      }
     } catch (logErr) {
       console.warn('[export-audit-pack] Audit log insert non-fatal warning:', logErr);
     }
