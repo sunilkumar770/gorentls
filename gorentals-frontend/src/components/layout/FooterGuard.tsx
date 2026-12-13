@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { ReactNode } from 'react';
 
-const HIDDEN_ROUTES = ['/login', '/signup', '/forgot-password', '/auth/admin-login'];
+const HIDDEN_ROUTES = ['/login', '/signup', '/forgot-password', '/admin/login'];
 
 /**
  * Thin client wrapper that hides the footer on auth-only pages.

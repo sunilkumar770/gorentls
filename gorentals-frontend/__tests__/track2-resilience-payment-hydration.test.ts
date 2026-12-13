@@ -265,7 +265,7 @@ describe('Track 2: Frontend Resilience, /payment/failed, 3DS Race & IST Hydratio
       expect(screen.getByText('Payment Unsuccessful')).toBeTruthy();
       expect(screen.getByText('bkg-fail-99')).toBeTruthy();
       const retryLink = screen.getByRole('link', { name: /Retry Payment/i });
-      expect(retryLink.getAttribute('href')).toBe('/checkout?bookingId=bkg-fail-99');
+      expect(retryLink.getAttribute('href')).toBe('/checkout?booking_id=bkg-fail-99');
       expect(mockInvalidateSwrCache).toHaveBeenCalledWith('renter-bookings:');
     });
 

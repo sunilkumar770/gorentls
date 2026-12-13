@@ -320,7 +320,7 @@ export default function KycGstStepPage() {
           </div>
         )}
 
-        <form onSubmit={handleNext} className="space-y-6 pb-28 sm:pb-0">
+        <form onSubmit={handleNext} noValidate className="space-y-6 pb-28 sm:pb-0">
           {/* Card Select: Registered vs. Not Registered */}
           <div role="radiogroup" aria-label="GST Registration Status" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Card 1: Registered */}

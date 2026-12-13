@@ -290,7 +290,7 @@ export async function resolveDisputeAction(data: {
       return { error: updateErr.message || 'Failed to update dispute' };
     }
 
-    revalidatePath('/admin/disputes');
+    revalidatePath('/admin');
     if (dispute.booking_id) {
       revalidatePath('/checkout/' + dispute.booking_id);
     }

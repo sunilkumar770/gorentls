@@ -253,7 +253,7 @@ export default function KycPayoutStepPage() {
           </div>
         )}
 
-        <form onSubmit={handleNext} className="space-y-6 pb-28 sm:pb-0">
+        <form onSubmit={handleNext} noValidate className="space-y-6 pb-28 sm:pb-0">
           {/* Main UPI Card */}
           <Card className="p-6 sm:p-8 space-y-6">
             <div>

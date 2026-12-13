@@ -145,7 +145,7 @@ export default function DisputeSubmissionPage() {
           <span>Trust &amp; Safety: All disputes are escalated to human mediation within 24h.</span>
         </div>
 
-        <form onSubmit={handleSubmitDispute} className="space-y-6">
+        <form onSubmit={handleSubmitDispute} noValidate className="space-y-6">
           {/* Booking Summary */}
           <div className="bg-surface-base border border-border-subtle rounded-2xl p-4 shadow-sm">
             <h2 className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-1">

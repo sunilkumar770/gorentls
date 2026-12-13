@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase } from '@/lib/supabase'
-import { getOwnerListings, publishListing, deleteListing } from '@/services/listings'
+import { getOwnerListings, publishListing, deleteListing, invalidateListingCache } from '@/services/listings'
+import { invalidateSwrCache } from '@/lib/swrCache'
 import { resolveImageUrl } from '@/lib/utils'
 import { Card } from '@/components/ui/Card'
 import { Typography } from '@/components/ui/Typography'
@@ -57,6 +58,8 @@ export default function OwnerDraftsPage() {
     try {
       setIsPublishing(id)
       await publishListing(id)
+      invalidateSwrCache('owner-listings:')
+      invalidateListingCache(id)
       toast.success('Listing published successfully!')
       setDrafts(prev => prev.filter(d => d.id !== id))
     } catch (err: any) {
@@ -82,6 +85,8 @@ export default function OwnerDraftsPage() {
         return
       }
       toast.success(data.message || 'Submitted for verification!')
+      invalidateSwrCache('owner-listings:')
+      invalidateListingCache(id)
       setDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, verification_status: 'PENDING' } : d)))
     } catch (err: any) {
       toast.error(err?.message || 'Failed to submit for verification')
@@ -95,6 +100,8 @@ export default function OwnerDraftsPage() {
     try {
       setIsDeleting(true)
       await deleteListing(deleteTarget.id)
+      invalidateSwrCache('owner-listings:')
+      invalidateListingCache(deleteTarget.id)
       toast.success('Draft deleted')
       setDrafts(prev => prev.filter(d => d.id !== deleteTarget.id))
       setDeleteTarget(null)

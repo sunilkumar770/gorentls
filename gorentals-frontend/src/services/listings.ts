@@ -6,7 +6,17 @@ import { supabase } from '@/lib/supabase';
 import { getTodayIST } from '@/lib/date-utils';
 import type { Listing, SearchFilters } from '@/types';
 
-function mapListingResponse(data: any): Listing {
+function resolveListingImageUrls(rawImages: unknown): string[] {
+  if (!Array.isArray(rawImages)) return [];
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
+  return rawImages
+    .filter((url): url is string => typeof url === 'string' && url.trim().length > 0)
+    .map((url) =>
+      !url.startsWith('http') ? `${supabaseUrl}/storage/v1/object/public/listing-images/${url}` : url
+    );
+}
+
+export function mapListingResponse(data: any): Listing {
   if (!data) return {} as Listing;
 
   // Detect backend DTO vs Supabase Row
@@ -14,6 +24,7 @@ function mapListingResponse(data: any): Listing {
 
   if (isBackend) {
     const ownerData = data.owner;
+    const resolvedUrls = resolveListingImageUrls(data.images);
     return {
       id:               String(data.id),
       owner_id:         ownerData ? String(ownerData.id) : undefined,
@@ -39,14 +50,11 @@ function mapListingResponse(data: any): Listing {
       has_future_bookings: Boolean(data.hasFutureBookings ?? data.has_future_bookings),
       next_booking_date: data.nextBookingDate ?? data.next_booking_date ?? null,
       created_at:       data.createdAt ?? new Date().toISOString(),
-      listing_images: (Array.isArray(data.images) ? data.images : []).map((url: string, idx: number) => {
-        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
-        const imageUrl = url && !url.startsWith('http') ? `${supabaseUrl}/storage/v1/object/public/listing-images/${url}` : url;
-        return {
-          id:            `${data.id}-img-${idx}`,
-          image_url:     imageUrl,
-        };
-      }),
+      images:           resolvedUrls,
+      listing_images: resolvedUrls.map((imageUrl: string, idx: number) => ({
+        id:            `${data.id}-img-${idx}`,
+        image_url:     imageUrl,
+      })),
       owner: ownerData
         ? {
             id:        String(ownerData.id),
@@ -161,14 +169,11 @@ function mapListingResponse(data: any): Listing {
     has_future_bookings: Boolean(data.has_future_bookings),
     next_booking_date: data.next_booking_date ? String(data.next_booking_date) : null,
     created_at:       data.created_at ?? new Date().toISOString(),
-    listing_images: (Array.isArray(data.images) ? data.images : []).map((url: string, idx: number) => {
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
-      const imageUrl = url && !url.startsWith('http') ? `${supabaseUrl}/storage/v1/object/public/listing-images/${url}` : url;
-      return {
-        id:            `${data.id}-img-${idx}`,
-        image_url:     imageUrl,
-      };
-    }),
+    images:           resolveListingImageUrls(data.images),
+    listing_images: resolveListingImageUrls(data.images).map((imageUrl: string, idx: number) => ({
+      id:            `${data.id}-img-${idx}`,
+      image_url:     imageUrl,
+    })),
     owner: ownerData
       ? {
           id:        String(ownerData.id),
@@ -204,25 +209,44 @@ export async function fetchLiveReviewStats(listingIds: string[]): Promise<Record
   try {
     const statsMap: Record<string, { count: number; total: number }> = {};
 
-    // Safe review query: queries reviews linked via bookings!inner(listing_id)
-    // Ensures reliable stats whether or not listing_id has been migrated directly onto reviews
-    const { data: reviewStats, error } = await supabase
-      .from('reviews')
-      .select('rating, bookings!inner(listing_id)')
-      .in('bookings.listing_id', listingIds)
-      .eq('moderation_status', 'APPROVED');
+    // Canonical public-safe RPC (works for anon & authenticated renters without bookings RLS gaps)
+    try {
+      const { data: rpcStats, error: rpcErr } = await supabase.rpc('get_listing_review_stats', {
+        p_listing_ids: listingIds,
+      });
+      if (!rpcErr && Array.isArray(rpcStats)) {
+        for (const row of rpcStats as any[]) {
+          if (!row?.listing_id) continue;
+          statsMap[row.listing_id] = {
+            count: Number(row.review_count) || 0,
+            total: Number(row.total_rating) || 0,
+          };
+        }
+        return statsMap;
+      }
+    } catch {
+      // Fallback below
+    }
 
-    if (error) {
-      console.warn('[fetchLiveReviewStats] Handled review stats query warning:', error.message || error);
+    // Fallback to public listing_review_stats view
+    const { data: viewStats, error: viewErr } = await supabase
+      .from('listing_review_stats')
+      .select('listing_id, review_count, total_rating')
+      .in('listing_id', listingIds);
+
+    if (!viewErr && Array.isArray(viewStats)) {
+      for (const row of viewStats as any[]) {
+        if (!row?.listing_id) continue;
+        statsMap[row.listing_id] = {
+          count: Number(row.review_count) || 0,
+          total: Number(row.total_rating) || 0,
+        };
+      }
       return statsMap;
     }
 
-    for (const row of (reviewStats as any[]) || []) {
-      const lid = row.bookings?.listing_id || (row as any).listing_id;
-      if (!lid) continue;
-      if (!statsMap[lid]) statsMap[lid] = { count: 0, total: 0 };
-      statsMap[lid].count += 1;
-      statsMap[lid].total += Number(row.rating) || 0;
+    if (viewErr) {
+      console.warn('[fetchLiveReviewStats] Handled review stats query warning:', viewErr.message || viewErr);
     }
     return statsMap;
   } catch (err) {
@@ -389,6 +413,22 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
 const listingCache = new Map<string, { data: Listing; timestamp: number }>();
 const CACHE_TTL = 30_000; // 30 seconds
 
+export function invalidateListingCache(listingId?: string): void {
+  if (listingId) {
+    listingCache.delete(listingId);
+  } else {
+    listingCache.clear();
+  }
+}
+
+export function invalidateAvailabilityCache(listingId?: string): void {
+  if (listingId) {
+    availabilityCache.delete(listingId);
+  } else {
+    availabilityCache.clear();
+  }
+}
+
 export async function getListing(id: string): Promise<Listing | null> {
   const cached = listingCache.get(id);
   const now = Date.now();
@@ -437,6 +477,7 @@ export async function getListing(id: string): Promise<Listing | null> {
           .select('kyc_status')
           .eq('id', mapped.owner_id)
           .maybeSingle()
+          .then((res) => (res.error ? { data: null } : res)),
       ]);
 
       const kycBonus = profileRes?.data?.kyc_status === 'APPROVED' ? 10 : 0;
@@ -545,7 +586,7 @@ export async function getOwnerListings(): Promise<Listing[]> {
 
 export async function getListingsByOwner(ownerId: string): Promise<Listing[]> {
   try {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('listings')
       .select(`
         *,
@@ -563,6 +604,21 @@ export async function getListingsByOwner(ownerId: string): Promise<Listing[]> {
       .neq('status', 'archived')
       .neq('status', 'deleted')
       .neq('is_bookable', false);
+
+    if (error && (error.code === '42501' || error.message?.includes('users_public'))) {
+      const fallback = await supabase
+        .from('listings')
+        .select('*')
+        .eq('owner_id', ownerId)
+        .eq('is_published', true)
+        .neq('status', 'draft')
+        .neq('status', 'archived')
+        .neq('status', 'deleted')
+        .neq('is_bookable', false);
+      data = fallback.data;
+      error = fallback.error;
+    }
+
     if (error) throw error;
     return (data || []).map(mapListingResponse);
   } catch (err: unknown) {
@@ -659,6 +715,7 @@ export async function toggleListingAvailability(
     .single();
 
   if (error) throw error;
+  invalidateListingCache(listingId);
   return mapListingResponse(data);
 }
 
@@ -672,6 +729,7 @@ export async function publishListing(listingId: string): Promise<Listing> {
   if (!res.ok || !data.success) {
     throw new Error(data.error || data.reason || data.message || 'Failed to publish listing');
   }
+  invalidateListingCache(listingId);
   return data.listing;
 }
 
@@ -716,7 +774,9 @@ export async function updateListing(
       payload.address_verified_at = new Date().toISOString();
     }
   }
-  if (data.listing_images !== undefined) {
+  if (data.images !== undefined) {
+    payload.images = data.images;
+  } else if (data.listing_images !== undefined) {
     payload.images = data.listing_images.map(i => i.image_url);
   }
 
@@ -737,6 +797,7 @@ export async function updateListing(
     .single();
 
   if (error) throw error;
+  invalidateListingCache(listingId);
   return mapListingResponse(updated);
 }
 
@@ -749,6 +810,7 @@ export async function archiveListing(listingId: string): Promise<{ success: bool
     if (!res.ok) {
       throw new Error(json.message || 'Failed to archive listing');
     }
+    invalidateListingCache(listingId);
     return json;
   }
 
@@ -763,6 +825,7 @@ export async function archiveListing(listingId: string): Promise<{ success: bool
     .eq('id', listingId);
 
   if (error) throw error;
+  invalidateListingCache(listingId);
   return { success: true, status: 'archived', is_bookable: false };
 }
 
@@ -775,6 +838,7 @@ export async function restoreListing(listingId: string): Promise<{ success: bool
     if (!res.ok) {
       throw new Error(json.message || 'Failed to restore listing');
     }
+    invalidateListingCache(listingId);
     return json;
   }
 
@@ -789,6 +853,7 @@ export async function restoreListing(listingId: string): Promise<{ success: bool
     .eq('id', listingId);
 
   if (error) throw error;
+  invalidateListingCache(listingId);
   return { success: true, status: 'active', is_bookable: true };
 }
 
@@ -803,6 +868,7 @@ export async function deleteListing(listingId: string): Promise<void> {
       (err as any).code = json.code || (res.status === 409 ? 'LISTING_HAS_FUTURE_BOOKINGS' : 'DELETE_FAILED');
       throw err;
     }
+    invalidateListingCache(listingId);
     return;
   }
 
@@ -831,6 +897,7 @@ export async function deleteListing(listingId: string): Promise<void> {
     .eq('id', listingId);
 
   if (error) throw error;
+  invalidateListingCache(listingId);
 }
 
 export async function getMyListings(page = 0, size = 10) {
@@ -963,6 +1030,7 @@ export async function updateListingImages(listingId: string, imageUrls: string[]
     .single();
 
   if (error) throw error;
+  invalidateListingCache(listingId);
   return mapListingResponse(data);
 }
 

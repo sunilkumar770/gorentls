@@ -93,7 +93,7 @@ const INITIAL_FORM: FormData = {
   title: "",
   description: "",
   category: "cars",
-  vehicle_subtype: "SUV",
+  vehicle_subtype: VEHICLE_SUBTYPES.cars[0] || "Compact SUV",
   seating_capacity: 7,
   has_ac: true,
   driver_option: "both",
@@ -320,6 +320,7 @@ export default function CreateListingPage() {
     const picked = validFiles.slice(0, 5 - images.length);
     setImages((prev) => [...prev, ...picked]);
     setUploadError(null);
+    e.target.value = '';
   };
 
   const removeImage = (i: number) => {
@@ -336,7 +337,8 @@ export default function CreateListingPage() {
       try {
         const compressedFile = await compressImage(file);
         const uuid = Math.random().toString(36).substring(2, 10);
-        const fileName = `listings/${user?.id || 'owner'}/${Date.now()}-${uuid}.webp`;
+        const ext = compressedFile.type === 'image/webp' ? 'webp' : compressedFile.type === 'image/png' ? 'png' : 'jpg';
+        const fileName = `listings/${user?.id || 'owner'}/${Date.now()}-${uuid}.${ext}`;
         const url = await uploadFile(compressedFile, "listing-images", fileName);
         urls.push(url);
         paths.push(fileName);

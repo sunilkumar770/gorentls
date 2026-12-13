@@ -129,6 +129,7 @@ export function ActionPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     if (!from || !to || hasConflict || isSubmitting) return;
 
     const note = selectedReason === 'CUSTOM' ? customNote.trim() : undefined;

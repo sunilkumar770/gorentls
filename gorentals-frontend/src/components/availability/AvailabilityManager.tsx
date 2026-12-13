@@ -433,6 +433,7 @@ export function AvailabilityManager({
               </Button>
             ) : (
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => loadAvailability(selectedListingId)}

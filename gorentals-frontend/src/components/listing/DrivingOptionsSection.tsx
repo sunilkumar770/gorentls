@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Car, UserCheck, Shield, Info, CheckCircle2 } from 'lucide-react';
 
 export type CarOptionMode = 'SELF_DRIVE_ONLY' | 'WITH_DRIVER_ONLY' | 'BOTH';
@@ -55,6 +55,10 @@ export function DrivingOptionsSection({
   const [driverNotes, setDriverNotes] = useState<string>(
     initialData?.driverNotes || ''
   );
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
 
   // Sync state upward whenever values change
   useEffect(() => {
@@ -73,7 +77,7 @@ export function DrivingOptionsSection({
       computedPrice = wdNum;
     }
 
-    onChange({
+    onChangeRef.current({
       offersSelfDrive,
       offersWithDriver,
       selfDrivePricePerDay: sdNum,
@@ -81,7 +85,7 @@ export function DrivingOptionsSection({
       driverNotes: driverNotes.trim() ? driverNotes.trim() : undefined,
       computedPricePerDay: computedPrice,
     });
-  }, [mode, selfDrivePrice, withDriverPrice, driverNotes, onChange]);
+  }, [mode, selfDrivePrice, withDriverPrice, driverNotes]);
 
   const MODES: CarOptionMode[] = ['SELF_DRIVE_ONLY', 'WITH_DRIVER_ONLY', 'BOTH'];
   const handleModeKeyDown = (e: React.KeyboardEvent, currentMode: CarOptionMode) => {

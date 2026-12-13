@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
       .from('store_onboarding_profiles')
       .upsert(
         {
-          owner_user_id: context.ownerId,
+          owner_user_id: context.userId,
           store_slug: storeSlug,
           store_display_name: body.storeName.trim(),
           legal_entity_name: body.legalEntityName.trim(),
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
     const consentHash = body.consents.consentSha256Hash || crypto.createHash('sha256').update(JSON.stringify(body.consents)).digest('hex');
 
     const { error: consentErr } = await adminClient.from('owner_consent_logs').insert({
-      owner_user_id: context.ownerId,
+      owner_user_id: context.userId,
       store_id: storeId,
       declaration_code: 'D1_TO_D8_BUNDLE',
       consent_version: body.consents.consentVersion || 'v1.0-2026-10-22',
@@ -197,7 +197,7 @@ export async function POST(req: NextRequest) {
     const { data: ownerUserRow } = await adminClient
       .from('users')
       .select('email, phone')
-      .eq('id', context.ownerId)
+      .eq('id', context.userId)
       .maybeSingle();
 
     const mappedStoreType =
@@ -207,7 +207,7 @@ export async function POST(req: NextRequest) {
 
     const { error: kycErr } = await adminClient.from('owner_kyc_applications').upsert(
       {
-        user_id: context.ownerId,
+        user_id: context.userId,
         store_name: body.storeName.trim(),
         store_phone: ownerUserRow?.phone || body.storePhone || '+919999999999',
         store_email: ownerUserRow?.email || context.userEmail || 'owner@gorentls.com',
@@ -223,7 +223,6 @@ export async function POST(req: NextRequest) {
               ? 'Vehicles & Rental Gear'
               : 'Rental Inventory',
         products_quantity_summary: 'Active Store Inventory',
-        passkey: String(crypto.randomInt(100000, 999999)),
         status: 'SUBMITTED',
         submitted_at: nowIso,
         updated_at: nowIso,

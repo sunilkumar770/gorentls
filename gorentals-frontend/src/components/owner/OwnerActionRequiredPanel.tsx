@@ -27,11 +27,13 @@ export interface PendingBookingSummary {
 
 interface OwnerActionRequiredPanelProps {
   pendingRequests: PendingBookingSummary[];
+  onActionComplete?: () => void | Promise<void>;
   className?: string;
 }
 
 export function OwnerActionRequiredPanel({
   pendingRequests = [],
+  onActionComplete,
   className = '',
 }: OwnerActionRequiredPanelProps) {
   const router = useRouter();
@@ -140,23 +142,22 @@ export function OwnerActionRequiredPanel({
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 self-end sm:self-center shrink-0 w-full sm:w-auto mt-3 sm:mt-0">
           <Button
+            type="button"
             onClick={async () => {
+              const { toast } = await import('react-hot-toast');
+              const toastId = toast.loading('Approving request...');
               try {
-                const { toast } = await import('react-hot-toast');
                 const { acceptBookingAction } = await import('@/app/actions/bookings');
-                toast.promise(acceptBookingAction(topRequest.id), {
-                  loading: 'Approving request...',
-                  success: (res: any) => {
-                    if (res.success) {
-                      router.refresh();
-                      return 'Request approved!';
-                    }
-                    throw new Error(res.error || 'Failed to approve');
-                  },
-                  error: (err: any) => err.message || 'Failed to approve',
-                });
-              } catch (e) {
-                console.error(e);
+                const res = await acceptBookingAction(topRequest.id);
+                if (res?.success) {
+                  toast.success('Request approved!', { id: toastId });
+                  await onActionComplete?.();
+                  router.refresh();
+                } else {
+                  toast.error(res?.message || res?.error || 'Failed to approve', { id: toastId });
+                }
+              } catch (e: any) {
+                toast.error(e?.message || 'Failed to approve', { id: toastId });
               }
             }}
             variant="primary"
@@ -166,23 +167,22 @@ export function OwnerActionRequiredPanel({
             Approve
           </Button>
           <Button
+            type="button"
             onClick={async () => {
+              const { toast } = await import('react-hot-toast');
+              const toastId = toast.loading('Rejecting request...');
               try {
-                const { toast } = await import('react-hot-toast');
                 const { rejectBookingAction } = await import('@/app/actions/bookings');
-                toast.promise(rejectBookingAction(topRequest.id), {
-                  loading: 'Rejecting request...',
-                  success: (res: any) => {
-                    if (res.success) {
-                      router.refresh();
-                      return 'Request rejected!';
-                    }
-                    throw new Error(res.error || 'Failed to reject');
-                  },
-                  error: (err: any) => err.message || 'Failed to reject',
-                });
-              } catch (e) {
-                console.error(e);
+                const res = await rejectBookingAction(topRequest.id);
+                if (res?.success) {
+                  toast.success('Request rejected!', { id: toastId });
+                  await onActionComplete?.();
+                  router.refresh();
+                } else {
+                  toast.error(res?.message || res?.error || 'Failed to reject', { id: toastId });
+                }
+              } catch (e: any) {
+                toast.error(e?.message || 'Failed to reject', { id: toastId });
               }
             }}
             variant="outline"

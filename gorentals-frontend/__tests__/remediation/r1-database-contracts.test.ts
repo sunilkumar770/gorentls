@@ -129,11 +129,11 @@ describe('Tier 1: R1 Database Migrations & Schema Contract Integrity', () => {
     const reviewsServicePath = path.join(frontendSrcDir, 'services/reviews.ts');
     const content = fs.readFileSync(reviewsServicePath, 'utf-8');
 
-    // 1. In createReview, columns inserted must match reviews table
-    // Must NOT insert owner_id or listing_id or comment (it must insert review_text and reviewee_id)
-    expect(content).toContain('review_text: comment');
-    expect(content).not.toMatch(/owner_id:\s*ownerId/);
-    expect(content).not.toMatch(/listing_id:\s*listingId/);
+    // 1. In submitCompletedBookingReview, columns inserted must match canonical reviews table + stats triggers
+    expect(content).toContain('review_text: reviewContent');
+    expect(content).toContain('comment: reviewContent');
+    expect(content).toMatch(/owner_id:\s*ownerId/);
+    expect(content).toMatch(/listing_id:\s*listingId/);
 
     // 2. In disputeReview, moderation_status must be a valid check constraint value ('PENDING_REVIEW')
     // and must not attempt to update non-existent dispute_reason or disputed_at columns

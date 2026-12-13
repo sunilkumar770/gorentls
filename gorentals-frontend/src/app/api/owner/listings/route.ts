@@ -237,14 +237,19 @@ export async function POST(req: NextRequest) {
       verification_status: requestedPublish ? 'PENDING' : null, // Security: owners cannot self-verify; drafts stay out of admin queue
       price_per_day: effectivePrice,
       security_deposit: effectiveDeposit,
+      offers_self_drive: validData.offers_self_drive ?? (validData.driver_option === 'self_drive' || validData.driver_option === 'both'),
+      offers_with_driver: validData.offers_with_driver ?? (validData.driver_option === 'with_driver' || validData.driver_option === 'both'),
+      self_drive_price_per_day: validData.self_drive_price_per_day ?? (validData.driver_option !== 'with_driver' ? effectivePrice : null),
+      with_driver_price_per_day: validData.with_driver_price_per_day ?? (validData.driver_option === 'with_driver' ? effectivePrice : null),
+      driver_notes: validData.driver_notes ?? null,
       self_drive_rate_paise:
         validData.self_drive_rate_paise != null
           ? validData.self_drive_rate_paise
-          : Math.round(effectivePrice * 100),
+          : Math.round(Number(validData.self_drive_price_per_day ?? effectivePrice) * 100),
       with_driver_rate_paise:
         validData.with_driver_rate_paise != null
           ? validData.with_driver_rate_paise
-          : Math.round(effectivePrice * 135),
+          : Math.round(Number(validData.with_driver_price_per_day ?? Math.round(effectivePrice * 1.35)) * 100),
       deposit_paise:
         validData.deposit_paise != null
           ? validData.deposit_paise

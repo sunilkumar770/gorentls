@@ -116,8 +116,10 @@ export default function ProfilePage() {
   }, [authLoading, user, router])
 
   useEffect(() => {
-    fetchProfile()
-  }, [])
+    if (!authLoading && user) {
+      fetchProfile()
+    }
+  }, [authLoading, user?.id])
 
   const fetchProfile = async () => {
     try {
@@ -301,9 +303,10 @@ export default function ProfilePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    const isOwner = user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN'
+    const roleValue = String((user as any)?.userType || user?.role || '').replace(/^ROLE_/i, '').toUpperCase()
+    const isOwnerAccount = roleValue === 'OWNER' || roleValue === 'ADMIN' || roleValue === 'SUPER_ADMIN'
 
-    if (formData.address || formData.city || formData.state || formData.pincode || isOwner) {
+    if (formData.address || formData.city || formData.state || formData.pincode || isOwnerAccount) {
       const validation = validateVerifiedAddress(
         {
           addressLine: formData.address,
@@ -316,15 +319,15 @@ export default function ProfilePage() {
         },
         {
           requirePostalCode: true,
-          requireVerification: isOwner,
-          allowManualFallback: !isOwner,
+          requireVerification: isOwnerAccount,
+          allowManualFallback: !isOwnerAccount,
         }
       )
 
       if (!validation.isValid) {
         toast.error(
           validation.error ||
-            (isOwner
+            (isOwnerAccount
               ? 'Owners must provide a Google Maps verified address to list items.'
               : 'Please provide a valid address')
         )
@@ -441,7 +444,7 @@ export default function ProfilePage() {
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} noValidate className="space-y-6">
         {/* ── 1. PERSONAL DETAILS SECTION ────────────────────────────── */}
         <section className="rounded-2xl border border-border-subtle bg-surface-lowest p-5 shadow-sm md:p-6 space-y-5">
           <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -626,7 +629,17 @@ export default function ProfilePage() {
 
           {/* Interactive Search Picker Drawer (When "Change" is clicked) */}
           {showAddressPicker && (
-            <div className="p-4 rounded-xl border border-brand-300 bg-brand-50/20 animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 rounded-xl border border-brand-300 bg-brand-50/20 animate-in fade-in zoom-in-95 duration-150 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-text-secondary uppercase tracking-wider">Edit & Verify Address</span>
+                <button
+                  type="button"
+                  onClick={() => setShowAddressPicker(false)}
+                  className="text-xs font-bold text-brand-primary hover:underline px-2 py-1"
+                >
+                  Done
+                </button>
+              </div>
               <VerifiedAddressField
                 value={{
                   addressLine: formData.address,
@@ -642,10 +655,7 @@ export default function ProfilePage() {
                   source: (formData.address_source as any) || 'manual',
                   isVerified: formData.is_address_verified,
                 }}
-                onChange={(addr) => {
-                  handleAddressChange(addr)
-                  setShowAddressPicker(false)
-                }}
+                onChange={handleAddressChange}
                 requirePostalCode={true}
                 showDetectLocation={true}
                 alwaysShowDetect={true}

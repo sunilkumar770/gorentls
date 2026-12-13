@@ -3,8 +3,8 @@ import { supabase } from '@/lib/supabase';
 /**
  * Uploads a file to Supabase Storage
  */
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
-const ALLOWED_KYC_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const ALLOWED_KYC_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;   // 5MB
 const MAX_KYC_SIZE   = 10 * 1024 * 1024;  // 10MB
 
@@ -38,7 +38,7 @@ export async function uploadFile(
     'image/jpeg': ['ffd8ffe0', 'ffd8ffe1', 'ffd8ffdb', 'ffd8ffee'],
     'image/png':  ['89504e47'],
     'image/webp': ['52494646'],
-    'image/avif': ['0000001c', '00000020', '00000018', '00000028'],
+    'image/gif':  ['47494638'],
     'application/pdf': ['25504446'],
   };
   const validMagic = MAGIC[file.type]?.some(m => hex.startsWith(m));

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { toast } from "react-hot-toast";
 import { supabase } from "@/lib/supabase";
 import { Scan, Image as ImageIcon, Trash2, CheckCircle2, Loader2, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -32,12 +33,23 @@ export function PhotoEvidenceUploader({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const captureInputRef = useRef<HTMLInputElement>(null);
 
+  const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
+  const ALLOWED_EVIDENCE_MIME = ['image/jpeg', 'image/png', 'image/webp'];
+
   const processFiles = (files: FileList) => {
     const newPhotos: UploadingPhoto[] = [];
     const remainingSlots = maxPhotos - photos.length;
 
     for (let i = 0; i < Math.min(files.length, remainingSlots); i++) {
       const file = files[i];
+      if (!ALLOWED_EVIDENCE_MIME.includes(file.type)) {
+        toast.error(`${file.name}: Only JPEG, PNG, and WebP photos are allowed.`);
+        continue;
+      }
+      if (file.size > MAX_EVIDENCE_BYTES) {
+        toast.error(`${file.name}: File must be under 5MB.`);
+        continue;
+      }
       newPhotos.push({
         id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15),
         file,
@@ -53,6 +65,7 @@ export function PhotoEvidenceUploader({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) processFiles(e.target.files);
+    e.target.value = '';
   };
 
   const triggerFileSelect = () => fileInputRef.current?.click();
@@ -81,27 +94,19 @@ export function PhotoEvidenceUploader({
       }
 
       try {
-        const fileExt = photo.file.name.split(".").pop();
+        const fileExt = photo.file.name.split('.').pop()?.toLowerCase() || 'jpg';
         const fileName = `${bookingId}/${type}/${photo.id}.${fileExt}`;
 
-        // Upload to Supabase Storage bucket 'rentals-evidence'
+        // Upload strictly to private 'rentals-evidence' bucket (never fall back to public bucket)
         const { error: uploadError } = await supabase.storage
-          .from("rentals-evidence")
+          .from('rentals-evidence')
           .upload(fileName, photo.file, {
-            cacheControl: "3600",
+            cacheControl: '3600',
             upsert: true,
           });
 
         if (uploadError) {
-          // If the bucket doesn't exist, try bucket 'listing-images' as a fallback
-          const { error: fallbackError } = await supabase.storage
-            .from("listing-images")
-            .upload(fileName, photo.file, {
-              cacheControl: "3600",
-              upsert: true,
-            });
-
-          if (fallbackError) throw uploadError; // Throw original error if fallback also fails
+          throw uploadError;
         }
 
         // Modern evidence storage stores relative paths rather than public URLs
@@ -155,14 +160,14 @@ export function PhotoEvidenceUploader({
         ref={fileInputRef}
         type="file"
         multiple
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp"
         onChange={handleFileChange}
         className="hidden"
       />
       <input
         ref={captureInputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp"
         capture="environment"
         onChange={handleFileChange}
         className="hidden"

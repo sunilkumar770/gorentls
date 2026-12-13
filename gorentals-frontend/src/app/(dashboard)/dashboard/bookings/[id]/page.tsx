@@ -71,6 +71,7 @@ export default function BookingDetailPage() {
   const [isActionLoading, setIsActionLoading] = useState(false)
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false)
   const [hasReviewed, setHasReviewed] = useState(false)
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false)
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -116,9 +117,10 @@ export default function BookingDetailPage() {
       setIsActionLoading(true)
       await actionFn(id)
       toast.success(successMsg)
+      setConfirmCancelOpen(false)
       await fetchBooking()
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Action failed')
+      toast.error(err.response?.data?.message || err?.message || 'Action failed')
     } finally {
       setIsActionLoading(false)
     }
@@ -356,7 +358,7 @@ export default function BookingDetailPage() {
               
               <div className="pt-4 space-y-3">
                 {/* Renter Actions */}
-                {isRenter && booking.status === 'PENDING' && (
+                {isRenter && (booking.status === 'PENDING' || booking.status === 'AWAITING_APPROVAL' || booking.status === 'PENDING_OWNER_REVIEW') && (
                   <Button 
                     variant="secondary" 
                     onClick={() => handleAction(cancelBooking, 'Booking cancelled successfully')}
@@ -400,15 +402,62 @@ export default function BookingDetailPage() {
 
                 {/* Shared Actions */}
                 {booking.status === 'CONFIRMED' && (
-                  <div className="p-4 bg-white/10 rounded-2xl border border-white/20">
-                    <p className="text-xs font-bold uppercase tracking-widest flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4" /> Confirmed
-                    </p>
-                    <p className="text-[11px] mt-1 text-indigo-100 font-medium leading-relaxed">
-                      {isRenter 
-                        ? `The owner has confirmed your request. Prepare for pickup on ${startDate.toLocaleDateString()}.`
-                        : `You have confirmed this booking. Prepare the vehicle for pickup on ${startDate.toLocaleDateString()}.`}
-                    </p>
+                  <div className="space-y-3">
+                    <div className="p-4 bg-white/10 rounded-2xl border border-white/20">
+                      <p className="text-xs font-bold uppercase tracking-widest flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4" /> Confirmed
+                      </p>
+                      <p className="text-[11px] mt-1 text-indigo-100 font-medium leading-relaxed">
+                        {isRenter 
+                          ? `The owner has confirmed your request. Prepare for pickup on ${startDate.toLocaleDateString()}.`
+                          : `You have confirmed this booking. Prepare the vehicle for pickup on ${startDate.toLocaleDateString()}.`}
+                      </p>
+                    </div>
+                    {isRenter && (
+                      <>
+                        {!confirmCancelOpen ? (
+                          <Button
+                            variant="secondary"
+                            onClick={() => setConfirmCancelOpen(true)}
+                            disabled={isActionLoading}
+                            className="w-full bg-white text-rose-600 hover:bg-rose-50 border-none h-11 rounded-2xl font-bold"
+                          >
+                            Cancel Booking
+                          </Button>
+                        ) : (
+                          <div className="p-3 bg-white/15 rounded-2xl border border-white/25 space-y-2">
+                            <p className="text-[11px] text-white font-semibold">
+                              Cancel this confirmed booking? Refund follows platform cancellation policy.
+                            </p>
+                            <div className="flex gap-2">
+                              <Button
+                                variant="secondary"
+                                onClick={() => handleAction(cancelBooking, 'Booking cancelled successfully')}
+                                disabled={isActionLoading}
+                                className="flex-1 bg-rose-500 hover:bg-rose-600 text-white border-none h-10 rounded-xl font-bold text-xs"
+                              >
+                                Confirm Cancel
+                              </Button>
+                              <Button
+                                variant="outline"
+                                onClick={() => setConfirmCancelOpen(false)}
+                                disabled={isActionLoading}
+                                className="flex-1 border-white/30 text-white hover:bg-white/10 h-10 rounded-xl font-bold text-xs"
+                              >
+                                Keep
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                        <Button 
+                          variant="outline" 
+                          onClick={() => router.push(`/my-rentals/${id}/dispute`)}
+                          className="w-full border-white/20 text-white hover:bg-white/10 h-11 rounded-2xl font-bold"
+                        >
+                          <AlertCircle className="w-4 h-4 mr-2" /> Report Issue / Dispute
+                        </Button>
+                      </>
+                    )}
                   </div>
                 )}
 
@@ -417,14 +466,14 @@ export default function BookingDetailPage() {
                   <div className="space-y-3">
                     <Button 
                       variant="primary" 
-                      onClick={() => router.push(`/dashboard/bookings/${id}/return`)}
+                      onClick={() => router.push(`/my-rentals/${id}/return`)}
                       className="w-full bg-emerald-500 hover:bg-emerald-600 text-white border-none h-12 rounded-2xl font-bold shadow-lg shadow-emerald-900/20"
                     >
                       Initiate Return
                     </Button>
                     <Button 
                       variant="outline" 
-                      onClick={() => router.push(`/dashboard/bookings/${id}/dispute`)}
+                      onClick={() => router.push(`/my-rentals/${id}/dispute`)}
                       className="w-full border-white/20 text-white hover:bg-white/10 h-12 rounded-2xl font-bold"
                     >
                       <AlertCircle className="w-4 h-4 mr-2" /> Report Issue / Dispute
@@ -452,7 +501,7 @@ export default function BookingDetailPage() {
                       <Download className="w-4 h-4" />
                       Download Receipt
                     </Button>
-                    {!hasReviewed ? (
+                    {isRenter && (!hasReviewed ? (
                       <Button
                         variant="primary"
                         onClick={() => setIsReviewModalOpen(true)}
@@ -464,7 +513,7 @@ export default function BookingDetailPage() {
                       <div className="p-3 bg-white/10 rounded-2xl border border-white/20 text-center text-[10px] font-extrabold text-indigo-100 uppercase tracking-widest">
                         ✓ Review Submitted
                       </div>
-                    )}
+                    ))}
                   </div>
                 )}
 

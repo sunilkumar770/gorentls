@@ -847,10 +847,9 @@ function SearchPageContent() {
 
     let result = scoredListings;
     if (radiusKm > 0 && locationState.lat != null && locationState.lng != null) {
-      const radiusFiltered = result.filter(
-        l => l.calculatedDistanceKm == null || l.calculatedDistanceKm <= radiusKm
+      result = result.filter(
+        l => l.calculatedDistanceKm != null && l.calculatedDistanceKm <= radiusKm
       );
-      if (radiusFiltered.length > 0) result = radiusFiltered;
     }
 
     return [...result].sort((a, b) => {

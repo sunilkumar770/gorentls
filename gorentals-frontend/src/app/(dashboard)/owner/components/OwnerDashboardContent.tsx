@@ -112,7 +112,7 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
       )}
 
       {/* Action Required Panel for Incoming Booking Requests */}
-      <OwnerActionRequiredPanel pendingRequests={pendingRequests} />
+      <OwnerActionRequiredPanel pendingRequests={pendingRequests} onActionComplete={fetchData} />
 
       {/* 4 Operational KPI metric cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">

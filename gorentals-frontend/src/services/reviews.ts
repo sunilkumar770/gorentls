@@ -112,14 +112,18 @@ export async function submitCompletedBookingReview(
   }
 
   // Insert review
+  const reviewContent = comment || '';
   const { data: review, error: insertError } = await supabase
     .from('reviews')
     .insert({
       booking_id: bookingId,
+      listing_id: listingId,
+      owner_id: ownerId,
       reviewer_id: user.id,
       reviewee_id: ownerId,
       rating,
-      review_text: comment || '',
+      comment: reviewContent,
+      review_text: reviewContent,
       moderation_status: 'APPROVED'
     })
     .select()
@@ -242,20 +246,48 @@ export async function getOwnerRenterRatingSummary(ownerId: string): Promise<Real
 }
 
 export async function getListingReviews(listingId: string): Promise<ReviewResponse[]> {
-  // Fetch reviews linked to bookings matching listing_id
+  try {
+    const { data: rpcData, error: rpcErr } = await supabase.rpc('get_public_reviews', {
+      p_listing_id: listingId,
+      p_owner_id: null,
+      p_rating_filter: null,
+      p_min_rating: null,
+      p_limit: 50,
+      p_offset: 0,
+    });
+
+    if (!rpcErr && Array.isArray(rpcData)) {
+      return rpcData.map((r: any) => ({
+        id: r.id,
+        bookingId: r.booking_id,
+        reviewerId: r.reviewer_id,
+        reviewerName: r.reviewer_name || 'Verified Renter',
+        revieweeId: r.reviewee_id,
+        revieweeName: r.reviewee_name || 'Verified Owner',
+        rating: Number(r.rating),
+        reviewText: r.review_text || r.comment || '',
+        moderationStatus: r.moderation_status as any,
+        createdAt: r.created_at,
+      }));
+    }
+  } catch {
+    // Fallback below
+  }
+
+  // Fallback for direct DB queries when authenticated
   const { data: reviewsData, error } = await supabase
     .from('reviews')
     .select(`
-      id, booking_id, reviewer_id, reviewee_id, rating, review_text, moderation_status, created_at,
+      id, booking_id, reviewer_id, reviewee_id, rating, comment, review_text, moderation_status, created_at,
       bookings!inner(listing_id)
     `)
-    .eq('bookings.listing_id', listingId);
+    .eq('bookings.listing_id', listingId)
+    .eq('moderation_status', 'APPROVED');
 
   if (error || !reviewsData) {
     return [];
   }
 
-  // Fetch user names
   const userIds = Array.from(new Set([
     ...reviewsData.map(r => r.reviewer_id),
     ...reviewsData.map(r => r.reviewee_id)
@@ -264,19 +296,20 @@ export async function getListingReviews(listingId: string): Promise<ReviewRespon
   const { data: usersData } = await supabase
     .from('users_public')
     .select('id, full_name')
-    .in('id', userIds);
+    .in('id', userIds)
+    .then((res) => (res.error ? { data: [] } : res));
 
-  const nameMap = new Map((usersData || []).map(u => [u.id, u.full_name]));
+  const nameMap = new Map((usersData || []).map((u: any) => [u.id, u.full_name]));
 
-  return reviewsData.map(r => ({
+  return reviewsData.map((r: any) => ({
     id: r.id,
     bookingId: r.booking_id,
     reviewerId: r.reviewer_id,
-    reviewerName: nameMap.get(r.reviewer_id) || 'GoRentls User',
+    reviewerName: nameMap.get(r.reviewer_id) || 'Verified Renter',
     revieweeId: r.reviewee_id,
-    revieweeName: nameMap.get(r.reviewee_id) || 'GoRentls User',
+    revieweeName: nameMap.get(r.reviewee_id) || 'Verified Owner',
     rating: r.rating,
-    reviewText: r.review_text,
+    reviewText: r.review_text || r.comment || '',
     moderationStatus: r.moderation_status as any,
     createdAt: r.created_at,
   }));
@@ -292,6 +325,38 @@ export async function getListingReviewsPaginated(
   ratingFilter: number | null = null
 ): Promise<{ reviews: Review[]; totalCount: number }> {
   try {
+    const start = (page - 1) * limit;
+    try {
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('get_public_reviews', {
+        p_listing_id: listingId,
+        p_owner_id: null,
+        p_rating_filter: ratingFilter,
+        p_min_rating: null,
+        p_limit: limit,
+        p_offset: start,
+      });
+
+      if (!rpcErr && Array.isArray(rpcData)) {
+        const totalCount = rpcData.length > 0 ? Number(rpcData[0].total_count || rpcData.length) : 0;
+        const formattedReviews: Review[] = rpcData.map((item: any) => ({
+          id: item.id,
+          listing_id: item.listing_id,
+          reviewer_id: item.reviewer_id,
+          booking_id: item.booking_id,
+          rating: Number(item.rating),
+          comment: item.comment || item.review_text || '',
+          created_at: item.created_at,
+          reviewer: {
+            id: item.reviewer_id,
+            full_name: item.reviewer_name || 'Verified Renter',
+          },
+        }));
+        return { reviews: formattedReviews, totalCount };
+      }
+    } catch {
+      // Fallback below
+    }
+
     let query = supabase
       .from('reviews')
       .select(`
@@ -302,6 +367,7 @@ export async function getListingReviewsPaginated(
         )
       `, { count: 'exact' })
       .eq('listing_id', listingId)
+      .eq('moderation_status', 'APPROVED')
       .order('created_at', { ascending: false });
 
     if (ratingFilter !== null) {
@@ -312,7 +378,6 @@ export async function getListingReviewsPaginated(
       }
     }
 
-    const start = (page - 1) * limit;
     const end = start + limit - 1;
     query = query.range(start, end);
 
@@ -325,7 +390,7 @@ export async function getListingReviewsPaginated(
       reviewer_id: item.reviewer_id,
       booking_id:  item.booking_id,
       rating:      item.rating,
-      comment:     item.comment ?? '',
+      comment:     item.comment || item.review_text || '',
       created_at:  item.created_at,
       reviewer: item.reviewer ? {
         id:        item.reviewer.id,
@@ -344,10 +409,39 @@ export async function getListingReviewsPaginated(
 }
 
 export async function getOwnerReviews(ownerId: string): Promise<ReviewResponse[]> {
+  try {
+    const { data: rpcData, error: rpcErr } = await supabase.rpc('get_public_reviews', {
+      p_listing_id: null,
+      p_owner_id: ownerId,
+      p_rating_filter: null,
+      p_min_rating: null,
+      p_limit: 50,
+      p_offset: 0,
+    });
+
+    if (!rpcErr && Array.isArray(rpcData)) {
+      return rpcData.map((r: any) => ({
+        id: r.id,
+        bookingId: r.booking_id,
+        reviewerId: r.reviewer_id,
+        reviewerName: r.reviewer_name || 'Verified Renter',
+        revieweeId: r.reviewee_id,
+        revieweeName: r.reviewee_name || 'Verified Owner',
+        rating: Number(r.rating),
+        reviewText: r.review_text || r.comment || '',
+        moderationStatus: r.moderation_status as any,
+        createdAt: r.created_at,
+      }));
+    }
+  } catch {
+    // Fallback below
+  }
+
   const { data: reviewsData, error } = await supabase
     .from('reviews')
-    .select('id, booking_id, reviewer_id, reviewee_id, rating, review_text, moderation_status, created_at')
-    .eq('reviewee_id', ownerId);
+    .select('id, booking_id, reviewer_id, reviewee_id, rating, comment, review_text, moderation_status, created_at')
+    .eq('reviewee_id', ownerId)
+    .eq('moderation_status', 'APPROVED');
 
   if (error || !reviewsData) {
     return [];
@@ -361,19 +455,20 @@ export async function getOwnerReviews(ownerId: string): Promise<ReviewResponse[]
   const { data: usersData } = await supabase
     .from('users_public')
     .select('id, full_name')
-    .in('id', userIds);
+    .in('id', userIds)
+    .then((res) => (res.error ? { data: [] } : res));
 
-  const nameMap = new Map((usersData || []).map(u => [u.id, u.full_name]));
+  const nameMap = new Map((usersData || []).map((u: any) => [u.id, u.full_name]));
 
-  return reviewsData.map(r => ({
+  return reviewsData.map((r: any) => ({
     id: r.id,
     bookingId: r.booking_id,
     reviewerId: r.reviewer_id,
-    reviewerName: nameMap.get(r.reviewer_id) || 'GoRentls User',
+    reviewerName: nameMap.get(r.reviewer_id) || 'Verified Renter',
     revieweeId: r.reviewee_id,
-    revieweeName: nameMap.get(r.reviewee_id) || 'GoRentls User',
+    revieweeName: nameMap.get(r.reviewee_id) || 'Verified Owner',
     rating: r.rating,
-    reviewText: r.review_text,
+    reviewText: r.review_text || r.comment || '',
     moderationStatus: r.moderation_status as any,
     createdAt: r.created_at,
   }));
@@ -522,6 +617,41 @@ export async function getAllReviewsAdmin(): Promise<ReviewResponse[]> {
  */
 export async function getHomepageTestimonials(limit = 6): Promise<Review[]> {
   try {
+    try {
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('get_public_reviews', {
+        p_listing_id: null,
+        p_owner_id: null,
+        p_rating_filter: null,
+        p_min_rating: 4,
+        p_limit: Math.max(limit * 4, 24),
+        p_offset: 0,
+      });
+
+      if (!rpcErr && Array.isArray(rpcData)) {
+        return rpcData
+          .map((item: any) => ({
+            id: item.id,
+            listing_id: item.listing_id,
+            reviewer_id: item.reviewer_id,
+            booking_id: item.booking_id,
+            rating: Number(item.rating),
+            comment: item.comment || item.review_text || '',
+            created_at: item.created_at,
+            reviewer: {
+              id: item.reviewer_id,
+              full_name: item.reviewer_name || 'Verified Renter',
+            },
+            listing: item.listing_title
+              ? { title: item.listing_title }
+              : undefined,
+          }))
+          .filter((r: Review) => r.comment && r.comment.trim().length > 50)
+          .slice(0, limit);
+      }
+    } catch {
+      // Fallback below
+    }
+
     const { data, error } = await supabase
       .from('reviews')
       .select(`
@@ -536,6 +666,7 @@ export async function getHomepageTestimonials(limit = 6): Promise<Review[]> {
           )
         )
       `)
+      .eq('moderation_status', 'APPROVED')
       .gte('rating', 4)
       .order('created_at', { ascending: false });
 
@@ -553,7 +684,7 @@ export async function getHomepageTestimonials(limit = 6): Promise<Review[]> {
           reviewer_id: item.reviewer_id,
           booking_id:  item.booking_id,
           rating:      item.rating,
-          comment:     item.comment ?? '',
+          comment:     item.comment || item.review_text || '',
           created_at:  item.created_at,
           reviewer: item.reviewer ? {
             id:        item.reviewer.id,

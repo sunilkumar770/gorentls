@@ -316,21 +316,20 @@ describe('Adversarial Stress Harness: Milestone 1 Schema Contract & Edge Cases',
   // Challenge 5: reviews.ts & auth.ts schema conformance & security
   // =========================================================================
   describe('Challenge 5: reviews.ts and auth.ts Schema & Security Hardening', () => {
-    it('should verify reviews.ts submitCompletedBookingReview inserts only valid schema columns', () => {
+    it('should verify reviews.ts submitCompletedBookingReview inserts canonical schema columns', () => {
       const reviewsPath = path.join(frontendSrcDir, 'services/reviews.ts');
       const content = fs.readFileSync(reviewsPath, 'utf-8');
 
-      // Must insert booking_id, reviewer_id, reviewee_id, rating, review_text, moderation_status
+      // Must insert booking_id, listing_id, owner_id, reviewer_id, reviewee_id, rating, comment, review_text, moderation_status
       expect(content).toContain('booking_id: bookingId');
+      expect(content).toContain('listing_id: listingId');
+      expect(content).toContain('owner_id: ownerId');
       expect(content).toContain('reviewer_id: user.id');
       expect(content).toContain('reviewee_id: ownerId');
       expect(content).toContain('rating');
-      expect(content).toContain("review_text: comment || ''");
+      expect(content).toContain('comment: reviewContent');
+      expect(content).toContain('review_text: reviewContent');
       expect(content).toContain("moderation_status: 'APPROVED'");
-
-      // Must NOT insert non-existent columns
-      expect(content).not.toContain('owner_id: ownerId');
-      expect(content).not.toContain('listing_id: listingId');
     });
 
     it('should verify disputeReview sets moderation_status = PENDING_REVIEW without invalid columns', () => {

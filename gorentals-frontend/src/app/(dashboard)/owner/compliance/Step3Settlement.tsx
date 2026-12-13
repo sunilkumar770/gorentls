@@ -161,14 +161,13 @@ export const Step3Settlement: React.FC<Step3SettlementProps> = ({
       }
 
       // 2. Upload file to signed URL
-      try {
-        await fetch(signData.signedUrl, {
-          method: 'PUT',
-          headers: { 'Content-Type': file.type },
-          body: file,
-        });
-      } catch (uploadException) {
-        // Fallback for mocked or local simulation
+      const putRes = await fetch(signData.signedUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+      if (!putRes.ok) {
+        throw new Error(`Storage upload failed (HTTP ${putRes.status}). Please retry.`);
       }
 
       // 3. Update uploaded documents state

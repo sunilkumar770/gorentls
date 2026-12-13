@@ -254,7 +254,7 @@ export default function OwnerProfilePage() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-8">
+      <form onSubmit={handleSubmit} noValidate className="space-y-8">
         {/* 1. Store Identity Details */}
         <Card className="p-6 md:p-8 space-y-6 shadow-sm rounded-3xl border border-border-subtle/50">
           <div className="flex items-center gap-3 border-b border-border pb-4">

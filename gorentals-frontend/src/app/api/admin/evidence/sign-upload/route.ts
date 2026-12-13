@@ -8,7 +8,7 @@ import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 export const dynamic = 'force-dynamic';
 
 const STORAGE_BUCKET = 'rentals-evidence';
-const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf']);
+const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp']);
 
 const SignEvidenceUploadSchema = z.object({
   bookingId: z.string().uuid('Invalid bookingId: must be a valid UUID'),
@@ -23,7 +23,7 @@ const SignEvidenceUploadSchema = z.object({
     .refine((name) => {
       const ext = path.extname(name).replace(/^\./, '').toLowerCase();
       return ALLOWED_EXTENSIONS.has(ext);
-    }, 'Unsupported file extension. Allowed: jpg, jpeg, png, webp, pdf'),
+    }, 'Unsupported file extension. Allowed: jpg, jpeg, png, webp'),
   mimeType: z.string().optional(),
 });
 

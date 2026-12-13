@@ -231,6 +231,7 @@ export async function PATCH(
     }
 
     const submitForVerification = body.submitForVerification === true;
+    const saveAsDraft = body.saveAsDraft === true || (!submitForVerification && String(body.status || '').toLowerCase() === 'draft');
     const mergedCandidate = {
       title: body.title ?? existing.title,
       description: body.description !== undefined ? body.description : existing.description,
@@ -250,6 +251,11 @@ export async function PATCH(
       fitness_expiry: body.fitness_expiry !== undefined ? body.fitness_expiry : existing.fitness_expiry,
       price_per_day: body.price_per_day !== undefined ? Number(body.price_per_day) : Number(existing.price_per_day ?? 0),
       security_deposit: body.security_deposit !== undefined ? Number(body.security_deposit) : Number(existing.security_deposit ?? 0),
+      offers_self_drive: body.offers_self_drive !== undefined ? body.offers_self_drive : existing.offers_self_drive,
+      offers_with_driver: body.offers_with_driver !== undefined ? body.offers_with_driver : existing.offers_with_driver,
+      self_drive_price_per_day: body.self_drive_price_per_day !== undefined ? (body.self_drive_price_per_day !== null ? Number(body.self_drive_price_per_day) : null) : existing.self_drive_price_per_day,
+      with_driver_price_per_day: body.with_driver_price_per_day !== undefined ? (body.with_driver_price_per_day !== null ? Number(body.with_driver_price_per_day) : null) : existing.with_driver_price_per_day,
+      driver_notes: body.driver_notes !== undefined ? body.driver_notes : existing.driver_notes,
       location: body.location !== undefined ? body.location : existing.location,
       city: body.city !== undefined ? body.city : existing.city,
       images: body.images !== undefined ? body.images : existing.images,
@@ -287,6 +293,15 @@ export async function PATCH(
         : 'PENDING'
       : existing.verification_status ?? null;
 
+    const effectiveSelfDrivePrice =
+      validData.self_drive_price_per_day != null
+        ? Number(validData.self_drive_price_per_day)
+        : effectivePrice;
+    const effectiveWithDriverPrice =
+      validData.with_driver_price_per_day != null
+        ? Number(validData.with_driver_price_per_day)
+        : Math.round(effectivePrice * 1.35);
+
     const updatePayload: Record<string, unknown> = {
       title: validData.title,
       description: validData.description ?? null,
@@ -307,8 +322,13 @@ export async function PATCH(
       fitness_expiry: validData.fitness_expiry || null,
       price_per_day: effectivePrice,
       security_deposit: effectiveDeposit,
-      self_drive_rate_paise: Math.round(effectivePrice * 100),
-      with_driver_rate_paise: Math.round(effectivePrice * 135),
+      offers_self_drive: validData.offers_self_drive ?? (existing.offers_self_drive ?? null),
+      offers_with_driver: validData.offers_with_driver ?? (existing.offers_with_driver ?? null),
+      self_drive_price_per_day: validData.self_drive_price_per_day ?? (existing.self_drive_price_per_day ?? null),
+      with_driver_price_per_day: validData.with_driver_price_per_day ?? (existing.with_driver_price_per_day ?? null),
+      driver_notes: validData.driver_notes !== undefined ? (validData.driver_notes || null) : (existing.driver_notes ?? null),
+      self_drive_rate_paise: Math.round(effectiveSelfDrivePrice * 100),
+      with_driver_rate_paise: Math.round(effectiveWithDriverPrice * 100),
       deposit_paise: Math.round(effectiveDeposit * 100),
       location: validData.location ?? null,
       city: validData.city ?? null,
@@ -316,6 +336,16 @@ export async function PATCH(
       verification_status: nextVerificationStatus,
       updated_at: new Date().toISOString(),
     };
+
+    if (saveAsDraft) {
+      updatePayload.status = 'draft';
+      updatePayload.is_published = false;
+      updatePayload.is_bookable = false;
+    }
+
+    if (body.specifications && typeof body.specifications === 'object') {
+      updatePayload.specifications = body.specifications;
+    }
 
     if (body.is_available !== undefined) {
       updatePayload.is_available = Boolean(body.is_available);

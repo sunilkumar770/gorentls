@@ -33,6 +33,24 @@ export type PermitType = (typeof PERMIT_TYPES)[number];
 export const VERIFICATION_STATUSES = ['PENDING', 'VERIFIED', 'REJECTED'] as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 
+export function normalizeLegacyCategory(val: unknown): unknown {
+  if (typeof val !== 'string') return val;
+  const lower = val.trim().toLowerCase();
+  if (lower === 'car') return 'cars';
+  if (lower === 'bike') return 'bikes';
+  if (lower === 'van') return 'vans';
+  return lower;
+}
+
+const listingImageEntrySchema = z
+  .string()
+  .trim()
+  .min(1, 'Image path cannot be empty')
+  .refine(
+    (val) => /^https?:\/\//i.test(val) || (!/\s/.test(val) && !val.startsWith('javascript:') && !val.startsWith('data:')),
+    'Each image must be a valid URL or storage path'
+  );
+
 /**
  * Non-overlapping seating capacity boundaries per category.
  */
@@ -52,7 +70,10 @@ export const vehicleListingSchema = z
   .object({
     title: z.string().trim().min(3, 'Title must be at least 3 characters').max(120),
     description: z.string().trim().min(10, 'Description must be at least 10 characters').max(2000),
-    category: z.enum(['cars', 'bikes', 'vans', 'tempo_travellers', 'mini_buses', 'buses']),
+    category: z.preprocess(
+      normalizeLegacyCategory,
+      z.enum(['cars', 'bikes', 'vans', 'tempo_travellers', 'mini_buses', 'buses'])
+    ),
     vehicle_subtype: z.string().trim().min(2).max(50).optional().nullable(),
     seating_capacity: z
       .number()
@@ -88,17 +109,22 @@ export const vehicleListingSchema = z
       'CONTRACT_CARRIAGE',
       'NOT_APPLICABLE',
     ]).default('NOT_APPLICABLE'),
-    permit_expiry: z.string().datetime().nullable().optional(),
-    insurance_expiry: z.string().datetime().nullable().optional(),
-    fitness_expiry: z.string().datetime().nullable().optional(),
+    permit_expiry: z.string().datetime({ offset: true }).nullable().optional(),
+    insurance_expiry: z.string().datetime({ offset: true }).nullable().optional(),
+    fitness_expiry: z.string().datetime({ offset: true }).nullable().optional(),
     price_per_day: z.number().positive('Daily charter rental rate must be greater than ₹0'),
     security_deposit: z.number().nonnegative('Security deposit cannot be negative').default(0),
+    offers_self_drive: z.boolean().optional().nullable(),
+    offers_with_driver: z.boolean().optional().nullable(),
+    self_drive_price_per_day: z.number().nonnegative().optional().nullable(),
+    with_driver_price_per_day: z.number().nonnegative().optional().nullable(),
+    driver_notes: z.string().trim().max(500).optional().nullable(),
     self_drive_rate_paise: z.number().int().min(0, 'Self-drive rate cannot be negative').max(100_000_000).optional().nullable(),
     with_driver_rate_paise: z.number().int().min(0, 'With-driver rate cannot be negative').max(100_000_000).optional().nullable(),
     deposit_paise: z.number().int().min(0, 'Deposit cannot be negative').max(100_000_000).optional().nullable(),
     location: z.string().trim().min(2, 'Location is required'),
     city: z.string().trim().min(2, 'City is required'),
-    images: z.array(z.string().url('Each image must be a valid URL')).min(1, 'At least one vehicle photo is required'),
+    images: z.array(listingImageEntrySchema).min(1, 'At least one vehicle photo is required'),
   })
   .superRefine((data, ctx) => {
     // 1. Validate seating capacity within category non-overlapping bracket
@@ -185,10 +211,12 @@ export type VehicleListingInput = z.infer<typeof vehicleListingSchema>;
  * Relaxed Zod schema for partial draft saving (publish: false).
  * Only requires title (min 2 chars) and category; all publish-only fields are optional/nullable.
  */
-export const draftListingSchema = z
-  .object({
+export const draftListingSchema = z.object({
     title: z.string().trim().min(2, 'Title must be at least 2 characters to save a draft').max(120),
-    category: z.enum(['cars', 'bikes', 'vans', 'tempo_travellers', 'mini_buses', 'buses']),
+    category: z.preprocess(
+      normalizeLegacyCategory,
+      z.enum(['cars', 'bikes', 'vans', 'tempo_travellers', 'mini_buses', 'buses'])
+    ),
     description: z.string().trim().max(2000).optional().nullable(),
     vehicle_subtype: z.string().trim().max(50).optional().nullable(),
     seating_capacity: z
@@ -224,9 +252,9 @@ export const draftListingSchema = z
       ])
       .optional()
       .nullable(),
-    permit_expiry: z.string().datetime().nullable().optional(),
-    insurance_expiry: z.string().datetime().nullable().optional(),
-    fitness_expiry: z.string().datetime().nullable().optional(),
+    permit_expiry: z.string().datetime({ offset: true }).nullable().optional(),
+    insurance_expiry: z.string().datetime({ offset: true }).nullable().optional(),
+    fitness_expiry: z.string().datetime({ offset: true }).nullable().optional(),
     price_per_day: z
       .number()
       .nonnegative('Daily charter rental rate cannot be negative')
@@ -237,45 +265,17 @@ export const draftListingSchema = z
       .nonnegative('Security deposit cannot be negative')
       .optional()
       .nullable(),
+    offers_self_drive: z.boolean().optional().nullable(),
+    offers_with_driver: z.boolean().optional().nullable(),
+    self_drive_price_per_day: z.number().nonnegative().optional().nullable(),
+    with_driver_price_per_day: z.number().nonnegative().optional().nullable(),
+    driver_notes: z.string().trim().max(500).optional().nullable(),
     self_drive_rate_paise: z.number().int().min(0, 'Self-drive rate cannot be negative').max(100_000_000).optional().nullable(),
     with_driver_rate_paise: z.number().int().min(0, 'With-driver rate cannot be negative').max(100_000_000).optional().nullable(),
     deposit_paise: z.number().int().min(0, 'Deposit cannot be negative').max(100_000_000).optional().nullable(),
     location: z.string().trim().optional().nullable(),
     city: z.string().trim().optional().nullable(),
-    images: z.array(z.string().url('Each image must be a valid URL')).optional().nullable(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.seating_capacity !== undefined && data.seating_capacity !== null) {
-      const limits = CATEGORY_SEATING_LIMITS[data.category];
-      if (limits && (data.seating_capacity < limits.min || data.seating_capacity > limits.max)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['seating_capacity'],
-          message: `${data.category} must have a seating capacity between ${limits.min} and ${limits.max} seats`,
-        });
-      }
-    }
-    if (data.driver_option !== undefined && data.driver_option !== null) {
-      if (data.category === 'bikes' && data.driver_option !== 'self_drive') {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['driver_option'],
-          message: 'Bikes and two-wheelers are available for self_drive only',
-        });
-      }
-      if (
-        (data.category === 'tempo_travellers' ||
-          data.category === 'mini_buses' ||
-          data.category === 'buses') &&
-        data.driver_option !== 'with_driver'
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['driver_option'],
-          message: `${data.category} requires commercial driver badge (with_driver only)`,
-        });
-      }
-    }
+    images: z.array(listingImageEntrySchema).optional().nullable(),
   });
 
 export type DraftListingInput = z.infer<typeof draftListingSchema>;

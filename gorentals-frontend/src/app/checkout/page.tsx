@@ -59,13 +59,13 @@ const loadRazorpayScript = (): Promise<boolean> => {
 function CheckoutContent() {
   const params = useSearchParams();
   const router = useRouter();
-  const { user, token: contextToken } = useAuth();
+  const { user, token: contextToken, isLoading: authLoading } = useAuth();
 
   const itemId   = params.get('item');
   const startStr = params.get('start');
   const endStr   = params.get('end');
   const rentalMode = (params.get('rentalMode') || params.get('rental_mode')) as 'SELF_DRIVE' | 'WITH_DRIVER' | null;
-  const bookingId = params.get('booking_id');
+  const bookingId = params.get('booking_id') || params.get('bookingId');
 
   const [listing, setListing] = useState<Listing | null>(null);
   const [lockedBooking, setLockedBooking] = useState<any>(null);
@@ -102,19 +102,25 @@ function CheckoutContent() {
     : 0);
 
   useEffect(() => {
-    if (!user && !isLoading) {
+    if (!user && !authLoading && !isLoading) {
       let checkoutPath = bookingId 
-        ? `/checkout?booking_id=${bookingId}&item=${itemId || ''}`
+        ? `/checkout?booking_id=${bookingId}${itemId ? `&item=${itemId}` : ''}`
         : `/checkout?item=${itemId}&start=${startStr}&end=${endStr}`;
       if (rentalMode) checkoutPath += `&rentalMode=${rentalMode}`;
       const returnUrl = encodeURIComponent(checkoutPath);
       router.push(`/login?redirect=${returnUrl}`);
     }
-  }, [user, isLoading, bookingId, itemId, startStr, endStr, rentalMode, router]);
+  }, [user, authLoading, isLoading, bookingId, itemId, startStr, endStr, rentalMode, router]);
 
   // Load atomic locked booking if booking_id is provided
   useEffect(() => {
-    if (!bookingId || !user) return;
+    if (!bookingId) return;
+    if (authLoading) return;
+    if (!user) {
+      setIsLoading(false);
+      setIsQuoteLoading(false);
+      return;
+    }
     let active = true;
 
     async function loadLockedBooking() {
@@ -167,7 +173,7 @@ function CheckoutContent() {
     return () => {
       active = false;
     };
-  }, [bookingId, user]);
+  }, [bookingId, user, authLoading]);
 
   // Countdown timer for atomic lock hold
   useEffect(() => {
@@ -349,13 +355,13 @@ function CheckoutContent() {
         console.error('Failed to fetch data:', err);
         setError('Connection error while fetching vehicle details');
       } finally {
-        if (!bookingId) {
+        if (!bookingId || (!authLoading && !user)) {
           setIsLoading(false);
         }
       }
     }
     fetchListingAndCompliance();
-  }, [itemId, bookingId]);
+  }, [itemId, bookingId, authLoading, user]);
 
   if (!bookingId && (!itemId || !startStr || !endStr)) {
     return (

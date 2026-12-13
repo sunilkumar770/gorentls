@@ -7,6 +7,8 @@ import { parseToken, isTokenExpired } from '@/utils/jwt';
 import { setToken, clearToken } from '@/services/auth';
 import { getToken } from '@/lib/cookies';
 import { safeStorage } from '@/lib/safeStorage';
+import { invalidateSwrCache } from '@/lib/swrCache';
+import { invalidateListingCache, invalidateAvailabilityCache } from '@/services/listings';
 import type { Profile } from '@/types';
 
 function hasStaleClientSession(): boolean {
@@ -307,6 +309,13 @@ export function AuthProvider({
     setTokenState(null);
     setUser(null);
     safeStorage.removeItem('gorentals_user');
+    safeStorage.removeItem('gorentals_create_listing_draft_v1');
+    safeStorage.removeItem('gorentls_kyc_store_draft_backup');
+    safeStorage.removeItem('gorentls_kyc_gst_draft_backup');
+    safeStorage.removeItem('gorentls_kyc_payout_draft_backup');
+    invalidateSwrCache();
+    invalidateListingCache();
+    invalidateAvailabilityCache();
 
     try {
       await Promise.race([

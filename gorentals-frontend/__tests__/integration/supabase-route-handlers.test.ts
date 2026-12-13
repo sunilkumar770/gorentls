@@ -304,10 +304,10 @@ describe('Supabase Real Route Handlers & Integration Suite', () => {
       expect(res.status).toBe(200);
       expect(data.success).toBe(true);
 
-      // Verify consent logging occurred
+      // Verify consent logging occurred against canonical user id
       expect(store.owner_consent_logs.length).toBeGreaterThanOrEqual(1);
       const consentRecord = store.owner_consent_logs[0];
-      expect(consentRecord.owner_user_id).toBe(TEST_OWNER_ID);
+      expect(consentRecord.owner_user_id).toBe(TEST_USER_ID);
       expect(consentRecord.d1_business_identity).toBe(true);
       expect(consentRecord.d8_dpdp_privacy_notice_unbundled).toBe(true);
       expect(consentRecord.ip_address).toBe('203.0.113.195');

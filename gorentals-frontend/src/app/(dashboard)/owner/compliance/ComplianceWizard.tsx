@@ -296,13 +296,16 @@ export const ComplianceWizard: React.FC = () => {
   const validateStep3 = (): boolean => {
     const errs: Record<string, string> = {};
 
-    const { accountNumber, confirmAccountNumber, ifsc, accountHolderName, verificationStatus } = formData.bankAccount;
+    const { accountNumber, confirmAccountNumber, accountNumberLast4, ifsc, accountHolderName, verificationStatus } = formData.bankAccount;
+    const isVerifiedReload = verificationStatus === 'VERIFIED' && Boolean(accountNumberLast4);
 
-    if (!accountNumber || accountNumber.length < 8) {
-      errs.accountNumber = 'Bank account number must be 8-20 digits';
-    }
-    if (accountNumber !== confirmAccountNumber) {
-      errs.confirmAccountNumber = 'Confirmation account number must match exactly';
+    if (!isVerifiedReload) {
+      if (!accountNumber || accountNumber.length < 8) {
+        errs.accountNumber = 'Bank account number must be 8-20 digits';
+      }
+      if (accountNumber !== confirmAccountNumber) {
+        errs.confirmAccountNumber = 'Confirmation account number must match exactly';
+      }
     }
     if (!ifsc || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc.trim().toUpperCase())) {
       errs.ifsc = 'Valid 11-character IFSC is required';

@@ -67,22 +67,32 @@ export default function StoreDetailPage() {
         const IS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         let uuid = id;
 
+        // Public-safe SECURITY DEFINER store summary (works for anon & unrelated renters)
+        const { data: summaryRows } = await supabase.rpc('get_public_store_summary', {
+          p_identifier: id,
+        });
+        const storeSummary = Array.isArray(summaryRows) ? summaryRows[0] : summaryRows;
+
         if (!IS_UUID.test(id)) {
-          // Resolve slug from users table
-          const { data: usersData, error: usersErr } = await supabase
-            .from('users')
-            .select('id, full_name');
-          if (usersErr || !usersData) {
-            throw new Error('Failed to fetch user list');
-          }
-          const matched = usersData.find(u => {
-            const slug = (u.full_name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-            return slug === id.toLowerCase();
-          });
-          if (matched) {
-            uuid = matched.id;
+          if (storeSummary?.owner_user_id) {
+            uuid = String(storeSummary.owner_user_id);
           } else {
-            throw new Error('Store owner slug not found');
+            // Authenticated fallback if RPC unavailable
+            const { data: usersData, error: usersErr } = await supabase
+              .from('users')
+              .select('id, full_name');
+            if (usersErr || !usersData) {
+              throw new Error('Failed to resolve store profile');
+            }
+            const matched = usersData.find(u => {
+              const slug = (u.full_name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+              return slug === id.toLowerCase();
+            });
+            if (matched) {
+              uuid = matched.id;
+            } else {
+              throw new Error('Store owner slug not found');
+            }
           }
         }
 
@@ -94,8 +104,8 @@ export default function StoreDetailPage() {
         const profile = deriveStoreProfile(listings, uuid);
         trackEvent('store_view', {
           store_id: uuid,
-          store_name: profile?.name || 'Verified Owner',
-          city: profile?.city || 'Unknown',
+          store_name: storeSummary?.store_name || profile?.name || 'Verified Owner',
+          city: storeSummary?.city || profile?.city || 'Unknown',
         });
 
         // Load reputation data
@@ -106,42 +116,27 @@ export default function StoreDetailPage() {
         setTrustScore(scoreData);
         setOwnerReviews(reviewsData.filter(r => r.moderationStatus === 'APPROVED'));
 
-        // Fetch owner user details and canonical store profile
-        const [{ data: userData }, { data: storeDirectory }] = await Promise.all([
-          supabase
-            .from('users')
-            .select('email, phone, user_profiles(kyc_status)')
-            .eq('id', uuid)
-            .maybeSingle(),
-          supabase
+        if (storeSummary) {
+          setOwnerVerifications({
+            kycVerified: Boolean(storeSummary.kyc_verified),
+            emailVerified: Boolean(storeSummary.email_verified),
+            phoneVerified: Boolean(storeSummary.phone_verified),
+            paymentVerified: Boolean(storeSummary.payment_verified),
+          });
+        } else {
+          const { data: storeDirectory } = await supabase
             .from('v_public_store_directory')
             .select('onboarding_status, payment_status')
             .eq('owner_user_id', uuid)
-            .maybeSingle(),
-        ]);
+            .maybeSingle();
 
-        // Fetch owner payout account details
-        const { data: payoutData } = await supabase
-          .from('owner_payout_accounts')
-          .select('status')
-          .eq('owner_id', uuid)
-          .eq('status', 'VERIFIED')
-          .maybeSingle();
-
-        const profileDetails = (userData?.user_profiles && Array.isArray(userData.user_profiles)
-          ? userData.user_profiles[0]
-          : (userData?.user_profiles || {})) as any;
-
-        const isCanonicalKycVerified =
-          storeDirectory?.onboarding_status === 'APPROVED' ||
-          profileDetails?.kyc_status === 'APPROVED';
-
-        setOwnerVerifications({
-          kycVerified: isCanonicalKycVerified,
-          emailVerified: !!userData?.email,
-          phoneVerified: !!userData?.phone,
-          paymentVerified: !!payoutData,
-        });
+          setOwnerVerifications({
+            kycVerified: storeDirectory?.onboarding_status === 'APPROVED',
+            emailVerified: false,
+            phoneVerified: false,
+            paymentVerified: storeDirectory?.payment_status === 'PAYMENT_ENABLED' || storeDirectory?.payment_status === 'PILOT_ENABLED',
+          });
+        }
 
       } catch (err) {
         console.error('[StoreDetail] Error loading store:', err);
@@ -267,9 +262,11 @@ export default function StoreDetailPage() {
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-3 mb-2">
                     <h1 className="text-3xl font-bold text-text-primary">{store.name}</h1>
-                    <span className="flex items-center gap-1.5 px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold rounded-full">
-                      <ShieldCheck className="w-3.5 h-3.5" />KYC Verified
-                    </span>
+                    {ownerVerifications.kycVerified && (
+                      <span className="flex items-center gap-1.5 px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold rounded-full">
+                        <ShieldCheck className="w-3.5 h-3.5" />KYC Verified
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 text-text-secondary text-sm mb-4">
                     <MapPin className="w-4 h-4 text-brand-500" />

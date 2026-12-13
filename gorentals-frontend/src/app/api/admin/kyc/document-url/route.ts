@@ -90,10 +90,25 @@ export async function POST(req: NextRequest) {
     const storeId = body?.store_id || body?.storeId || null;
     const adminClient = getSupabaseAdminClient();
 
-    // 4. Generate Short-Lived Signed URL from private storage bucket
-    const { data: signedData, error: storageErr } = await adminClient.storage
-      .from('kyc-documents-private')
+    const preferredBucket =
+      body?.bucket === 'kyc-documents-private' ? 'kyc-documents-private' : 'kyc-documents';
+    const fallbackBucket =
+      preferredBucket === 'kyc-documents' ? 'kyc-documents-private' : 'kyc-documents';
+
+    // 4. Generate Short-Lived Signed URL from canonical KYC storage bucket (with legacy fallback)
+    let { data: signedData, error: storageErr } = await adminClient.storage
+      .from(preferredBucket)
       .createSignedUrl(objectPath, effectiveTtl);
+
+    if (storageErr || !signedData?.signedUrl) {
+      const retry = await adminClient.storage
+        .from(fallbackBucket)
+        .createSignedUrl(objectPath, effectiveTtl);
+      if (!retry.error && retry.data?.signedUrl) {
+        signedData = retry.data;
+        storageErr = null;
+      }
+    }
 
     if (storageErr || !signedData?.signedUrl) {
       console.error('[kyc/document-url] Storage signed URL generation error:', storageErr);

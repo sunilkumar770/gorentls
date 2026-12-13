@@ -192,7 +192,7 @@ function PaymentFailedContent() {
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
               {copy.canRetry && bookingId ? (
                 <Link
-                  href={`/checkout?bookingId=${encodeURIComponent(bookingId)}`}
+                  href={`/checkout?booking_id=${encodeURIComponent(bookingId)}`}
                   className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-2xl bg-brand-primary hover:bg-brand-hover text-white text-sm font-bold transition-colors shadow-sm"
                 >
                   <RefreshCw className="w-4 h-4" />

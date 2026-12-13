@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -113,19 +113,27 @@ function UnifiedBookingsContent() {
 
   // Tab state for owner operations
   const [ownerTab, setOwnerTab] = useState<OwnerTab>('pending');
+  const hasInitializedTabRef = useRef(false);
+  const handledDeepLinkRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (tabParam === 'pending' || tabParam === 'action_required') {
       setOwnerTab('pending');
+      hasInitializedTabRef.current = true;
     } else if (tabParam === 'upcoming') {
       setOwnerTab('upcoming');
+      hasInitializedTabRef.current = true;
     } else if (tabParam === 'active') {
       setOwnerTab('active');
+      hasInitializedTabRef.current = true;
     } else if (tabParam === 'returns' || tabParam === 'returned') {
       setOwnerTab('returns');
+      hasInitializedTabRef.current = true;
     } else if (tabParam === 'history' || tabParam === 'past') {
       setOwnerTab('history');
-    } else if (!tabParam && !bookingIdParam && !ownerLoading) {
+      hasInitializedTabRef.current = true;
+    } else if (!tabParam && !bookingIdParam && !ownerLoading && !hasInitializedTabRef.current) {
+      hasInitializedTabRef.current = true;
       // Smart default tab: pending > upcoming > history
       const hasPending = (ownerBookings || []).some(b => {
         const isPend = isPendingReviewStatus(b.status) || isPendingReviewStatus(b.bookingStatus);
@@ -440,13 +448,15 @@ function UnifiedBookingsContent() {
     });
   }, [ownerBookings, isExpired, isEnded]);
 
-  // Deep-link auto-navigation and scrolling for bookingId query param
+  // Deep-link auto-navigation and scrolling for bookingId query param (once per bookingId)
   useEffect(() => {
     if (!bookingIdParam || !ownerBookings || ownerBookings.length === 0) return;
+    if (handledDeepLinkRef.current === bookingIdParam) return;
 
     const target = ownerBookings.find((b: any) => b.id === bookingIdParam);
     if (!target) return;
 
+    handledDeepLinkRef.current = bookingIdParam;
     setViewMode('owner');
 
     const expired = isExpired(target);
@@ -455,15 +465,15 @@ function UnifiedBookingsContent() {
     const isAct = ((target.status as string) === 'IN_USE' || (target.status as string) === 'IN_PROGRESS' || (target.bookingStatus as string) === 'IN_USE' || (target.bookingStatus as string) === 'IN_PROGRESS') && !isEnded(target);
     const isRet = target.status === 'RETURNED' || target.bookingStatus === 'RETURNED';
 
-    if (isPend && ownerTab !== 'pending') {
+    if (isPend) {
       setOwnerTab('pending');
-    } else if (isUp && ownerTab !== 'upcoming') {
+    } else if (isUp) {
       setOwnerTab('upcoming');
-    } else if (isAct && ownerTab !== 'active') {
+    } else if (isAct) {
       setOwnerTab('active');
-    } else if (isRet && ownerTab !== 'returns') {
+    } else if (isRet) {
       setOwnerTab('returns');
-    } else if (!isPend && !isUp && !isAct && !isRet && ownerTab !== 'history') {
+    } else {
       setOwnerTab('history');
     }
 
@@ -474,7 +484,7 @@ function UnifiedBookingsContent() {
       }
     }, 150);
     return () => clearTimeout(timer);
-  }, [bookingIdParam, ownerBookings, isExpired, isEnded, ownerTab]);
+  }, [bookingIdParam, ownerBookings, isExpired, isEnded]);
 
   // Deduplicated Renter Bookings & Tab Counts
   const uniqueRenterBookings = useMemo(() => {

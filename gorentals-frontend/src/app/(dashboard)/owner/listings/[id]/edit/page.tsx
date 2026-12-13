@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Typography } from '@/components/ui/Typography';
@@ -10,25 +10,37 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { ChevronLeft, Loader2, Save, Eye, EyeOff, ImagePlus, Trash2, CheckCircle2, RotateCcw, ShieldCheck, Rocket } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { getListing, publishListing, archiveListing, restoreListing, deleteListing } from '@/services/listings';
-import { supabase } from '@/lib/supabase';
+import { getListing, mapListingResponse, invalidateListingCache, publishListing, archiveListing, restoreListing, deleteListing } from '@/services/listings';
+import { uploadFile } from '@/services/storage';
+import { compressImage } from '@/lib/image-compressor';
+import { useAuth } from '@/hooks/useAuth';
 import type { Listing } from '@/types';
 import { CATEGORIES, PERMIT_TYPES, VEHICLE_SUBTYPES } from '@/constants';
-import { CATEGORY_SEATING_LIMITS } from '@/lib/validations/vehicleListing';
+import { CATEGORY_SEATING_LIMITS, normalizeLegacyCategory } from '@/lib/validations/vehicleListing';
 import { PRICING_CONFIG } from '@/lib/pricing';
 import { VerifiedAddressField } from '@/components/maps/VerifiedAddressField';
 import { validateVerifiedAddress } from '@/lib/addressValidation';
 import type { VerifiedAddress } from '@/types';
 import { AvailabilityManager } from '@/components/availability';
-import { DrivingOptionsSection } from '@/components/listing/DrivingOptionsSection';
+import { DrivingOptionsSection, type DrivingOptionData } from '@/components/listing/DrivingOptionsSection';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { invalidateSwrCache } from '@/lib/swrCache';
 
 const CONDITIONS = ['New', 'Like New', 'Good', 'Fair'];
 
+function getListingImagesList(target: Listing | null): string[] {
+  if (!target) return [];
+  if (Array.isArray(target.images) && target.images.length > 0) return target.images;
+  if (Array.isArray(target.listing_images) && target.listing_images.length > 0) {
+    return target.listing_images.map((img) => img.image_url).filter(Boolean);
+  }
+  return [];
+}
+
 export default function EditListingPage() {
   const params = useParams();
   const router = useRouter();
+  const { user } = useAuth();
   const id = params.id as string;
 
   const [listing, setListing] = useState<Listing | null>(null);
@@ -133,8 +145,8 @@ export default function EditListingPage() {
           return;
         }
         setListing(data);
-        const isCar = (data.category || '').toLowerCase() === 'cars' || (data.category || '').toLowerCase() === 'car';
-        const cat = (data.category ?? 'cars').toLowerCase() as keyof typeof CATEGORY_SEATING_LIMITS;
+        const cat = String(normalizeLegacyCategory(data.category ?? 'cars') || 'cars') as keyof typeof CATEGORY_SEATING_LIMITS;
+        const isCar = cat === 'cars';
         const defaultDriver =
           data.driver_option === 'self_drive' || data.driver_option === 'with_driver' || data.driver_option === 'both'
             ? data.driver_option
@@ -143,10 +155,11 @@ export default function EditListingPage() {
             : cat === 'bikes'
             ? 'self_drive'
             : 'with_driver';
+        const specCondition = typeof data.specifications?.condition === 'string' ? data.specifications.condition : undefined;
         setForm({
           title:           data.title           ?? '',
           description:     data.description     ?? '',
-          category:        (data.category        ?? '').toLowerCase(),
+          category:        cat,
           subcategory:     data.subcategory      ?? '',
           pricePerDay:     data.price_per_day    ?? 0,
           securityDeposit: data.security_deposit ?? 0,
@@ -163,7 +176,7 @@ export default function EditListingPage() {
           landmark:        data.landmark ?? '',
           address_source:  data.address_source ?? 'manual',
           is_address_verified: data.is_address_verified === true,
-          condition:       (data as Listing & { condition?: string }).condition ?? 'Good',
+          condition:       specCondition ?? (data as Listing & { condition?: string }).condition ?? 'Good',
           isAvailable:     data.is_available     ?? true,
           offersSelfDrive: data.offers_self_drive !== undefined ? Boolean(data.offers_self_drive) : (data.offersSelfDrive !== undefined ? Boolean(data.offersSelfDrive) : isCar),
           offersWithDriver: data.offers_with_driver !== undefined ? Boolean(data.offers_with_driver) : (data.offersWithDriver !== undefined ? Boolean(data.offersWithDriver) : false),
@@ -180,7 +193,7 @@ export default function EditListingPage() {
           fuel_type:       data.fuel_type ?? 'DIESEL',
           transmission:    data.transmission ?? 'MANUAL',
           registration_number: data.registration_number ?? '',
-          permit_type:     data.permit_type ?? (defaultDriver === 'with_driver' ? 'ALL_INDIA_TOURIST_PERMIT' : 'RENT_A_CAB'),
+          permit_type:     data.permit_type ?? (cat === 'bikes' ? 'RENT_A_MOTORCYCLE' : defaultDriver === 'with_driver' ? 'ALL_INDIA_TOURIST_PERMIT' : 'RENT_A_CAB'),
         });
       } catch {
         toast.error('Could not load listing. Please try again.');
@@ -197,11 +210,64 @@ export default function EditListingPage() {
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
     const { name, value, type } = e.target;
+    if (name === 'category') {
+      const normalizedCat = String(normalizeLegacyCategory(value) || 'cars') as keyof typeof CATEGORY_SEATING_LIMITS;
+      setForm(prev => ({
+        ...prev,
+        category: normalizedCat,
+        vehicle_subtype: VEHICLE_SUBTYPES[normalizedCat]?.[0] || '',
+        seating_capacity: CATEGORY_SEATING_LIMITS[normalizedCat]?.min || 5,
+        driver_option:
+          normalizedCat === 'bikes'
+            ? 'self_drive'
+            : normalizedCat === 'cars'
+            ? 'both'
+            : normalizedCat === 'tempo_travellers' || normalizedCat === 'mini_buses' || normalizedCat === 'buses'
+            ? 'with_driver'
+            : prev.driver_option,
+        permit_type:
+          normalizedCat === 'bikes'
+            ? 'RENT_A_MOTORCYCLE'
+            : normalizedCat === 'cars'
+            ? 'RENT_A_CAB'
+            : 'ALL_INDIA_TOURIST_PERMIT',
+        has_ac: normalizedCat === 'bikes' ? false : prev.has_ac,
+        offersSelfDrive: normalizedCat === 'cars' || normalizedCat === 'bikes' || normalizedCat === 'vans',
+        offersWithDriver: normalizedCat !== 'bikes',
+      }));
+      return;
+    }
     setForm(prev => ({
       ...prev,
       [name]: type === 'number' ? Number(value) : value,
     }));
   };
+
+  const handleDrivingOptionsChange = useCallback((data: DrivingOptionData) => {
+    setForm((prev) => ({
+      ...prev,
+      offersSelfDrive: data.offersSelfDrive,
+      offersWithDriver: data.offersWithDriver,
+      selfDrivePricePerDay: data.selfDrivePricePerDay,
+      withDriverPricePerDay: data.withDriverPricePerDay,
+      driverNotes: data.driverNotes || null,
+      pricePerDay: data.computedPricePerDay,
+    }));
+  }, []);
+
+  const drivingOptionsInitialData = useMemo(
+    () => ({
+      offersSelfDrive: form.offersSelfDrive,
+      offersWithDriver: form.offersWithDriver,
+      selfDrivePricePerDay: form.selfDrivePricePerDay,
+      withDriverPricePerDay: form.withDriverPricePerDay,
+      driverNotes: form.driverNotes,
+      pricePerDay: form.pricePerDay,
+    }),
+    // Only re-seed when listing loads/replaces so user edits don't churn
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [listing?.id]
+  );
 
   const handleToggleAvailability = () => {
     setForm(prev => ({ ...prev, isAvailable: !prev.isAvailable }));
@@ -278,13 +344,14 @@ export default function EditListingPage() {
       setIsSaving(true);
       setSaveSuccess(false);
 
+      const currentImages = getListingImagesList(listing);
       const res = await fetch(`/api/owner/listings/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: form.title.trim(),
           description: form.description.trim() || null,
-          category: form.category,
+          category: normalizeLegacyCategory(form.category),
           vehicle_subtype: form.vehicle_subtype || null,
           seating_capacity: Number(form.seating_capacity) || null,
           has_ac: form.has_ac,
@@ -297,6 +364,12 @@ export default function EditListingPage() {
           permit_type: form.permit_type || 'NOT_APPLICABLE',
           price_per_day: effectivePrice,
           security_deposit: depositAmount,
+          offers_self_drive: form.offersSelfDrive,
+          offers_with_driver: form.offersWithDriver,
+          self_drive_price_per_day: form.selfDrivePricePerDay,
+          with_driver_price_per_day: form.withDriverPricePerDay,
+          driver_notes: form.driverNotes,
+          specifications: { ...(listing?.specifications || {}), condition: form.condition },
           is_available: form.isAvailable,
           location: form.location || null,
           city: form.city || null,
@@ -311,7 +384,8 @@ export default function EditListingPage() {
           landmark: form.landmark || null,
           address_source: form.address_source || 'manual',
           is_address_verified: form.is_address_verified,
-          images: listing?.images || [],
+          images: currentImages,
+          saveAsDraft: !submitForVerification,
           submitForVerification,
         }),
       });
@@ -322,8 +396,10 @@ export default function EditListingPage() {
       }
 
       if (data.listing) {
-        setListing((prev) => (prev ? { ...prev, ...data.listing } : data.listing));
+        const mapped = mapListingResponse(data.listing);
+        setListing((prev) => (prev ? { ...prev, ...mapped } : mapped));
       }
+      invalidateListingCache(id);
       invalidateSwrCache('owner-listings:');
       setSaveSuccess(true);
       toast.success(data.message || (submitForVerification ? 'Submitted for verification!' : 'Draft saved!'));
@@ -411,7 +487,7 @@ export default function EditListingPage() {
     if (confirmAction.type === 'remove-image') {
       setIsConfirmBusy(true);
       try {
-        const newImages = (listing.images || []).filter((_, idx) => idx !== confirmAction.index);
+        const newImages = getListingImagesList(listing).filter((_, idx) => idx !== confirmAction.index);
         const res = await fetch(`/api/owner/listings/${listing.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -421,7 +497,9 @@ export default function EditListingPage() {
         if (!res.ok || !data.success) {
           toast.error(data.message || 'Failed to remove image');
         } else {
-          setListing(data.listing ? { ...listing, ...data.listing } : { ...listing, images: newImages });
+          const nextListing = data.listing ? mapListingResponse(data.listing) : { ...listing, images: newImages };
+          setListing((prev) => (prev ? { ...prev, ...nextListing } : nextListing));
+          invalidateListingCache(listing.id);
           invalidateSwrCache('owner-listings:');
           toast.success('Image removed');
           setConfirmAction(null);
@@ -468,7 +546,7 @@ export default function EditListingPage() {
         </Badge>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} noValidate className="space-y-6">
 
         {/* Verification Lifecycle Banner */}
         <Card className="p-4 border-l-4 border-l-amber-500 bg-amber-500/5">
@@ -686,25 +764,8 @@ export default function EditListingPage() {
           {form.category?.toLowerCase() === 'cars' || form.category?.toLowerCase() === 'car' ? (
             <div id="driving-options-section" className="space-y-6">
               <DrivingOptionsSection
-                initialData={{
-                  offersSelfDrive: form.offersSelfDrive,
-                  offersWithDriver: form.offersWithDriver,
-                  selfDrivePricePerDay: form.selfDrivePricePerDay,
-                  withDriverPricePerDay: form.withDriverPricePerDay,
-                  driverNotes: form.driverNotes,
-                  pricePerDay: form.pricePerDay,
-                }}
-                onChange={(data) => {
-                  setForm((prev) => ({
-                    ...prev,
-                    offersSelfDrive: data.offersSelfDrive,
-                    offersWithDriver: data.offersWithDriver,
-                    selfDrivePricePerDay: data.selfDrivePricePerDay,
-                    withDriverPricePerDay: data.withDriverPricePerDay,
-                    driverNotes: data.driverNotes || null,
-                    pricePerDay: data.computedPricePerDay,
-                  }));
-                }}
+                initialData={drivingOptionsInitialData}
+                onChange={handleDrivingOptionsChange}
               />
 
               <div className="space-y-2">
@@ -847,37 +908,49 @@ export default function EditListingPage() {
         <Card className="p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-border pb-3">
             <Typography variant="h4" className="text-foreground">
-              Images ({listing?.images?.length ?? 0})
+              Images ({getListingImagesList(listing).length})
             </Typography>
             <label className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-primary/10 text-brand-primary text-xs font-bold hover:bg-brand-primary/20 transition">
               <ImagePlus className="w-4 h-4" />
               Add Photos
               <input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif"
                 multiple
                 className="hidden"
                 onChange={async (e) => {
                   const files = Array.from(e.target.files || []);
                   if (files.length === 0 || !listing) return;
+                  if (!user?.id) {
+                    toast.error('Please sign in again to upload photos');
+                    e.target.value = '';
+                    return;
+                  }
                   const uploadedUrls: string[] = [];
                   for (const file of files) {
-                    const ext = file.name.split('.').pop() || 'jpg';
-                    const path = `listings/${listing.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-                    const { error: uploadErr } = await supabase.storage
-                      .from('listing-images')
-                      .upload(path, file, { cacheControl: '3600', upsert: false });
-                    if (uploadErr) {
-                      toast.error(`Failed to upload ${file.name}`);
-                      continue;
+                    try {
+                      if (file.size > 5 * 1024 * 1024) {
+                        toast.error(`${file.name} exceeds 5MB limit`);
+                        continue;
+                      }
+                      const compressedFile = await compressImage(file);
+                      const ext =
+                        compressedFile.type === 'image/png'
+                          ? 'png'
+                          : compressedFile.type === 'image/webp'
+                          ? 'webp'
+                          : compressedFile.type === 'image/gif'
+                          ? 'gif'
+                          : 'jpg';
+                      const path = `listings/${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+                      const publicUrl = await uploadFile(compressedFile, 'listing-images', path, { type: 'image' });
+                      if (publicUrl) uploadedUrls.push(publicUrl);
+                    } catch (err: any) {
+                      toast.error(err?.message || `Failed to upload ${file.name}`);
                     }
-                    const { data: urlData } = supabase.storage
-                      .from('listing-images')
-                      .getPublicUrl(path);
-                    if (urlData?.publicUrl) uploadedUrls.push(urlData.publicUrl);
                   }
                   if (uploadedUrls.length > 0) {
-                    const newImages = [...(listing.images || []), ...uploadedUrls];
+                    const newImages = [...getListingImagesList(listing), ...uploadedUrls];
                     const res = await fetch(`/api/owner/listings/${listing.id}`, {
                       method: 'PATCH',
                       headers: { 'Content-Type': 'application/json' },
@@ -887,7 +960,9 @@ export default function EditListingPage() {
                     if (!res.ok || !data.success) {
                       toast.error(data.message || 'Failed to save image changes');
                     } else {
-                      setListing(data.listing ? { ...listing, ...data.listing } : { ...listing, images: newImages });
+                      const nextListing = data.listing ? mapListingResponse(data.listing) : { ...listing, images: newImages };
+                      setListing((prev) => (prev ? { ...prev, ...nextListing } : nextListing));
+                      invalidateListingCache(listing.id);
                       invalidateSwrCache('owner-listings:');
                       toast.success(`${uploadedUrls.length} image(s) added`);
                     }
@@ -898,9 +973,9 @@ export default function EditListingPage() {
             </label>
           </div>
 
-          {listing?.images && listing.images.length > 0 ? (
+          {getListingImagesList(listing).length > 0 ? (
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-              {listing.images.map((url, i) => (
+              {getListingImagesList(listing).map((url, i) => (
                 <div key={i} className="relative aspect-square rounded-xl overflow-hidden bg-muted group border border-border">
                   <Image src={url} alt={`Image ${i + 1}`} fill sizes="120px" className="object-cover" />
                   {i === 0 && (

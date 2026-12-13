@@ -35,6 +35,7 @@ import type { UnavailableRange } from '@gorentals/booking-core';
 import { DateRange } from 'react-day-picker';
 import { format } from 'date-fns';
 import ProtectionExplainer from '@/components/trust/ProtectionExplainer';
+import { WishlistButton } from '@/components/listing/WishlistButton';
 import { getAvailability } from '@/services/listings';
 import { PRICING_CONFIG } from '@/lib/pricing';
 import TrustBadge, { getOwnerTrustVariant } from '@/components/trust/TrustBadge';
@@ -379,7 +380,6 @@ export default function ListingDetailClient({
   const [activeImg, setActiveImg] = useState(0);
   const [selectedRange, setSelectedRange] = useState<DateRange | undefined>();
   const [showProtection, setShowProtection] = useState(false);
-  const [isLiked, setIsLiked] = useState(false);
   const [highlightMode, setHighlightMode] = useState(false);
   const [isEnquiryModalOpen, setIsEnquiryModalOpen] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
@@ -629,12 +629,16 @@ export default function ListingDetailClient({
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
-                <button 
-                  onClick={() => setIsLiked(!isLiked)}
-                  className="p-3 bg-surface-lowest/90 backdrop-blur-md rounded-full shadow-md active:scale-95 transition-all text-text-primary pointer-events-auto"
-                >
-                  <Heart className={`w-5 h-5 transition-colors ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-text-primary'}`} />
-                </button>
+                <WishlistButton
+                  listingId={listing.id}
+                  size="md"
+                  className="pointer-events-auto"
+                />
+              </div>
+
+              {/* Desktop Wishlist Action */}
+              <div className="hidden md:block absolute top-4 right-4 z-30">
+                <WishlistButton listingId={listing.id} size="md" />
               </div>
 
               {/* Main Image */}
@@ -782,10 +786,14 @@ export default function ListingDetailClient({
                   <span>GoRentls Verified Listing</span>
                 </div>
                 {listing.security_deposit && Number(listing.security_deposit) > 0 ? (
-                  <div className="flex items-center gap-2 bg-surface-subtle px-4 py-2 rounded-full text-label-md font-semibold text-text-primary">
+                  <button
+                    type="button"
+                    onClick={() => setShowProtection(true)}
+                    className="flex items-center gap-2 bg-surface-subtle hover:bg-surface-raised px-4 py-2 rounded-full text-label-md font-semibold text-text-primary transition-colors cursor-pointer"
+                  >
                     <ShieldCheck className="w-4 h-4 text-brand-primary fill-brand-primary/10" />
                     <span>Damage Protection Available</span>
-                  </div>
+                  </button>
                 ) : null}
               </div>
             </div>

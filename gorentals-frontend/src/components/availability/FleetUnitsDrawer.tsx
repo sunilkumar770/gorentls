@@ -54,6 +54,7 @@ export function FleetUnitsDrawer({
 
   const handleAddUnit = async (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setFormError(null);
     if (!unitLabel.trim()) {
       setFormError('Please enter a label (e.g. Swift Dzire #2).');
