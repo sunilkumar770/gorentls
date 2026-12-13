@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
 import { sanitizePostgrestFilter } from '@/lib/sanitize';
+import { approveStoreKYCAction, rejectStoreKYCAction } from '@/app/actions/admin';
 
 interface StoreKYCApplication {
   id: string;
@@ -39,7 +40,7 @@ interface StoreKYCApplication {
   google_business_url?: string | null;
   google_rating?: number | null;
   google_review_count?: number | null;
-  status: 'SUBMITTED' | 'VIDEO_CALL_SCHEDULED' | 'APPROVED' | 'REJECTED';
+  status: 'SUBMITTED' | 'VIDEO_CALL_SCHEDULED' | 'CHANGES_REQUESTED' | 'APPROVED' | 'REJECTED';
   video_call_scheduled_at: string | null;
   video_call_link: string | null;
   reviewed_by: string | null;
@@ -126,8 +127,10 @@ export default function AdminKYCStoresPage() {
 
       if (error) throw error;
 
-      setApplications((data as unknown as StoreKYCApplication[]) || []);
+      const rows = (data as unknown as StoreKYCApplication[]) || [];
+      setApplications(rows);
       setTotalCount(count || 0);
+      setSelectedApp((prev) => (prev ? rows.find((r) => r.id === prev.id) ?? null : null));
     } catch (err) {
       console.error('Error fetching stores:', err);
       toast.error('Failed to load Store KYC applications');
@@ -144,7 +147,7 @@ export default function AdminKYCStoresPage() {
 
   useDebouncedRealtime(
     'realtime:store_kyc',
-    [{ table: 'owner_kyc_applications' }],
+    [{ table: 'owner_kyc_applications' }, { table: 'users' }],
     fetchApplications,
     Boolean(isAdmin)
   );
@@ -341,31 +344,11 @@ export default function AdminKYCStoresPage() {
     const toastId = toast.loading('Verifying store and owner profile...');
 
     try {
-      const { error } = await supabase
-        .from('owner_kyc_applications')
-        .update({
-          status: 'APPROVED',
-          reviewed_by: user?.id || null,
-          reviewed_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', app.id);
+      const res = await approveStoreKYCAction(app.id);
+      if (res?.error) throw new Error(res.error);
 
-      if (error) throw error;
-      
       toast.success('Store KYC approved and verified successfully!', { id: toastId });
-      
-      // Refresh local state
-      const updated: StoreKYCApplication = { 
-        ...app, 
-        status: 'APPROVED', 
-        reviewed_by: user?.id || null, 
-        reviewed_at: new Date().toISOString() 
-      };
-      setApplications(prev => prev.map(a => a.id === app.id ? updated : a));
-      if (selectedApp?.id === app.id) {
-        setSelectedApp(updated);
-      }
+      await fetchApplications();
     } catch (err: any) {
       console.error(err);
       toast.error(err?.message || 'Verification failed. Try again.', { id: toastId });
@@ -382,31 +365,13 @@ export default function AdminKYCStoresPage() {
 
     setRejecting(true);
     try {
-      const { error } = await supabase
-        .from('owner_kyc_applications')
-        .update({
-          status: 'REJECTED',
-          rejection_reason: rejectionReason,
-          reviewed_by: user?.id || null,
-          reviewed_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', selectedApp.id);
+      const res = await rejectStoreKYCAction(selectedApp.id, rejectionReason.trim());
+      if (res?.error) throw new Error(res.error);
 
-      if (error) throw error;
       toast.success('Store KYC rejected. Owner notified.');
       setShowRejectModal(false);
-
-      const updated: StoreKYCApplication = { 
-        ...selectedApp, 
-        status: 'REJECTED', 
-        rejection_reason: rejectionReason, 
-        reviewed_by: user?.id || null, 
-        reviewed_at: new Date().toISOString() 
-      };
-      setApplications(prev => prev.map(a => a.id === selectedApp.id ? updated : a));
-      setSelectedApp(updated);
       setRejectionReason('');
+      await fetchApplications();
     } catch (err: any) {
       console.error(err);
       toast.error(err?.message || 'Rejection failed');
@@ -463,7 +428,7 @@ export default function AdminKYCStoresPage() {
           </div>
           
           <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
-            {['ALL', 'SUBMITTED', 'VIDEO_CALL_SCHEDULED', 'APPROVED', 'REJECTED'].map((filterVal) => {
+            {['ALL', 'SUBMITTED', 'VIDEO_CALL_SCHEDULED', 'CHANGES_REQUESTED', 'APPROVED', 'REJECTED'].map((filterVal) => {
               const active = statusFilter === filterVal;
               return (
                 <button
@@ -545,6 +510,7 @@ export default function AdminKYCStoresPage() {
                               <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                                 app.status === 'APPROVED' ? 'bg-emerald-100 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400' :
                                 app.status === 'REJECTED' ? 'bg-red-100 dark:bg-red-950/20 text-red-700 dark:text-red-400' :
+                                app.status === 'CHANGES_REQUESTED' ? 'bg-orange-100 dark:bg-orange-950/20 text-orange-700 dark:text-orange-400' :
                                 app.status === 'VIDEO_CALL_SCHEDULED' ? 'bg-sky-100 dark:bg-sky-950/20 text-sky-700 dark:text-sky-400' :
                                 'bg-amber-100 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400'
                               }`}>

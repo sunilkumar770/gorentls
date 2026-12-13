@@ -139,7 +139,7 @@ export async function GET(req: NextRequest) {
     const { data: accessLogs } = await adminClient
       .from('kyc_document_access_logs')
       .select('*')
-      .order('accessed_at', { ascending: false })
+      .order('created_at', { ascending: false })
       .limit(500);
 
     // 5. Strict PII Scrubbing Invariant
@@ -175,11 +175,11 @@ export async function GET(req: NextRequest) {
 
     try {
       await adminClient.from('kyc_document_access_logs').insert({
-        accessed_by_admin_id: admin.userId,
+        admin_user_id: admin.userId,
         store_id: null,
-        document_type: 'COMPLIANCE_AUDIT_PACK_EXPORT',
         object_path: `EXPORT_SHA256:${exportSha256Checksum.slice(0, 16)}`,
-        client_ip: clientIp,
+        signed_url_ttl_seconds: 60,
+        ip_address: clientIp,
         user_agent: userAgent,
       });
     } catch (logErr) {

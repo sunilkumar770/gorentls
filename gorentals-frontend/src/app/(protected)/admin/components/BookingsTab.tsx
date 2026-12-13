@@ -32,8 +32,9 @@ export default function BookingsTab() {
       const d = await adminService.getAllBookings(page, 20, { status: statusFilter });
       setBookings(d.content);
       setTotalPages(d.totalPages);
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      toast.error(e?.message || 'Failed to load bookings.');
     } finally {
       setLoading(false);
     }

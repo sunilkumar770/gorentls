@@ -91,15 +91,19 @@ export default function AdminKYCReviewPage() {
 
       if (payoutErr) throw payoutErr;
 
-      const { data: upiMethods } = await supabase
+      const { data: upiMethods, error: upiErr } = await supabase
         .from('payout_methods')
         .select('user_id, upi_id')
         .in('user_id', userIds);
 
-      const { data: taxProfiles } = await supabase
-        .from('owner_tax_profiles')
+      if (upiErr) throw upiErr;
+
+      const { data: taxProfiles, error: taxErr } = await supabase
+        .from('owner_tax_profile')
         .select('user_id, gst_status, gstin, tax_collection')
         .in('user_id', userIds);
+
+      if (taxErr) throw taxErr;
 
       // 4. Map together
       const mapped: PendingApplication[] = profiles.map(profile => {
@@ -149,7 +153,13 @@ export default function AdminKYCReviewPage() {
 
   useDebouncedRealtime(
     'realtime:admin_kyc_review',
-    [{ table: 'user_profiles' }, { table: 'users' }, { table: 'owner_payout_accounts' }],
+    [
+      { table: 'user_profiles' },
+      { table: 'users' },
+      { table: 'owner_payout_accounts' },
+      { table: 'payout_methods' },
+      { table: 'owner_tax_profile' },
+    ],
     fetchApplications,
     Boolean(isAdmin)
   );

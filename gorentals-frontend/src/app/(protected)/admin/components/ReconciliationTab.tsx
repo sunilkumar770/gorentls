@@ -57,8 +57,9 @@ export default function ReconciliationTab() {
       const resPage = await getReconciliationResultsPaginatedAction(page, 20, selectedRunDate || undefined);
       setResults(resPage.content);
       setTotalPages(resPage.totalPages);
-    } catch (e) {
+    } catch (e: any) {
       console.error('Failed to load reconciliation data:', e);
+      toast.error(e?.message || 'Failed to load reconciliation data.');
     } finally {
       setLoading(false);
     }
@@ -87,8 +88,9 @@ export default function ReconciliationTab() {
       } else {
         await loadData();
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      toast.error(e?.message || 'Failed to trigger reconciliation run.');
     } finally {
       setTriggering(false);
     }
@@ -108,8 +110,9 @@ export default function ReconciliationTab() {
         setResolveNotes('');
         await loadData();
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      toast.error(e?.message || 'Failed to resolve reconciliation mismatch.');
     }
   };
 

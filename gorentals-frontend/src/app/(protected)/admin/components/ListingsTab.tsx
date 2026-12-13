@@ -26,8 +26,9 @@ export default function ListingsTab() {
         : await adminService.getPendingListings(page);
       setListings(d.content);
       setTotalPages(d.totalPages);
-    } catch (e) { 
-      console.error(e); 
+    } catch (e: any) { 
+      console.error(e);
+      toast.error(e?.message || 'Failed to load listings.');
     } finally { 
       setLoading(false); 
     }

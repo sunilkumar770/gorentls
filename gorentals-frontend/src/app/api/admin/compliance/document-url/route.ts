@@ -119,12 +119,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 5. Fail-closed audit log insert
+    // 5. Resolve canonical store_id from owner_accounts -> store_onboarding_profiles, then fail-closed audit log insert
+    let resolvedStoreId: string | null = null;
+    const { data: ownerAcc } = await adminClient
+      .from('owner_accounts')
+      .select('user_id')
+      .eq('id', document.owner_id)
+      .maybeSingle();
+
+    if (ownerAcc?.user_id) {
+      const { data: storeProfile } = await adminClient
+        .from('store_onboarding_profiles')
+        .select('store_id')
+        .eq('owner_user_id', ownerAcc.user_id)
+        .maybeSingle();
+      resolvedStoreId = storeProfile?.store_id ?? null;
+    }
+
     const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
     const userAgent = req.headers.get('user-agent') || 'unknown';
     const { error: auditErr } = await adminClient.from('kyc_document_access_logs').insert({
       admin_user_id: admin?.userId,
-      store_id: document.owner_id,
+      store_id: resolvedStoreId,
       object_path: rawStoragePath,
       signed_url_ttl_seconds: ttlSeconds,
       ip_address: ip,

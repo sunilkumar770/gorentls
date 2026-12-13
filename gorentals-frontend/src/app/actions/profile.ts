@@ -147,6 +147,8 @@ export async function updateProfileAction(rawInput: Record<string, unknown>): Pr
       } else {
         userFields.phone = null;
       }
+    } else if (input.store?.storePhone && input.store.storePhone.trim().length > 0) {
+      userFields.phone = normalizeAndValidatePhone(input.store.storePhone);
     }
 
     // 5. Prepare public.user_profiles fields
@@ -213,10 +215,15 @@ export async function updateProfileAction(rawInput: Record<string, unknown>): Pr
       }
     }
 
-    // 8. If store details included (OWNER/ADMIN), sync existing owner_kyc_applications and store_onboarding_profiles
-    if (input.store && isOwnerOrAdmin) {
-      const normalizedStorePhone = normalizeAndValidatePhone(input.store.storePhone);
+    // 8. Sync owner_kyc_applications, store_onboarding_profiles & owner_accounts for owners/admins
+    if (isOwnerOrAdmin) {
+      const normalizedStorePhone = input.store?.storePhone
+        ? normalizeAndValidatePhone(input.store.storePhone)
+        : typeof userFields.phone === 'string'
+        ? userFields.phone
+        : undefined;
 
+      // 8a. Sync owner_kyc_applications if store, phone, or address fields changed
       const { data: existingKyc, error: kycLookupErr } = await supabaseAdmin
         .from('owner_kyc_applications')
         .select('id')
@@ -229,17 +236,17 @@ export async function updateProfileAction(rawInput: Record<string, unknown>): Pr
       }
 
       if (existingKyc?.id) {
-        const kycUpdate: Record<string, unknown> = {
-          store_name: input.store.storeName,
-          store_phone: normalizedStorePhone,
-          store_email: input.store.storeEmail,
-          updated_at: nowIso,
-        };
-        if (input.store.storeType) kycUpdate.store_type = input.store.storeType;
-        if (input.address) kycUpdate.store_address_line1 = input.address;
-        if (input.city) kycUpdate.store_city = input.city;
-        if (input.state) kycUpdate.store_state = input.state;
-        if (resolvedPostal) kycUpdate.store_pincode = resolvedPostal;
+        const kycUpdate: Record<string, unknown> = { updated_at: nowIso };
+        if (input.store) {
+          kycUpdate.store_name = input.store.storeName;
+          kycUpdate.store_email = input.store.storeEmail;
+          if (input.store.storeType) kycUpdate.store_type = input.store.storeType;
+        }
+        if (normalizedStorePhone !== undefined) kycUpdate.store_phone = normalizedStorePhone;
+        if (input.address !== undefined) kycUpdate.store_address_line1 = input.address || null;
+        if (input.city !== undefined) kycUpdate.store_city = input.city || null;
+        if (input.state !== undefined) kycUpdate.store_state = input.state || null;
+        if (resolvedPostal !== undefined) kycUpdate.store_pincode = resolvedPostal || null;
         if (input.formatted_address !== undefined) kycUpdate.formatted_address = input.formatted_address || null;
         if (input.place_id !== undefined) kycUpdate.place_id = input.place_id || null;
         if (input.latitude !== undefined) kycUpdate.latitude = input.latitude;
@@ -253,44 +260,65 @@ export async function updateProfileAction(rawInput: Record<string, unknown>): Pr
           kycUpdate.address_verified_at = input.is_address_verified ? nowIso : null;
         }
 
-        const { error: kycUpdateErr } = await supabaseAdmin
-          .from('owner_kyc_applications')
-          .update(kycUpdate)
-          .eq('user_id', currentUser.id);
-        if (kycUpdateErr) {
-          console.error('[updateProfileAction] owner_kyc_applications update failed:', kycUpdateErr);
-          return { success: false, error: kycUpdateErr.message || 'Failed to sync store KYC record.' };
+        if (Object.keys(kycUpdate).length > 1) {
+          const { error: kycUpdateErr } = await supabaseAdmin
+            .from('owner_kyc_applications')
+            .update(kycUpdate)
+            .eq('user_id', currentUser.id);
+          if (kycUpdateErr) {
+            console.error('[updateProfileAction] owner_kyc_applications update failed:', kycUpdateErr);
+            return { success: false, error: kycUpdateErr.message || 'Failed to sync store KYC record.' };
+          }
         }
       }
 
-      const { data: existingStore, error: storeLookupErr } = await supabaseAdmin
-        .from('store_onboarding_profiles')
-        .select('store_id')
-        .eq('owner_user_id', currentUser.id)
-        .maybeSingle();
-
-      if (storeLookupErr) {
-        console.error('[updateProfileAction] store_onboarding_profiles lookup failed:', storeLookupErr);
-        return { success: false, error: storeLookupErr.message || 'Failed to lookup public store profile.' };
-      }
-
-      if (existingStore?.store_id) {
-        const storeUpdate: Record<string, unknown> = {
-          store_display_name: input.store.storeName,
-          updated_at: nowIso,
-        };
-        if (input.city) storeUpdate.city = input.city;
-        if (resolvedPostal && /^[1-9][0-9]{5}$/.test(resolvedPostal)) {
-          storeUpdate.pincode = resolvedPostal;
-        }
-
-        const { error: storeUpdateErr } = await supabaseAdmin
+      // 8b. Sync store_onboarding_profiles
+      const hasValidPincode = Boolean(resolvedPostal && /^[1-9][0-9]{5}$/.test(resolvedPostal));
+      if (input.store || input.city || hasValidPincode) {
+        const { data: existingStore, error: storeLookupErr } = await supabaseAdmin
           .from('store_onboarding_profiles')
-          .update(storeUpdate)
-          .eq('owner_user_id', currentUser.id);
-        if (storeUpdateErr) {
-          console.error('[updateProfileAction] store_onboarding_profiles update failed:', storeUpdateErr);
-          return { success: false, error: storeUpdateErr.message || 'Failed to sync public store directory.' };
+          .select('store_id')
+          .eq('owner_user_id', currentUser.id)
+          .maybeSingle();
+
+        if (storeLookupErr) {
+          console.error('[updateProfileAction] store_onboarding_profiles lookup failed:', storeLookupErr);
+          return { success: false, error: storeLookupErr.message || 'Failed to lookup public store profile.' };
+        }
+
+        if (existingStore?.store_id) {
+          const storeUpdate: Record<string, unknown> = { updated_at: nowIso };
+          if (input.store?.storeName) storeUpdate.store_display_name = input.store.storeName;
+          if (input.city) storeUpdate.city = input.city;
+          if (hasValidPincode) storeUpdate.pincode = resolvedPostal;
+
+          if (Object.keys(storeUpdate).length > 1) {
+            const { error: storeUpdateErr } = await supabaseAdmin
+              .from('store_onboarding_profiles')
+              .update(storeUpdate)
+              .eq('owner_user_id', currentUser.id);
+            if (storeUpdateErr) {
+              console.error('[updateProfileAction] store_onboarding_profiles update failed:', storeUpdateErr);
+              return { success: false, error: storeUpdateErr.message || 'Failed to sync public store directory.' };
+            }
+          }
+        }
+      }
+
+      // 8c. Sync owner_accounts (keeps /admin/compliance up to date)
+      const ownerAccUpdate: Record<string, unknown> = { updated_at: nowIso };
+      if (resolvedName !== undefined) ownerAccUpdate.legal_name = resolvedName;
+      if (input.store?.storeName) ownerAccUpdate.trade_name = input.store.storeName;
+      if (normalizedStorePhone !== undefined) ownerAccUpdate.phone = normalizedStorePhone;
+      if (input.store?.storeEmail) ownerAccUpdate.email = input.store.storeEmail;
+
+      if (Object.keys(ownerAccUpdate).length > 1) {
+        const { error: ownerAccErr } = await supabaseAdmin
+          .from('owner_accounts')
+          .update(ownerAccUpdate)
+          .eq('user_id', currentUser.id);
+        if (ownerAccErr) {
+          console.warn('[updateProfileAction] owner_accounts sync warning:', ownerAccErr.message);
         }
       }
     }
@@ -313,6 +341,10 @@ export async function updateProfileAction(rawInput: Record<string, unknown>): Pr
       revalidatePath('/dashboard');
       revalidatePath('/owner');
       revalidatePath('/stores');
+      revalidatePath('/admin');
+      revalidatePath('/admin/kyc-stores');
+      revalidatePath('/admin/kyc-review');
+      revalidatePath('/admin/compliance');
     } catch {
       // Non-blocking in test environments
     }

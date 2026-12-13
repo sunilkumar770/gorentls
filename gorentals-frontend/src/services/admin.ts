@@ -333,7 +333,7 @@ export const adminService = {
 
     const { data, count, error } = await supabase
       .from('listings')
-      .select('*, owner:users!listings_owner_id_fkey(full_name)', { count: 'exact' })
+      .select('*, owner:users!listings_owner_id_fkey(full_name, email, phone)', { count: 'exact' })
       .order('created_at', { ascending: false })
       .range(from, to);
 
@@ -357,7 +357,7 @@ export const adminService = {
       price_per_day: Number(l.price_per_day || 0),
       rentalPricePerDay: Number(l.price_per_day || 0),
       ownerName: l.owner?.full_name || 'Verified Owner',
-      owner: l.owner ? { fullName: l.owner.full_name } : undefined,
+      owner: l.owner ? { fullName: l.owner.full_name, email: l.owner.email, phone: l.owner.phone } : undefined,
     }));
 
     return {
@@ -376,7 +376,7 @@ export const adminService = {
 
     const { data, count, error } = await supabase
       .from('listings')
-      .select('*, owner:users!listings_owner_id_fkey(full_name)', { count: 'exact' })
+      .select('*, owner:users!listings_owner_id_fkey(full_name, email, phone)', { count: 'exact' })
       .eq('is_published', false)
       .eq('verification_status', 'PENDING')
       .order('created_at', { ascending: false })
@@ -402,7 +402,7 @@ export const adminService = {
       price_per_day: Number(l.price_per_day || 0),
       rentalPricePerDay: Number(l.price_per_day || 0),
       ownerName: l.owner?.full_name || 'Verified Owner',
-      owner: l.owner ? { fullName: l.owner.full_name } : undefined,
+      owner: l.owner ? { fullName: l.owner.full_name, email: l.owner.email, phone: l.owner.phone } : undefined,
     }));
 
     return {
@@ -598,15 +598,7 @@ export const adminService = {
       .select('*', { count: 'exact' });
 
     if (account && account !== '') {
-      if (account === 'BANK_SETTLEMENT') {
-        query = query.or('description.ilike.%captured%,description.ilike.%transferred%,description.ilike.%payout%,description.ilike.%refund%');
-      } else {
-        let dbAccount = account;
-        if (account === 'SECURITY_HOLD') dbAccount = 'SECURITY_DEPOSIT';
-        else if (account === 'TAX_TDS') dbAccount = 'TDS';
-        else if (account === 'TAX_TCS') dbAccount = 'GST';
-        query = query.eq('account', dbAccount);
-      }
+      query = query.eq('account', account);
     }
 
     const { data, count, error } = await query
@@ -619,17 +611,12 @@ export const adminService = {
     }
 
     const content: AdminLedgerTransaction[] = (data || []).map((l: any) => {
-      let feAccount = l.account;
-      if (l.account === 'SECURITY_DEPOSIT') feAccount = 'SECURITY_HOLD';
-      else if (l.account === 'TDS') feAccount = 'TAX_TDS';
-      else if (l.account === 'GST') feAccount = 'TAX_TCS';
-
       return {
         id: String(l.id),
         bookingId: String(l.booking_id),
         paymentId: l.reference_id || null,
-        account: feAccount as any,
-        direction: inferLedgerDirection(l.account, l.description),
+        account: l.account as any,
+        direction: l.direction || inferLedgerDirection(l.account, l.description),
         amount: Number(l.amount || 0),
         currency: 'INR',
         reason: l.description || '',
@@ -660,17 +647,12 @@ export const adminService = {
     }
 
     return (data || []).map((l: any) => {
-      let feAccount = l.account;
-      if (l.account === 'SECURITY_DEPOSIT') feAccount = 'SECURITY_HOLD';
-      else if (l.account === 'TDS') feAccount = 'TAX_TDS';
-      else if (l.account === 'GST') feAccount = 'TAX_TCS';
-
       return {
         id: String(l.id),
         bookingId: String(l.booking_id),
         paymentId: l.reference_id || null,
-        account: feAccount as any,
-        direction: inferLedgerDirection(l.account, l.description),
+        account: l.account as any,
+        direction: l.direction || inferLedgerDirection(l.account, l.description),
         amount: Number(l.amount || 0),
         currency: 'INR',
         reason: l.description || '',

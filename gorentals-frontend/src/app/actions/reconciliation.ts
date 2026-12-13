@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { getSupabaseServerClient, getSupabaseAdminClient } from '@/lib/supabase';
+import { getSupabaseAdminClient } from '@/lib/supabase';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 import { runReconciliationJob } from '@/services/reconciliationRunner';
 
@@ -80,7 +80,7 @@ export async function getReconciliationRunsAction(): Promise<any[]> {
     const authCheck = await assertAdminCaller(token);
     if ('error' in authCheck) return [];
 
-    const supabase = getSupabaseServerClient(token!);
+    const supabase = getSupabaseAdminClient();
     // Get unique observed_at timestamps representing recent runs (bounded)
     const { data: issues, error } = await supabase
       .from('payment_reconciliation_issues')
@@ -168,7 +168,7 @@ export async function getReconciliationResultsPaginatedAction(
     const from = Math.max(0, page) * pageSize;
     const to = from + pageSize - 1;
 
-    const supabase = getSupabaseServerClient(token!);
+    const supabase = getSupabaseAdminClient();
     let query = supabase
       .from('payment_reconciliation_issues')
       .select('*, payment:payments(*)', { count: 'exact' })
@@ -206,7 +206,7 @@ export async function resolveReconciliationResultAction(resultId: string, notes:
     const authCheck = await assertAdminCaller(token);
     if ('error' in authCheck) return { error: authCheck.error };
 
-    const supabase = getSupabaseServerClient(token!);
+    const supabase = getSupabaseAdminClient();
     const { data, error } = await supabase
       .from('payment_reconciliation_issues')
       .update({

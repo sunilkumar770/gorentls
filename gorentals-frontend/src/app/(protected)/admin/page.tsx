@@ -93,6 +93,7 @@ function AdminDashboard() {
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState(false);
   const [payoutTrigger, setPayoutTrigger] = useState(0);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Sync tab state with query parameter if present
   useEffect(() => {
@@ -138,6 +139,11 @@ function AdminDashboard() {
   const handlePayoutAltered = useCallback(() => {
     setPayoutTrigger(prev => prev + 1);
     loadStats();
+  }, [loadStats]);
+
+  const handleRefreshAll = useCallback(() => {
+    loadStats();
+    setRefreshKey((prev) => prev + 1);
   }, [loadStats]);
 
   if (authLoading || !user || !isAdmin) {
@@ -208,7 +214,7 @@ function AdminDashboard() {
             className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-surface-lowest shadow-sm hover:bg-surface-subtle transition-all border border-border-subtle font-bold text-xs text-brand-primary uppercase tracking-wider">
             <ClipboardList size={15} /> KYC Queue
           </button>
-          <button onClick={loadStats}
+          <button onClick={handleRefreshAll}
             title="Refresh all data"
             aria-label="Refresh all data"
             className="p-3 rounded-2xl bg-surface-lowest shadow-sm hover:bg-surface-subtle transition-all border border-border-subtle text-text-secondary hover:text-text-primary">
@@ -245,20 +251,20 @@ function AdminDashboard() {
             ) :
               stats ? <OverviewTab stats={stats} onRetry={loadStats} /> : null
         )}
-        {activeTab === 'users'           && <UsersTab />}
-        {activeTab === 'owners'          && <OwnersTab />}
-        {activeTab === 'kyc'             && <UserKYCTab />}
-        {activeTab === 'kyc-stores'      && <StoreKYCTab />}
-        {activeTab === 'listings'        && <ListingsTab />}
-        {activeTab === 'bookings'        && <BookingsTab />}
-        {activeTab === 'disputes'        && <DisputesTab />}
-        {activeTab === 'enquiries'       && <EnquiriesTab />}
-        {activeTab === 'reviews'         && <ReviewsTab />}
-        {activeTab === 'payouts'         && <PayoutsTab payoutTrigger={payoutTrigger} onPayoutAltered={handlePayoutAltered} />}
-        {activeTab === 'ledger'          && <LedgerTab payoutTrigger={payoutTrigger} />}
-        {activeTab === 'payout-accounts' && <PayoutAccountsTab onPayoutAltered={handlePayoutAltered} />}
-        {activeTab === 'reconciliation'  && <ReconciliationTab />}
-        {activeTab === 'audit'           && <AuditLogTab />}
+        {activeTab === 'users'           && <UsersTab key={`users-${refreshKey}`} />}
+        {activeTab === 'owners'          && <OwnersTab key={`owners-${refreshKey}`} />}
+        {activeTab === 'kyc'             && <UserKYCTab key={`kyc-${refreshKey}`} />}
+        {activeTab === 'kyc-stores'      && <StoreKYCTab key={`kyc-stores-${refreshKey}`} />}
+        {activeTab === 'listings'        && <ListingsTab key={`listings-${refreshKey}`} />}
+        {activeTab === 'bookings'        && <BookingsTab key={`bookings-${refreshKey}`} />}
+        {activeTab === 'disputes'        && <DisputesTab key={`disputes-${refreshKey}`} />}
+        {activeTab === 'enquiries'       && <EnquiriesTab key={`enquiries-${refreshKey}`} />}
+        {activeTab === 'reviews'         && <ReviewsTab key={`reviews-${refreshKey}`} />}
+        {activeTab === 'payouts'         && <PayoutsTab key={`payouts-${refreshKey}`} payoutTrigger={payoutTrigger} onPayoutAltered={handlePayoutAltered} />}
+        {activeTab === 'ledger'          && <LedgerTab key={`ledger-${refreshKey}`} payoutTrigger={payoutTrigger} />}
+        {activeTab === 'payout-accounts' && <PayoutAccountsTab key={`payout-accounts-${refreshKey}`} onPayoutAltered={handlePayoutAltered} />}
+        {activeTab === 'reconciliation'  && <ReconciliationTab key={`reconciliation-${refreshKey}`} />}
+        {activeTab === 'audit'           && <AuditLogTab key={`audit-${refreshKey}`} />}
       </div>
 
     </div>

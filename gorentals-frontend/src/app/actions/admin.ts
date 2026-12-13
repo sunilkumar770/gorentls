@@ -10,6 +10,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import {
   approveOwnerKyc,
+  approveRenterKyc,
   rejectOwnerKyc,
   requestOwnerKycChanges,
 } from '@/services/adminKycOrchestrator';
@@ -83,16 +84,86 @@ async function assertTargetUserMutable(
   }
 }
 
+async function resolveStoreOwnerUserId(
+  supabaseAdmin: ReturnType<typeof getSupabaseAdminClient>,
+  idOrOwnerUserId: string
+): Promise<string> {
+  const validId = uuidSchema.parse(idOrOwnerUserId.trim());
+
+  const { data: byApp } = await supabaseAdmin
+    .from('owner_kyc_applications')
+    .select('user_id')
+    .eq('id', validId)
+    .maybeSingle();
+  if (byApp?.user_id) return byApp.user_id;
+
+  const { data: byStore } = await supabaseAdmin
+    .from('store_onboarding_profiles')
+    .select('owner_user_id')
+    .eq('store_id', validId)
+    .maybeSingle();
+  if (byStore?.owner_user_id) return byStore.owner_user_id;
+
+  return validId;
+}
+
 export async function verifyUserKYCAction(userId: string) {
   try {
     const adminProfile = await assertAdmin();
-    return await approveOwnerKyc(userId, {
-      id: adminProfile.id,
-      email: adminProfile.email,
-    });
+    uuidSchema.parse(userId);
+    const supabaseAdmin = getSupabaseAdminClient();
+    const actor = { id: adminProfile.id, email: adminProfile.email };
+
+    const [{ data: targetUser, error: userErr }, { data: ownerKyc }, { data: storeProfile }] =
+      await Promise.all([
+        supabaseAdmin.from('users').select('user_type').eq('id', userId).maybeSingle(),
+        supabaseAdmin.from('owner_kyc_applications').select('id').eq('user_id', userId).maybeSingle(),
+        supabaseAdmin.from('store_onboarding_profiles').select('store_id').eq('owner_user_id', userId).maybeSingle(),
+      ]);
+    if (userErr) throw userErr;
+
+    const normalizedRole = String(targetUser?.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+    if (normalizedRole === 'OWNER' || Boolean(ownerKyc?.id || storeProfile?.store_id)) {
+      return await approveOwnerKyc(userId, actor);
+    }
+    return await approveRenterKyc(userId, actor);
   } catch (err: any) {
     console.error(`[adminActions] verifyUserKYC failed for ${userId}:`, err.message || err);
     return { error: err.message || 'Verification failed.' };
+  }
+}
+
+export async function verifyRenterKYCAction(userId: string) {
+  try {
+    const adminProfile = await assertAdmin();
+    return await approveRenterKyc(userId, { id: adminProfile.id, email: adminProfile.email });
+  } catch (err: any) {
+    console.error(`[adminActions] verifyRenterKYC failed for ${userId}:`, err.message || err);
+    return { error: err.message || 'Renter verification failed.' };
+  }
+}
+
+export async function approveStoreKYCAction(storeOrAppOrOwnerId: string) {
+  try {
+    const adminProfile = await assertAdmin();
+    const supabaseAdmin = getSupabaseAdminClient();
+    const ownerUserId = await resolveStoreOwnerUserId(supabaseAdmin, storeOrAppOrOwnerId);
+    return await approveOwnerKyc(ownerUserId, { id: adminProfile.id, email: adminProfile.email });
+  } catch (err: any) {
+    console.error(`[adminActions] approveStoreKYCAction failed:`, err.message || err);
+    return { error: err.message || 'Store KYC approval failed.' };
+  }
+}
+
+export async function rejectStoreKYCAction(storeOrAppOrOwnerId: string, reason: string) {
+  try {
+    const adminProfile = await assertAdmin();
+    const supabaseAdmin = getSupabaseAdminClient();
+    const ownerUserId = await resolveStoreOwnerUserId(supabaseAdmin, storeOrAppOrOwnerId);
+    return await rejectOwnerKyc(ownerUserId, reason, { id: adminProfile.id, email: adminProfile.email });
+  } catch (err: any) {
+    console.error(`[adminActions] rejectStoreKYCAction failed:`, err.message || err);
+    return { error: err.message || 'Store KYC rejection failed.' };
   }
 }
 
@@ -144,6 +215,7 @@ export async function suspendUserAction(userId: string) {
     const { error: listingErr } = await supabaseAdmin
       .from('listings')
       .update({
+        status: 'draft',
         is_published: false,
         is_available: false,
         is_bookable: false,
@@ -231,7 +303,7 @@ export async function approveListingAction(listingId: string) {
     // Compliance Gate & Category Evaluation
     const { data: listingData } = await supabaseAdmin
       .from('listings')
-      .select('owner_id, state, location, category')
+      .select('owner_id, state, location, category, seating_capacity, driver_option, permit_type')
       .eq('id', listingId)
       .maybeSingle();
 
@@ -252,6 +324,62 @@ export async function approveListingAction(listingId: string) {
       return {
         error: `Cannot approve non-travel listing category '${listingData.category}'. Allowed categories: cars, bikes, vans, tempo_travellers, mini_buses, buses.`,
       };
+    }
+
+    const SEAT_BOUNDS: Record<string, [number, number]> = {
+      bikes: [1, 2],
+      cars: [4, 8],
+      vans: [9, 11],
+      tempo_travellers: [12, 26],
+      mini_buses: [27, 35],
+      buses: [36, 60],
+    };
+    const [minSeats, maxSeats] = SEAT_BOUNDS[normalizedCategory];
+    const seatCap = listingData.seating_capacity;
+    if (
+      typeof seatCap !== 'number' ||
+      !Number.isInteger(seatCap) ||
+      seatCap < minSeats ||
+      seatCap > maxSeats
+    ) {
+      return {
+        error: `Listing seating capacity must be an integer between ${minSeats} and ${maxSeats} for '${normalizedCategory}'.`,
+      };
+    }
+
+    const driverOpt = String(listingData.driver_option || '').trim();
+    const VALID_DRIVER_OPTIONS = new Set(['self_drive', 'with_driver', 'both']);
+    if (!VALID_DRIVER_OPTIONS.has(driverOpt)) {
+      return {
+        error: `Listing driver_option must be set to self_drive, with_driver, or both before approval.`,
+      };
+    }
+    if (normalizedCategory === 'bikes' && driverOpt !== 'self_drive') {
+      return {
+        error: `Bikes only permit driver_option 'self_drive'.`,
+      };
+    }
+    if (
+      ['tempo_travellers', 'mini_buses', 'buses'].includes(normalizedCategory) &&
+      driverOpt !== 'with_driver'
+    ) {
+      return {
+        error: `Category '${normalizedCategory}' requires driver_option 'with_driver'.`,
+      };
+    }
+
+    if (driverOpt !== 'self_drive') {
+      const VALID_PERMITS = new Set([
+        'ALL_INDIA_TOURIST_PERMIT',
+        'CONTRACT_CARRIAGE',
+        'STATE_PERMIT',
+      ]);
+      const permitType = String(listingData.permit_type || '').trim();
+      if (!VALID_PERMITS.has(permitType)) {
+        return {
+          error: `Commercial chauffeured listings require a valid commercial passenger permit (ALL_INDIA_TOURIST_PERMIT, CONTRACT_CARRIAGE, or STATE_PERMIT).`,
+        };
+      }
     }
 
     if (listingData.owner_id) {
@@ -418,6 +546,7 @@ export async function deleteUserAction(userId: string) {
       const { error: unpubErr } = await supabaseAdmin
         .from('listings')
         .update({
+          status: 'draft',
           is_published: false,
           is_available: false,
           is_bookable: false,
@@ -1031,8 +1160,7 @@ export async function getAdminOperationsMetrics() {
       .eq('status', 'SUCCESS')
       .gte('updated_at', todayDate);
 
-    // Ledger imbalances
-    const ledgerImbalancesPromise = supabaseAdmin.rpc('check_ledger_imbalances_count');
+    // Ledger imbalances computed directly from ledger_transactions below
 
     // ── 2. Queue Health ──
     const pendingRefundsPromise = supabaseAdmin
@@ -1196,22 +1324,16 @@ export async function getAdminOperationsMetrics() {
   }
 }
 
-// Fallback logic to check ledger imbalance counts programmatically if function doesn't exist
+// Direct ledger imbalance computation (computes per-booking DEBIT/CREDIT net deltas)
 async function ledgerImbalancesResPromiseFallback(supabaseAdmin: any): Promise<number> {
   try {
-    const { data, error } = await supabaseAdmin.rpc('check_ledger_imbalances_count');
-    if (!error && data !== null) return Number(data);
-  } catch (e) {}
-
-  // Manual query fallback
-  try {
-    const { data } = await supabaseAdmin
+    const { data, error } = await supabaseAdmin
       .from('ledger_transactions')
       .select('booking_id, direction, amount');
 
+    if (error) throw error;
     if (!data) return 0;
-    
-    // Group and calculate imbalance count
+
     const balances: Record<string, number> = {};
     data.forEach((tx: any) => {
       const amt = Number(tx.amount);
@@ -1220,7 +1342,7 @@ async function ledgerImbalancesResPromiseFallback(supabaseAdmin: any): Promise<n
     });
 
     let imbalanceCount = 0;
-    Object.values(balances).forEach(bal => {
+    Object.values(balances).forEach((bal) => {
       if (Math.abs(bal) > 0.01) imbalanceCount++;
     });
 

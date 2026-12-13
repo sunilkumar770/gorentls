@@ -5,6 +5,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { adminService, type AuditLog } from '@/services/admin';
 import { Pagination, Th, Td, Loader, TableWrap } from './shared';
 import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
+import toast from 'react-hot-toast';
 
 const actionColour = (action: string): string => {
   const a = action.toUpperCase();
@@ -25,8 +26,9 @@ export default function AuditLogTab() {
       const d = await adminService.getAuditLog(page);
       setLogs(d.content);
       setTotalPages(d.totalPages);
-    } catch (e) { 
-      console.error(e); 
+    } catch (e: any) { 
+      console.error(e);
+      toast.error(e?.message || 'Failed to load audit logs.');
     } finally { 
       setLoading(false); 
     }

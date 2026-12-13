@@ -26,8 +26,9 @@ export default function UsersTab() {
       const d = await adminService.getUsers(page, 20, debouncedSearch);
       setUsers(d.content);
       setTotalPages(d.totalPages);
-    } catch (e) { 
-      console.error(e); 
+    } catch (e: any) { 
+      console.error(e);
+      toast.error(e?.message || 'Failed to load users.');
     } finally { 
       setLoading(false); 
     }

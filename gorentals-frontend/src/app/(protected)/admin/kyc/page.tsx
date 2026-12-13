@@ -9,9 +9,10 @@ import {
   FileText, ChevronRight, Download, ZoomIn
 } from "lucide-react";
 import { adminService } from "@/services/admin";
+import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/Button";
 import { useDebouncedRealtime } from "@/hooks/useDebouncedRealtime";
-import { getKYCDocumentSignedUrlAction } from "@/app/actions/admin";
+import { getKYCDocumentSignedUrlAction, verifyRenterKYCAction } from "@/app/actions/admin";
 
 interface KYCUser {
   id: string;
@@ -72,20 +73,31 @@ export default function AdminKYCPage() {
   const fetchPendingKYC = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await adminService.getUsers(0, 50, '');
-      const pending = result.content.filter(u => u.kycStatus === 'SUBMITTED' && u.userType === 'RENTER');
-      setUsers(pending.map(u => ({
-        id: u.id,
-        fullName: u.fullName,
-        email: u.email,
-        kycStatus: u.kycStatus || 'SUBMITTED',
-        kycDocumentType: u.kycDocumentType || '',
-        kycDocumentId: u.kycDocumentId || '',
-        kycDocumentUrl: u.kycDocumentUrl || '',
-        createdAt: u.createdAt,
-      })));
-    } catch (err) {
-      toast.error("Failed to load pending KYC requests");
+      const { data, error } = await supabase
+        .from('users')
+        .select('id, full_name, email, created_at, user_profiles!inner(kyc_status, kyc_document_type, kyc_document_id, kyc_document_url)')
+        .eq('user_type', 'RENTER')
+        .eq('user_profiles.kyc_status', 'SUBMITTED')
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+
+      setUsers((data || []).map((u: any) => {
+        const profile = Array.isArray(u.user_profiles) ? u.user_profiles[0] : u.user_profiles;
+        return {
+          id: u.id,
+          fullName: u.full_name || 'User',
+          email: u.email || '',
+          kycStatus: profile?.kyc_status || 'SUBMITTED',
+          kycDocumentType: profile?.kyc_document_type || '',
+          kycDocumentId: profile?.kyc_document_id || '',
+          kycDocumentUrl: profile?.kyc_document_url || '',
+          createdAt: u.created_at,
+        };
+      }));
+    } catch (err: any) {
+      console.error('Error loading pending renter KYC requests:', err);
+      toast.error(err?.message || "Failed to load pending KYC requests");
     } finally {
       setLoading(false);
     }
@@ -100,7 +112,8 @@ export default function AdminKYCPage() {
   const handleApprove = async (userId: string) => {
     setProcessing(userId);
     try {
-      await adminService.verifyUserKYC(userId);
+      const res = await verifyRenterKYCAction(userId);
+      if (res?.error) throw new Error(res.error);
       toast.success("User verified successfully");
       setUsers(prev => prev.filter(u => u.id !== userId));
       if (selectedUser?.id === userId) setSelectedUser(null);

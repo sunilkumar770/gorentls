@@ -6,6 +6,7 @@ import { adminService, type AdminLedgerTransaction } from '@/services/admin';
 import { formatCurrency } from '@/lib/utils';
 import { Pagination, Th, Td, Loader, TableWrap } from './shared';
 import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
+import toast from 'react-hot-toast';
 
 interface LedgerTabProps {
   payoutTrigger: number;
@@ -24,8 +25,9 @@ export default function LedgerTab({ payoutTrigger }: LedgerTabProps) {
       const d = await adminService.getLedger(page, 20, account || undefined);
       setTransactions(d.content);
       setTotalPages(d.totalPages);
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      toast.error(e?.message || 'Failed to load ledger transactions.');
     } finally {
       setLoading(false);
     }

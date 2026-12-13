@@ -26,8 +26,9 @@ export default function OwnersTab() {
       const d = await adminService.getOwners(page, 20, debouncedSearch);
       setOwners(d.content);
       setTotalPages(d.totalPages);
-    } catch (e) { 
-      console.error(e); 
+    } catch (e: any) { 
+      console.error(e);
+      toast.error(e?.message || 'Failed to load owners.');
     } finally { 
       setLoading(false); 
     }

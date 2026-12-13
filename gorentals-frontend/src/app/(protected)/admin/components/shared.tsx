@@ -9,13 +9,13 @@ export function StatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
     ACTIVE: 'bg-[#f97316]/10 text-[#9d4300]',
     CONFIRMED: 'bg-blue-100/50 text-blue-700',
-    APPROVED: 'bg-red-100/50 text-red-700',
+    APPROVED: 'bg-emerald-100/70 text-emerald-700',
     PENDING: 'bg-amber-100/50 text-amber-700',
     COMPLETED: 'bg-[#251913]/5 text-[#8c7164]',
     REJECTED: 'bg-red-100/50 text-red-600',
     CANCELLED: 'bg-red-100/50 text-red-600',
     SUSPENDED: 'bg-red-100/50 text-red-600',
-    PAID: 'bg-red-100/50 text-red-700',
+    PAID: 'bg-emerald-100/70 text-emerald-700',
     UNPAID: 'bg-amber-100/50 text-amber-700',
     RENTER: 'bg-sky-100/50 text-sky-700',
     OWNER: 'bg-purple-100/50 text-purple-700',
@@ -75,7 +75,7 @@ export function ActionBtn({ label, onClick, variant = 'default', disabled = fals
   const styles = {
     default: 'bg-[#251913]/5 text-[#251913] hover:bg-[#251913]/10',
     danger: 'bg-red-50 text-red-600 hover:bg-red-100',
-    success: 'bg-red-50 text-red-700 hover:bg-red-100',
+    success: 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100',
   };
   return (
     <button onClick={onClick} disabled={disabled}
