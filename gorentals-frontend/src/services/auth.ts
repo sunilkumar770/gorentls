@@ -153,11 +153,12 @@ export const loginUser = signIn;
  */
 export async function adminSignIn(
   email: string,
-  password: string
+  password: string,
+  turnstileToken?: string
 ): Promise<{ data?: BackendAuthResponse; error?: string }> {
   try {
     const { adminSignInAction } = await import('@/app/actions/auth');
-    const result = await adminSignInAction(email, password);
+    const result = await adminSignInAction(email, password, turnstileToken);
 
     if (result.error || !result.data) {
       return { error: result.error || 'Admin login failed.' };

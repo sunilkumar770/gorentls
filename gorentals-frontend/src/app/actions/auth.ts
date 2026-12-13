@@ -8,6 +8,17 @@ import { parseToken, verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 import { clearAuthCache } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 
+function resolveCookieDomain(host: string | null): string | undefined {
+  if (process.env.NODE_ENV !== 'production' || !host) {
+    return undefined;
+  }
+  const hostname = host.split(':')[0].toLowerCase();
+  if (hostname === 'gorentls.com' || hostname.endsWith('.gorentls.com')) {
+    return 'gorentls.com';
+  }
+  return undefined;
+}
+
 function getAdminAuthClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -237,13 +248,14 @@ export async function signInAction(email: string, password: string, turnstileTok
 
   // Synchronize token cookie for legacy middleware compatibility
   if (token) {
+    const cookieDomain = resolveCookieDomain(headersList.get('x-forwarded-host') || headersList.get('host'));
     cookieStore.set('gorentals_token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       maxAge: 60 * 60 * 24, // 1 day
       path: '/',
-      domain: process.env.NODE_ENV === 'production' ? 'gorentls.com' : undefined,
+      domain: cookieDomain,
     });
   }
 
@@ -325,6 +337,11 @@ export async function adminSignInAction(email: string, password: string, turnsti
     return { error: 'Access denied. Administrative credentials required.' };
   }
 
+  if (userData.is_active === false || userData.is_active === null) {
+    await supabase.auth.signOut();
+    return { error: 'Administrative account is deactivated. Contact a Super Admin.' };
+  }
+
   // 5. Synchronize app_metadata in auth.users so JWT claims contain the verified admin role
   try {
     await adminAuthClient.auth.admin.updateUserById(authData.user.id, {
@@ -352,13 +369,14 @@ export async function adminSignInAction(email: string, password: string, turnsti
 
   // 7. Write token cookie
   if (token) {
+    const cookieDomain = resolveCookieDomain(headersList.get('x-forwarded-host') || headersList.get('host'));
     cookieStore.set('gorentals_token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       maxAge: 60 * 60 * 24, // 1 day
       path: '/',
-      domain: process.env.NODE_ENV === 'production' ? 'gorentls.com' : undefined,
+      domain: cookieDomain,
     });
   }
 
@@ -478,13 +496,14 @@ export async function signUpAction(
   }
 
   if (token) {
+    const cookieDomain = resolveCookieDomain(headersList.get('x-forwarded-host') || headersList.get('host'));
     cookieStore.set('gorentals_token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       maxAge: 60 * 60 * 24, // 1 day
       path: '/',
-      domain: process.env.NODE_ENV === 'production' ? 'gorentls.com' : undefined,
+      domain: cookieDomain,
     });
   }
 
@@ -501,26 +520,30 @@ export async function signUpAction(
 }
 
 export async function setTokenAction(token: string) {
+  const headersList = await headers();
   const cookieStore = await cookies();
+  const cookieDomain = resolveCookieDomain(headersList.get('x-forwarded-host') || headersList.get('host'));
   cookieStore.set('gorentals_token', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     maxAge: 60 * 60 * 24, // 1 day
     path: '/',
-    domain: process.env.NODE_ENV === 'production' ? 'gorentls.com' : undefined,
+    domain: cookieDomain,
   });
 }
 
 export async function deleteTokenAction() {
+  const headersList = await headers();
   const cookieStore = await cookies();
+  const cookieDomain = resolveCookieDomain(headersList.get('x-forwarded-host') || headersList.get('host'));
   cookieStore.set('gorentals_token', '', {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict',
     expires: new Date(0),
     path: '/',
-    domain: process.env.NODE_ENV === 'production' ? 'gorentls.com' : undefined,
+    domain: cookieDomain,
   });
 }
 
@@ -592,13 +615,13 @@ export async function upgradeToOwnerAction() {
     if (refreshError) {
       console.error('[upgradeToOwnerAction] Failed to refresh session on server:', refreshError);
     } else if (refreshData?.session) {
-      const host = headersList.get('host') || '';
+      const cookieDomain = resolveCookieDomain(headersList.get('x-forwarded-host') || headersList.get('host'));
       cookieStore.set('gorentals_token', refreshData.session.access_token, {
         path: '/',
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
-        domain: host.includes('gorentls.com') ? 'gorentls.com' : undefined,
+        domain: cookieDomain,
       });
     }
 

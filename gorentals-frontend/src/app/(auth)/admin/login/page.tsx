@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
@@ -8,22 +8,42 @@ import { adminSignIn, buildProfile } from '@/services/auth';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Turnstile } from '@/components/ui/Turnstile';
 import { Lock, Mail, ShieldAlert } from 'lucide-react';
 import { LogoMark } from '@/components/ui/Logo';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileKey, setTurnstileKey] = useState(0);
   const [loading, setLoading] = useState(false);
 
   const router = useRouter();
   const { login } = useAuth();
 
+  const handleTurnstileVerify = useCallback((token: string) => {
+    setTurnstileToken(token);
+  }, []);
+
+  const handleTurnstileExpire = useCallback(() => {
+    setTurnstileToken('');
+  }, []);
+
+  const handleTurnstileError = useCallback(() => {
+    setTurnstileToken('');
+    toast.error('Bot verification failed. Please retry the security check.');
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!turnstileToken) {
+      toast.error('Please complete the security verification first.');
+      return;
+    }
     setLoading(true);
     try {
-      const { data, error } = await adminSignIn(email, password);
+      const { data, error } = await adminSignIn(email, password, turnstileToken);
       if (error || !data) throw new Error(error || 'Admin authentication failed');
       const profile = buildProfile(data);
       login(data.accessToken, profile, data.refreshToken);
@@ -33,6 +53,8 @@ export default function AdminLoginPage() {
     } catch (err: unknown) {
       const error = err as { message?: string };
       toast.error(error.message || 'Authentication failure. Check your credentials.');
+      setTurnstileToken('');
+      setTurnstileKey((prev) => prev + 1);
       setLoading(false);
     }
   };
@@ -82,9 +104,18 @@ export default function AdminLoginPage() {
               />
             </div>
 
+            <Turnstile
+              key={turnstileKey}
+              theme="dark"
+              onVerify={handleTurnstileVerify}
+              onExpire={handleTurnstileExpire}
+              onError={handleTurnstileError}
+            />
+
             <Button
               type="submit"
               loading={loading}
+              disabled={loading || !turnstileToken}
               className="w-full py-3.5 bg-amber-500 text-black hover:bg-amber-400 mt-2"
             >
               Access Control Panel

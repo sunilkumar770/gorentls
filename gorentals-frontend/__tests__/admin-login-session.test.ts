@@ -65,4 +65,27 @@ describe('Admin Login & Session Sync Unit Tests', () => {
     expect(result.data).toBeUndefined();
     expect(supabase.auth.setSession).not.toHaveBeenCalled();
   });
+
+  it('adminSignIn forwards 3rd turnstileToken argument to adminSignInAction', async () => {
+    const { adminSignInAction } = await import('@/app/actions/auth');
+    (adminSignInAction as any).mockResolvedValue({
+      success: true,
+      data: {
+        accessToken: 'tok-access',
+        refreshToken: 'tok-refresh',
+        userType: 'ADMIN',
+        email: 'admin@gorentls.com',
+        fullName: 'Admin User',
+        userId: 'admin-id-123',
+      },
+    });
+
+    const result = await adminSignIn('admin@gorentls.com', 'password123', 'cf-token-123');
+    expect(result.error).toBeUndefined();
+    expect(adminSignInAction).toHaveBeenCalledWith(
+      'admin@gorentls.com',
+      'password123',
+      'cf-token-123'
+    );
+  });
 });

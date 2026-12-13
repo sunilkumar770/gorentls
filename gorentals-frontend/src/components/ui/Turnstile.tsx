@@ -7,6 +7,7 @@ interface TurnstileProps {
   onVerify: (token: string) => void;
   onExpire?: () => void;
   onError?: () => void;
+  theme?: 'light' | 'dark' | 'auto';
 }
 
 declare global {
@@ -28,9 +29,24 @@ declare global {
   }
 }
 
-export function Turnstile({ onVerify, onExpire, onError }: TurnstileProps) {
+export function Turnstile({
+  onVerify,
+  onExpire,
+  onError,
+  theme = 'auto',
+}: TurnstileProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
+
+  const onVerifyRef = useRef(onVerify);
+  const onExpireRef = useRef(onExpire);
+  const onErrorRef = useRef(onError);
+
+  useEffect(() => {
+    onVerifyRef.current = onVerify;
+    onExpireRef.current = onExpire;
+    onErrorRef.current = onError;
+  }, [onVerify, onExpire, onError]);
 
   const isProd = process.env.NODE_ENV === 'production';
   const configuredSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -57,10 +73,10 @@ export function Turnstile({ onVerify, onExpire, onError }: TurnstileProps) {
         try {
           const widgetId = window.turnstile.render(containerRef.current, {
             sitekey: siteKey,
-            callback: onVerify,
-            'expired-callback': onExpire,
-            'error-callback': onError,
-            theme: 'auto',
+            callback: (token: string) => onVerifyRef.current(token),
+            'expired-callback': () => onExpireRef.current?.(),
+            'error-callback': () => onErrorRef.current?.(),
+            theme,
           });
           widgetIdRef.current = widgetId;
         } catch (e) {
@@ -69,26 +85,32 @@ export function Turnstile({ onVerify, onExpire, onError }: TurnstileProps) {
       }
     };
 
+    let interval: ReturnType<typeof setInterval> | undefined;
     if (window.turnstile) {
       renderWidget();
     } else {
       // Wait for window.turnstile to become available
-      const interval = setInterval(() => {
+      interval = setInterval(() => {
         if (window.turnstile) {
           renderWidget();
-          clearInterval(interval);
+          if (interval) {
+            clearInterval(interval);
+            interval = undefined;
+          }
         }
       }, 100);
-      return () => clearInterval(interval);
     }
 
     return () => {
+      if (interval) {
+        clearInterval(interval);
+      }
       if (window.turnstile && widgetIdRef.current) {
         window.turnstile.remove(widgetIdRef.current);
         widgetIdRef.current = null;
       }
     };
-  }, [siteKey, onVerify, onExpire, onError]);
+  }, [siteKey, theme]);
 
   // If siteKey is absent in production, return null and do not render DOM container
   if (!siteKey) {
