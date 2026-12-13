@@ -64,10 +64,12 @@ export async function getReconciliationRunsAction(): Promise<any[]> {
     if ('error' in authCheck) return [];
 
     const supabase = getSupabaseServerClient(token!);
-    // Get unique observed_at timestamps representing runs
+    // Get unique observed_at timestamps representing recent runs (bounded)
     const { data: issues, error } = await supabase
       .from('payment_reconciliation_issues')
-      .select('observed_at, resolved_at');
+      .select('observed_at, resolved_at')
+      .order('observed_at', { ascending: false })
+      .limit(500);
 
     if (error) {
       console.error('getReconciliationRunsAction failed:', error);
@@ -94,47 +96,90 @@ export async function getReconciliationRunsAction(): Promise<any[]> {
   }
 }
 
+export interface PaginatedReconciliationResults {
+  content: any[];
+  totalElements: number;
+  totalPages: number;
+  page: number;
+  pageSize: number;
+}
+
+function mapReconciliationIssue(issue: any) {
+  const dbAmount = Number(issue.db_amount);
+  const gatewayAmount = Number(issue.gateway_amount);
+  const amountMismatch = Math.abs(dbAmount - gatewayAmount) > 0.01;
+
+  return {
+    id: issue.id,
+    entityType: 'PAYMENT',
+    externalId: issue.payment?.razorpay_payment_id || 'N/A',
+    internalId: issue.payment_id,
+    discrepancyType: amountMismatch ? 'AMOUNT_MISMATCH' : 'STATUS_MISMATCH',
+    externalAmount: gatewayAmount,
+    internalAmount: dbAmount,
+    externalStatus: issue.gateway_status || 'UNKNOWN',
+    internalStatus: issue.db_status || 'UNKNOWN',
+    resolved: issue.resolved_at !== null,
+    resolvedAt: issue.resolved_at || '',
+    notes: issue.notes || '',
+    createdAt: issue.observed_at,
+  };
+}
+
 export async function getReconciliationResultsAction(runId?: string): Promise<any[]> {
   try {
-    const token = await getAuthToken();
-    const authCheck = await assertAdminCaller(token);
-    if ('error' in authCheck) return [];
-
-    const supabase = getSupabaseServerClient(token!);
-    // Query issues and join the payments table to retrieve details
-    const { data: issues, error } = await supabase
-      .from('payment_reconciliation_issues')
-      .select('*, payment:payments(*)');
-
-    if (error) {
-      console.error('getReconciliationResultsAction failed:', error);
-      return [];
-    }
-
-    return (issues || []).map(issue => {
-      const dbAmount = Number(issue.db_amount);
-      const gatewayAmount = Number(issue.gateway_amount);
-      const amountMismatch = Math.abs(dbAmount - gatewayAmount) > 0.01;
-
-      return {
-        id: issue.id,
-        entityType: 'PAYMENT',
-        externalId: issue.payment?.razorpay_payment_id || 'N/A',
-        internalId: issue.payment_id,
-        discrepancyType: amountMismatch ? 'AMOUNT_MISMATCH' : 'STATUS_MISMATCH',
-        externalAmount: gatewayAmount,
-        internalAmount: dbAmount,
-        externalStatus: issue.gateway_status || 'UNKNOWN',
-        internalStatus: issue.db_status || 'UNKNOWN',
-        resolved: issue.resolved_at !== null,
-        resolvedAt: issue.resolved_at || '',
-        notes: issue.notes || '',
-        createdAt: issue.observed_at
-      };
-    });
+    const res = await getReconciliationResultsPaginatedAction(0, 100, runId);
+    return res.content;
   } catch (err) {
     console.error('getReconciliationResultsAction failed:', err);
     return [];
+  }
+}
+
+export async function getReconciliationResultsPaginatedAction(
+  page = 0,
+  pageSize = 20,
+  runId?: string
+): Promise<PaginatedReconciliationResults> {
+  try {
+    const token = await getAuthToken();
+    const authCheck = await assertAdminCaller(token);
+    if ('error' in authCheck) {
+      return { content: [], totalElements: 0, totalPages: 0, page, pageSize };
+    }
+
+    const from = Math.max(0, page) * pageSize;
+    const to = from + pageSize - 1;
+
+    const supabase = getSupabaseServerClient(token!);
+    let query = supabase
+      .from('payment_reconciliation_issues')
+      .select('*, payment:payments(*)', { count: 'exact' })
+      .order('observed_at', { ascending: false })
+      .range(from, to);
+
+    if (runId && !runId.startsWith('run_')) {
+      query = query.eq('observed_at', runId);
+    }
+
+    const { data: issues, count, error } = await query;
+
+    if (error) {
+      console.error('getReconciliationResultsPaginatedAction failed:', error);
+      return { content: [], totalElements: 0, totalPages: 0, page, pageSize };
+    }
+
+    const totalElements = count || 0;
+    return {
+      content: (issues || []).map(mapReconciliationIssue),
+      totalElements,
+      totalPages: Math.ceil(totalElements / pageSize),
+      page,
+      pageSize,
+    };
+  } catch (err) {
+    console.error('getReconciliationResultsPaginatedAction failed:', err);
+    return { content: [], totalElements: 0, totalPages: 0, page, pageSize };
   }
 }
 

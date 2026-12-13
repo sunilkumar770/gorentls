@@ -1,15 +1,15 @@
 // src/app/(protected)/admin/page.tsx
 'use client';
 
-import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
+import { useState, useEffect, useCallback, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { supabase } from '@/lib/supabase';
+import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
 import {
   Shield, Users, Package, TrendingUp,
   Building2, BookOpen, RefreshCw, ClipboardList,
   CreditCard, Coins, Banknote, ShieldCheck, ArrowLeft,
-  Star
+  Star, Scale, Inbox
 } from 'lucide-react';
 import {
   adminService,
@@ -19,7 +19,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader } from './components/shared';
 
-type Tab = 'overview' | 'users' | 'owners' | 'listings' | 'bookings' | 'payouts' | 'ledger' | 'payout-accounts' | 'audit' | 'kyc' | 'kyc-stores' | 'reviews' | 'reconciliation';
+type Tab = 'overview' | 'users' | 'owners' | 'listings' | 'bookings' | 'disputes' | 'enquiries' | 'payouts' | 'ledger' | 'payout-accounts' | 'audit' | 'kyc' | 'kyc-stores' | 'reviews' | 'reconciliation';
 
 // ─── Dynamic Tab Imports to minimize main JS bundle overhead ───
 
@@ -59,6 +59,14 @@ const BookingsTab = dynamic(() => import('./components/BookingsTab'), {
   loading: () => <Loader label="bookings register" />,
   ssr: false,
 });
+const DisputesTab = dynamic(() => import('./components/DisputesTab'), {
+  loading: () => <Loader label="disputes resolution queue" />,
+  ssr: false,
+});
+const EnquiriesTab = dynamic(() => import('./components/EnquiriesTab'), {
+  loading: () => <Loader label="booking enquiries" />,
+  ssr: false,
+});
 const PayoutsTab = dynamic(() => import('./components/PayoutsTab'), {
   loading: () => <Loader label="payout distributions" />,
   ssr: false,
@@ -89,7 +97,7 @@ function AdminDashboard() {
   // Sync tab state with query parameter if present
   useEffect(() => {
     const queryTab = searchParams.get('tab') as Tab;
-    if (queryTab && ['overview', 'users', 'owners', 'kyc', 'kyc-stores', 'listings', 'bookings', 'payouts', 'ledger', 'payout-accounts', 'audit', 'reviews', 'reconciliation'].includes(queryTab)) {
+    if (queryTab && ['overview', 'users', 'owners', 'kyc', 'kyc-stores', 'listings', 'bookings', 'disputes', 'enquiries', 'payouts', 'ledger', 'payout-accounts', 'audit', 'reviews', 'reconciliation'].includes(queryTab)) {
       setActiveTab(queryTab);
     }
   }, [searchParams]);
@@ -114,45 +122,18 @@ function AdminDashboard() {
     if (isAdmin) loadStats();
   }, [isAdmin, loadStats]);
 
-  const loadStatsRef = useRef(loadStats);
-  useEffect(() => { loadStatsRef.current = loadStats; }, [loadStats]);
-
-  useEffect(() => {
-    if (!isAdmin) return;
-
-    const channel = supabase
-      .channel('realtime:admin_dashboard_stats')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'listings' },
-        () => { loadStatsRef.current(); }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'bookings' },
-        () => { loadStatsRef.current(); }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'users' },
-        () => { loadStatsRef.current(); }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'user_profiles' },
-        () => { loadStatsRef.current(); }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'payouts' },
-        () => { loadStatsRef.current(); }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [isAdmin]);
+  useDebouncedRealtime(
+    'realtime:admin_dashboard_stats',
+    [
+      { table: 'listings' },
+      { table: 'bookings' },
+      { table: 'users' },
+      { table: 'user_profiles' },
+      { table: 'payouts' },
+    ],
+    loadStats,
+    Boolean(isAdmin)
+  );
 
   const handlePayoutAltered = useCallback(() => {
     setPayoutTrigger(prev => prev + 1);
@@ -175,6 +156,8 @@ function AdminDashboard() {
     { id: 'kyc-stores',      label: 'Store KYC',       icon: <Building2 size={15} /> },
     { id: 'listings',        label: 'Listings',        icon: <Package size={15} /> },
     { id: 'bookings',        label: 'Bookings',        icon: <BookOpen size={15} /> },
+    { id: 'disputes',        label: 'Disputes',        icon: <Scale size={15} /> },
+    { id: 'enquiries',       label: 'Enquiries',       icon: <Inbox size={15} /> },
     { id: 'reviews',         label: 'Reviews',         icon: <Star size={15} /> },
     { id: 'payouts',         label: 'Payouts Log',     icon: <Banknote size={15} /> },
     { id: 'ledger',          label: 'Ledger Audit',    icon: <Coins size={15} /> },
@@ -253,6 +236,8 @@ function AdminDashboard() {
         {activeTab === 'kyc-stores'      && <StoreKYCTab />}
         {activeTab === 'listings'        && <ListingsTab />}
         {activeTab === 'bookings'        && <BookingsTab />}
+        {activeTab === 'disputes'        && <DisputesTab />}
+        {activeTab === 'enquiries'       && <EnquiriesTab />}
         {activeTab === 'reviews'         && <ReviewsTab />}
         {activeTab === 'payouts'         && <PayoutsTab payoutTrigger={payoutTrigger} onPayoutAltered={handlePayoutAltered} />}
         {activeTab === 'ledger'          && <LedgerTab payoutTrigger={payoutTrigger} />}

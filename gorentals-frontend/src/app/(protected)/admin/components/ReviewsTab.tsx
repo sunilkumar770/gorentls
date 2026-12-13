@@ -5,7 +5,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Star, ShieldAlert, Check, EyeOff, Archive, Loader2, MessageSquare } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { moderateReview } from '@/services/reviews';
+import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
+import { Pagination } from './shared';
 import { toast } from 'react-hot-toast';
+
+const PAGE_SIZE = 20;
 
 interface ReviewWithDetails {
   id: string;
@@ -27,51 +31,61 @@ export default function ReviewsTab() {
   const [reviews, setReviews] = useState<ReviewWithDetails[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [filter, setFilter] = useState<'ALL' | 'DISPUTED' | 'PENDING_REVIEW' | 'APPROVED' | 'HIDDEN_ARCHIVED'>('ALL');
+  const [page, setPage] = useState<number>(0);
+  const [totalPages, setTotalPages] = useState<number>(0);
+  const [totalCount, setTotalCount] = useState<number>(0);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
 
   const fetchReviews = useCallback(async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
+      const from = page * PAGE_SIZE;
+      const to = from + PAGE_SIZE - 1;
+
+      let query = supabase
         .from('reviews')
-        .select(`
+        .select(
+          `
           *,
           reviewer:users!reviews_reviewer_id_fkey(id, full_name, email),
           reviewee:users!reviews_reviewee_id_fkey(id, full_name, email)
-        `)
-        .order('created_at', { ascending: false });
+        `,
+          { count: 'exact' }
+        )
+        .order('created_at', { ascending: false })
+        .range(from, to);
+
+      if (filter === 'DISPUTED' || filter === 'PENDING_REVIEW' || filter === 'APPROVED') {
+        query = query.eq('moderation_status', filter);
+      } else if (filter === 'HIDDEN_ARCHIVED') {
+        query = query.in('moderation_status', ['HIDDEN', 'ARCHIVED', 'REJECTED']);
+      }
+
+      const { data, count, error } = await query;
 
       if (error) throw error;
       setReviews((data || []) as ReviewWithDetails[]);
+      const total = count || 0;
+      setTotalCount(total);
+      setTotalPages(Math.ceil(total / PAGE_SIZE));
     } catch (err: any) {
       console.error('[ReviewsTab] Error loading reviews:', err);
       toast.error('Failed to load reviews.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, filter]);
 
   useEffect(() => {
     fetchReviews();
   }, [fetchReviews]);
 
-  const loadRef = React.useRef(fetchReviews);
-  useEffect(() => { loadRef.current = fetchReviews; }, [fetchReviews]);
+  useDebouncedRealtime('realtime:reviews_tab', [{ table: 'reviews' }], fetchReviews);
 
-  useEffect(() => {
-    const channel = supabase
-      .channel('realtime:reviews_tab')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'reviews' },
-        () => { loadRef.current(); }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  const handleFilterChange = (next: typeof filter) => {
+    setPage(0);
+    setFilter(next);
+  };
 
   const handleModerate = async (reviewId: string, status: 'APPROVED' | 'HIDDEN' | 'ARCHIVED' | 'REJECTED') => {
     try {
@@ -87,14 +101,7 @@ export default function ReviewsTab() {
     }
   };
 
-  const filteredReviews = reviews.filter(r => {
-    if (filter === 'ALL') return true;
-    if (filter === 'DISPUTED') return r.moderation_status === 'DISPUTED';
-    if (filter === 'PENDING_REVIEW') return r.moderation_status === 'PENDING_REVIEW';
-    if (filter === 'APPROVED') return r.moderation_status === 'APPROVED';
-    if (filter === 'HIDDEN_ARCHIVED') return r.moderation_status === 'HIDDEN' || r.moderation_status === 'ARCHIVED' || r.moderation_status === 'REJECTED';
-    return true;
-  });
+  const filteredReviews = reviews;
 
   if (loading) {
     return (
@@ -131,7 +138,7 @@ export default function ReviewsTab() {
             <p className="text-[10px] text-rose-700 font-bold uppercase tracking-wider">Disputed</p>
           </div>
           <div className="text-center bg-[#251913]/5 dark:bg-slate-800/40 px-4 py-2.5 rounded-2xl min-w-[80px]">
-            <p className="text-xl font-black text-[#251913] dark:text-white">{reviews.length}</p>
+            <p className="text-xl font-black text-[#251913] dark:text-white">{totalCount}</p>
             <p className="text-[10px] text-[#8c7164] font-bold uppercase tracking-wider">Total</p>
           </div>
         </div>
@@ -142,7 +149,7 @@ export default function ReviewsTab() {
         {(['ALL', 'DISPUTED', 'PENDING_REVIEW', 'APPROVED', 'HIDDEN_ARCHIVED'] as const).map(f => (
           <button
             key={f}
-            onClick={() => setFilter(f)}
+            onClick={() => handleFilterChange(f)}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all ${
               filter === f
                 ? 'bg-[#f97316] text-white shadow-ambient'
@@ -265,6 +272,13 @@ export default function ReviewsTab() {
           ))}
         </div>
       )}
+
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        onPrev={() => setPage((p) => Math.max(0, p - 1))}
+        onNext={() => setPage((p) => p + 1)}
+      />
 
     </div>
   );

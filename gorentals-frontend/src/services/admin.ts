@@ -419,11 +419,15 @@ export const adminService = {
   rejectListing: (listingId: string) => handleAction(rejectListingAction(listingId)),
 
   // ── 11. Booking History Register (GET) ────────────────────────────────────
-  getAllBookings: async (page = 0, size = 20): Promise<PageResponse<AdminBooking>> => {
+  getAllBookings: async (
+    page = 0,
+    size = 20,
+    filters?: { status?: string }
+  ): Promise<PageResponse<AdminBooking>> => {
     const from = page * size;
     const to = from + size - 1;
 
-    const { data, count, error } = await supabase
+    let query = supabase
       .from('bookings')
       .select(`
         *,
@@ -435,6 +439,12 @@ export const adminService = {
       `, { count: 'exact' })
       .order('created_at', { ascending: false })
       .range(from, to);
+
+    if (filters?.status && filters.status !== 'ALL') {
+      query = query.eq('status', filters.status);
+    }
+
+    const { data, count, error } = await query;
 
     if (error) {
       console.error('[adminService] getAllBookings failed:', error);

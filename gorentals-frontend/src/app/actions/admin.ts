@@ -8,7 +8,11 @@ import { getCurrentUser } from '@/lib/auth';
 import { getSupabaseAdminClient } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { setupOwnerKycPayoutAccount } from '@/services/kycPayoutSetup';
+import {
+  approveOwnerKyc,
+  rejectOwnerKyc,
+  requestOwnerKycChanges,
+} from '@/services/adminKycOrchestrator';
 import { getTodayIST } from '@/lib/date-utils';
 import { CANONICAL_ACTIVE_BOOKING_STATUSES } from '@/constants/bookingStatus';
 
@@ -82,80 +86,10 @@ async function assertTargetUserMutable(
 export async function verifyUserKYCAction(userId: string) {
   try {
     const adminProfile = await assertAdmin();
-    uuidSchema.parse(userId);
-
-    const supabaseAdmin = getSupabaseAdminClient();
-
-    // 1. Approve the KYC store application (if it exists)
-    const { data: kycData, error: kycErr } = await supabaseAdmin
-      .from('owner_kyc_applications')
-      .update({ status: 'APPROVED', updated_at: new Date().toISOString() })
-      .eq('user_id', userId)
-      .select();
-
-    if (kycErr) throw kycErr;
-
-    // 2. ALWAYS update user_profiles (OWN-03 fix:
-    //    the old conditional skipped this when owner_kyc_applications had a row,
-    //    leaving user_profiles.kyc_status stuck at 'PENDING' after admin approval)
-    const { error: profileErr } = await supabaseAdmin
-      .from('user_profiles')
-      .update({
-        kyc_status: 'APPROVED',
-        updated_at: new Date().toISOString()
-      })
-      .eq('user_id', userId);
-
-    if (profileErr) throw profileErr;
-
-    // 2b. Reconcile store_onboarding_profiles to APPROVED
-    try {
-      await supabaseAdmin
-        .from('store_onboarding_profiles')
-        .update({
-          onboarding_status: 'APPROVED',
-          reviewed_at: new Date().toISOString(),
-          reviewed_by: adminProfile.id,
-          updated_at: new Date().toISOString()
-        })
-        .eq('owner_user_id', userId);
-    } catch (storeErr) {
-      console.warn('[adminActions] Warning updating store_onboarding_profiles:', storeErr);
-    }
-
-    // 3. Reconcile users.user_type to OWNER so approved store operators are locked into Owner Command Center
-    await supabaseAdmin
-      .from('users')
-      .update({
-        user_type: 'OWNER',
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', userId);
-
-    const { error: notifErr } = await supabaseAdmin
-      .from('notifications')
-      .insert({
-        user_id: userId,
-        title: 'KYC Verification Approved',
-        message: 'Your identity verification (KYC) has been approved. Your account is now verified.',
-        type: 'KYC_UPDATE',
-        is_read: false
-      });
-
-    if (notifErr) throw notifErr;
-
-    await writeAuditLog(
-      supabaseAdmin,
-      adminProfile.id,
-      adminProfile.email,
-      'VERIFY_USER_KYC',
-      'USER',
-      userId,
-      'User KYC verification approved by admin.'
-    );
-
-    revalidatePath('/admin');
-    return { success: true };
+    return await approveOwnerKyc(userId, {
+      id: adminProfile.id,
+      email: adminProfile.email,
+    });
   } catch (err: any) {
     console.error(`[adminActions] verifyUserKYC failed for ${userId}:`, err.message || err);
     return { error: err.message || 'Verification failed.' };
@@ -165,77 +99,10 @@ export async function verifyUserKYCAction(userId: string) {
 export async function rejectUserKYCAction(userId: string, reason: string) {
   try {
     const adminProfile = await assertAdmin();
-    uuidSchema.parse(userId);
-
-    const supabaseAdmin = getSupabaseAdminClient();
-
-    // 1. Reject the KYC store application (if it exists)
-    const { data: kycData, error: kycErr } = await supabaseAdmin
-      .from('owner_kyc_applications')
-      .update({ 
-        status: 'REJECTED', 
-        rejection_reason: reason,
-        updated_at: new Date().toISOString() 
-      })
-      .eq('user_id', userId)
-      .select();
-
-    if (kycErr) throw kycErr;
-
-    // 2. Mark profile kyc_status as REJECTED
-    const { error: profileErr } = await supabaseAdmin
-      .from('user_profiles')
-      .update({
-        kyc_status: 'REJECTED',
-        kyc_rejection_reason: reason,
-        updated_at: new Date().toISOString()
-      })
-      .eq('user_id', userId);
-
-    if (profileErr) throw profileErr;
-
-    // 2b. Reconcile store_onboarding_profiles to REJECTED
-    try {
-      await supabaseAdmin
-        .from('store_onboarding_profiles')
-        .update({
-          onboarding_status: 'REJECTED',
-          rejection_reason: reason,
-          reviewed_at: new Date().toISOString(),
-          reviewed_by: adminProfile.id,
-          updated_at: new Date().toISOString()
-        })
-        .eq('owner_user_id', userId);
-    } catch (storeErr) {
-      console.warn('[adminActions] Warning updating store_onboarding_profiles:', storeErr);
-    }
-
-    // 3. If no store application was updated (renter user), insert notification manually
-    if (!kycData || kycData.length === 0) {
-      const { error: notifErr } = await supabaseAdmin
-        .from('notifications')
-        .insert({
-          user_id: userId,
-          title: 'KYC Verification Rejected',
-          message: `Your KYC verification was rejected. Reason: ${reason}. Please re-apply.`,
-          type: 'KYC_UPDATE',
-          is_read: false
-        });
-      if (notifErr) throw notifErr;
-    }
-
-    await writeAuditLog(
-      supabaseAdmin,
-      adminProfile.id,
-      adminProfile.email,
-      'REJECT_USER_KYC',
-      'USER',
-      userId,
-      `User KYC verification rejected. Reason: ${reason}`
-    );
-
-    revalidatePath('/admin');
-    return { success: true };
+    return await rejectOwnerKyc(userId, reason, {
+      id: adminProfile.id,
+      email: adminProfile.email,
+    });
   } catch (err: any) {
     console.error(`[adminActions] rejectUserKYC failed for ${userId}:`, err.message || err);
     return { error: err.message || 'Rejection failed.' };
@@ -245,96 +112,10 @@ export async function rejectUserKYCAction(userId: string, reason: string) {
 export async function requestChangesKYCAction(storeId: string, adminNotes: string) {
   try {
     const adminProfile = await assertAdmin();
-    const parsedStoreId = uuidSchema.safeParse(typeof storeId === 'string' ? storeId.trim() : '');
-    if (!parsedStoreId.success) {
-      throw new Error('Invalid store identifier format.');
-    }
-    const validStoreId = parsedStoreId.data;
-    const supabaseAdmin = getSupabaseAdminClient();
-
-    // 1. Fetch store profile by store_id or owner_user_id using parameterized filters (no .or() interpolation)
-    let { data: store, error: fetchErr } = await supabaseAdmin
-      .from('store_onboarding_profiles')
-      .select('store_id, owner_user_id')
-      .eq('store_id', validStoreId)
-      .maybeSingle();
-
-    if (!fetchErr && !store) {
-      const fallbackRes = await supabaseAdmin
-        .from('store_onboarding_profiles')
-        .select('store_id, owner_user_id')
-        .eq('owner_user_id', validStoreId)
-        .maybeSingle();
-      store = fallbackRes.data;
-      fetchErr = fallbackRes.error;
-    }
-
-    if (fetchErr || !store) {
-      throw new Error(`Store onboarding profile not found for identifier: ${validStoreId}`);
-    }
-
-    const resolvedStoreId = store.store_id;
-    const ownerUserId = store.owner_user_id;
-
-    // 2. Update store_onboarding_profiles
-    const { error: storeErr } = await supabaseAdmin
-      .from('store_onboarding_profiles')
-      .update({
-        onboarding_status: 'CHANGES_REQUESTED',
-        admin_notes: adminNotes,
-        rejection_reason: adminNotes,
-        reviewed_at: new Date().toISOString(),
-        reviewed_by: adminProfile.id,
-        updated_at: new Date().toISOString()
-      })
-      .eq('store_id', resolvedStoreId);
-
-    if (storeErr) throw storeErr;
-
-    // 3. Sync to owner_kyc_applications if present
-    await supabaseAdmin
-      .from('owner_kyc_applications')
-      .update({
-        status: 'CHANGES_REQUESTED',
-        rejection_reason: adminNotes,
-        updated_at: new Date().toISOString()
-      })
-      .eq('user_id', ownerUserId);
-
-    // 4. Sync to user_profiles
-    await supabaseAdmin
-      .from('user_profiles')
-      .update({
-        kyc_status: 'CHANGES_REQUESTED',
-        kyc_rejection_reason: adminNotes,
-        updated_at: new Date().toISOString()
-      })
-      .eq('user_id', ownerUserId);
-
-    // 5. Send notification to owner
-    await supabaseAdmin
-      .from('notifications')
-      .insert({
-        user_id: ownerUserId,
-        title: 'Action Required: KYC Changes Requested',
-        message: `Our compliance team requested changes to your store onboarding application: "${adminNotes}". Please update your details and resubmit.`,
-        type: 'KYC_UPDATE',
-        is_read: false
-      });
-
-    await writeAuditLog(
-      supabaseAdmin,
-      adminProfile.id,
-      adminProfile.email,
-      'REQUEST_CHANGES_KYC',
-      'STORE',
-      storeId,
-      `Requested KYC changes. Notes: ${adminNotes}`
-    );
-
-    revalidatePath('/admin');
-    revalidatePath('/owner/verification');
-    return { success: true };
+    return await requestOwnerKycChanges(storeId, adminNotes, {
+      id: adminProfile.id,
+      email: adminProfile.email,
+    });
   } catch (err: any) {
     console.error(`[adminActions] requestChangesKYCAction failed for ${storeId}:`, err.message || err);
     return { error: err.message || 'Failed to request changes.' };
@@ -1546,72 +1327,10 @@ export async function auditLedgerAction(bookingId?: string) {
 export async function approveKYCAction(userId: string) {
   try {
     const adminProfile = await assertAdmin();
-    uuidSchema.parse(userId);
-
-    console.log(`[adminActions] Triggering RazorpayX contact + fund account creation for ${userId}...`);
-    const setupResult = await setupOwnerKycPayoutAccount(userId);
-    if (!setupResult.success) {
-      console.error(`[adminActions] approveKYCAction RazorpayX setup failed: status=${setupResult.status}, error=${setupResult.error}`);
-      throw new Error(setupResult.error || 'Failed to setup RazorpayX contact and fund account');
-    }
-
-    console.log(`[adminActions] RazorpayX setup completed successfully:`, {
-      contact_id: setupResult.contact_id,
-      fund_account_id: setupResult.fund_account_id,
+    return await approveOwnerKyc(userId, {
+      id: adminProfile.id,
+      email: adminProfile.email,
     });
-
-    const supabaseAdmin = getSupabaseAdminClient();
-    
-    // Update kyc_status on user_profiles
-    const { error: profileErr } = await supabaseAdmin
-      .from('user_profiles')
-      .update({
-        kyc_status: 'APPROVED',
-        updated_at: new Date().toISOString()
-      })
-      .eq('user_id', userId);
-
-    if (profileErr) throw profileErr;
-
-    // Reconcile store_onboarding_profiles to APPROVED
-    try {
-      await supabaseAdmin
-        .from('store_onboarding_profiles')
-        .update({
-          onboarding_status: 'APPROVED',
-          reviewed_at: new Date().toISOString(),
-          reviewed_by: adminProfile.id,
-          updated_at: new Date().toISOString()
-        })
-        .eq('owner_user_id', userId);
-    } catch (storeErr) {
-      console.warn('[adminActions] Warning updating store_onboarding_profiles:', storeErr);
-    }
-
-    // Update user_type to OWNER on users table
-    const { error: userErr } = await supabaseAdmin
-      .from('users')
-      .update({
-        user_type: 'OWNER',
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', userId);
-
-    if (userErr) throw userErr;
-
-    await writeAuditLog(
-      supabaseAdmin,
-      adminProfile.id,
-      adminProfile.email,
-      'APPROVE_KYC',
-      'USER',
-      userId,
-      'Owner KYC and RazorpayX payout account approved by admin.'
-    );
-
-    // Send notifications, revalidate
-    revalidatePath('/admin');
-    return { success: true };
   } catch (err: any) {
     console.error(`[adminActions] approveKYCAction failed for ${userId}:`, err.message || err);
     return { error: err.message || 'Approval failed.' };
@@ -1621,62 +1340,204 @@ export async function approveKYCAction(userId: string) {
 export async function rejectKYCAction(userId: string, reason: string) {
   try {
     const adminProfile = await assertAdmin();
-    uuidSchema.parse(userId);
+    return await rejectOwnerKyc(userId, reason, {
+      id: adminProfile.id,
+      email: adminProfile.email,
+    });
+  } catch (err: any) {
+    console.error(`[adminActions] rejectKYCAction failed for ${userId}:`, err.message || err);
+    return { error: err.message || 'Rejection failed.' };
+  }
+}
+
+const resolveDisputeSchema = z.object({
+  disputeId: uuidSchema,
+  resolution: z.enum(['RESOLVED_OWNER', 'RESOLVED_RENTER', 'RESOLVED_SPLIT']),
+  ownerAmount: z.number().min(0),
+  renterAmount: z.number().min(0),
+  resolutionNotes: z.string().trim().min(5, 'Resolution notes must be at least 5 characters.'),
+});
+
+const enquiryStatusSchema = z.enum(['PENDING', 'CONTACTED', 'CONVERTED', 'REJECTED']);
+
+export async function adminCancelBookingAction(
+  bookingId: string,
+  reason: string,
+  enqueueRefund = false
+) {
+  try {
+    const admin = await assertAdmin();
+    uuidSchema.parse(bookingId);
+    const cleanReason = z.string().trim().min(3, 'Cancellation reason is required.').parse(reason);
     const supabaseAdmin = getSupabaseAdminClient();
 
-    const { error: profileErr } = await supabaseAdmin
-      .from('user_profiles')
-      .update({
-        kyc_status: 'REJECTED',
-        kyc_rejection_reason: reason,
-        updated_at: new Date().toISOString()
-      })
-      .eq('user_id', userId);
+    const { data: booking, error: fetchErr } = await supabaseAdmin
+      .from('bookings')
+      .select('id, status, booking_status, total_amount, advance_amount, razorpay_payment_id, payment_status')
+      .eq('id', bookingId)
+      .single();
 
-    if (profileErr) throw profileErr;
-
-    // Reconcile store_onboarding_profiles to REJECTED
-    try {
-      await supabaseAdmin
-        .from('store_onboarding_profiles')
-        .update({
-          onboarding_status: 'REJECTED',
-          rejection_reason: reason,
-          reviewed_at: new Date().toISOString(),
-          reviewed_by: adminProfile.id,
-          updated_at: new Date().toISOString()
-        })
-        .eq('owner_user_id', userId);
-    } catch (storeErr) {
-      console.warn('[adminActions] Warning updating store_onboarding_profiles:', storeErr);
+    if (fetchErr || !booking) throw new Error('Booking not found.');
+    if (booking.status === 'CANCELLED' || booking.status === 'COMPLETED') {
+      throw new Error(`Cannot cancel booking in status ${booking.status}.`);
     }
 
-    // Reset user_type to RENTER on users table
-    const { error: userErr } = await supabaseAdmin
-      .from('users')
+    const nowIso = new Date().toISOString();
+    const { data: updated, error: cancelErr } = await supabaseAdmin
+      .from('bookings')
       .update({
-        user_type: 'RENTER',
-        updated_at: new Date().toISOString()
+        status: 'CANCELLED',
+        booking_status: 'CANCELLED',
+        updated_at: nowIso,
       })
-      .eq('id', userId);
+      .eq('id', bookingId)
+      .neq('status', 'CANCELLED')
+      .neq('status', 'COMPLETED')
+      .select('id')
+      .maybeSingle();
 
-    if (userErr) throw userErr;
+    if (cancelErr) throw cancelErr;
+    if (!updated) throw new Error('Booking was already cancelled or completed concurrently.');
+
+    if (enqueueRefund && booking.razorpay_payment_id && booking.payment_status === 'PAID') {
+      const refundAmount = Number(booking.advance_amount || booking.total_amount || 0);
+      if (refundAmount > 0) {
+        const { error: refErr } = await supabaseAdmin.from('refund_outbox').upsert(
+          {
+            booking_id: bookingId,
+            payment_id: booking.razorpay_payment_id,
+            amount: refundAmount,
+            reason: `ADMIN_CANCEL: ${cleanReason}`,
+            status: 'PENDING',
+            created_at: nowIso,
+          },
+          { onConflict: 'booking_id,payment_id', ignoreDuplicates: true }
+        );
+        if (refErr) {
+          throw new Error(`Booking cancelled, but failed to enqueue refund: ${refErr.message}`);
+        }
+      }
+    }
 
     await writeAuditLog(
       supabaseAdmin,
-      adminProfile.id,
-      adminProfile.email,
-      'REJECT_KYC',
-      'USER',
-      userId,
-      `Owner KYC rejected by admin. Reason: ${reason}`
+      admin.id,
+      admin.email,
+      'ADMIN_CANCEL_BOOKING',
+      'BOOKING',
+      bookingId,
+      `Admin cancelled booking (enqueueRefund=${enqueueRefund}). Reason: ${cleanReason}`
     );
 
     revalidatePath('/admin');
     return { success: true };
   } catch (err: any) {
-    console.error(`[adminActions] rejectKYCAction failed for ${userId}:`, err.message || err);
-    return { error: err.message || 'Rejection failed.' };
+    console.error(`[adminActions] adminCancelBooking failed for ${bookingId}:`, err.message || err);
+    return { error: err.message || 'Booking cancellation failed.' };
+  }
+}
+
+export async function resolveDisputeAction(input: z.infer<typeof resolveDisputeSchema>) {
+  try {
+    const admin = await assertAdmin();
+    const parsed = resolveDisputeSchema.parse(input);
+    const supabaseAdmin = getSupabaseAdminClient();
+
+    const { data: dispute, error: fetchErr } = await supabaseAdmin
+      .from('disputes')
+      .select('id, booking_id, status')
+      .eq('id', parsed.disputeId)
+      .single();
+
+    if (fetchErr || !dispute) throw new Error('Dispute not found.');
+    if (dispute.status !== 'OPEN' && dispute.status !== 'UNDER_REVIEW') {
+      throw new Error(`Dispute is already ${dispute.status}.`);
+    }
+
+    const nowIso = new Date().toISOString();
+    const { data: updated, error: updateErr } = await supabaseAdmin
+      .from('disputes')
+      .update({
+        status: parsed.resolution,
+        resolved_by: admin.id,
+        resolved_at: nowIso,
+        owner_amount: parsed.ownerAmount,
+        renter_amount: parsed.renterAmount,
+        resolution_notes: parsed.resolutionNotes,
+        updated_at: nowIso,
+      })
+      .eq('id', parsed.disputeId)
+      .in('status', ['OPEN', 'UNDER_REVIEW'])
+      .select('id')
+      .maybeSingle();
+
+    if (updateErr) throw updateErr;
+    if (!updated) throw new Error('Dispute was already resolved concurrently.');
+
+    const nextEscrowStatus =
+      parsed.resolution === 'RESOLVED_RENTER' ? 'REFUNDED' : 'RELEASE_READY';
+
+    const { error: bookingErr } = await supabaseAdmin
+      .from('bookings')
+      .update({ escrow_status: nextEscrowStatus, updated_at: nowIso })
+      .eq('id', dispute.booking_id);
+    if (bookingErr) {
+      throw new Error(`Dispute resolved, but failed to update booking escrow: ${bookingErr.message}`);
+    }
+
+    await writeAuditLog(
+      supabaseAdmin,
+      admin.id,
+      admin.email,
+      'RESOLVE_DISPUTE',
+      'DISPUTE',
+      parsed.disputeId,
+      `Resolved dispute as ${parsed.resolution} (owner=₹${parsed.ownerAmount}, renter=₹${parsed.renterAmount}). Notes: ${parsed.resolutionNotes}`
+    );
+
+    revalidatePath('/admin');
+    return { success: true };
+  } catch (err: any) {
+    console.error(`[adminActions] resolveDispute failed:`, err.message || err);
+    return { error: err.message || 'Dispute resolution failed.' };
+  }
+}
+
+export async function updateBookingEnquiryStatusAction(
+  enquiryId: string,
+  status: z.infer<typeof enquiryStatusSchema>
+) {
+  try {
+    const admin = await assertAdmin();
+    uuidSchema.parse(enquiryId);
+    const validStatus = enquiryStatusSchema.parse(status);
+    const supabaseAdmin = getSupabaseAdminClient();
+
+    const { error } = await supabaseAdmin
+      .from('booking_enquiries')
+      .update({
+        status: validStatus,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', enquiryId);
+
+    if (error) throw error;
+
+    await writeAuditLog(
+      supabaseAdmin,
+      admin.id,
+      admin.email,
+      'UPDATE_ENQUIRY_STATUS',
+      'BOOKING_ENQUIRY',
+      enquiryId,
+      `Updated booking enquiry status to ${validStatus}.`
+    );
+
+    revalidatePath('/admin');
+    return { success: true };
+  } catch (err: any) {
+    console.error(`[adminActions] updateBookingEnquiryStatus failed for ${enquiryId}:`, err.message || err);
+    return { error: err.message || 'Failed to update enquiry status.' };
   }
 }
 

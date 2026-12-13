@@ -4,12 +4,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   triggerReconciliationAction,
   getReconciliationRunsAction,
-  getReconciliationResultsAction,
+  getReconciliationResultsPaginatedAction,
   resolveReconciliationResultAction
 } from '@/app/actions/reconciliation';
-import { Loader, TableWrap, Th, Td } from './shared';
+import { Loader, TableWrap, Th, Td, Pagination } from './shared';
 import { AlertCircle, CheckCircle, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
 import toast from 'react-hot-toast';
 
 interface ReconciliationRun {
@@ -40,6 +40,9 @@ export default function ReconciliationTab() {
   const [runs, setRuns] = useState<ReconciliationRun[]>([]);
   const [results, setResults] = useState<ReconciliationResult[]>([]);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [selectedRunDate, setSelectedRunDate] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [triggering, setTriggering] = useState(false);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
@@ -50,42 +53,30 @@ export default function ReconciliationTab() {
     try {
       const runsData = await getReconciliationRunsAction();
       setRuns(runsData);
-      
-      const resultsData = await getReconciliationResultsAction(selectedRunId || undefined);
-      setResults(resultsData);
+
+      const resPage = await getReconciliationResultsPaginatedAction(page, 20, selectedRunDate || undefined);
+      setResults(resPage.content);
+      setTotalPages(resPage.totalPages);
     } catch (e) {
       console.error('Failed to load reconciliation data:', e);
     } finally {
       setLoading(false);
     }
-  }, [selectedRunId]);
+  }, [page, selectedRunDate]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  const loadRef = React.useRef(loadData);
-  useEffect(() => { loadRef.current = loadData; }, [loadData]);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('realtime:reconciliation_tab')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'reconciliation_runs' },
-        () => { loadRef.current(); }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'reconciliation_results' },
-        () => { loadRef.current(); }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  useDebouncedRealtime(
+    'realtime:reconciliation_tab',
+    [
+      { table: 'reconciliation_runs' },
+      { table: 'reconciliation_results' },
+      { table: 'payment_reconciliation_issues' },
+    ],
+    loadData
+  );
 
   const handleTriggerRun = async () => {
     setTriggering(true);
@@ -172,7 +163,11 @@ export default function ReconciliationTab() {
                 return (
                   <div
                     key={run.id}
-                    onClick={() => setSelectedRunId(isSelected ? null : run.id)}
+                    onClick={() => {
+                      setPage(0);
+                      setSelectedRunId(isSelected ? null : run.id);
+                      setSelectedRunDate(isSelected ? null : run.runDate);
+                    }}
                     className={`p-4 rounded-2xl border transition-all cursor-pointer hover:shadow-ambient ${
                       isSelected
                         ? 'border-[#f97316] bg-[#f97316]/5 shadow-sm'
@@ -220,7 +215,11 @@ export default function ReconciliationTab() {
             </h3>
             {selectedRunId && (
               <button
-                onClick={() => setSelectedRunId(null)}
+                onClick={() => {
+                  setPage(0);
+                  setSelectedRunId(null);
+                  setSelectedRunDate(null);
+                }}
                 className="text-xs font-bold text-[#f97316] hover:underline"
               >
                 Clear Filter
@@ -344,6 +343,12 @@ export default function ReconciliationTab() {
               )}
             </tbody>
           </TableWrap>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            onPrev={() => setPage((p) => Math.max(0, p - 1))}
+            onNext={() => setPage((p) => p + 1)}
+          />
         </div>
       </div>
     </div>
