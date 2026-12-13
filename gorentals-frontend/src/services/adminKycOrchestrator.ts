@@ -51,7 +51,15 @@ export async function approveOwnerKyc(
   const supabaseAdmin = getSupabaseAdminClient();
   const nowIso = new Date().toISOString();
 
-  // 1. Update user_profiles canonical KYC state
+  // 1. Approve owner_kyc_applications row if it exists
+  const { error: kycErr } = await supabaseAdmin
+    .from('owner_kyc_applications')
+    .update({ status: 'APPROVED', rejection_reason: null, updated_at: nowIso })
+    .eq('user_id', userId)
+    .select();
+  if (kycErr) throw kycErr;
+
+  // 2. Always update canonical user_profiles KYC status
   const { error: profileErr } = await supabaseAdmin
     .from('user_profiles')
     .update({
@@ -62,31 +70,41 @@ export async function approveOwnerKyc(
     .eq('user_id', userId);
   if (profileErr) throw profileErr;
 
-  // 2. Sync users table
-  const { error: userErr } = await supabaseAdmin
-    .from('users')
-    .update({
-      kyc_status: 'APPROVED',
-      is_verified: true,
-      updated_at: nowIso,
-    })
-    .eq('id', userId);
-  if (userErr) throw userErr;
-
-  // 3. Sync owner_stores row if one exists for this owner
-  const { error: storeErr } = await supabaseAdmin
-    .from('owner_stores')
-    .update({
-      kyc_status: 'APPROVED',
-      verification_status: 'APPROVED',
-      updated_at: nowIso,
-    })
-    .eq('owner_id', userId);
-  if (storeErr) {
-    console.warn(`[adminKycOrchestrator] owner_stores sync warning for ${userId}:`, storeErr.message);
+  // 3. Reconcile store_onboarding_profiles if one exists for this owner
+  try {
+    await supabaseAdmin
+      .from('store_onboarding_profiles')
+      .update({
+        onboarding_status: 'APPROVED',
+        reviewed_at: nowIso,
+        reviewed_by: actor.id,
+        updated_at: nowIso,
+      })
+      .eq('owner_user_id', userId);
+  } catch (storeErr: any) {
+    console.warn(`[adminKycOrchestrator] store_onboarding_profiles warning for ${userId}:`, storeErr?.message || storeErr);
   }
 
-  // 4. Provision / verify RazorpayX payout account if bank/UPI details exist
+  // 4. Promote users.user_type to OWNER unless account is already ADMIN / SUPER_ADMIN
+  const { data: existingUser } = await supabaseAdmin
+    .from('users')
+    .select('user_type')
+    .eq('id', userId)
+    .maybeSingle();
+
+  const currentRole = String(existingUser?.user_type || '').replace(/^ROLE_/, '').toUpperCase();
+  if (currentRole !== 'ADMIN' && currentRole !== 'SUPER_ADMIN') {
+    const { error: userErr } = await supabaseAdmin
+      .from('users')
+      .update({
+        user_type: 'OWNER',
+        updated_at: nowIso,
+      })
+      .eq('id', userId);
+    if (userErr) throw userErr;
+  }
+
+  // 5. Provision / verify RazorpayX payout account if bank/UPI details exist
   let payoutSetupStatus: 'READY' | 'DEFERRED' | 'SKIPPED' = 'SKIPPED';
   let contactId: string | null = null;
   let fundAccountId: string | null = null;
@@ -104,20 +122,19 @@ export async function approveOwnerKyc(
     payoutSetupStatus = 'DEFERRED';
   }
 
-  // 5. Notify user
+  // 6. Notify user
   const { error: notifErr } = await supabaseAdmin.from('notifications').insert({
     user_id: userId,
-    title: 'KYC Approved',
-    message: 'Your KYC verification has been approved. You can now publish vehicles and receive payouts.',
-    type: 'KYC_APPROVED',
+    title: 'KYC Verification Approved',
+    message: 'Your identity verification (KYC) has been approved. Your account is now verified.',
+    type: 'KYC_UPDATE',
     is_read: false,
-    created_at: nowIso,
   });
   if (notifErr) {
     console.warn(`[adminKycOrchestrator] Notification insert warning for ${userId}:`, notifErr.message);
   }
 
-  // 6. Audit log & cache invalidation
+  // 7. Audit log & cache invalidation
   await logKycAudit(
     actor,
     'APPROVE_KYC',
@@ -148,6 +165,19 @@ export async function rejectOwnerKyc(
   const supabaseAdmin = getSupabaseAdminClient();
   const nowIso = new Date().toISOString();
 
+  // 1. Reject owner_kyc_applications row if present
+  const { error: kycErr } = await supabaseAdmin
+    .from('owner_kyc_applications')
+    .update({
+      status: 'REJECTED',
+      rejection_reason: cleanReason,
+      updated_at: nowIso,
+    })
+    .eq('user_id', userId)
+    .select();
+  if (kycErr) throw kycErr;
+
+  // 2. Reject user_profiles
   const { error: profileErr } = await supabaseAdmin
     .from('user_profiles')
     .update({
@@ -158,37 +188,33 @@ export async function rejectOwnerKyc(
     .eq('user_id', userId);
   if (profileErr) throw profileErr;
 
-  const { error: userErr } = await supabaseAdmin
-    .from('users')
-    .update({
-      kyc_status: 'REJECTED',
-      is_verified: false,
-      updated_at: nowIso,
-    })
-    .eq('id', userId);
-  if (userErr) throw userErr;
-
-  const { error: storeErr } = await supabaseAdmin
-    .from('owner_stores')
-    .update({
-      kyc_status: 'REJECTED',
-      verification_status: 'REJECTED',
-      rejection_reason: cleanReason,
-      updated_at: nowIso,
-    })
-    .eq('owner_id', userId);
-  if (storeErr) {
-    console.warn(`[adminKycOrchestrator] owner_stores reject sync warning for ${userId}:`, storeErr.message);
+  // 3. Reconcile store_onboarding_profiles if present
+  try {
+    await supabaseAdmin
+      .from('store_onboarding_profiles')
+      .update({
+        onboarding_status: 'REJECTED',
+        rejection_reason: cleanReason,
+        reviewed_at: nowIso,
+        reviewed_by: actor.id,
+        updated_at: nowIso,
+      })
+      .eq('owner_user_id', userId);
+  } catch (storeErr: any) {
+    console.warn(`[adminKycOrchestrator] store_onboarding_profiles reject warning for ${userId}:`, storeErr?.message || storeErr);
   }
 
-  await supabaseAdmin.from('notifications').insert({
+  // 4. Notify user
+  const { error: notifErr } = await supabaseAdmin.from('notifications').insert({
     user_id: userId,
     title: 'KYC Verification Rejected',
-    message: `Your KYC submission was rejected: ${cleanReason}`,
-    type: 'KYC_REJECTED',
+    message: `Your KYC verification was rejected. Reason: ${cleanReason}. Please re-apply.`,
+    type: 'KYC_UPDATE',
     is_read: false,
-    created_at: nowIso,
   });
+  if (notifErr) {
+    console.warn(`[adminKycOrchestrator] Reject notification warning for ${userId}:`, notifErr.message);
+  }
 
   await logKycAudit(
     actor,
@@ -210,41 +236,86 @@ export async function requestOwnerKycChanges(
   adminNotes: string,
   actor: KycActor
 ): Promise<KycOrchestratorResult> {
-  uuidSchema.parse(storeId);
+  const parsedStoreId = uuidSchema.safeParse(typeof storeId === 'string' ? storeId.trim() : '');
+  if (!parsedStoreId.success) {
+    throw new Error('Invalid store identifier format.');
+  }
+  const validStoreId = parsedStoreId.data;
   const cleanNotes = z.string().trim().min(3, 'Admin notes must be at least 3 characters.').parse(adminNotes);
   const supabaseAdmin = getSupabaseAdminClient();
   const nowIso = new Date().toISOString();
 
-  const { data: store, error: storeErr } = await supabaseAdmin
-    .from('owner_stores')
+  // 1. Fetch store profile by store_id or owner_user_id using parameterized filters
+  let { data: store, error: fetchErr } = await supabaseAdmin
+    .from('store_onboarding_profiles')
+    .select('store_id, owner_user_id')
+    .eq('store_id', validStoreId)
+    .maybeSingle();
+
+  if (!fetchErr && !store) {
+    const fallbackRes = await supabaseAdmin
+      .from('store_onboarding_profiles')
+      .select('store_id, owner_user_id')
+      .eq('owner_user_id', validStoreId)
+      .maybeSingle();
+    store = fallbackRes.data;
+    fetchErr = fallbackRes.error;
+  }
+
+  if (fetchErr || !store) {
+    throw new Error(`Store onboarding profile not found for identifier: ${validStoreId}`);
+  }
+
+  const resolvedStoreId = store.store_id;
+  const ownerUserId = store.owner_user_id;
+
+  // 2. Update store_onboarding_profiles
+  const { error: storeErr } = await supabaseAdmin
+    .from('store_onboarding_profiles')
     .update({
-      kyc_status: 'CHANGES_REQUESTED',
-      verification_status: 'CHANGES_REQUESTED',
+      onboarding_status: 'CHANGES_REQUESTED',
       admin_notes: cleanNotes,
+      rejection_reason: cleanNotes,
+      reviewed_at: nowIso,
+      reviewed_by: actor.id,
       updated_at: nowIso,
     })
-    .eq('id', storeId)
-    .select('id, owner_id')
-    .single();
+    .eq('store_id', resolvedStoreId);
+  if (storeErr) throw storeErr;
 
-  if (storeErr || !store) throw storeErr || new Error('Store not found.');
+  // 3. Sync owner_kyc_applications & user_profiles
+  await supabaseAdmin
+    .from('owner_kyc_applications')
+    .update({
+      status: 'CHANGES_REQUESTED',
+      rejection_reason: cleanNotes,
+      updated_at: nowIso,
+    })
+    .eq('user_id', ownerUserId);
 
-  if (store.owner_id) {
-    await supabaseAdmin.from('notifications').insert({
-      user_id: store.owner_id,
-      title: 'Action Required: KYC Changes Requested',
-      message: `Please update your KYC documents: ${cleanNotes}`,
-      type: 'KYC_CHANGES_REQUESTED',
-      is_read: false,
-      created_at: nowIso,
-    });
-  }
+  await supabaseAdmin
+    .from('user_profiles')
+    .update({
+      kyc_status: 'CHANGES_REQUESTED',
+      kyc_rejection_reason: cleanNotes,
+      updated_at: nowIso,
+    })
+    .eq('user_id', ownerUserId);
+
+  // 4. Notify owner
+  await supabaseAdmin.from('notifications').insert({
+    user_id: ownerUserId,
+    title: 'Action Required: KYC Changes Requested',
+    message: `Our compliance team requested changes to your store onboarding application: "${cleanNotes}". Please update your details and resubmit.`,
+    type: 'KYC_UPDATE',
+    is_read: false,
+  });
 
   await logKycAudit(
     actor,
     'REQUEST_CHANGES_KYC',
     'STORE',
-    storeId,
+    validStoreId,
     `Requested KYC changes. Notes: ${cleanNotes}`
   );
 

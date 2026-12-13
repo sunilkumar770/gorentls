@@ -1352,13 +1352,31 @@ export async function rejectKYCAction(userId: string, reason: string) {
 
 const resolveDisputeSchema = z.object({
   disputeId: uuidSchema,
-  resolution: z.enum(['RESOLVED_OWNER', 'RESOLVED_RENTER', 'RESOLVED_SPLIT']),
+  resolution: z.enum(['RESOLVED_PAYOUT', 'RESOLVED_REFUND', 'RESOLVED_SPLIT']),
   ownerAmount: z.number().min(0),
   renterAmount: z.number().min(0),
   resolutionNotes: z.string().trim().min(5, 'Resolution notes must be at least 5 characters.'),
 });
 
+const disputeFilterSchema = z.enum([
+  'ALL',
+  'OPEN',
+  'UNDER_REVIEW',
+  'RESOLVED_PAYOUT',
+  'RESOLVED_REFUND',
+  'RESOLVED_SPLIT',
+  'REJECTED',
+]);
+
+const enquiryFilterSchema = z.enum(['ALL', 'PENDING', 'CONTACTED', 'CONVERTED', 'REJECTED']);
+
 const enquiryStatusSchema = z.enum(['PENDING', 'CONTACTED', 'CONVERTED', 'REJECTED']);
+
+const ESCROW_STATUS_BY_DISPUTE_RESOLUTION = {
+  RESOLVED_REFUND: 'REFUNDED',
+  RESOLVED_SPLIT: 'PARTIALLY_REFUNDED',
+  RESOLVED_PAYOUT: 'READY_FOR_PAYOUT',
+} as const;
 
 export async function adminCancelBookingAction(
   bookingId: string,
@@ -1402,19 +1420,30 @@ export async function adminCancelBookingAction(
     if (enqueueRefund && booking.razorpay_payment_id && booking.payment_status === 'PAID') {
       const refundAmount = Number(booking.advance_amount || booking.total_amount || 0);
       if (refundAmount > 0) {
-        const { error: refErr } = await supabaseAdmin.from('refund_outbox').upsert(
-          {
+        const { data: existingRefund, error: lookupErr } = await supabaseAdmin
+          .from('refund_outbox')
+          .select('id')
+          .eq('booking_id', bookingId)
+          .eq('payment_id', booking.razorpay_payment_id)
+          .limit(1)
+          .maybeSingle();
+
+        if (lookupErr) {
+          throw new Error(`Booking cancelled, but failed checking existing refund: ${lookupErr.message}`);
+        }
+
+        if (!existingRefund) {
+          const { error: refErr } = await supabaseAdmin.from('refund_outbox').insert({
             booking_id: bookingId,
             payment_id: booking.razorpay_payment_id,
             amount: refundAmount,
             reason: `ADMIN_CANCEL: ${cleanReason}`,
             status: 'PENDING',
             created_at: nowIso,
-          },
-          { onConflict: 'booking_id,payment_id', ignoreDuplicates: true }
-        );
-        if (refErr) {
-          throw new Error(`Booking cancelled, but failed to enqueue refund: ${refErr.message}`);
+          });
+          if (refErr) {
+            throw new Error(`Booking cancelled, but failed to enqueue refund: ${refErr.message}`);
+          }
         }
       }
     }
@@ -1474,8 +1503,7 @@ export async function resolveDisputeAction(input: z.infer<typeof resolveDisputeS
     if (updateErr) throw updateErr;
     if (!updated) throw new Error('Dispute was already resolved concurrently.');
 
-    const nextEscrowStatus =
-      parsed.resolution === 'RESOLVED_RENTER' ? 'REFUNDED' : 'RELEASE_READY';
+    const nextEscrowStatus = ESCROW_STATUS_BY_DISPUTE_RESOLUTION[parsed.resolution];
 
     const { error: bookingErr } = await supabaseAdmin
       .from('bookings')
@@ -1538,6 +1566,105 @@ export async function updateBookingEnquiryStatusAction(
   } catch (err: any) {
     console.error(`[adminActions] updateBookingEnquiryStatus failed for ${enquiryId}:`, err.message || err);
     return { error: err.message || 'Failed to update enquiry status.' };
+  }
+}
+
+export async function getAdminDisputesAction(
+  page = 0,
+  pageSize = 20,
+  statusFilter = 'OPEN'
+) {
+  try {
+    await assertAdmin();
+    const safePage = Math.max(0, Number.isFinite(page) ? Math.floor(page) : 0);
+    const safeSize = Math.min(100, Math.max(1, Number.isFinite(pageSize) ? Math.floor(pageSize) : 20));
+    const validStatus = disputeFilterSchema.parse(statusFilter);
+    const from = safePage * safeSize;
+    const to = from + safeSize - 1;
+
+    const supabaseAdmin = getSupabaseAdminClient();
+    let query = supabaseAdmin
+      .from('disputes')
+      .select(
+        `
+        *,
+        booking:bookings(
+          id, total_amount, status,
+          listings(title, city)
+        )
+      `,
+        { count: 'exact' }
+      )
+      .order('created_at', { ascending: false })
+      .range(from, to);
+
+    if (validStatus !== 'ALL') {
+      query = query.eq('status', validStatus);
+    }
+
+    const { data, count, error } = await query;
+    if (error) throw error;
+
+    const totalElements = count || 0;
+    return {
+      success: true,
+      content: data || [],
+      totalElements,
+      totalPages: Math.ceil(totalElements / safeSize),
+      page: safePage,
+      pageSize: safeSize,
+    };
+  } catch (err: any) {
+    console.error('[adminActions] getAdminDisputes failed:', err.message || err);
+    return { error: err.message || 'Failed to load disputes.', content: [], totalElements: 0, totalPages: 0 };
+  }
+}
+
+export async function getAdminEnquiriesAction(
+  page = 0,
+  pageSize = 20,
+  statusFilter = 'PENDING'
+) {
+  try {
+    await assertAdmin();
+    const safePage = Math.max(0, Number.isFinite(page) ? Math.floor(page) : 0);
+    const safeSize = Math.min(100, Math.max(1, Number.isFinite(pageSize) ? Math.floor(pageSize) : 20));
+    const validStatus = enquiryFilterSchema.parse(statusFilter);
+    const from = safePage * safeSize;
+    const to = from + safeSize - 1;
+
+    const supabaseAdmin = getSupabaseAdminClient();
+    let query = supabaseAdmin
+      .from('booking_enquiries')
+      .select(
+        `
+        *,
+        listing:listings(id, title, city)
+      `,
+        { count: 'exact' }
+      )
+      .order('created_at', { ascending: false })
+      .range(from, to);
+
+    if (validStatus !== 'ALL') {
+      query = query.eq('status', validStatus);
+    }
+
+    const { data, count, error } = await query;
+    if (error) throw error;
+
+    const totalElements = count || 0;
+    return {
+      success: true,
+      content: data || [],
+      totalElements,
+      totalPages: Math.ceil(totalElements / safeSize),
+      page: safePage,
+      pageSize: safeSize,
+    };
+  } catch (err: any) {
+    console.error('[adminActions] getAdminEnquiries failed:', err.message || err);
+    return { error: err.message || 'Failed to load booking enquiries.', content: [], totalElements: 0, totalPages: 0 };
   }
 }
 

@@ -2,17 +2,24 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase } from '@/lib/supabase';
-import { resolveDisputeAction } from '@/app/actions/admin';
+import { getAdminDisputesAction, resolveDisputeAction } from '@/app/actions/admin';
 import { formatCurrency } from '@/lib/utils';
 import { StatusBadge, Pagination, ActionBtn, Th, Td, Loader, TableWrap } from './shared';
 import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
 import toast from 'react-hot-toast';
 
 const PAGE_SIZE = 20;
-const STATUS_FILTERS = ['ALL', 'OPEN', 'UNDER_REVIEW', 'RESOLVED_OWNER', 'RESOLVED_RENTER', 'RESOLVED_SPLIT'] as const;
+const STATUS_FILTERS = [
+  'ALL',
+  'OPEN',
+  'UNDER_REVIEW',
+  'RESOLVED_PAYOUT',
+  'RESOLVED_REFUND',
+  'RESOLVED_SPLIT',
+  'REJECTED',
+] as const;
 type DisputeStatusFilter = (typeof STATUS_FILTERS)[number];
-type ResolutionType = 'RESOLVED_OWNER' | 'RESOLVED_RENTER' | 'RESOLVED_SPLIT';
+type ResolutionType = 'RESOLVED_PAYOUT' | 'RESOLVED_REFUND' | 'RESOLVED_SPLIT';
 
 interface AdminDisputeRow {
   id: string;
@@ -41,7 +48,7 @@ export default function DisputesTab() {
   const [statusFilter, setStatusFilter] = useState<DisputeStatusFilter>('ALL');
 
   const [selectedDispute, setSelectedDispute] = useState<AdminDisputeRow | null>(null);
-  const [resolution, setResolution] = useState<ResolutionType>('RESOLVED_RENTER');
+  const [resolution, setResolution] = useState<ResolutionType>('RESOLVED_REFUND');
   const [ownerAmount, setOwnerAmount] = useState('0');
   const [renterAmount, setRenterAmount] = useState('0');
   const [resolutionNotes, setResolutionNotes] = useState('');
@@ -50,33 +57,13 @@ export default function DisputesTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const from = page * PAGE_SIZE;
-      const to = from + PAGE_SIZE - 1;
-
-      let query = supabase
-        .from('disputes')
-        .select(
-          `
-          *,
-          booking:bookings(
-            id, total_amount, status,
-            listings(title, city)
-          )
-        `,
-          { count: 'exact' }
-        )
-        .order('created_at', { ascending: false })
-        .range(from, to);
-
-      if (statusFilter !== 'ALL') {
-        query = query.eq('status', statusFilter);
+      const res = await getAdminDisputesAction(page, PAGE_SIZE, statusFilter);
+      if (res.error) {
+        toast.error(res.error);
+      } else {
+        setDisputes((res.content || []) as AdminDisputeRow[]);
+        setTotalPages(res.totalPages || 0);
       }
-
-      const { data, count, error } = await query;
-      if (error) throw error;
-
-      setDisputes((data || []) as AdminDisputeRow[]);
-      setTotalPages(Math.ceil((count || 0) / PAGE_SIZE));
     } catch (e) {
       console.error('[DisputesTab] Failed to load disputes:', e);
       toast.error('Failed to load disputes.');
@@ -94,7 +81,7 @@ export default function DisputesTab() {
   const handleOpenResolve = (d: AdminDisputeRow) => {
     const total = Number(d.booking?.total_amount || 0);
     setSelectedDispute(d);
-    setResolution('RESOLVED_RENTER');
+    setResolution('RESOLVED_REFUND');
     setOwnerAmount('0');
     setRenterAmount(String(total));
     setResolutionNotes('');
@@ -253,8 +240,8 @@ export default function DisputesTab() {
                 onChange={(e) => setResolution(e.target.value as ResolutionType)}
                 className="w-full rounded-xl border border-[#e0c0b1]/40 p-2.5 text-sm bg-white"
               >
-                <option value="RESOLVED_RENTER">Refund Renter</option>
-                <option value="RESOLVED_OWNER">Release to Owner</option>
+                <option value="RESOLVED_REFUND">Refund Renter</option>
+                <option value="RESOLVED_PAYOUT">Release to Owner</option>
                 <option value="RESOLVED_SPLIT">Split Settlement</option>
               </select>
             </div>

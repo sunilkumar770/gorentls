@@ -2,8 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase } from '@/lib/supabase';
-import { updateBookingEnquiryStatusAction } from '@/app/actions/admin';
+import { getAdminEnquiriesAction, updateBookingEnquiryStatusAction } from '@/app/actions/admin';
 import { StatusBadge, Pagination, Th, Td, Loader, TableWrap } from './shared';
 import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
 import toast from 'react-hot-toast';
@@ -46,30 +45,13 @@ export default function EnquiriesTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const from = page * PAGE_SIZE;
-      const to = from + PAGE_SIZE - 1;
-
-      let query = supabase
-        .from('booking_enquiries')
-        .select(
-          `
-          *,
-          listing:listings(id, title, city)
-        `,
-          { count: 'exact' }
-        )
-        .order('created_at', { ascending: false })
-        .range(from, to);
-
-      if (statusFilter !== 'ALL') {
-        query = query.eq('status', statusFilter);
+      const res = await getAdminEnquiriesAction(page, PAGE_SIZE, statusFilter);
+      if (res.error) {
+        toast.error(res.error);
+      } else {
+        setEnquiries((res.content || []) as AdminEnquiryRow[]);
+        setTotalPages(res.totalPages || 0);
       }
-
-      const { data, count, error } = await query;
-      if (error) throw error;
-
-      setEnquiries((data || []) as AdminEnquiryRow[]);
-      setTotalPages(Math.ceil((count || 0) / PAGE_SIZE));
     } catch (e) {
       console.error('[EnquiriesTab] Failed to load enquiries:', e);
       toast.error('Failed to load enquiries.');
