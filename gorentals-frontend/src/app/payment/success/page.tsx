@@ -224,7 +224,7 @@ function PaymentSuccessContent() {
                       </div>
                       <div className="flex items-center text-sm text-text-secondary">
                         <IndianRupee className="w-4 h-4 mr-2 text-brand-primary" />
-                        Total Paid: <span className="ml-1 font-bold text-text-primary">₹{booking.totalAmount.toLocaleString()}</span>
+                        Total Paid: <span className="ml-1 font-bold text-text-primary">₹{booking.totalAmount.toLocaleString('en-IN')}</span>
                       </div>
                     </div>
                   </div>
@@ -300,23 +300,30 @@ function PaymentSuccessContent() {
           </div>
         </div>
 
-        <div className="mt-8 flex items-center justify-center gap-2 text-sm text-text-secondary">
-          <span>Booking Reference:</span>
-          <code className="bg-surface-lowest border border-border-subtle px-2.5 py-1 rounded text-xs font-mono truncate max-w-[200px] font-bold text-text-primary">
-            {bookingId}
-          </code>
-          <button 
-            onClick={() => {
-              navigator.clipboard.writeText(bookingId);
-              toast.success('Reference copied to clipboard!');
-            }}
-            className="p-1.5 hover:bg-surface-hover rounded-lg text-text-muted hover:text-text-primary transition-colors min-h-[36px] min-w-[36px] inline-flex items-center justify-center"
-            title="Copy Reference"
-            aria-label="Copy Booking Reference"
-          >
-            <Copy className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        {bookingId && (
+          <div className="mt-8 flex items-center justify-center gap-2 text-sm text-text-secondary">
+            <span>Booking Reference:</span>
+            <code className="bg-surface-lowest border border-border-subtle px-2.5 py-1 rounded text-xs font-mono truncate max-w-[200px] font-bold text-text-primary">
+              {bookingId}
+            </code>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(bookingId);
+                  toast.success('Reference copied to clipboard!');
+                } catch {
+                  toast.error('Unable to copy reference');
+                }
+              }}
+              className="p-1.5 hover:bg-surface-hover rounded-lg text-text-muted hover:text-text-primary transition-colors min-h-[36px] min-w-[36px] inline-flex items-center justify-center"
+              title="Copy Reference"
+              aria-label="Copy Booking Reference"
+            >
+              <Copy className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </main>
     </div>
   );

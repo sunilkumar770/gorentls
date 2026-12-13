@@ -26,8 +26,7 @@ export default async function ProtectedLayout({
   const user = await getLightweightUser();
   
   if (!user) {
-    // Redirect to login, preserving the attempted URL
-    redirect('/login?clear=true&from=/protected');
+    redirect('/login?clear=true');
   }
 
   return (

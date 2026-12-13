@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { toast } from 'react-hot-toast'
 import { Loader2, Check, X } from 'lucide-react'
 import { acceptBookingAction, rejectBookingAction } from '@/app/actions/bookings'
+import { formatISTDisplayDate, formatISTDisplayDateShort } from '@/utils/dateIST'
 
 interface BookingRequestCardProps {
   booking: any
@@ -48,8 +49,8 @@ export function BookingRequestCard({ booking }: BookingRequestCardProps) {
           {booking.renter?.fullName ?? 'Customer'} wants {booking.listing?.title}
         </Typography>
         <Typography variant="body-xs" className="mt-1 text-slate-600 dark:text-slate-400">
-          {new Date(booking.startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} –{' '}
-          {new Date(booking.endDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+          {formatISTDisplayDateShort(booking.startDate)} –{' '}
+          {formatISTDisplayDate(booking.endDate)}
           {' · '} <span className="font-bold text-black dark:text-white">₹{booking.totalAmount?.toLocaleString('en-IN')}</span>
         </Typography>
       </div>

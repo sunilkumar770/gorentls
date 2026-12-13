@@ -1,12 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { AlertCircle, Clock, ArrowRight, ShieldCheck, CheckCircle2, DollarSign, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
 import { formatDistanceToNow, parseISO } from 'date-fns';
+import { formatISTDateTime, formatISTDisplayDate, formatISTDisplayDateShort } from '@/utils/dateIST';
 
 export interface PendingBookingSummary {
   id: string;
@@ -32,21 +34,30 @@ export function OwnerActionRequiredPanel({
   pendingRequests = [],
   className = '',
 }: OwnerActionRequiredPanelProps) {
-  if (!pendingRequests || pendingRequests.length === 0) {
+  const router = useRouter();
+  const topRequest = pendingRequests?.[0];
+  const createdAt = topRequest?.createdAt || '';
+  const [formattedAge, setFormattedAge] = useState(() =>
+    createdAt ? formatISTDateTime(createdAt) : ''
+  );
+
+  useEffect(() => {
+    if (!createdAt) {
+      setFormattedAge('');
+      return;
+    }
+    try {
+      setFormattedAge(formatDistanceToNow(parseISO(createdAt), { addSuffix: true }));
+    } catch {
+      setFormattedAge(formatISTDateTime(createdAt));
+    }
+  }, [createdAt]);
+
+  if (!pendingRequests || pendingRequests.length === 0 || !topRequest) {
     return null;
   }
 
   const count = pendingRequests.length;
-  const topRequest = pendingRequests[0];
-
-  let formattedAge = '';
-  try {
-    if (topRequest.createdAt) {
-      formattedAge = formatDistanceToNow(parseISO(topRequest.createdAt), { addSuffix: true });
-    }
-  } catch {
-    formattedAge = 'recently';
-  }
 
   return (
     <div
@@ -112,7 +123,7 @@ export function OwnerActionRequiredPanel({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary mt-0.5">
               <span className="flex items-center gap-1 font-medium text-text-primary">
                 <Calendar className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                {topRequest.startDate} &rarr; {topRequest.endDate} ({topRequest.totalDays}d)
+                {formatISTDisplayDateShort(topRequest.startDate)} &rarr; {formatISTDisplayDate(topRequest.endDate)} ({topRequest.totalDays}d)
               </span>
               <span>•</span>
               <span className="font-semibold text-emerald-700 dark:text-emerald-400">
@@ -137,7 +148,7 @@ export function OwnerActionRequiredPanel({
                   loading: 'Approving request...',
                   success: (res: any) => {
                     if (res.success) {
-                      window.location.reload();
+                      router.refresh();
                       return 'Request approved!';
                     }
                     throw new Error(res.error || 'Failed to approve');
@@ -163,7 +174,7 @@ export function OwnerActionRequiredPanel({
                   loading: 'Rejecting request...',
                   success: (res: any) => {
                     if (res.success) {
-                      window.location.reload();
+                      router.refresh();
                       return 'Request rejected!';
                     }
                     throw new Error(res.error || 'Failed to reject');

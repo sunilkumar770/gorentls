@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
+import { formatISTDisplayDate } from '@/utils/dateIST';
 import {
   KYC_BANNER_COPY,
   KYC_TIMELINE_STEPS,
@@ -53,13 +54,7 @@ export function KycStatusBanner({
     onDismiss?.();
   };
 
-  const formattedSubmittedDate = submittedAt
-    ? new Date(submittedAt).toLocaleDateString('en-IN', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      })
-    : null;
+  const formattedSubmittedDate = submittedAt ? formatISTDisplayDate(submittedAt) : null;
 
   // 1. Not Started State
   if (state === 'not_started') {

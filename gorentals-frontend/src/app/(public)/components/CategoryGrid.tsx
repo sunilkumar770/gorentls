@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CATEGORIES } from '@/constants';
 import { Car, Bike, Truck, Bus } from 'lucide-react';
@@ -12,7 +12,7 @@ const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>
   bus: Bus,
 };
 
-export function CategoryGrid() {
+function CategoryGridInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeCategory = searchParams.get('category') || '';
@@ -63,5 +63,21 @@ export function CategoryGrid() {
         </div>
       </div>
     </section>
+  );
+}
+
+export function CategoryGrid() {
+  return (
+    <Suspense
+      fallback={
+        <div className="w-full py-4 min-h-[44px] flex items-center gap-3 overflow-hidden" aria-hidden="true">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="h-9 w-28 rounded-full bg-surface-subtle animate-pulse shrink-0" />
+          ))}
+        </div>
+      }
+    >
+      <CategoryGridInner />
+    </Suspense>
   );
 }

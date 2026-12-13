@@ -1,6 +1,6 @@
 import { type ClassValue, clsx } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
-import { getTodayIST } from '@/utils/dateIST';
+import { getTodayIST, formatISTDisplayDate, formatISTDisplayDateShort } from '@/utils/dateIST';
 
 const customTwMerge = extendTailwindMerge({
   extend: {
@@ -35,17 +35,11 @@ export function safeJsonLd(data: unknown): string {
 
 // ── Date utilities ────────────────────────────────────────────
 export function formatDate(dateString: string | undefined | null): string {
-  if (!dateString) return '—';
-  return new Date(dateString).toLocaleDateString('en-IN', {
-    day: 'numeric', month: 'short', year: 'numeric',
-  });
+  return formatISTDisplayDate(dateString);
 }
 
 export function formatDateShort(dateString: string | undefined | null): string {
-  if (!dateString) return '—';
-  return new Date(dateString).toLocaleDateString('en-IN', {
-    day: 'numeric', month: 'short',
-  });
+  return formatISTDisplayDateShort(dateString);
 }
 
 /** Minimum 1 day between start and end */

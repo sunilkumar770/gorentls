@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     // If the booking is already transitioned past PENDING_PAYMENT, route strictly by terminal/confirmed state
     if (booking.status !== 'PENDING_PAYMENT') {
       console.info(`[razorpay-callback] Booking ${booking.id} already in status ${booking.status}, redirecting.`);
-      if (booking.status === 'CONFIRMED' || booking.status === 'IN_USE' || booking.status === 'COMPLETED') {
+      if (['CONFIRMED', 'IN_USE', 'COMPLETED', 'PENDING', 'PENDING_OWNER_REVIEW'].includes(booking.status)) {
         return NextResponse.redirect(`${baseUrl}/payment/success?bookingId=${booking.id}`, 303);
       }
       const failReason = booking.status === 'CANCELLED' ? 'booking_cancelled' : 'payment_failed';
@@ -117,13 +117,18 @@ export async function POST(req: NextRequest) {
     let paymentStatus = 'PARTIALLY_PAID';
     let escrowStatus = 'ADVANCE_HELD';
 
-    const { data: ownerSettings } = await supabase
-      .from('user_settings')
-      .select('auto_approve_bookings')
-      .eq('user_id', booking.listing.owner_id)
-      .maybeSingle();
+    const listingRecord = Array.isArray(booking.listing) ? booking.listing[0] : booking.listing;
+    const ownerId = listingRecord?.owner_id;
 
-    const autoApprove = ownerSettings ? ownerSettings.auto_approve_bookings : false;
+    let autoApprove = false;
+    if (ownerId) {
+      const { data: ownerSettings } = await supabase
+        .from('user_settings')
+        .select('auto_approve_bookings')
+        .eq('user_id', ownerId)
+        .maybeSingle();
+      autoApprove = ownerSettings ? ownerSettings.auto_approve_bookings : false;
+    }
 
     const remainingAmount = Number(booking.remaining_amount || 0);
     if (remainingAmount <= 0) {
@@ -152,7 +157,10 @@ export async function POST(req: NextRequest) {
     if (rpcError || (rpcResult && !rpcResult.success)) {
       console.error('[razorpay-callback] confirm_payment_and_booking RPC failed:', rpcError || rpcResult);
       await supabase.from('processed_events').delete().eq('razorpay_payment_id', razorpay_payment_id);
-      return NextResponse.redirect(`${baseUrl}/payment/failed?reason=db_error`, 303);
+      return NextResponse.redirect(
+        `${baseUrl}/payment/failed?bookingId=${encodeURIComponent(booking.id)}&reason=db_error`,
+        303
+      );
     }
 
     console.info(`[razorpay-callback] Booking ${booking.id} processed successfully via 3DS callback`);

@@ -8,13 +8,13 @@ import { CATEGORIES } from '@/constants';
 afterEach(cleanup);
 
 let mockSearchParams = new URLSearchParams();
-const mockPush = vi.fn();
+const mockReplace = vi.fn();
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
   useRouter: () => ({
-    push: mockPush,
-    replace: vi.fn(),
+    push: vi.fn(),
+    replace: mockReplace,
     back: vi.fn(),
   }),
   usePathname: () => '/search',
@@ -78,13 +78,16 @@ describe('Tier 1: Feature 6 (Category Pill Lucide Icon SVG Rendering on Real Sea
   });
 
   // F6-4: Category Pill Selection & Router Navigation
-  it('F6-4: should trigger router push with category parameter when category pill is clicked', () => {
+  it('F6-4: should trigger router replace with category parameter when category pill is clicked', () => {
     render(<SearchPageClient />);
 
     const carBtn = screen.getByRole('button', { name: /Cars & SUVs/i });
     fireEvent.click(carBtn);
 
-    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('category=cars'));
+    expect(mockReplace).toHaveBeenCalledWith(
+      expect.stringContaining('category=cars'),
+      { scroll: false }
+    );
   });
 
   // F6-5: Styling Classes & Non-Wrapping Guarantee

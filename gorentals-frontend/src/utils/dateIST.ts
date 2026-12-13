@@ -44,3 +44,60 @@ export function isDateActiveOrFutureIST(dateInput: Date | string, referenceDate:
   const todayIST = getTodayIST(referenceDate);
   return targetDay >= todayIST;
 }
+
+function parseValidDate(input: Date | string | null | undefined): Date | null {
+  if (!input) return null;
+  if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.trim())) {
+    // Interpret plain calendar YYYY-MM-DD as IST noon to avoid UTC midnight shift
+    const d = new Date(`${input.trim()}T12:00:00+05:30`);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const d = typeof input === 'string' ? new Date(input) : input;
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export function formatISTDisplayDate(input: Date | string | null | undefined): string {
+  const d = parseValidDate(input);
+  if (!d) return '—';
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: IST_TIMEZONE,
+  }).format(d);
+}
+
+export function formatISTDisplayDateShort(input: Date | string | null | undefined): string {
+  const d = parseValidDate(input);
+  if (!d) return '—';
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: IST_TIMEZONE,
+  }).format(d);
+}
+
+export function formatISTTime(input: Date | string | null | undefined): string {
+  const d = parseValidDate(input);
+  if (!d) return '';
+  return new Intl.DateTimeFormat('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: IST_TIMEZONE,
+  }).format(d);
+}
+
+export function formatISTDateTime(input: Date | string | null | undefined): string {
+  const d = parseValidDate(input);
+  if (!d) return '—';
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: IST_TIMEZONE,
+  }).format(d);
+}

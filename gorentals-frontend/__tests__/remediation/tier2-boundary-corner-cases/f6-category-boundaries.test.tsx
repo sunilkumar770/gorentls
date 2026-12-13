@@ -8,13 +8,13 @@ import { CATEGORIES } from '@/constants';
 afterEach(cleanup);
 
 let mockSearchParams = new URLSearchParams();
-const mockPush = vi.fn();
+const mockReplace = vi.fn();
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
   useRouter: () => ({
-    push: mockPush,
-    replace: vi.fn(),
+    push: vi.fn(),
+    replace: mockReplace,
     back: vi.fn(),
   }),
   usePathname: () => '/search',
@@ -57,10 +57,10 @@ describe('Tier 2: Feature 6 Boundaries (Category Pill Icon Edge Cases on Real Se
     const carBtn = screen.getByRole('button', { name: /Cars & SUVs/i });
     fireEvent.click(carBtn);
 
-    // Clicking active category calls router.push without category
-    expect(mockPush).toHaveBeenCalled();
-    const pushArg = mockPush.mock.calls[0][0];
-    expect(pushArg).not.toContain('category=cars');
+    // Clicking active category calls router.replace without category
+    expect(mockReplace).toHaveBeenCalled();
+    const replaceArg = mockReplace.mock.calls[0][0];
+    expect(replaceArg).not.toContain('category=cars');
   });
 
   // F6-B3: All Categories Button Reset Behavior
@@ -73,7 +73,7 @@ describe('Tier 2: Feature 6 Boundaries (Category Pill Icon Edge Cases on Real Se
     expect(allCategoriesBtn.className).toContain('bg-indigo-600');
 
     fireEvent.click(allCategoriesBtn);
-    expect(mockPush).toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalled();
   });
 
   // F6-B4: Rapid Consecutive Category Switches
@@ -88,10 +88,10 @@ describe('Tier 2: Feature 6 Boundaries (Category Pill Icon Edge Cases on Real Se
     fireEvent.click(bikesBtn);
     fireEvent.click(tempoBtn);
 
-    expect(mockPush).toHaveBeenCalledTimes(3);
-    expect(mockPush.mock.calls[0][0]).toContain('category=cars');
-    expect(mockPush.mock.calls[1][0]).toContain('category=bikes');
-    expect(mockPush.mock.calls[2][0]).toContain('category=tempo_travellers');
+    expect(mockReplace).toHaveBeenCalledTimes(3);
+    expect(mockReplace.mock.calls[0][0]).toContain('category=cars');
+    expect(mockReplace.mock.calls[1][0]).toContain('category=bikes');
+    expect(mockReplace.mock.calls[2][0]).toContain('category=tempo_travellers');
   });
 
   // F6-B5: Long Category Name Overflow Protection

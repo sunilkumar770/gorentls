@@ -593,7 +593,6 @@ function SearchPageContent() {
     }
     const newQuery = params.toString();
     const newUrl = newQuery ? `${pathname}?${newQuery}` : pathname;
-    router.push(newUrl);
     router.replace(newUrl, { scroll: false });
   }, [pathname, router, searchParams]);
 
@@ -639,6 +638,7 @@ function SearchPageContent() {
     setQuery(searchParams.get('q') ?? '');
     setSubmitted(searchParams.get('q') ?? '');
     setCategory(searchParams.get('category') ?? '');
+    setSort(searchParams.get('sort') || 'best_match');
     setRentalMode(searchParams.get('rental_mode') || searchParams.get('rentalMode') || '');
     const c = searchParams.get('city');
     if (c) {
@@ -650,6 +650,12 @@ function SearchPageContent() {
         lat: null,
         lng: null,
       }));
+    } else {
+      setLocationState(prev =>
+        prev.source === 'manual_city' && prev.cityName !== ''
+          ? { ...prev, cityName: '' }
+          : prev
+      );
     }
   }, [searchParams]);
 

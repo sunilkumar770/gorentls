@@ -1,7 +1,7 @@
 // src/components/dashboard/DashboardRealtimeRefresher.tsx
 'use client';
 
-import { useEffect } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabase';
@@ -10,13 +10,20 @@ interface DashboardRealtimeRefresherProps {
   userId?: string;
 }
 
-export function DashboardRealtimeRefresher({ userId }: DashboardRealtimeRefresherProps) {
+const MIN_COOLDOWN_MS = 15_000;
+const REALTIME_DEBOUNCE_MS = 500;
+
+function DashboardRealtimeRefresherInner({ userId }: DashboardRealtimeRefresherProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const kycToastShownRef = useRef(false);
+  const lastRefreshRef = useRef<number>(0);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 1. Toast notification on redirect from KYC submission
+  // 1. Toast notification on redirect from KYC submission (guarded to fire once)
   useEffect(() => {
-    if (searchParams.get('kyc_submitted') === 'true') {
+    if (searchParams.get('kyc_submitted') === 'true' && !kycToastShownRef.current) {
+      kycToastShownRef.current = true;
       toast.success('Store KYC submitted successfully! Our compliance team is reviewing it.', {
         id: 'kyc-submitted-toast',
         duration: 5000,
@@ -31,23 +38,34 @@ export function DashboardRealtimeRefresher({ userId }: DashboardRealtimeRefreshe
     }
   }, [searchParams]);
 
-  // 2. Real-time Supabase subscription + Focus and 60-second polling
+  // 2. Real-time Supabase subscription + Visibility/cooldown + 60-second visible polling
   useEffect(() => {
     if (!userId) return;
 
-    // Refresh on window focus
-    const handleFocus = () => {
+    const triggerRefreshWithCooldown = () => {
+      const now = Date.now();
+      if (now - lastRefreshRef.current < MIN_COOLDOWN_MS) return;
+      lastRefreshRef.current = now;
       router.refresh();
     };
 
-    window.addEventListener('focus', handleFocus);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        triggerRefreshWithCooldown();
+      }
+    };
 
-    // Refresh on 60-second interval
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // Refresh on 60-second interval only while tab is visible
     const intervalId = setInterval(() => {
-      router.refresh();
+      if (document.visibilityState === 'visible') {
+        lastRefreshRef.current = Date.now();
+        router.refresh();
+      }
     }, 60_000);
 
-    // Supabase Realtime Channel listening for updates to owner_kyc_applications
+    // Debounced Supabase Realtime listener for owner_kyc_applications
     let channel: any = null;
     try {
       channel = supabase
@@ -61,7 +79,14 @@ export function DashboardRealtimeRefresher({ userId }: DashboardRealtimeRefreshe
             filter: `user_id=eq.${userId}`,
           },
           () => {
-            router.refresh();
+            if (debounceTimerRef.current) {
+              clearTimeout(debounceTimerRef.current);
+            }
+            debounceTimerRef.current = setTimeout(() => {
+              debounceTimerRef.current = null;
+              lastRefreshRef.current = Date.now();
+              router.refresh();
+            }, REALTIME_DEBOUNCE_MS);
           }
         )
         .subscribe();
@@ -70,8 +95,12 @@ export function DashboardRealtimeRefresher({ userId }: DashboardRealtimeRefreshe
     }
 
     return () => {
-      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearInterval(intervalId);
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
       if (channel) {
         supabase.removeChannel(channel);
       }
@@ -79,4 +108,12 @@ export function DashboardRealtimeRefresher({ userId }: DashboardRealtimeRefreshe
   }, [userId, router]);
 
   return null;
+}
+
+export function DashboardRealtimeRefresher(props: DashboardRealtimeRefresherProps) {
+  return (
+    <Suspense fallback={null}>
+      <DashboardRealtimeRefresherInner {...props} />
+    </Suspense>
+  );
 }

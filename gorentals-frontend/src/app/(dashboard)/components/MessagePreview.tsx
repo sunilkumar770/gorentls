@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { User } from 'lucide-react'
+import { formatISTTime } from '@/utils/dateIST'
 
 export function MessagePreview({ conversation }: { conversation: any }) {
   const lastMsg = conversation.lastMessage
@@ -30,7 +31,7 @@ export function MessagePreview({ conversation }: { conversation: any }) {
             {conversation.otherUser?.fullName ?? 'User'}
           </p>
           <span className="text-xs text-black dark:text-slate-400 shrink-0">
-            {lastMsg?.timestamp ? new Date(lastMsg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+            {lastMsg?.timestamp ? formatISTTime(lastMsg.timestamp) : ''}
           </span>
         </div>
         <p className={`text-xs truncate mt-0.5 ${isUnread ? 'text-indigo-600 dark:text-indigo-400 font-medium' : 'text-black dark:text-slate-400'}`}>
