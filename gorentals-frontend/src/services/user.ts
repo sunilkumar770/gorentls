@@ -8,7 +8,7 @@ export async function getProfile(): Promise<Profile> {
 
   const { data, error } = await supabase
     .from('users')
-    .select('*, user_profiles(*)')
+    .select('id, email, full_name, phone, user_type, is_active, created_at, updated_at, user_profiles(*)')
     .eq('id', user.id)
     .single();
   if (error) throw error;
@@ -18,44 +18,12 @@ export async function getProfile(): Promise<Profile> {
 export async function updateProfile(
   updates: Partial<Omit<Profile, 'id' | 'createdAt' | 'updatedAt' | 'role'>>,
 ): Promise<Profile> {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not authenticated');
-
-  const userFields: Record<string, unknown> = {};
-  const profileFields: Record<string, unknown> = {};
-
-  if ('fullName' in updates) userFields.full_name = updates.fullName;
-  if ('phone' in updates) userFields.phone = updates.phone;
-  if ('profilePicture' in updates) profileFields.profile_picture = updates.profilePicture;
-  if ('address' in updates) profileFields.address = updates.address;
-  if ('city' in updates) profileFields.city = updates.city;
-  if ('state' in updates) profileFields.state = updates.state;
-  if ('pincode' in updates) profileFields.pincode = updates.pincode;
-  if ('formatted_address' in updates) profileFields.formatted_address = updates.formatted_address;
-  if ('place_id' in updates) profileFields.place_id = updates.place_id;
-  if ('latitude' in updates) profileFields.latitude = updates.latitude;
-  if ('longitude' in updates) profileFields.longitude = updates.longitude;
-  if ('locality' in updates) profileFields.locality = updates.locality;
-  if ('landmark' in updates) profileFields.landmark = updates.landmark;
-  if ('address_source' in updates) profileFields.address_source = updates.address_source;
-  if ('is_address_verified' in updates) {
-    profileFields.is_address_verified = updates.is_address_verified;
-    if (updates.is_address_verified) {
-      profileFields.address_verified_at = new Date().toISOString();
-    }
+  const { updateProfileAction } = await import('@/app/actions/profile');
+  const result = await updateProfileAction(updates as Record<string, unknown>);
+  if (!result.success || !result.profile) {
+    throw new Error(result.error || 'Failed to update profile.');
   }
-
-  if (Object.keys(userFields).length > 0) {
-    const { error } = await supabase.from('users').update(userFields).eq('id', user.id);
-    if (error) throw error;
-  }
-
-  if (Object.keys(profileFields).length > 0) {
-    const { error } = await supabase.from('user_profiles').update(profileFields).eq('user_id', user.id);
-    if (error) throw error;
-  }
-
-  return getProfile();
+  return result.profile;
 }
 
 export async function uploadAvatar(file: File): Promise<{ avatarUrl: string }> {
@@ -74,10 +42,11 @@ export async function uploadAvatar(file: File): Promise<{ avatarUrl: string }> {
     .from('gorentals-assets')
     .getPublicUrl(path);
 
-  await supabase
-    .from('user_profiles')
-    .update({ profile_picture: publicUrl })
-    .eq('user_id', user.id);
+  const { updateProfileAction } = await import('@/app/actions/profile');
+  const res = await updateProfileAction({ profilePicture: publicUrl });
+  if (!res.success) {
+    throw new Error(res.error || 'Failed to save avatar URL.');
+  }
 
   return { avatarUrl: publicUrl };
 }
@@ -85,7 +54,7 @@ export async function uploadAvatar(file: File): Promise<{ avatarUrl: string }> {
 export async function getUserById(userId: string): Promise<Profile> {
   const { data, error } = await supabase
     .from('users')
-    .select('*, user_profiles(*)')
+    .select('id, email, full_name, phone, user_type, is_active, created_at, updated_at, user_profiles(*)')
     .eq('id', userId)
     .single();
   if (error) throw error;

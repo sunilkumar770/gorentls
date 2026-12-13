@@ -181,41 +181,25 @@ export default function OwnerProfilePage() {
     try {
       setIsSaving(true);
 
-      // 1. Update user profile
-      const updated = await authService.updateProfile(formData);
+      // Update personal + verified address + owner store records atomically via server-verified action
+      const updated = await authService.updateProfile({
+        ...formData,
+        store: {
+          storeName: storeName.trim(),
+          storePhone: storePhone.trim(),
+          storeEmail: storeEmail.trim(),
+          storeType,
+        },
+      });
       setProfile(updated);
       if (user) {
         updateUser(updated);
       }
 
-      // 2. Sync to owner_kyc_applications if exists
-      if (user) {
-        await supabase
-          .from('owner_kyc_applications')
-          .update({
-            store_name: storeName,
-            store_phone: storePhone,
-            store_email: storeEmail,
-            store_address_line1: formData.address,
-            store_city: formData.city,
-            store_state: formData.state,
-            store_pincode: formData.pincode,
-            formatted_address: formData.formatted_address,
-            place_id: formData.place_id,
-            latitude: formData.latitude,
-            longitude: formData.longitude,
-            locality: formData.locality,
-            landmark: formData.landmark,
-            is_address_verified: formData.is_address_verified,
-            address_verified_at: formData.is_address_verified ? new Date().toISOString() : null,
-          })
-          .eq('user_id', user.id);
-      }
-
       toast.success('Owner Store Profile & Address updated successfully!');
     } catch (err: any) {
       console.error('Failed to update owner profile:', err);
-      toast.error('Failed to save changes. Please try again.');
+      toast.error(err?.message || 'Failed to save changes. Please try again.');
     } finally {
       setIsSaving(false);
     }
@@ -323,6 +307,7 @@ export default function OwnerProfilePage() {
                 onChange={(e) => setStoreType(e.target.value)}
                 className="w-full h-11 px-4 bg-surface border border-border rounded-xl text-sm text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition"
               >
+                <option value="CAR_BIKE_STORE">Car & Bike Rental Fleet</option>
                 <option value="TRAVEL_AGENCY">Travel Agency & Tour Operator</option>
                 <option value="FLEET_OPERATOR">Commercial Fleet Operator</option>
                 <option value="TOURIST_BUS_OPERATOR">Tourist Bus & Coach Operator</option>

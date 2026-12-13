@@ -1,6 +1,6 @@
 'use server';
 
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, resolveServerAuthSession } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { getSupabaseServerClient, getSupabaseAdminClient } from '@/lib/supabase';
@@ -32,21 +32,36 @@ export async function getEscrowSummary(bookingId: string) {
   if (!user) throw new Error('Unauthorized');
 
   const cookieStore = await cookies();
-  const token = cookieStore.get('gorentals_token')?.value;
+  let token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value || '';
   if (!token) {
-    throw new Error('No authentication token found');
+    try {
+      const ssrSession = await resolveServerAuthSession();
+      if (ssrSession?.token) token = ssrSession.token;
+    } catch {}
   }
 
-  const supabaseClient = getSupabaseServerClient(token);
+  const supabaseClient = token ? getSupabaseServerClient(token) : getSupabaseAdminClient();
   const { data: booking, error: bookingErr } = await supabaseClient
     .from('bookings')
-    .select('id, status, booking_status, escrow_status, advance_amount, remaining_amount, platform_fee, gst_amount, total_amount, tds_amount, tcs_amount, dispute_window_ends_at')
+    .select('id, renter_id, status, booking_status, escrow_status, advance_amount, remaining_amount, platform_fee, gst_amount, total_amount, tds_amount, tcs_amount, dispute_window_ends_at, listing:listings(owner_id)')
     .eq('id', bookingId)
     .single();
 
   if (bookingErr || !booking) {
     console.error('getEscrowSummary failed to fetch booking:', bookingErr);
     throw new Error(`Failed to retrieve escrow summary: ${bookingErr?.message || 'Booking not found'}`);
+  }
+
+  if (!token) {
+    const listingRel = Array.isArray((booking as any).listing) ? (booking as any).listing[0] : (booking as any).listing;
+    const isParty =
+      (booking as any).renter_id === user.id ||
+      listingRel?.owner_id === user.id ||
+      user.role === 'ADMIN' ||
+      user.role === 'SUPER_ADMIN';
+    if (!isParty) {
+      throw new Error('Unauthorized');
+    }
   }
 
   return {
@@ -66,7 +81,48 @@ export async function getEscrowSummary(bookingId: string) {
 
 async function getAuthToken() {
   const cookieStore = await cookies();
-  return cookieStore.get('gorentals_token')?.value;
+  return cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
+}
+
+async function resolveEscrowCaller(checkExpiry = false): Promise<{
+  token: string;
+  claims: { sub: string; email?: string; role?: string } | null;
+}> {
+  const token = await getAuthToken();
+  if (token) {
+    let parsed: Awaited<ReturnType<typeof verifyAndParseToken>> = null;
+    try {
+      parsed = await verifyAndParseToken(token);
+    } catch {
+      parsed = null;
+    }
+    if (!parsed || !parsed.sub || (checkExpiry && isTokenExpired(parsed))) {
+      return { token, claims: null };
+    }
+    return { token, claims: parsed as any };
+  }
+  try {
+    const ssrSession = await resolveServerAuthSession();
+    if (ssrSession?.userId) {
+      return {
+        token: ssrSession.token || '',
+        claims: {
+          sub: ssrSession.userId,
+          email: ssrSession.email,
+          role: String(
+            ssrSession.verifiedPayload?.user_type ||
+              ssrSession.verifiedPayload?.role ||
+              ''
+          )
+            .replace(/^ROLE_/, '')
+            .toUpperCase(),
+        },
+      };
+    }
+  } catch {
+    // ignore outside request context
+  }
+  return { token: '', claims: null };
 }
 
 export async function openDisputeAction(data: {
@@ -77,13 +133,10 @@ export async function openDisputeAction(data: {
   evidenceUrls?: string[];
 }) {
   try {
-    const token = await getAuthToken();
-    if (!token) throw new Error('Unauthorized');
-
-    const claims = await verifyAndParseToken(token);
+    const { token, claims } = await resolveEscrowCaller(false);
     if (!claims || !claims.sub) throw new Error('Unauthorized');
 
-    const supabase = getSupabaseServerClient(token);
+    const supabase = token ? getSupabaseServerClient(token) : getSupabaseAdminClient();
 
     // Verify caller is party to the booking
     const { data: booking, error: fetchErr } = await supabase
@@ -171,17 +224,9 @@ export async function resolveDisputeAction(data: {
   ownerPayoutAmt?: number;
 }) {
   try {
-    const token = await getAuthToken();
-    if (!token) return { error: 'Unauthorized: No token provided' };
-
-    let claims: Awaited<ReturnType<typeof verifyAndParseToken>> = null;
-    try {
-      claims = await verifyAndParseToken(token);
-    } catch {
-      claims = null;
-    }
-    if (!claims || !claims.sub || isTokenExpired(claims)) {
-      return { error: 'Unauthorized: Invalid token' };
+    const { token, claims } = await resolveEscrowCaller(true);
+    if (!claims || !claims.sub) {
+      return { error: token ? 'Unauthorized: Invalid token' : 'Unauthorized: No token provided' };
     }
 
     const supabaseAdmin = getSupabaseAdminClient();

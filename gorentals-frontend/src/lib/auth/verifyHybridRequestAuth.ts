@@ -124,8 +124,27 @@ function extractExactCookieToken(cookieHeader: string, cookieName: string): stri
     }
   }
 
-  // 3. Reject if no token found
+  // 3. Fall back to @supabase/ssr session if no Bearer or gorentals_token cookie found
+  let claims: any = null;
   if (!token) {
+    try {
+      const { resolveServerAuthSession } = await import('@/lib/auth');
+      const ssrSession = await resolveServerAuthSession();
+      if (ssrSession?.userId) {
+        authMethod = 'COOKIE';
+        token = ssrSession.token || '';
+        claims = {
+          sub: ssrSession.userId,
+          email: ssrSession.email || '',
+          fullName: ssrSession.verifiedPayload?.fullName || '',
+        };
+      }
+    } catch {
+      // Outside Next request scope in unit tests
+    }
+  }
+
+  if (!token && !claims) {
     return {
       auth: null,
       errorResponse: NextResponse.json(
@@ -137,8 +156,10 @@ function extractExactCookieToken(cookieHeader: string, cookieName: string): stri
 
   // 4. Cryptographically verify JWT token
   try {
-    const claims = await verifyAndParseToken(token);
-    if (!claims || !claims.sub || isTokenExpired(claims)) {
+    if (!claims) {
+      claims = await verifyAndParseToken(token as string);
+    }
+    if (!claims || !claims.sub || (!token ? false : isTokenExpired(claims))) {
       return {
         auth: null,
         errorResponse: NextResponse.json(
@@ -150,6 +171,7 @@ function extractExactCookieToken(cookieHeader: string, cookieName: string): stri
 
     // 5. Query user role from public.users to ensure freshness & prevent revoked access (fail-closed)
     let dbUserRole: string | undefined;
+    let dbFullName = '';
     try {
       const supabaseAdmin = getSupabaseAdminClient();
       const { data: dbUser, error: dbErr } = await supabaseAdmin
@@ -178,6 +200,7 @@ function extractExactCookieToken(cookieHeader: string, cookieName: string): stri
         };
       }
       dbUserRole = dbUser.user_type;
+      dbFullName = dbUser.full_name || '';
     } catch (dbCheckErr) {
       console.error('[verifyHybridRequestAuth] Database verification error (failing closed):', dbCheckErr);
       return {
@@ -212,10 +235,10 @@ function extractExactCookieToken(cookieHeader: string, cookieName: string): stri
         user: {
           id: claims.sub,
           email: claims.email || '',
-          fullName: claims.fullName || '',
+          fullName: claims.fullName || dbFullName || '',
         },
         role: verifiedRole,
-        token,
+        token: token || '',
         authMethod,
       },
       errorResponse: null,

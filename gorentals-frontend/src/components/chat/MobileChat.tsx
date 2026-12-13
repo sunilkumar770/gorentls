@@ -44,8 +44,9 @@ export function MobileChat({ conversationId, currentUserId }: MobileChatProps) {
         setIsLoading(false);
         // Scroll down
         setTimeout(scrollToBottom, 50);
-      } catch (err) {
+      } catch (err: any) {
         console.error("[MobileChat] Failed to load conversation details:", err);
+        toast.error(err?.message || "Failed to load conversation.");
         setIsLoading(false);
       }
     }

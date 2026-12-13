@@ -62,7 +62,7 @@ interface StoreKYCApplication {
   aadhaar_back_url: string | null;
   store_bill_url: string | null;
   store_photo_url: string | null;
-  status: 'SUBMITTED' | 'VIDEO_CALL_SCHEDULED' | 'APPROVED' | 'REJECTED';
+  status: 'SUBMITTED' | 'VIDEO_CALL_SCHEDULED' | 'CHANGES_REQUESTED' | 'APPROVED' | 'REJECTED';
   video_call_scheduled_at: string | null;
   video_call_link: string | null;
   reviewed_by: string | null;
@@ -603,7 +603,7 @@ export default function OwnerKYCPage() {
     handleSaveOrProceed(true);
   };
 
-  const showForm = !existingKyc || existingKyc.status === 'REJECTED';
+  const showForm = !existingKyc || existingKyc.status === 'REJECTED' || existingKyc.status === 'CHANGES_REQUESTED';
 
   return (
     <PageContainer>
@@ -737,6 +737,21 @@ export default function OwnerKYCPage() {
               <Link href="/owner">Go to Dashboard</Link>
             </Button>
           </Card>
+        )}
+
+        {/* State Banner: CHANGES_REQUESTED */}
+        {existingKyc && existingKyc.status === 'CHANGES_REQUESTED' && (
+          <div className="bg-amber-50 dark:bg-amber-950/20 border-2 border-amber-300 dark:border-amber-800 rounded-3xl p-6 shadow-sm flex gap-4 items-start animate-in slide-in-from-top-4">
+            <AlertCircle className="w-6 h-6 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <Typography variant="h4" className="text-amber-800 dark:text-amber-300 font-bold">
+                Changes Requested — Please Update & Resubmit
+              </Typography>
+              <p className="mt-1 text-sm text-amber-700 dark:text-amber-300 font-sans leading-relaxed">
+                Notes: <span className="font-bold">{existingKyc.admin_notes || existingKyc.rejection_reason || 'Please review your store details and resubmit.'}</span>
+              </p>
+            </div>
+          </div>
         )}
 
         {/* State Banner: REJECTED */}

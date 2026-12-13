@@ -118,20 +118,41 @@ export async function requireSession(
   options?: RequireSessionOptions
 ): Promise<RequireSessionResult> {
   const { token, authMethod } = await extractRequestToken(req);
-  if (!token) {
+
+  let resolvedUserId: string | null = null;
+  let resolvedEmail = '';
+  let resolvedMethod: 'BEARER' | 'COOKIE' | undefined = authMethod;
+
+  if (token) {
+    let claims: UserJWT | null = null;
+    try {
+      claims = await verifyAndParseToken(token);
+    } catch (err) {
+      console.error('[requireSession] Token verification error:', err);
+      return unauthorized('Invalid authentication token');
+    }
+
+    if (!claims || !claims.sub || isTokenExpired(claims)) {
+      return unauthorized('Invalid, malformed, or expired authentication token');
+    }
+    resolvedUserId = claims.sub;
+    resolvedEmail = claims.email || '';
+  } else {
+    try {
+      const { resolveServerAuthSession } = await import('@/lib/auth');
+      const ssrSession = await resolveServerAuthSession();
+      if (ssrSession?.userId) {
+        resolvedUserId = ssrSession.userId;
+        resolvedEmail = ssrSession.email || '';
+        resolvedMethod = 'COOKIE';
+      }
+    } catch {
+      // ignore cookie context failure
+    }
+  }
+
+  if (!resolvedUserId) {
     return unauthorized('Missing Authorization header or session cookie');
-  }
-
-  let claims: UserJWT | null = null;
-  try {
-    claims = await verifyAndParseToken(token);
-  } catch (err) {
-    console.error('[requireSession] Token verification error:', err);
-    return unauthorized('Invalid authentication token');
-  }
-
-  if (!claims || !claims.sub || isTokenExpired(claims)) {
-    return unauthorized('Invalid, malformed, or expired authentication token');
   }
 
   let dbUser: {
@@ -146,7 +167,7 @@ export async function requireSession(
     const { data, error } = await supabaseAdmin
       .from('users')
       .select('id, email, user_type, is_active')
-      .eq('id', claims.sub)
+      .eq('id', resolvedUserId)
       .maybeSingle();
 
     if (error || !data) {
@@ -174,11 +195,11 @@ export async function requireSession(
   return {
     session: {
       userId: String(dbUser.id),
-      email: dbUser.email || claims.email || '',
+      email: dbUser.email || resolvedEmail,
       role,
       isActive: true,
       token,
-      authMethod,
+      authMethod: resolvedMethod,
     },
   };
 }

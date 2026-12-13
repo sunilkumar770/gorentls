@@ -313,9 +313,14 @@ export async function PATCH(
       location: validData.location ?? null,
       city: validData.city ?? null,
       images: validData.images ?? [],
+      cover_image: validData.images && validData.images.length > 0 ? validData.images[0] : null,
       verification_status: nextVerificationStatus,
       updated_at: new Date().toISOString(),
     };
+
+    if (body.is_available !== undefined) {
+      updatePayload.is_available = Boolean(body.is_available);
+    }
 
     const optionalFields = [
       'state',

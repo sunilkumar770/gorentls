@@ -32,8 +32,9 @@ export default function PayoutsTab({ payoutTrigger, onPayoutAltered }: PayoutsTa
       const d = await adminService.getPayouts(page, 20, status || undefined, debouncedOwnerId || undefined);
       setPayouts(d.content);
       setTotalPages(d.totalPages);
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      toast.error(e?.message || 'Failed to load payouts.');
     } finally {
       setLoading(false);
     }
@@ -55,9 +56,9 @@ export default function PayoutsTab({ payoutTrigger, onPayoutAltered }: PayoutsTa
       await fn();
       await load();
       onPayoutAltered();
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      toast.error('Action failed. Check logs.');
+      toast.error(e?.message || 'Action failed. Check logs.');
     } finally {
       setBusy(null);
     }

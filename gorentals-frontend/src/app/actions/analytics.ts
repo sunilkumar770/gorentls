@@ -2,8 +2,8 @@
 'use server';
 
 import { cookies } from 'next/headers';
-import { getCurrentUser } from '@/lib/auth';
-import { getSupabaseServerClient } from '@/lib/supabase';
+import { getCurrentUser, resolveServerAuthSession } from '@/lib/auth';
+import { getSupabaseServerClient, getSupabaseAdminClient } from '@/lib/supabase';
 import { AnalyticsDataPoint, OwnerAnalyticsData } from '@/types/analytics';
 
 function getCustomRangeDailyBuckets(start: Date, end: Date) {
@@ -66,16 +66,15 @@ export async function getCustomRangeAnalytics(ownerId: string, fromDate: string,
   }
 
   const cookieStore = await cookies();
-  const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value || '';
-  
+  let token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value || '';
   if (!token) {
-    return {
-      dataPoints: [],
-      aggregates: { earnings: 0, bookings: 0, avgValue: 0 }
-    };
+    try {
+      const ssrSession = await resolveServerAuthSession();
+      if (ssrSession?.token) token = ssrSession.token;
+    } catch {}
   }
 
-  const supabase = getSupabaseServerClient(token);
+  const supabase = token ? getSupabaseServerClient(token) : getSupabaseAdminClient();
 
   const start = new Date(`${fromDate}T00:00:00`);
   const end = new Date(`${toDate}T23:59:59.999`);
@@ -180,30 +179,15 @@ export async function getOwnerAnalytics(ownerId: string): Promise<OwnerAnalytics
   }
 
   const cookieStore = await cookies();
-  const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value || '';
-  
+  let token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value || '';
   if (!token) {
-    return {
-      today: [],
-      last7d: [],
-      last30d: [],
-      allTime: {
-        totalRevenue: 0,
-        pendingPayout: 0,
-        totalBookings: 0,
-        completedBookings: 0,
-        confirmedBookings: 0,
-        pendingBookings: 0,
-        cancelledBookings: 0,
-        completionRate: 0,
-        cancellationRate: 0,
-        averageBookingValue: 0
-      },
-      listingIds: []
-    };
+    try {
+      const ssrSession = await resolveServerAuthSession();
+      if (ssrSession?.token) token = ssrSession.token;
+    } catch {}
   }
 
-  const supabase = getSupabaseServerClient(token);
+  const supabase = token ? getSupabaseServerClient(token) : getSupabaseAdminClient();
 
   // Fetch listings
   const { data: listingsData, error: listingsError } = await supabase

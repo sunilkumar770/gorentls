@@ -12,22 +12,39 @@ async function getAuthToken() {
 }
 
 async function assertAdminCaller(token?: string): Promise<{ error: string } | { claims: any }> {
-  if (!token) return { error: 'UNAUTHORIZED' };
-  let claims: Awaited<ReturnType<typeof verifyAndParseToken>> = null;
-  try {
-    claims = await verifyAndParseToken(token);
-  } catch {
-    return { error: 'UNAUTHORIZED' };
+  let userId: string | null = null;
+  let claims: any = null;
+
+  if (token) {
+    try {
+      claims = await verifyAndParseToken(token);
+    } catch {
+      return { error: 'UNAUTHORIZED' };
+    }
+    if (!claims || !claims.sub || isTokenExpired(claims)) {
+      return { error: 'UNAUTHORIZED' };
+    }
+    userId = claims.sub;
+  } else {
+    try {
+      const { resolveServerAuthSession } = await import('@/lib/auth');
+      const ssrSession = await resolveServerAuthSession();
+      if (ssrSession?.userId) {
+        userId = ssrSession.userId;
+        claims = { sub: ssrSession.userId, email: ssrSession.email };
+      }
+    } catch {
+      // ignore outside request context
+    }
   }
-  if (!claims || !claims.sub || isTokenExpired(claims)) {
-    return { error: 'UNAUTHORIZED' };
-  }
+
+  if (!userId) return { error: 'UNAUTHORIZED' };
 
   const supabaseAdmin = getSupabaseAdminClient();
   const { data: dbUser, error: dbErr } = await supabaseAdmin
     .from('users')
     .select('id, user_type, is_active')
-    .eq('id', claims.sub)
+    .eq('id', userId)
     .maybeSingle();
 
   if (dbErr || !dbUser) {

@@ -5,23 +5,36 @@ import { cookies } from 'next/headers';
 import { getSupabaseServerClient, getSupabaseAdminClient } from '@/lib/supabase';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 
-async function getAuthToken() {
+async function resolveSettingsCaller(): Promise<{ userId: string; token: string } | null> {
   const cookieStore = await cookies();
-  return cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
+  const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
+  if (token) {
+    const claims = await verifyAndParseToken(token);
+    if (!claims || !claims.sub || isTokenExpired(claims)) {
+      return null;
+    }
+    return { userId: claims.sub, token };
+  }
+  try {
+    const { resolveServerAuthSession } = await import('@/lib/auth');
+    const ssrSession = await resolveServerAuthSession();
+    if (ssrSession?.userId) {
+      return { userId: ssrSession.userId, token: ssrSession.token || '' };
+    }
+  } catch {
+    // ignore outside request context
+  }
+  return null;
 }
 
 export async function updateAutoApproveAction(enabled: boolean) {
   try {
-    const token = await getAuthToken();
-    if (!token) {
+    const caller = await resolveSettingsCaller();
+    if (!caller) {
       return { error: 'SESSION_EXPIRED', message: 'Your session has expired. Please sign in again.' };
     }
 
-    const claims = await verifyAndParseToken(token);
-    if (!claims || !claims.sub || isTokenExpired(claims)) {
-      return { error: 'SESSION_EXPIRED', message: 'Your session has expired. Please sign in again.' };
-    }
-
+    const { userId, token } = caller;
     const autoApprove = Boolean(enabled);
     const supabase = getSupabaseServerClient(token);
 
@@ -30,7 +43,7 @@ export async function updateAutoApproveAction(enabled: boolean) {
       .from('user_settings')
       .upsert(
         {
-          user_id: claims.sub,
+          user_id: userId,
           auto_approve_bookings: autoApprove,
         },
         { onConflict: 'user_id' }
@@ -45,7 +58,7 @@ export async function updateAutoApproveAction(enabled: boolean) {
           .from('user_settings')
           .upsert(
             {
-              user_id: claims.sub,
+              user_id: userId,
               auto_approve_bookings: autoApprove,
             },
             { onConflict: 'user_id' }

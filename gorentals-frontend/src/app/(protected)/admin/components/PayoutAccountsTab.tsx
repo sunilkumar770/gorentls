@@ -33,8 +33,9 @@ export default function PayoutAccountsTab({ onPayoutAltered }: PayoutAccountsTab
       const d = await adminService.getOwnerPayoutAccounts(page, 20, status || undefined);
       setAccounts(d.content);
       setTotalPages(d.totalPages);
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      toast.error(e?.message || 'Failed to load payout accounts.');
     } finally {
       setLoading(false);
     }
@@ -52,9 +53,9 @@ export default function PayoutAccountsTab({ onPayoutAltered }: PayoutAccountsTab
       await fn();
       await load();
       onPayoutAltered();
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      toast.error('Action failed. Check logs.');
+      toast.error(e?.message || 'Action failed. Check logs.');
     } finally {
       setBusy(null);
     }

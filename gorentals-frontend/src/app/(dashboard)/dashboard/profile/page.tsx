@@ -137,7 +137,7 @@ export default function ProfilePage() {
         longitude: data.longitude ?? null,
         locality: data.locality || '',
         landmark: data.landmark || '',
-        building: (data as any).building || '',
+        building: data.building_name || (data as any).building || '',
         address_source: data.address_source || 'manual',
         is_address_verified: data.is_address_verified === true,
         dateOfBirth: data.dateOfBirth || '',
@@ -342,9 +342,10 @@ export default function ProfilePage() {
       }
 
       toast.success('Profile updated successfully!')
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Update failed:', error)
-      toast.error('Failed to update profile')
+      const errMsg = error instanceof Error ? error.message : 'Failed to update profile'
+      toast.error(errMsg || 'Failed to update profile')
     } finally {
       setIsSaving(false)
     }

@@ -203,21 +203,23 @@ function CheckoutContent() {
         setIsQuoteLoading(true);
         setQuoteError(null);
         const token = getToken() || contextToken;
-        if (!token) {
-          throw new Error('Authentication token is missing. Please log in again.');
-        }
 
         let url = `/api/payments/quote?listingId=${itemId}&startDate=${startStr}&endDate=${endStr}&advancePct=${advancePct}`;
         if (rentalMode) {
           url += `&rentalMode=${rentalMode}`;
         }
-        
+
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+        if (token) {
+          headers['Authorization'] = `Bearer ${token}`;
+        }
+
         const response = await fetch(url, {
           method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          }
+          credentials: 'include',
+          headers,
         });
 
         if (!response.ok) {

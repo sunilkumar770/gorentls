@@ -412,17 +412,22 @@ export default function EditListingPage() {
       setIsConfirmBusy(true);
       try {
         const newImages = (listing.images || []).filter((_, idx) => idx !== confirmAction.index);
-        const { error: updateErr } = await supabase
-          .from('listings')
-          .update({ images: newImages, cover_image: newImages[0] || null })
-          .eq('id', listing.id);
-        if (updateErr) {
-          toast.error('Failed to remove image');
+        const res = await fetch(`/api/owner/listings/${listing.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ images: newImages, submitForVerification: false }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          toast.error(data.message || 'Failed to remove image');
         } else {
-          setListing({ ...listing, images: newImages });
+          setListing(data.listing ? { ...listing, ...data.listing } : { ...listing, images: newImages });
+          invalidateSwrCache('owner-listings:');
           toast.success('Image removed');
           setConfirmAction(null);
         }
+      } catch (err: any) {
+        toast.error(err?.message || 'Failed to remove image');
       } finally {
         setIsConfirmBusy(false);
       }
@@ -873,14 +878,17 @@ export default function EditListingPage() {
                   }
                   if (uploadedUrls.length > 0) {
                     const newImages = [...(listing.images || []), ...uploadedUrls];
-                    const { error: updateErr } = await supabase
-                      .from('listings')
-                      .update({ images: newImages, cover_image: newImages[0] })
-                      .eq('id', listing.id);
-                    if (updateErr) {
-                      toast.error('Failed to save image changes');
+                    const res = await fetch(`/api/owner/listings/${listing.id}`, {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ images: newImages, submitForVerification: false }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) {
+                      toast.error(data.message || 'Failed to save image changes');
                     } else {
-                      setListing({ ...listing, images: newImages });
+                      setListing(data.listing ? { ...listing, ...data.listing } : { ...listing, images: newImages });
+                      invalidateSwrCache('owner-listings:');
                       toast.success(`${uploadedUrls.length} image(s) added`);
                     }
                   }

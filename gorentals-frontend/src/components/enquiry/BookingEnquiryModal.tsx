@@ -44,9 +44,17 @@ export function BookingEnquiryModal({
       return;
     }
 
-    const cleanPhone = customerPhone.replace(/\D/g, '');
-    if (cleanPhone.length < 10) {
-      toast.error('Please enter a valid 10-digit Indian mobile number.');
+    if (customerName.trim().length < 2) {
+      toast.error('Please enter your full name.');
+      return;
+    }
+
+    let normalizedPhone = '';
+    try {
+      const { normalizeAndValidatePhone } = await import('@/lib/phone');
+      normalizedPhone = normalizeAndValidatePhone(customerPhone).replace(/^\+91/, '');
+    } catch (phoneErr: any) {
+      toast.error(phoneErr?.message || 'Please enter a valid 10-digit Indian mobile number.');
       return;
     }
 
@@ -57,20 +65,20 @@ export function BookingEnquiryModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           listingId: listing.id,
-          customerName,
-          customerPhone: cleanPhone.slice(-10),
-          customerEmail: customerEmail || undefined,
+          customerName: customerName.trim(),
+          customerPhone: normalizedPhone,
+          customerEmail: customerEmail.trim() || undefined,
           startDate,
           endDate,
-          pickupCity,
-          notes: notes || undefined,
+          pickupCity: pickupCity.trim(),
+          notes: notes.trim() || undefined,
           consent: true,
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.message || 'Failed to submit booking enquiry');
+        throw new Error(data.message || data.error || 'Failed to submit booking enquiry');
       }
 
       setSubmitted(true);

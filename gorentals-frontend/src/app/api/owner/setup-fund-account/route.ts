@@ -8,20 +8,32 @@ import { encryptSensitiveField } from '@/lib/compliance/crypto';
 
 export async function POST(req: NextRequest) {
   try {
-    // 1. Auth check
+    // 1. Auth check (Bearer header or gorentals_token cookie, falling back to @supabase/ssr session)
     const authHeader = req.headers.get('Authorization');
     const token = authHeader?.startsWith('Bearer ')
       ? authHeader.substring(7)
       : req.cookies.get('gorentals_token')?.value || req.cookies.get('token')?.value;
 
-    if (!token) return NextResponse.json({ error: 'Unauthorized: missing token' }, { status: 401 });
-
-    const payload = await verifyAndParseToken(token);
-    if (!payload || isTokenExpired(payload)) {
-      return NextResponse.json({ error: 'Unauthorized: invalid token' }, { status: 401 });
+    let userId: string | null = null;
+    if (token) {
+      const payload = await verifyAndParseToken(token);
+      if (!payload || isTokenExpired(payload)) {
+        return NextResponse.json({ error: 'Unauthorized: invalid token' }, { status: 401 });
+      }
+      userId = payload.sub;
+    } else {
+      try {
+        const { resolveServerAuthSession } = await import('@/lib/auth');
+        const ssrSession = await resolveServerAuthSession();
+        if (ssrSession?.userId) {
+          userId = ssrSession.userId;
+        }
+      } catch {
+        // ignore outside request context
+      }
     }
 
-    const userId = payload.sub;
+    if (!userId) return NextResponse.json({ error: 'Unauthorized: missing token' }, { status: 401 });
 
     const supabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,

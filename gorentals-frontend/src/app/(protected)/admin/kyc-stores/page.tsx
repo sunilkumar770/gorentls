@@ -284,9 +284,9 @@ export default function AdminKYCStoresPage() {
       };
       setApplications(prev => prev.map(a => a.id === selectedApp.id ? { ...a, ...updatedFields } : a));
       setSelectedApp(prev => prev ? { ...prev, ...updatedFields } : null);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      toast.error('Failed to update notes');
+      toast.error(err?.message || 'Failed to update notes');
     } finally {
       setSavingNotes(false);
     }
@@ -328,9 +328,9 @@ export default function AdminKYCStoresPage() {
       // Reset call fields
       setCallTime('');
       setCallLink('');
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      toast.error('Failed to schedule video call');
+      toast.error(err?.message || 'Failed to schedule video call');
     } finally {
       setScheduling(false);
     }
@@ -366,9 +366,9 @@ export default function AdminKYCStoresPage() {
       if (selectedApp?.id === app.id) {
         setSelectedApp(updated);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      toast.error('Verification failed. Try again.', { id: toastId });
+      toast.error(err?.message || 'Verification failed. Try again.', { id: toastId });
     } finally {
       setProcessingAppId(null);
     }
@@ -407,9 +407,9 @@ export default function AdminKYCStoresPage() {
       setApplications(prev => prev.map(a => a.id === selectedApp.id ? updated : a));
       setSelectedApp(updated);
       setRejectionReason('');
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      toast.error('Rejection failed');
+      toast.error(err?.message || 'Rejection failed');
     } finally {
       setRejecting(false);
     }

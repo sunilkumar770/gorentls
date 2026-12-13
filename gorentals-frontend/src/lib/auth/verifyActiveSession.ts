@@ -9,39 +9,55 @@ export async function verifyActiveSession(): Promise<
   | { ok: false; error: SessionErrorCode; message: string }
 > {
   const cookieStore = await cookies();
-  const token =
-    cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
+  let token =
+    cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value || '';
 
-  if (!token) {
+  let userId: string | null = null;
+  let effectiveRole = '';
+
+  if (token) {
+    let claims: any = null;
+    try {
+      claims = await verifyAndParseToken(token);
+    } catch {
+      claims = null;
+    }
+    if (!claims || !claims.sub || isTokenExpired(claims)) {
+      return {
+        ok: false,
+        error: 'SESSION_EXPIRED',
+        message: 'Your session has expired. Please sign in again.',
+      };
+    }
+    userId = claims.sub;
+    effectiveRole = String(claims.role || '').replace(/^ROLE_/, '').toUpperCase();
+  } else {
+    try {
+      const { resolveServerAuthSession } = await import('@/lib/auth');
+      const ssrSession = await resolveServerAuthSession();
+      if (ssrSession?.userId) {
+        userId = ssrSession.userId;
+        token = ssrSession.token || '';
+      }
+    } catch {
+      // ignore cookie context failure
+    }
+  }
+
+  if (!userId) {
     return {
       ok: false,
       error: 'SESSION_EXPIRED',
       message: 'Your session has expired. Please sign in again.',
     };
   }
-
-  let claims: any = null;
-  try {
-    claims = await verifyAndParseToken(token);
-  } catch {
-    claims = null;
-  }
-  if (!claims || !claims.sub || isTokenExpired(claims)) {
-    return {
-      ok: false,
-      error: 'SESSION_EXPIRED',
-      message: 'Your session has expired. Please sign in again.',
-    };
-  }
-
-  let effectiveRole = String(claims.role || '').replace(/^ROLE_/, '').toUpperCase();
 
   try {
     const adminClient = getSupabaseAdminClient();
     const { data: dbUser, error: dbErr } = await adminClient
       .from('users')
       .select('id, user_type, is_active')
-      .eq('id', claims.sub)
+      .eq('id', userId)
       .maybeSingle();
 
     if (dbErr) {
@@ -71,7 +87,7 @@ export async function verifyActiveSession(): Promise<
     };
   }
 
-  return { ok: true, userId: claims.sub, role: effectiveRole, token };
+  return { ok: true, userId, role: effectiveRole, token };
 }
 
 export function isValidUUID(id: string): boolean {

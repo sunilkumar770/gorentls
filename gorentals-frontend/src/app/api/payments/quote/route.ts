@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { verifyAndParseToken } from '@/utils/jwt';
 import { getSupabaseServerClient } from '@/lib/supabase';
+import { resolveServerAuthSession } from '@/lib/auth';
 import { calcQuotePhase1 } from '@/lib/pricing';
 import { isDateInPastIST } from '@/lib/date-utils';
 
@@ -16,16 +17,31 @@ export async function GET(req: Request) {
       );
     }
 
-    // 1. Authenticate user
+    // 1. Authenticate user (Bearer token first, else httpOnly cookie / @supabase/ssr session)
     const authHeader = req.headers.get('Authorization');
-    const token = authHeader?.split(' ')[1];
-    if (!token) {
-      return NextResponse.json({ error: 'Unauthorized', message: 'Missing Authorization header' }, { status: 401 });
-    }
+    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : authHeader?.split(' ')[1];
+    let userId: string | null = null;
+    let token = '';
 
-    const userClaims = await verifyAndParseToken(token);
-    if (!userClaims) {
-      return NextResponse.json({ error: 'Unauthorized', message: 'Invalid or expired token' }, { status: 401 });
+    if (bearerToken) {
+      const userClaims = await verifyAndParseToken(bearerToken);
+      if (!userClaims?.sub) {
+        return NextResponse.json({ error: 'Unauthorized', message: 'Invalid or expired token' }, { status: 401 });
+      }
+      userId = userClaims.sub;
+      token = bearerToken;
+    } else {
+      let ssrSession = null;
+      try {
+        ssrSession = await resolveServerAuthSession();
+      } catch {
+        ssrSession = null;
+      }
+      if (!ssrSession?.userId) {
+        return NextResponse.json({ error: 'Unauthorized', message: 'Authentication required' }, { status: 401 });
+      }
+      userId = ssrSession.userId;
+      token = ssrSession.token || '';
     }
 
     // Verify caller account is active in public.users before allowing quote/booking_intent persistence
@@ -37,7 +53,7 @@ export async function GET(req: Request) {
       const { data: activeUser, error: activeUserErr } = await adminUserClient
         .from('users')
         .select('is_active')
-        .eq('id', userClaims.sub)
+        .eq('id', userId)
         .maybeSingle();
       if (
         activeUserErr ||
@@ -123,7 +139,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Not Found', message: 'Listing not found' }, { status: 404 });
     }
 
-    if (listing.owner_id === userClaims.sub) {
+    if (listing.owner_id === userId) {
       return NextResponse.json({ 
         error: 'Conflict', 
         message: 'You cannot book your own listing.' 
@@ -382,7 +398,7 @@ export async function GET(req: Request) {
     const { data: intent, error: intentError } = await supabase
       .from('booking_intents')
       .insert({
-        renter_id: userClaims.sub,
+        renter_id: userId,
         listing_id: listingId,
         start_date: startDateStr,
         end_date: endDateStr,

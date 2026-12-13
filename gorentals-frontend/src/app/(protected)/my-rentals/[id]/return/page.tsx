@@ -30,8 +30,9 @@ export default function ReturnProcessPage() {
         const data = await getBooking(id);
         setBooking(data);
         setIsLoading(false);
-      } catch (err) {
+      } catch (err: any) {
         console.error("[ReturnProcessPage] Error loading booking:", err);
+        toast.error(err?.message || "Failed to load booking details.");
         setIsLoading(false);
       }
     }

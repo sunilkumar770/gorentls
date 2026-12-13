@@ -223,7 +223,8 @@ export function StoreOnboardingWizard({
 
         if (!response.ok) {
           const data = await response.json().catch(() => ({}));
-          throw new Error(data.message || data.error || 'Failed to submit store verification.');
+          const detailMsg = Array.isArray(data.details) ? data.details[0] : undefined;
+          throw new Error(detailMsg || data.message || data.error || 'Failed to submit store verification.');
         }
 
         setIsComplete(true);

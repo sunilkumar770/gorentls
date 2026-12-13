@@ -48,8 +48,9 @@ export default function AdminKYCPage() {
           throw new Error(res.error);
         }
         setSignedUrl(res.signedUrl || selectedUser.kycDocumentUrl);
-      } catch (err) {
+      } catch (err: any) {
         console.error("Failed to load signed URL for KYC document:", err);
+        toast.error(err?.message || "Could not load secure KYC document URL");
         setSignedUrl(selectedUser.kycDocumentUrl);
       } finally {
         setLoadingSignedUrl(false);
@@ -103,8 +104,8 @@ export default function AdminKYCPage() {
       toast.success("User verified successfully");
       setUsers(prev => prev.filter(u => u.id !== userId));
       if (selectedUser?.id === userId) setSelectedUser(null);
-    } catch (err) {
-      toast.error("Approval failed");
+    } catch (err: any) {
+      toast.error(err?.message || "Approval failed");
     } finally {
       setProcessing(null);
     }

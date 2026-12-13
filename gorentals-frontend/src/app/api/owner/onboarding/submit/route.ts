@@ -175,33 +175,68 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Update owner_accounts onboarding status
-    try {
-      await adminClient
-        .from('owner_accounts')
-        .update({
-          onboarding_status: 'SUBMITTED',
-          legal_name: body.legalEntityName.trim(),
-          updated_at: nowIso,
-        })
-        .eq('id', context.ownerId);
-    } catch (accErr) {
-      console.warn('[submit:owner_accounts] Warning updating owner_accounts:', accErr);
+    // 4. Update owner_accounts onboarding status (fail loudly on error)
+    const { error: accErr } = await adminClient
+      .from('owner_accounts')
+      .update({
+        onboarding_status: 'SUBMITTED',
+        legal_name: body.legalEntityName.trim(),
+        updated_at: nowIso,
+      })
+      .eq('id', context.ownerId);
+
+    if (accErr) {
+      console.error('[submit:owner_accounts] Failed updating owner_accounts:', accErr);
+      return NextResponse.json(
+        { success: false, error: 'Failed to update owner onboarding status' },
+        { status: 500 }
+      );
     }
 
-    // 5. Update owner_kyc_applications so dashboard KYC state immediately reflects 'submitted'
-    try {
-      await adminClient.from('owner_kyc_applications').upsert(
-        {
-          user_id: context.ownerId,
-          status: 'submitted',
-          submitted_at: nowIso,
-          updated_at: nowIso,
-        },
-        { onConflict: 'user_id' }
+    // 5. Upsert owner_kyc_applications with uppercase 'SUBMITTED' and all required columns
+    const { data: ownerUserRow } = await adminClient
+      .from('users')
+      .select('email, phone')
+      .eq('id', context.ownerId)
+      .maybeSingle();
+
+    const mappedStoreType =
+      body.inventoryCategory === 'COMMERCIAL_VEHICLES' || body.inventoryCategory === 'BOTH'
+        ? 'COMMERCIAL_FLEET'
+        : 'CAR_BIKE_STORE';
+
+    const { error: kycErr } = await adminClient.from('owner_kyc_applications').upsert(
+      {
+        user_id: context.ownerId,
+        store_name: body.storeName.trim(),
+        store_phone: ownerUserRow?.phone || body.storePhone || '+919999999999',
+        store_email: ownerUserRow?.email || context.userEmail || 'owner@gorentls.com',
+        store_type: mappedStoreType,
+        store_address_line1: body.address || body.city || 'Hyderabad',
+        store_city: body.city || 'Hyderabad',
+        store_state: body.state || body.stateCode || 'TS',
+        store_pincode: body.pincode,
+        products_description:
+          body.inventoryCategory === 'COMMERCIAL_VEHICLES'
+            ? 'Commercial Rental Fleet'
+            : body.inventoryCategory === 'BOTH'
+              ? 'Vehicles & Rental Gear'
+              : 'Rental Inventory',
+        products_quantity_summary: 'Active Store Inventory',
+        passkey: String(crypto.randomInt(100000, 999999)),
+        status: 'SUBMITTED',
+        submitted_at: nowIso,
+        updated_at: nowIso,
+      },
+      { onConflict: 'user_id' }
+    );
+
+    if (kycErr) {
+      console.error('[submit:owner_kyc_applications] Failed updating kyc application:', kycErr);
+      return NextResponse.json(
+        { success: false, error: 'Failed to record store KYC application' },
+        { status: 500 }
       );
-    } catch (kycErr) {
-      console.warn('[submit:owner_kyc_applications] Warning updating kyc application:', kycErr);
     }
 
     return NextResponse.json({

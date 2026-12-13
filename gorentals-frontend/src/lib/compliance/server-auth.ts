@@ -114,8 +114,21 @@ export async function resolveAuthenticatedOwner(
   }
 
   // 4. Strict Cryptographic Identity Enforcement
-  // Derive identity strictly from verified session/JWT.
+  // Derive identity strictly from verified session/JWT, falling back to @supabase/ssr session cookies.
   // Never trust client-supplied or proxy x-user-id / x-user-role headers.
+  if (!userId) {
+    try {
+      const { resolveServerAuthSession } = await import('@/lib/auth');
+      const ssrSession = await resolveServerAuthSession();
+      if (ssrSession?.userId) {
+        userId = ssrSession.userId;
+        userEmail = ssrSession.email;
+      }
+    } catch {
+      // Outside Next request scope in unit tests
+    }
+  }
+
   if (!userId) {
     return {
       context: null,
@@ -310,8 +323,21 @@ export async function resolveAuthenticatedAdmin(
   }
 
   // 4. Strict Cryptographic Identity Enforcement
-  // Derive identity strictly from verified session/JWT.
+  // Derive identity strictly from verified session/JWT, falling back to @supabase/ssr session cookies.
   // Never trust client-supplied or proxy x-user-id / x-user-role headers.
+  if (!userId) {
+    try {
+      const { resolveServerAuthSession } = await import('@/lib/auth');
+      const ssrSession = await resolveServerAuthSession();
+      if (ssrSession?.userId) {
+        userId = ssrSession.userId;
+        userEmail = ssrSession.email;
+      }
+    } catch {
+      // Outside Next request scope in unit tests
+    }
+  }
+
   if (!userId) {
     return {
       context: null,

@@ -13,6 +13,52 @@ async function getAuthToken() {
   return cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
 }
 
+async function resolveBookingsCaller(): Promise<{
+  token: string;
+  claims: { sub: string; email?: string; role?: string } | null;
+}> {
+  const cookieToken = await getAuthToken();
+  if (cookieToken) {
+    const claims = await verifyAndParseToken(cookieToken);
+    return { token: cookieToken, claims: claims as any };
+  }
+  try {
+    const { resolveServerAuthSession } = await import('@/lib/auth');
+    const ssrSession = await resolveServerAuthSession();
+    if (ssrSession?.userId) {
+      let role = String(
+        ssrSession.verifiedPayload?.user_type || ssrSession.verifiedPayload?.role || ''
+      )
+        .replace(/^ROLE_/, '')
+        .toUpperCase();
+      if (!role) {
+        try {
+          const adminClient = getSupabaseAdminClient();
+          const { data: dbUser } = await adminClient
+            .from('users')
+            .select('user_type')
+            .eq('id', ssrSession.userId)
+            .maybeSingle();
+          if (dbUser?.user_type) {
+            role = String(dbUser.user_type).replace(/^ROLE_/, '').toUpperCase();
+          }
+        } catch {}
+      }
+      return {
+        token: ssrSession.token || '',
+        claims: {
+          sub: ssrSession.userId,
+          email: ssrSession.email,
+          role,
+        },
+      };
+    }
+  } catch {
+    // ignore outside request context
+  }
+  return { token: '', claims: null };
+}
+
 export interface CreateBookingInput {
   listingId: string;
   startDate: string;
@@ -24,10 +70,7 @@ export interface CreateBookingInput {
 
 export async function createBookingAction(request: CreateBookingInput) {
   try {
-    const token = await getAuthToken();
-    if (!token) return { error: 'UNAUTHORIZED', code: 'UNAUTHORIZED' };
-
-    const claims = await verifyAndParseToken(token);
+    const { token, claims } = await resolveBookingsCaller();
     if (!claims || !claims.sub) return { error: 'UNAUTHORIZED', code: 'UNAUTHORIZED' };
 
     // Launch Mode Check: Fail-closed (explicit opt-in to ONLINE_CHECKOUT or TRANSACTIONAL required)
@@ -281,10 +324,7 @@ function classifyBookingError(error: any): { code: string; message: string } {
 
 export async function acceptBookingAction(bookingId: string): Promise<BookingActionResult> {
   try {
-    const token = await getAuthToken();
-    if (!token) return { success: false, code: 'UNAUTHORIZED', message: 'You must be signed in.', error: 'UNAUTHORIZED' };
-
-    const claims = await verifyAndParseToken(token);
+    const { token, claims } = await resolveBookingsCaller();
     if (!claims || !claims.sub) return { success: false, code: 'UNAUTHORIZED', message: 'Invalid session token.', error: 'UNAUTHORIZED' };
 
     const adminClient = getSupabaseAdminClient();
@@ -436,10 +476,7 @@ export async function acceptBookingAction(bookingId: string): Promise<BookingAct
 
 export async function rejectBookingAction(bookingId: string): Promise<BookingActionResult> {
   try {
-    const token = await getAuthToken();
-    if (!token) return { success: false, code: 'UNAUTHORIZED', message: 'You must be signed in.', error: 'UNAUTHORIZED' };
-
-    const claims = await verifyAndParseToken(token);
+    const { token, claims } = await resolveBookingsCaller();
     if (!claims || !claims.sub) return { success: false, code: 'UNAUTHORIZED', message: 'Invalid session token.', error: 'UNAUTHORIZED' };
 
     const adminClient = getSupabaseAdminClient();
@@ -554,10 +591,7 @@ const TS_COMMERCIAL_PLATE_REGEX = /^TS\s?(?:0[1-9]|1[0-9]|2[0-9]|3[0-6])\s?[A-Z]
 
 export async function allocateVehicleAction(input: AllocateVehicleInput): Promise<BookingActionResult> {
   try {
-    const token = await getAuthToken();
-    if (!token) return { success: false, code: 'UNAUTHORIZED', error: 'UNAUTHORIZED' };
-
-    const claims = await verifyAndParseToken(token);
+    const { token, claims } = await resolveBookingsCaller();
     if (!claims?.sub) return { success: false, code: 'UNAUTHORIZED', error: 'UNAUTHORIZED' };
 
     const cleanPlate = input.vehicleRegistrationNumber.trim().toUpperCase().replace(/\s+/g, ' ');
@@ -643,10 +677,7 @@ export interface AcknowledgeCollectionInput {
 
 export async function acknowledgeCollectionAction(input: AcknowledgeCollectionInput): Promise<BookingActionResult> {
   try {
-    const token = await getAuthToken();
-    if (!token) return { success: false, code: 'UNAUTHORIZED', error: 'UNAUTHORIZED' };
-
-    const claims = await verifyAndParseToken(token);
+    const { token, claims } = await resolveBookingsCaller();
     if (!claims?.sub) return { success: false, code: 'UNAUTHORIZED', error: 'UNAUTHORIZED' };
 
     if (!['UPI', 'CASH', 'CARD_AT_STORE'].includes(input.paymentMode)) {
@@ -750,10 +781,7 @@ export async function acknowledgeCollectionAction(input: AcknowledgeCollectionIn
 
 export async function ownerReturnBookingAction(bookingId: string) {
   try {
-    const token = await getAuthToken();
-    if (!token) return { error: 'UNAUTHORIZED' };
-
-    const claims = await verifyAndParseToken(token);
+    const { token, claims } = await resolveBookingsCaller();
     if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
     const adminClient = getSupabaseAdminClient();
@@ -836,10 +864,7 @@ export async function ownerReturnBookingAction(bookingId: string) {
 
 export async function completeBookingAction(bookingId: string) {
   try {
-    const token = await getAuthToken();
-    if (!token) return { error: 'UNAUTHORIZED' };
-
-    const claims = await verifyAndParseToken(token);
+    const { token, claims } = await resolveBookingsCaller();
     if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
     const adminClient = getSupabaseAdminClient();
@@ -907,10 +932,7 @@ export async function completeBookingAction(bookingId: string) {
 
 export async function cancelBookingAction(bookingId: string) {
   try {
-    const token = await getAuthToken();
-    if (!token) return { error: 'UNAUTHORIZED' };
-
-    const claims = await verifyAndParseToken(token);
+    const { token, claims } = await resolveBookingsCaller();
     if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
     const supabase = getSupabaseServerClient(token);
@@ -966,10 +988,7 @@ export async function handoverBookingAction(bookingIdOrInput: string | HandoverB
       : bookingIdOrInput;
     const bookingId = input.bookingId;
 
-    const token = await getAuthToken();
-    if (!token) return { success: false, error: 'UNAUTHORIZED', message: 'UNAUTHORIZED', code: 'UNAUTHORIZED' };
-
-    const claims = await verifyAndParseToken(token);
+    const { token, claims } = await resolveBookingsCaller();
     if (!claims || !claims.sub) return { success: false, error: 'UNAUTHORIZED', message: 'UNAUTHORIZED', code: 'UNAUTHORIZED' };
 
     const adminClient = getSupabaseAdminClient();
@@ -1132,10 +1151,7 @@ export async function renterReturnBookingAction(request: {
   notes: string;
 }) {
   try {
-    const token = await getAuthToken();
-    if (!token) return { error: 'UNAUTHORIZED' };
-
-    const claims = await verifyAndParseToken(token);
+    const { token, claims } = await resolveBookingsCaller();
     if (!claims || !claims.sub) return { error: 'UNAUTHORIZED' };
 
     const supabase = getSupabaseServerClient(token);
@@ -1211,10 +1227,7 @@ export interface ReturnBookingInput {
 
 export async function completeReturnAction(input: ReturnBookingInput): Promise<BookingActionResult> {
   try {
-    const token = await getAuthToken();
-    if (!token) return { success: false, code: 'UNAUTHORIZED', error: 'UNAUTHORIZED' };
-
-    const claims = await verifyAndParseToken(token);
+    const { token, claims } = await resolveBookingsCaller();
     if (!claims?.sub) return { success: false, code: 'UNAUTHORIZED', error: 'UNAUTHORIZED' };
 
     const adminClient = getSupabaseAdminClient();
@@ -1425,12 +1438,7 @@ export async function getOwnerBookingsAction(): Promise<{
   error?: string;
 }> {
   try {
-    const token = await getAuthToken();
-    if (!token) {
-      return { error: 'UNAUTHORIZED' };
-    }
-
-    const claims = await verifyAndParseToken(token);
+    const { claims } = await resolveBookingsCaller();
     if (!claims || !claims.sub) {
       return { error: 'UNAUTHORIZED' };
     }

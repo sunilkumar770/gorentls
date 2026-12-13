@@ -61,6 +61,7 @@ export function buildProfile(data: any, profileDetails?: any): Profile {
     accuracy_meters: resolvedProfileDetails?.accuracy_meters !== undefined && resolvedProfileDetails?.accuracy_meters !== null ? Number(resolvedProfileDetails.accuracy_meters) : null,
     is_address_verified: resolvedProfileDetails?.is_address_verified === true,
     address_verified_at: (resolvedProfileDetails?.address_verified_at as string) ?? null,
+    dateOfBirth:     (resolvedProfileDetails?.date_of_birth as string) ?? (data.dateOfBirth as string) ?? '',
     createdAt:       (data.created_at as string) ?? (data.createdAt as string) ?? new Date().toISOString(),
     updatedAt:       (data.updated_at as string) ?? (data.updatedAt as string) ?? new Date().toISOString(),
   } as Profile;
@@ -261,93 +262,12 @@ export const authService = {
   },
 
   updateProfile: async (data: Record<string, unknown>): Promise<Profile> => {
-    // ── Supabase update profile with fallback to session, token, and cache ──
-    let userId: string | null = null;
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user?.id) userId = user.id;
-    } catch {}
-
-    if (!userId) {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user?.id) userId = session.user.id;
-      } catch {}
+    const { updateProfileAction } = await import('@/app/actions/profile');
+    const result = await updateProfileAction(data);
+    if (!result.success || !result.profile) {
+      throw new Error(result.error || 'Failed to update profile.');
     }
-
-    if (!userId) {
-      const token = getToken();
-      if (token) {
-        const claims = parseToken(token);
-        if (claims?.sub) userId = claims.sub;
-      }
-    }
-
-    if (!userId) {
-      try {
-        const cachedUser = safeStorage.getItem('gorentals_user');
-        if (cachedUser) {
-          const parsed = JSON.parse(cachedUser);
-          if (parsed?.id) userId = parsed.id;
-        }
-      } catch {}
-    }
-
-    if (!userId) throw new Error('Not authenticated');
-
-    const userFields: Record<string, unknown> = {};
-    const profileFields: Record<string, unknown> = {};
-
-    if ('fullName' in data || 'full_name' in data) {
-      userFields.full_name = data.fullName || data.full_name;
-    }
-    if ('phone' in data) {
-      userFields.phone = data.phone;
-    }
-
-    if ('profilePicture' in data || 'profile_picture' in data) {
-      profileFields.profile_picture = data.profilePicture || data.profile_picture;
-    }
-    if ('address' in data) profileFields.address = data.address;
-    if ('city' in data) profileFields.city = data.city;
-    if ('state' in data) profileFields.state = data.state;
-    if ('pincode' in data) profileFields.pincode = data.pincode;
-    if ('postal_code' in data) profileFields.postal_code = data.postal_code;
-    if ('formatted_address' in data) profileFields.formatted_address = data.formatted_address;
-    if ('place_id' in data) profileFields.place_id = data.place_id;
-    if ('latitude' in data) profileFields.latitude = data.latitude;
-    if ('longitude' in data) profileFields.longitude = data.longitude;
-    if ('locality' in data) profileFields.locality = data.locality;
-    if ('unit_number' in data) profileFields.unit_number = data.unit_number;
-    if ('building_name' in data) profileFields.building_name = data.building_name;
-    if ('landmark' in data) profileFields.landmark = data.landmark;
-    if ('address_source' in data) profileFields.address_source = data.address_source;
-    if ('trust_level' in data) profileFields.trust_level = data.trust_level;
-    if ('accuracy_meters' in data) profileFields.accuracy_meters = data.accuracy_meters;
-    if ('is_address_verified' in data) {
-      profileFields.is_address_verified = data.is_address_verified;
-      if (data.is_address_verified) {
-        profileFields.address_verified_at = new Date().toISOString();
-      }
-    }
-
-    if (Object.keys(userFields).length > 0) {
-      const { error: uErr } = await supabase
-        .from('users')
-        .update(userFields)
-        .eq('id', userId);
-      if (uErr) throw uErr;
-    }
-
-    if (Object.keys(profileFields).length > 0) {
-      const { error: pErr } = await supabase
-        .from('user_profiles')
-        .update(profileFields)
-        .eq('user_id', userId);
-      if (pErr) throw pErr;
-    }
-
-    return authService.getProfile();
+    return result.profile;
   },
 
   logout: async () => {
