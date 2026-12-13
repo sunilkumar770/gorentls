@@ -6,7 +6,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import { adminService, type AdminUser } from '@/services/admin';
 import { useDebounce } from '@/hooks/useDebounce';
 import { StatusBadge, Pagination, ActionBtn, Th, Td, SearchBar, Loader, TableWrap } from './shared';
-import { supabase } from '@/lib/supabase';
+import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import toast from 'react-hot-toast';
 
@@ -50,29 +50,11 @@ export default function OwnersTab() {
   useEffect(() => { setPage(0); }, [debouncedSearch]);
   useEffect(() => { load(); }, [load]);
 
-  // PERF-01: Store load in a ref to decouple realtime subscription from search state
-  const loadRef = React.useRef(load);
-  useEffect(() => { loadRef.current = load; }, [load]);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('realtime:owners_tab')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'users' },
-        () => { loadRef.current(); }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'user_profiles' },
-        () => { loadRef.current(); }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  useDebouncedRealtime(
+    'realtime:owners_tab',
+    [{ table: 'users' }, { table: 'user_profiles' }],
+    load
+  );
 
   return (
     <div className="space-y-3">

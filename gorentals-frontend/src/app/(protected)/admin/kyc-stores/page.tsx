@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
+import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
@@ -141,24 +142,12 @@ export default function AdminKYCStoresPage() {
     }
   }, [isAdmin, fetchApplications]);
 
-  useEffect(() => {
-    if (!isAdmin) return;
-    // Set up realtime listener for owner_kyc_applications
-    const channel = supabase
-      .channel('realtime:store_kyc')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'owner_kyc_applications' },
-        () => {
-          fetchApplications();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [isAdmin, fetchApplications]);
+  useDebouncedRealtime(
+    'realtime:store_kyc',
+    [{ table: 'owner_kyc_applications' }],
+    fetchApplications,
+    Boolean(isAdmin)
+  );
 
   // Fetch signed URLs when an application is selected
   useEffect(() => {

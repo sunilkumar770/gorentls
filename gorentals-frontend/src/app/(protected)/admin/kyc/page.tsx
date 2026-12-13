@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import {
@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { adminService } from "@/services/admin";
 import { Button } from "@/components/ui/Button";
-import { supabase } from "@/lib/supabase";
+import { useDebouncedRealtime } from "@/hooks/useDebouncedRealtime";
 import { getKYCDocumentSignedUrlAction } from "@/app/actions/admin";
 
 interface KYCUser {
@@ -68,25 +68,7 @@ export default function AdminKYCPage() {
     }
   }, [pathname, router]);
 
-  useEffect(() => {
-    // Set up realtime listener for user_profiles to make the list update in real time
-    const channel = supabase
-      .channel('realtime:user_kyc')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'user_profiles' },
-        () => {
-          fetchPendingKYC();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
-
-  const fetchPendingKYC = async () => {
+  const fetchPendingKYC = useCallback(async () => {
     setLoading(true);
     try {
       const result = await adminService.getUsers(0, 50, '');
@@ -106,11 +88,13 @@ export default function AdminKYCPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useDebouncedRealtime('realtime:user_kyc', [{ table: 'user_profiles' }], fetchPendingKYC);
 
   useEffect(() => {
     fetchPendingKYC();
-  }, []);
+  }, [fetchPendingKYC]);
 
   const handleApprove = async (userId: string) => {
     setProcessing(userId);

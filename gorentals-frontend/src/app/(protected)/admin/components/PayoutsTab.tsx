@@ -6,9 +6,8 @@ import { adminService, type AdminPayout } from '@/services/admin';
 import { useDebounce } from '@/hooks/useDebounce';
 import { formatCurrency } from '@/lib/utils';
 import { Pagination, ActionBtn, Th, Td, SearchBar, Loader, TableWrap } from './shared';
-import { supabase } from '@/lib/supabase';
-import { Button } from '@/components/ui/Button';
-import { X } from 'lucide-react';
+import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
+import AdminConfirmModal from './AdminConfirmModal';
 import toast from 'react-hot-toast';
 
 interface PayoutsTabProps {
@@ -25,8 +24,7 @@ export default function PayoutsTab({ payoutTrigger, onPayoutAltered }: PayoutsTa
   const [ownerId, setOwnerId] = useState<string>('');
   const debouncedOwnerId = useDebounce(ownerId, 350);
   const [busy, setBusy] = useState<string | null>(null);
-  const [failModalId, setFailModalId] = useState<string | null>(null);
-  const [failureReason, setFailureReason] = useState('Manual override');
+  const [confirmAction, setConfirmAction] = useState<{ mode: 'hold' | 'success' | 'fail'; id: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -45,23 +43,7 @@ export default function PayoutsTab({ payoutTrigger, onPayoutAltered }: PayoutsTa
     load();
   }, [load]);
 
-  const loadRef = React.useRef(load);
-  useEffect(() => { loadRef.current = load; }, [load]);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('realtime:payouts_tab')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'payouts' },
-        () => { loadRef.current(); }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  useDebouncedRealtime('realtime:payouts_tab', [{ table: 'payouts' }], load);
 
   useEffect(() => {
     setPage(0);
@@ -82,17 +64,7 @@ export default function PayoutsTab({ payoutTrigger, onPayoutAltered }: PayoutsTa
   };
 
   const openFailModal = (id: string) => {
-    setFailureReason('Manual override');
-    setFailModalId(id);
-  };
-
-  const handleConfirmFail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!failModalId) return;
-    const targetId = failModalId;
-    const reason = failureReason.trim() || 'Manual override';
-    await act(targetId, () => adminService.forceFailedPayout(targetId, reason));
-    setFailModalId(null);
+    setConfirmAction({ mode: 'fail', id });
   };
 
   const fmt = (d: string | null) =>
@@ -198,19 +170,19 @@ export default function PayoutsTab({ payoutTrigger, onPayoutAltered }: PayoutsTa
                       )}
                       {p.status === 'PENDING' && (
                         <>
-                          <ActionBtn label="Hold" onClick={() => act(p.id, () => adminService.holdPayout(p.id))} disabled={busy === p.id} />
-                          <ActionBtn label="Success" onClick={() => act(p.id, () => adminService.forceSuccessPayout(p.id))} variant="success" disabled={busy === p.id} />
+                          <ActionBtn label="Hold" onClick={() => setConfirmAction({ mode: 'hold', id: p.id })} disabled={busy === p.id} />
+                          <ActionBtn label="Success" onClick={() => setConfirmAction({ mode: 'success', id: p.id })} variant="success" disabled={busy === p.id} />
                           <ActionBtn label="Fail" onClick={() => openFailModal(p.id)} variant="danger" disabled={busy === p.id} />
                         </>
                       )}
                       {p.status === 'INITIATED' && (
                         <>
-                          <ActionBtn label="Success" onClick={() => act(p.id, () => adminService.forceSuccessPayout(p.id))} variant="success" disabled={busy === p.id} />
+                          <ActionBtn label="Success" onClick={() => setConfirmAction({ mode: 'success', id: p.id })} variant="success" disabled={busy === p.id} />
                           <ActionBtn label="Fail" onClick={() => openFailModal(p.id)} variant="danger" disabled={busy === p.id} />
                         </>
                       )}
                       {p.status === 'FAILED' && (
-                        <ActionBtn label="Force Success" onClick={() => act(p.id, () => adminService.forceSuccessPayout(p.id))} variant="success" disabled={busy === p.id} />
+                        <ActionBtn label="Force Success" onClick={() => setConfirmAction({ mode: 'success', id: p.id })} variant="success" disabled={busy === p.id} />
                       )}
                     </div>
                   </Td>
@@ -223,65 +195,48 @@ export default function PayoutsTab({ payoutTrigger, onPayoutAltered }: PayoutsTa
         </>
       )}
 
-      {failModalId && (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="bg-surface-lowest border border-border-subtle rounded-3xl p-6 max-w-md w-full shadow-2xl relative space-y-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-lg font-bold text-text-primary">Mark Payout as Failed</h3>
-                <p className="text-xs text-text-secondary mt-1">
-                  Provide an audit reason for manually failing this payout record.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFailModalId(null)}
-                disabled={busy === failModalId}
-                aria-label="Close modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-text-muted hover:text-text-primary hover:bg-surface-subtle transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleConfirmFail} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5">
-                  Failure Reason
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={failureReason}
-                  onChange={(e) => setFailureReason(e.target.value)}
-                  placeholder="Enter failure reason"
-                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-border-subtle bg-surface-subtle text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                />
-              </div>
-
-              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setFailModalId(null)}
-                  disabled={busy === failModalId}
-                  className="min-h-[44px] rounded-xl font-bold"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="danger"
-                  loading={busy === failModalId}
-                  className="min-h-[44px] rounded-xl font-bold"
-                >
-                  Confirm Fail
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <AdminConfirmModal
+        open={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        title={
+          confirmAction?.mode === 'hold'
+            ? 'Place payout on hold?'
+            : confirmAction?.mode === 'success'
+            ? 'Force payout as SUCCESS?'
+            : 'Mark payout as FAILED?'
+        }
+        description={
+          confirmAction?.mode === 'hold'
+            ? 'Holding this payout pauses automatic disbursements until manually released.'
+            : confirmAction?.mode === 'success'
+            ? 'This will commit the payout ledger settlement via process_payout_success. Ensure bank/RazorpayX transfer actually succeeded.'
+            : 'Provide an audit reason for manually marking this payout as failed.'
+        }
+        confirmLabel={
+          confirmAction?.mode === 'hold'
+            ? 'Hold Payout'
+            : confirmAction?.mode === 'success'
+            ? 'Confirm Force Success'
+            : 'Confirm Fail'
+        }
+        variant={confirmAction?.mode === 'fail' ? 'danger' : confirmAction?.mode === 'hold' ? 'warning' : 'primary'}
+        requireReason={confirmAction?.mode === 'fail'}
+        reasonLabel="Failure Reason"
+        reasonPlaceholder="Enter failure reason (min 3 characters)"
+        loading={Boolean(confirmAction && busy === confirmAction.id)}
+        onConfirm={async (reason) => {
+          if (!confirmAction) return;
+          const target = confirmAction;
+          if (target.mode === 'hold') {
+            await act(target.id, () => adminService.holdPayout(target.id));
+          } else if (target.mode === 'success') {
+            await act(target.id, () => adminService.forceSuccessPayout(target.id));
+          } else {
+            await act(target.id, () => adminService.forceFailedPayout(target.id, reason || 'Manual override'));
+          }
+          setConfirmAction(null);
+        }}
+      />
     </div>
   );
 }

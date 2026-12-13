@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { adminService, type AuditLog } from '@/services/admin';
 import { Pagination, Th, Td, Loader, TableWrap } from './shared';
-import { supabase } from '@/lib/supabase';
+import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
 
 const actionColour = (action: string): string => {
   const a = action.toUpperCase();
@@ -34,23 +34,7 @@ export default function AuditLogTab() {
 
   useEffect(() => { load(); }, [load]);
 
-  const loadRef = React.useRef(load);
-  useEffect(() => { loadRef.current = load; }, [load]);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('realtime:audit_log_tab')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'admin_audit_logs' },
-        () => { loadRef.current(); }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  useDebouncedRealtime('realtime:audit_log_tab', [{ table: 'admin_audit_logs' }], load);
 
   const fmt = (d: string) =>
     d ? new Date(d).toLocaleString('en-IN', {

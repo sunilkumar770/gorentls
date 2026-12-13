@@ -5,8 +5,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { adminService, type AdminListing } from '@/services/admin';
 import { formatCurrency } from '@/lib/utils';
 import { StatusBadge, Pagination, ActionBtn, Th, Td, Loader, TableWrap } from './shared';
-import { supabase } from '@/lib/supabase';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
+import AdminConfirmModal from './AdminConfirmModal';
 import toast from 'react-hot-toast';
 
 export default function ListingsTab() {
@@ -16,7 +16,7 @@ export default function ListingsTab() {
   const [totalPages, setTotalPages] = useState(0);
   const [filter, setFilter] = useState<'all' | 'pending'>('all');
   const [busy, setBusy] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ mode: 'reject' | 'delete'; id: string; label: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -35,23 +35,7 @@ export default function ListingsTab() {
 
   useEffect(() => { load(); }, [load]);
 
-  const loadRef = React.useRef(load);
-  useEffect(() => { loadRef.current = load; }, [load]);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('realtime:listings_tab')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'listings' },
-        () => { loadRef.current(); }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  useDebouncedRealtime('realtime:listings_tab', [{ table: 'listings' }], load);
 
   const act = async (id: string, fn: () => Promise<unknown>) => {
     setBusy(id);
@@ -136,12 +120,12 @@ export default function ListingsTab() {
                             onClick={() => act(l.id, () => adminService.approveListing(l.id))} />
                           <ActionBtn label="Reject" variant="danger"
                             disabled={busy === l.id}
-                            onClick={() => act(l.id, () => adminService.rejectListing(l.id))} />
+                            onClick={() => setConfirmAction({ mode: 'reject', id: l.id, label: l.title })} />
                         </>
                       )}
                       <ActionBtn label="Delete" variant="danger"
                         disabled={busy === l.id}
-                        onClick={() => setPendingDelete({ id: l.id, label: l.title })} />
+                        onClick={() => setConfirmAction({ mode: 'delete', id: l.id, label: l.title })} />
                     </div>
                   </Td>
                 </tr>
@@ -153,25 +137,27 @@ export default function ListingsTab() {
         </>
       )}
 
-      <ConfirmDialog
-        open={Boolean(pendingDelete)}
-        onOpenChange={(open) => {
-          if (!open) setPendingDelete(null);
-        }}
-        title="Delete listing permanently?"
+      <AdminConfirmModal
+        open={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        title={confirmAction?.mode === 'reject' ? 'Reject listing?' : 'Delete listing permanently?'}
         description={
-          pendingDelete
-            ? `Are you sure you want to permanently delete/anonymize the listing "${pendingDelete.label}"? This action cannot be undone.`
+          confirmAction?.mode === 'reject'
+            ? `Rejecting "${confirmAction.label}" unpublishes it and disables booking.`
+            : confirmAction
+            ? `Are you sure you want to permanently remove "${confirmAction.label}"? This action cannot be undone.`
             : ''
         }
-        confirmLabel="Delete Listing"
-        variant="destructive"
-        loading={Boolean(pendingDelete && busy === pendingDelete.id)}
+        confirmLabel={confirmAction?.mode === 'reject' ? 'Reject Listing' : 'Delete Listing'}
+        variant={confirmAction?.mode === 'reject' ? 'warning' : 'danger'}
+        loading={Boolean(confirmAction && busy === confirmAction.id)}
         onConfirm={async () => {
-          if (!pendingDelete) return;
-          const target = pendingDelete;
-          await act(target.id, () => adminService.deleteListing(target.id));
-          setPendingDelete(null);
+          if (!confirmAction) return;
+          const target = confirmAction;
+          await act(target.id, () =>
+            target.mode === 'reject' ? adminService.rejectListing(target.id) : adminService.deleteListing(target.id)
+          );
+          setConfirmAction(null);
         }}
       />
     </div>

@@ -38,6 +38,15 @@ function getSearchParams(req: NextRequest): URLSearchParams {
   return new URL(req.url).searchParams;
 }
 
+export interface NextRouteContext<TParams = Record<string, string>> {
+  params: Promise<TParams>;
+}
+
+export interface NextRouteHandler<TParams = Record<string, string>> {
+  (req: NextRequest): Promise<NextResponse | Response>;
+  (req: NextRequest, context: NextRouteContext<TParams>): Promise<NextResponse | Response>;
+}
+
 /**
  * Standard Next.js 16 App Router API handler wrapper.
  * Enforces cron/session auth, Zod query/body validation, and sanitized 500 error responses.
@@ -45,9 +54,9 @@ function getSearchParams(req: NextRequest): URLSearchParams {
 export function createApiHandler<
   TQuery extends z.ZodTypeAny | undefined = undefined,
   TBody extends z.ZodTypeAny | undefined = undefined,
-  TParams = Record<string, string | string[] | undefined>,
->(options: CreateApiHandlerOptions<TQuery, TBody, TParams>) {
-  return async (
+  TParams = Record<string, string>,
+>(options: CreateApiHandlerOptions<TQuery, TBody, TParams>): NextRouteHandler<TParams> {
+  return (async (
     req: NextRequest,
     context?: { params?: Promise<TParams> | TParams }
   ): Promise<NextResponse | Response> => {
@@ -133,5 +142,5 @@ export function createApiHandler<
         { status: 500 }
       );
     }
-  };
+  }) as NextRouteHandler<TParams>;
 }

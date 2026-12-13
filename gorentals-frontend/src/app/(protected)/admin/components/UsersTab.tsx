@@ -6,8 +6,8 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import { adminService, type AdminUser } from '@/services/admin';
 import { useDebounce } from '@/hooks/useDebounce';
 import { StatusBadge, Pagination, ActionBtn, Th, Td, SearchBar, Loader, TableWrap } from './shared';
-import { supabase } from '@/lib/supabase';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
+import AdminConfirmModal from './AdminConfirmModal';
 import toast from 'react-hot-toast';
 
 export default function UsersTab() {
@@ -16,7 +16,7 @@ export default function UsersTab() {
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ mode: 'suspend' | 'delete'; id: string; label: string } | null>(null);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
 
@@ -37,29 +37,11 @@ export default function UsersTab() {
   useEffect(() => { setPage(0); }, [debouncedSearch]);
   useEffect(() => { load(); }, [load]);
 
-  // PERF-01: Store load in a ref to decouple realtime subscription from search state
-  const loadRef = React.useRef(load);
-  useEffect(() => { loadRef.current = load; }, [load]);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('realtime:users_tab')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'users' },
-        () => { loadRef.current(); }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'user_profiles' },
-        () => { loadRef.current(); }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  useDebouncedRealtime(
+    'realtime:users_tab',
+    [{ table: 'users' }, { table: 'user_profiles' }],
+    load
+  );
 
   const act = async (id: string, fn: () => Promise<unknown>) => {
     setBusy(id);
@@ -122,7 +104,7 @@ export default function UsersTab() {
                       {u.isActive && u.userType !== 'ADMIN' && (
                         <ActionBtn label="Suspend" variant="danger"
                           disabled={busy === u.id}
-                          onClick={() => act(u.id, () => adminService.suspendUser(u.id))} />
+                          onClick={() => setConfirmAction({ mode: 'suspend', id: u.id, label: u.fullName || u.email })} />
                       )}
                       {!u.isActive && u.userType !== 'ADMIN' && (
                         <ActionBtn label="Restore" variant="success"
@@ -132,7 +114,7 @@ export default function UsersTab() {
                       {u.userType !== 'ADMIN' && (
                         <ActionBtn label="Delete" variant="danger"
                           disabled={busy === u.id}
-                          onClick={() => setPendingDelete({ id: u.id, label: u.fullName })} />
+                          onClick={() => setConfirmAction({ mode: 'delete', id: u.id, label: u.fullName || u.email })} />
                       )}
                     </div>
                   </Td>
@@ -145,25 +127,27 @@ export default function UsersTab() {
         </>
       )}
 
-      <ConfirmDialog
-        open={Boolean(pendingDelete)}
-        onOpenChange={(open) => {
-          if (!open) setPendingDelete(null);
-        }}
-        title="Delete user permanently?"
+      <AdminConfirmModal
+        open={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        title={confirmAction?.mode === 'suspend' ? 'Suspend user account?' : 'Delete user permanently?'}
         description={
-          pendingDelete
-            ? `Are you sure you want to permanently delete/anonymize the user "${pendingDelete.label}"? This action cannot be undone.`
+          confirmAction?.mode === 'suspend'
+            ? `Are you sure you want to suspend "${confirmAction.label}"? Their active sessions and owned listings will be deactivated.`
+            : confirmAction
+            ? `Are you sure you want to permanently soft-delete "${confirmAction.label}" and ban their Auth login? This action cannot be undone.`
             : ''
         }
-        confirmLabel="Delete User"
-        variant="destructive"
-        loading={Boolean(pendingDelete && busy === pendingDelete.id)}
+        confirmLabel={confirmAction?.mode === 'suspend' ? 'Suspend User' : 'Delete User'}
+        variant={confirmAction?.mode === 'suspend' ? 'warning' : 'danger'}
+        loading={Boolean(confirmAction && busy === confirmAction.id)}
         onConfirm={async () => {
-          if (!pendingDelete) return;
-          const target = pendingDelete;
-          await act(target.id, () => adminService.deleteUser(target.id));
-          setPendingDelete(null);
+          if (!confirmAction) return;
+          const target = confirmAction;
+          await act(target.id, () =>
+            target.mode === 'suspend' ? adminService.suspendUser(target.id) : adminService.deleteUser(target.id)
+          );
+          setConfirmAction(null);
         }}
       />
     </div>

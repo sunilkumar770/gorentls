@@ -187,7 +187,22 @@ function AdminDashboard() {
             <p className="text-xs font-bold text-text-muted uppercase tracking-widest mt-1">System-wide Authority</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => router.push('/admin/compliance')}
+            title="Go to Compliance Hub"
+            className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-surface-lowest shadow-sm hover:bg-surface-subtle transition-all border border-border-subtle font-bold text-xs text-brand-primary uppercase tracking-wider">
+            <ShieldCheck size={15} /> Compliance
+          </button>
+          <button onClick={() => router.push('/admin/operations')}
+            title="Go to Operations Center"
+            className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-surface-lowest shadow-sm hover:bg-surface-subtle transition-all border border-border-subtle font-bold text-xs text-text-primary uppercase tracking-wider">
+            <TrendingUp size={15} /> Operations
+          </button>
+          <button onClick={() => router.push('/admin/team')}
+            title="Go to Admin Team"
+            className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-surface-lowest shadow-sm hover:bg-surface-subtle transition-all border border-border-subtle font-bold text-xs text-text-primary uppercase tracking-wider">
+            <Users size={15} /> Team
+          </button>
           <button onClick={() => router.push('/admin/kyc-review')}
             title="Go to KYC Review Queue"
             className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-surface-lowest shadow-sm hover:bg-surface-subtle transition-all border border-border-subtle font-bold text-xs text-brand-primary uppercase tracking-wider">

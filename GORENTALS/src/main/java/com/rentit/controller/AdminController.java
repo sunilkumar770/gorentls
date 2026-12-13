@@ -69,6 +69,11 @@ public class AdminController {
         return ResponseEntity.ok(adminService.getUsers(pageable, search));
     }
 
+    /**
+     * @deprecated Superseded by Next.js Admin Server Action {@code verifyUserKYCAction}
+     * ({@code src/app/actions/admin.ts}) + {@code adminKycOrchestrator.ts}.
+     */
+    @Deprecated(forRemoval = false)
     @PatchMapping("/users/{userId}/verify")
     public ResponseEntity<UserResponse> verifyUser(@PathVariable UUID userId,
                                                    Authentication auth,
@@ -78,6 +83,11 @@ public class AdminController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * @deprecated Superseded by Next.js Admin Server Action {@code rejectUserKYCAction}
+     * ({@code src/app/actions/admin.ts}) + {@code adminKycOrchestrator.ts}.
+     */
+    @Deprecated(forRemoval = false)
     @PatchMapping("/users/{userId}/reject-kyc")
     public ResponseEntity<UserResponse> rejectKYC(@PathVariable UUID userId,
                                                    @Valid @RequestBody KYCRejectionRequest request,
@@ -97,6 +107,11 @@ public class AdminController {
         return ResponseEntity.ok(adminService.getPendingKYCUsers(pageable));
     }
 
+    /**
+     * @deprecated Superseded by Next.js Admin Server Action {@code suspendUserAction}
+     * ({@code src/app/actions/admin.ts}).
+     */
+    @Deprecated(forRemoval = false)
     @PatchMapping("/users/{userId}/suspend")
     public ResponseEntity<UserResponse> suspendUser(@PathVariable UUID userId,
                                                     Authentication auth,
@@ -106,6 +121,11 @@ public class AdminController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * @deprecated Superseded by Next.js Admin Server Action {@code unsuspendUserAction}
+     * ({@code src/app/actions/admin.ts}).
+     */
+    @Deprecated(forRemoval = false)
     @PatchMapping("/users/{userId}/unsuspend")
     public ResponseEntity<UserResponse> unsuspendUser(@PathVariable UUID userId,
                                                       Authentication auth,
@@ -115,6 +135,11 @@ public class AdminController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * @deprecated Superseded by Next.js Admin Server Action {@code deleteUserAction}
+     * ({@code src/app/actions/admin.ts}).
+     */
+    @Deprecated(forRemoval = false)
     @DeleteMapping("/users/{userId}")
     public ResponseEntity<Void> deleteUser(@PathVariable UUID userId,
                                            Authentication auth,
@@ -138,6 +163,11 @@ public class AdminController {
         return ResponseEntity.ok(adminService.getOwners(pageable, search));
     }
 
+    /**
+     * @deprecated Superseded by Next.js Admin Server Actions + {@code adminKycOrchestrator.ts}
+     * ({@code src/app/actions/admin.ts}).
+     */
+    @Deprecated(forRemoval = false)
     @PatchMapping("/owners/{ownerId}/verify")
     public ResponseEntity<BusinessOwnerResponse> verifyOwner(@PathVariable UUID ownerId,
                                                               Authentication auth,
@@ -159,6 +189,11 @@ public class AdminController {
         return ResponseEntity.ok(adminService.getAllListings(pageable));
     }
 
+    /**
+     * @deprecated Superseded by Next.js Admin Server Action {@code approveListingAction}
+     * ({@code src/app/actions/admin.ts}).
+     */
+    @Deprecated(forRemoval = false)
     @PatchMapping("/listings/{listingId}/approve")
     public ResponseEntity<ListingResponse> approveListing(@PathVariable UUID listingId,
                                                           Authentication auth,
@@ -168,6 +203,11 @@ public class AdminController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * @deprecated Superseded by Next.js Admin Server Action {@code rejectListingAction}
+     * ({@code src/app/actions/admin.ts}).
+     */
+    @Deprecated(forRemoval = false)
     @DeleteMapping("/listings/{listingId}/reject")
     public ResponseEntity<Void> rejectListing(@PathVariable UUID listingId,
                                               Authentication auth,
@@ -177,6 +217,11 @@ public class AdminController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * @deprecated Superseded by Next.js Admin Server Action {@code deleteListingAction}
+     * ({@code src/app/actions/admin.ts}).
+     */
+    @Deprecated(forRemoval = false)
     @DeleteMapping("/listings/{listingId}")
     public ResponseEntity<Void> deleteListing(@PathVariable UUID listingId,
                                               Authentication auth,

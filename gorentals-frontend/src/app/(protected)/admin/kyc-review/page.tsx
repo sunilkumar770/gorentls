@@ -1,7 +1,7 @@
 // src/app/(protected)/admin/kyc-review/page.tsx
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { 
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
+import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
 import { approveKYCAction, rejectKYCAction } from '@/app/actions/admin';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -136,7 +137,7 @@ export default function AdminKYCReviewPage() {
 
   useEffect(() => {
     if (!authLoading && (!user || !isAdmin)) {
-      router.push('/login?from=/admin/kyc-review');
+      router.push('/admin/login');
     }
   }, [authLoading, user, isAdmin, router]);
 
@@ -146,35 +147,12 @@ export default function AdminKYCReviewPage() {
     }
   }, [isAdmin, fetchApplications]);
 
-  const fetchRef = useRef(fetchApplications);
-  useEffect(() => { fetchRef.current = fetchApplications; }, [fetchApplications]);
-
-  useEffect(() => {
-    if (!isAdmin) return;
-
-    const channel = supabase
-      .channel('realtime:admin_kyc_review')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'user_profiles' },
-        () => { fetchRef.current(); }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'users' },
-        () => { fetchRef.current(); }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'owner_payout_accounts' },
-        () => { fetchRef.current(); }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [isAdmin]);
+  useDebouncedRealtime(
+    'realtime:admin_kyc_review',
+    [{ table: 'user_profiles' }, { table: 'users' }, { table: 'owner_payout_accounts' }],
+    fetchApplications,
+    Boolean(isAdmin)
+  );
 
   const handleApprove = async (userId: string) => {
     setProcessingId(userId);

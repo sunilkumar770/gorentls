@@ -5,7 +5,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { adminService, type AdminOwnerPayoutAccount } from '@/services/admin';
 import { formatCurrency } from '@/lib/utils';
 import { Pagination, ActionBtn, Th, Td, Loader, TableWrap } from './shared';
-import { supabase } from '@/lib/supabase';
+import { useDebouncedRealtime } from '@/hooks/useDebouncedRealtime';
+import AdminConfirmModal from './AdminConfirmModal';
 import { Button } from '@/components/ui/Button';
 import { X } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -22,6 +23,7 @@ export default function PayoutAccountsTab({ onPayoutAltered }: PayoutAccountsTab
   const [status, setStatus] = useState<string>('');
   const [busy, setBusy] = useState<string | null>(null);
   const [accountModal, setAccountModal] = useState<{ mode: 'verify' | 'reinstate'; accountId: string } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ mode: 'suspend' | 'block'; accountId: string } | null>(null);
   const [fundAccountIdInput, setFundAccountIdInput] = useState('');
   const [verificationRefInput, setVerificationRefInput] = useState('');
 
@@ -42,23 +44,7 @@ export default function PayoutAccountsTab({ onPayoutAltered }: PayoutAccountsTab
     load();
   }, [load]);
 
-  const loadRef = React.useRef(load);
-  useEffect(() => { loadRef.current = load; }, [load]);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('realtime:payout_accounts_tab')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'owner_payout_accounts' },
-        () => { loadRef.current(); }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  useDebouncedRealtime('realtime:payout_accounts_tab', [{ table: 'owner_payout_accounts' }], load);
 
   const act = async (id: string, fn: () => Promise<any>) => {
     setBusy(id);
@@ -184,13 +170,13 @@ export default function PayoutAccountsTab({ onPayoutAltered }: PayoutAccountsTab
                       {a.status === 'PENDING' && (
                         <>
                           <ActionBtn label="Verify" onClick={() => openVerifyModal(a.id)} variant="success" disabled={busy === a.id} />
-                          <ActionBtn label="Block" onClick={() => act(a.id, () => adminService.blockOwnerPayoutAccount(a.id))} variant="danger" disabled={busy === a.id} />
+                          <ActionBtn label="Block" onClick={() => setConfirmAction({ mode: 'block', accountId: a.id })} variant="danger" disabled={busy === a.id} />
                         </>
                       )}
                       {a.status === 'VERIFIED' && (
                         <>
-                          <ActionBtn label="Suspend" onClick={() => act(a.id, () => adminService.suspendOwnerPayoutAccount(a.id))} disabled={busy === a.id} />
-                          <ActionBtn label="Block" onClick={() => act(a.id, () => adminService.blockOwnerPayoutAccount(a.id))} variant="danger" disabled={busy === a.id} />
+                          <ActionBtn label="Suspend" onClick={() => setConfirmAction({ mode: 'suspend', accountId: a.id })} disabled={busy === a.id} />
+                          <ActionBtn label="Block" onClick={() => setConfirmAction({ mode: 'block', accountId: a.id })} variant="danger" disabled={busy === a.id} />
                         </>
                       )}
                       {(a.status === 'SUSPENDED' || a.status === 'BLOCKED') && (
@@ -286,6 +272,29 @@ export default function PayoutAccountsTab({ onPayoutAltered }: PayoutAccountsTab
           </div>
         </div>
       )}
+      <AdminConfirmModal
+        open={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        title={confirmAction?.mode === 'suspend' ? 'Suspend payout account?' : 'Block payout account?'}
+        description={
+          confirmAction?.mode === 'suspend'
+            ? 'Suspending this payout account will place pending/initiated payouts for this owner on hold.'
+            : 'Blocking this payout account will block disbursements and place pending/initiated payouts on hold.'
+        }
+        confirmLabel={confirmAction?.mode === 'suspend' ? 'Suspend Account' : 'Block Account'}
+        variant={confirmAction?.mode === 'suspend' ? 'warning' : 'danger'}
+        loading={Boolean(confirmAction && busy === confirmAction.accountId)}
+        onConfirm={async () => {
+          if (!confirmAction) return;
+          const target = confirmAction;
+          await act(target.accountId, () =>
+            target.mode === 'suspend'
+              ? adminService.suspendOwnerPayoutAccount(target.accountId)
+              : adminService.blockOwnerPayoutAccount(target.accountId)
+          );
+          setConfirmAction(null);
+        }}
+      />
     </div>
   );
 }
