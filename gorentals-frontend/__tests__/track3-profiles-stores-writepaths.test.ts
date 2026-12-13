@@ -278,7 +278,7 @@ describe('Track 3 — Profiles, Store Directory, Listings & Write-Path Hardening
   });
 
   describe('2. PATCH /api/owner/listings/[id] & POST /api/owner/onboarding/submit', () => {
-    it('persists is_available and cover_image in PATCH /api/owner/listings/[id]', async () => {
+    it('persists is_available and images without cover_image in PATCH /api/owner/listings/[id]', async () => {
       const ownerId = '44444444-4444-4444-8444-444444444444';
       const listingId = '55555555-5555-4555-8555-555555555555';
       mockRequireOwnerWithError.mockResolvedValueOnce({
@@ -286,7 +286,7 @@ describe('Track 3 — Profiles, Store Directory, Listings & Write-Path Hardening
         errorResponse: null,
       });
 
-      let capturedUpdate: any = null;
+      let capturedPayload: any = null;
       mockAdminClient.from.mockImplementation(() => {
         const existingListing = {
           id: listingId,
@@ -308,7 +308,7 @@ describe('Track 3 — Profiles, Store Directory, Listings & Write-Path Hardening
         return {
           select: () => createChainBuilder({ data: existingListing, error: null }),
           update: (payload: any) => {
-            capturedUpdate = payload;
+            capturedPayload = payload;
             return createChainBuilder({
               data: { ...existingListing, ...payload },
               error: null,
@@ -330,10 +330,11 @@ describe('Track 3 — Profiles, Store Directory, Listings & Write-Path Hardening
 
       const res = await PATCH(req, { params: Promise.resolve({ id: listingId }) });
       expect(res.status).toBe(200);
-      expect(capturedUpdate).toMatchObject({
+      expect(capturedPayload).toMatchObject({
         is_available: false,
-        cover_image: 'https://cdn.example.com/primary.jpg',
+        images: ['https://cdn.example.com/primary.jpg'],
       });
+      expect(capturedPayload).not.toHaveProperty('cover_image');
     });
 
     it('writes uppercase status SUBMITTED to owner_kyc_applications in POST /api/owner/onboarding/submit', async () => {
