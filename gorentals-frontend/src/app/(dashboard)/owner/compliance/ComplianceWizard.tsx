@@ -146,7 +146,7 @@ export const ComplianceWizard: React.FC = () => {
           body: JSON.stringify(payload),
         });
 
-        const result = await res.json();
+        const result = await res.json().catch(() => ({}));
 
         if (res.status === 409) {
           // OCC Conflict: Another session or tab incremented revision.

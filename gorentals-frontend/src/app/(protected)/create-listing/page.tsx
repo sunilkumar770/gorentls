@@ -566,7 +566,7 @@ export default function CreateListingPage() {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         if (data?.errors && typeof data.errors === 'object') {
           const serverFieldErrors: Record<string, string> = {};

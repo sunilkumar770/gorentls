@@ -89,7 +89,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { bank_account_number, ifsc_code, account_holder_name } = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 });
+    }
+    const { bank_account_number, ifsc_code, account_holder_name } = body as Record<string, any>;
 
     const validation = validateBankAccountInput(bank_account_number, ifsc_code, account_holder_name);
     if (!validation.valid) {
@@ -132,8 +136,8 @@ export async function POST(req: NextRequest) {
           }),
         });
 
-        const contact = await contactRes.json();
-        if (!contact.id) {
+        const contact = await contactRes.json().catch(() => ({}));
+        if (!contactRes.ok || !contact.id) {
           console.error('[setup-fund-account] RazorpayX contact creation failed:', contact);
           return NextResponse.json({ error: 'Failed to create RazorpayX contact' }, { status: 502 });
         }
@@ -157,8 +161,8 @@ export async function POST(req: NextRequest) {
           },
         }),
       });
-      const fundAccount = await fundRes.json();
-      if (!fundAccount.id) {
+      const fundAccount = await fundRes.json().catch(() => ({}));
+      if (!fundRes.ok || !fundAccount.id) {
         console.error('[setup-fund-account] RazorpayX fund account creation failed:', fundAccount);
         return NextResponse.json({ error: 'Failed to create fund account' }, { status: 502 });
       }

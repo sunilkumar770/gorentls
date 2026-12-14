@@ -92,7 +92,7 @@ export async function verifyTurnstileToken(token: string, ip: string = ''): Prom
       }),
     });
 
-    const verifyData = await verifyResponse.json();
+    const verifyData = await verifyResponse.json().catch(() => ({}));
     return !!verifyData.success;
   } catch (error) {
     console.error('[Turnstile] Verification error in helper:', error);

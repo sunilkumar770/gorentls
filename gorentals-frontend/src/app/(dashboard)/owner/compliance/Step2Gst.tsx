@@ -104,7 +104,7 @@ export const Step2Gst: React.FC<Step2GstProps> = ({
         }),
       });
 
-      const result = await res.json();
+      const result = await res.json().catch(() => ({}));
 
       if (res.ok && result.success) {
         handleUpdateGstin(item.id, {

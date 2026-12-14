@@ -61,9 +61,9 @@ export async function POST(req: Request) {
       { signal: AbortSignal.timeout(5000) }
     );
 
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
 
-    if (data.status !== 'OK' || !data.result?.geometry?.location) {
+    if (!response.ok || data.status !== 'OK' || !data.result?.geometry?.location) {
       return NextResponse.json(
         { success: false, verified: false, error: 'Google Places API could not resolve this placeId.' },
         { status: 422 }

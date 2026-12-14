@@ -26,6 +26,7 @@ import { Card } from '@/components/ui/Card'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { toast } from 'react-hot-toast'
+import { formatISTDisplayDate } from '@/utils/dateIST'
 import { 
   getBooking, 
   cancelBooking, 
@@ -409,8 +410,8 @@ export default function BookingDetailPage() {
                       </p>
                       <p className="text-[11px] mt-1 text-indigo-100 font-medium leading-relaxed">
                         {isRenter 
-                          ? `The owner has confirmed your request. Prepare for pickup on ${startDate.toLocaleDateString()}.`
-                          : `You have confirmed this booking. Prepare the vehicle for pickup on ${startDate.toLocaleDateString()}.`}
+                          ? `The owner has confirmed your request. Prepare for pickup on ${formatISTDisplayDate(startDate)}.`
+                          : `You have confirmed this booking. Prepare the vehicle for pickup on ${formatISTDisplayDate(startDate)}.`}
                       </p>
                     </div>
                     {isRenter && (

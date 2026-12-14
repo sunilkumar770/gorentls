@@ -116,7 +116,7 @@ export const Step4Review: React.FC<Step4ReviewProps> = ({
         body: JSON.stringify(payload),
       });
 
-      const result = await res.json();
+      const result = await res.json().catch(() => ({}));
 
       if (res.ok && result.success) {
         onSubmitSuccess(result);

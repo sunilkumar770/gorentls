@@ -13,6 +13,8 @@
     "test": "vitest",
     "test:coverage": "vitest --coverage",
     "test:audit-harness": "node ../scripts/audit_test_harness.mjs",
+    "audit:contracts": "node ../scripts/audit/contracts/run-all.mjs",
+    "audit:contracts:strict": "node ../scripts/audit/contracts/run-all.mjs --strict",
     "test:time-travel": "TEST_CLOCK_OFFSET_DAYS=400 vitest --run",
     "verify:schema": "node ../scripts/verify_schema_contract.js"
   },

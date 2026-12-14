@@ -18,6 +18,7 @@ import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
 import { sanitizePostgrestFilter } from '@/lib/sanitize';
 import { approveStoreKYCAction, rejectStoreKYCAction } from '@/app/actions/admin';
+import { formatISTDisplayDate } from '@/utils/dateIST';
 
 interface StoreKYCApplication {
   id: string;
@@ -657,7 +658,7 @@ export default function AdminKYCStoresPage() {
                         </span>
                       </div>
                       <p className="text-[11px] font-sans text-text-secondary leading-relaxed">
-                        Time: <span className="font-bold text-text-primary">{selectedApp.video_call_scheduled_at ? new Date(selectedApp.video_call_scheduled_at).toLocaleString() : '—'}</span>
+                        Time: <span className="font-bold text-text-primary">{selectedApp.video_call_scheduled_at ? formatISTDisplayDate(selectedApp.video_call_scheduled_at) : '—'}</span>
                       </p>
                       {selectedApp.video_call_link && (
                         <a 

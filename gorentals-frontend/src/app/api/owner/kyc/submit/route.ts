@@ -1,5 +1,6 @@
 // src/app/api/owner/kyc/submit/route.ts
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import { validateFullKycSubmission } from '@/lib/kyc/validation';
@@ -224,6 +225,10 @@ export async function POST(req: NextRequest) {
       storeName: store.storeName.trim(),
       ownerEmail: user.email || store.storeEmail.trim(),
     });
+
+    revalidatePath('/dashboard');
+    revalidatePath('/dashboard/kyc');
+    revalidatePath('/owner');
 
     return NextResponse.json({
       success: true,

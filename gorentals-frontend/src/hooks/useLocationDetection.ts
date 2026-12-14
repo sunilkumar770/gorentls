@@ -127,7 +127,7 @@ export function useLocationDetection(options: UseLocationDetectionOptions = {}) 
           // Stale request guard
           if (activeRequestIdRef.current !== requestId) return;
 
-          const json: ReverseGeocodeResponse = await res.json();
+          const json: ReverseGeocodeResponse = await res.json().catch(() => ({ success: false } as ReverseGeocodeResponse));
 
           if (!res.ok || !json.success || !json.data) {
             throw new Error(json.error?.message || 'Server reverse geocode failed');

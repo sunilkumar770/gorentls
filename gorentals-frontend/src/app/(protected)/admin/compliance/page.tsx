@@ -154,7 +154,7 @@ export default function AdminCompliancePage() {
         ? '/api/admin/compliance/queue'
         : `/api/admin/compliance/queue?status=${statusFilter}`;
       const res = await fetch(url);
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to fetch compliance queue');
       }
@@ -203,7 +203,7 @@ export default function AdminCompliancePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ documentId: docId, expiresInSeconds: 180 }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to generate document URL');
       }
@@ -236,7 +236,7 @@ export default function AdminCompliancePage() {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Action failed to execute');
       }

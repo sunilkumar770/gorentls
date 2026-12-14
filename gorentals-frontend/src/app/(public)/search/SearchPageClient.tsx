@@ -684,7 +684,7 @@ function SearchPageContent() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ lat: latitude, lng: longitude, source: 'geolocation' }),
           });
-          const json = await res.json();
+          const json = await res.json().catch(() => ({}));
 
           if (json.success && json.data) {
             setLocationState({

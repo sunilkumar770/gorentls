@@ -75,3 +75,6 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+# Automated contract scanner generated report
+scripts/audit/contracts/audit-report.json

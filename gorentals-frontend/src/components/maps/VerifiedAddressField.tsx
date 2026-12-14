@@ -411,7 +411,7 @@ export function VerifiedAddressField({
 
       if (activeRequestIdRef.current !== requestId) return;
 
-      const json: ReverseGeocodeResponse = await res.json();
+      const json: ReverseGeocodeResponse = await res.json().catch(() => ({ success: false } as ReverseGeocodeResponse));
 
       if (!res.ok || !json.success || !json.data) {
         throw new Error(json.error?.message || 'Server reverse geocode failed');
@@ -640,7 +640,7 @@ export function VerifiedAddressField({
         body: JSON.stringify({ url: urlInput.trim() }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.success) {
         toast.error(data.error || 'Could not parse coordinates from this Google Maps link.');

@@ -21,9 +21,17 @@ export async function verifyTurnstileToken(token: string, remoteIp?: string) {
     }),
   });
 
-  const data = await res.json();
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    return {
+      success: false,
+      errorCodes: errBody['error-codes'] || ['turnstile-invalid-response'],
+    };
+  }
+
+  const data = await res.json().catch(() => ({}));
   return {
     success: !!data.success,
-    errorCodes: data['error-codes'] || [],
+    errorCodes: data['error-codes'] || (data.success === undefined ? ['turnstile-invalid-response'] : []),
   };
 }

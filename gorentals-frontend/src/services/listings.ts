@@ -717,7 +717,7 @@ export async function publishListing(listingId: string): Promise<Listing> {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.success) {
     throw new Error(data.error || data.reason || data.message || 'Failed to publish listing');
   }
@@ -798,7 +798,7 @@ export async function archiveListing(listingId: string): Promise<{ success: bool
     const res = await fetch(`/api/owner/listings/${listingId}/archive`, {
       method: 'PATCH',
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(json.message || 'Failed to archive listing');
     }
@@ -826,7 +826,7 @@ export async function restoreListing(listingId: string): Promise<{ success: bool
     const res = await fetch(`/api/owner/listings/${listingId}/restore`, {
       method: 'PATCH',
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(json.message || 'Failed to restore listing');
     }

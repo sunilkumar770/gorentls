@@ -83,7 +83,7 @@ export async function POST(req: Request) {
         last_active_at: nowUtc,
         updated_at: nowUtc,
       },
-      { onConflict: 'device_installation_id' }
+      { onConflict: 'user_id,device_installation_id' }
     );
 
     if (upsertErr) {

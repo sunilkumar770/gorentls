@@ -438,10 +438,15 @@ export async function baseMiddleware(request: NextRequest) {
       }
     }
     if (isOwnerApi && role !== 'OWNER' && role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
-      return NextResponse.json(
-        { error: 'Forbidden: owner privilege required' },
-        { status: 403 }
-      );
+      const dbCheck = await fetchEdgeUserRole(userId);
+      if (dbCheck?.isActive && ['OWNER', 'ADMIN', 'SUPER_ADMIN'].includes(dbCheck.role)) {
+        role = dbCheck.role;
+      } else {
+        return NextResponse.json(
+          { error: 'Forbidden: owner privilege required' },
+          { status: 403 }
+        );
+      }
     }
     const apiRequestHeaders = new Headers(request.headers);
     const serializedApiCookies = request.cookies.toString();

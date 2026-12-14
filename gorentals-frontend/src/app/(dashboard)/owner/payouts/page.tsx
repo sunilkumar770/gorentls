@@ -12,9 +12,6 @@ import { supabase } from '@/lib/supabase';
 import { toast } from 'react-hot-toast';
 import { getSwrCache, setSwrCache, invalidateSwrCache } from '@/lib/swrCache';
 
-export const preferredRegion = 'bom1';
-export const maxDuration = 15;
-
 interface PayoutAccount {
   id: string;
   owner_id: string;
@@ -169,7 +166,7 @@ export default function PayoutsPage() {
           ifsc_code: ifscCode.trim().toUpperCase(),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         toast.error(data.error || 'Failed to link bank account');
         return;
@@ -210,7 +207,7 @@ export default function PayoutsPage() {
           holder_name: user.fullName || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         toast.error(data.error || 'Failed to save UPI ID');
         return;

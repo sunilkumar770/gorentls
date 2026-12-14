@@ -184,7 +184,7 @@ export async function POST(req: Request) {
         const geoRes = await fetch(
           `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`
         );
-        const geoData = await geoRes.json();
+        const geoData = await geoRes.json().catch(() => ({}));
 
         if (geoData.status === 'OK' && geoData.results?.[0]) {
           const place = geoData.results[0];

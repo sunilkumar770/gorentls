@@ -1,5 +1,6 @@
 // src/app/api/owner/kyc/draft/route.ts
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 
@@ -115,6 +116,9 @@ export async function POST(req: NextRequest) {
         { status: isTableMissing ? 503 : 500 }
       );
     }
+
+    revalidatePath('/dashboard');
+    revalidatePath('/dashboard/kyc');
 
     return NextResponse.json({ success: true, draft: data });
   } catch (err: unknown) {

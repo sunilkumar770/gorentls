@@ -89,7 +89,7 @@ export const Step3Settlement: React.FC<Step3SettlementProps> = ({
         }),
       });
 
-      const result = await res.json();
+      const result = await res.json().catch(() => ({}));
 
       if (res.ok && result.success) {
         onChange({
@@ -155,7 +155,7 @@ export const Step3Settlement: React.FC<Step3SettlementProps> = ({
         }),
       });
 
-      const signData = await signRes.json();
+      const signData = await signRes.json().catch(() => ({}));
       if (!signRes.ok || !signData.success) {
         throw new Error(signData.error || 'Failed to initialize document upload');
       }

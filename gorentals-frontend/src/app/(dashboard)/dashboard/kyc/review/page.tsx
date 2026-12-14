@@ -187,7 +187,7 @@ export default function KycReviewStepPage() {
         body: JSON.stringify(payload),
       });
 
-      const result = await res.json();
+      const result = await res.json().catch(() => ({}));
       if (!res.ok || !result.success) {
         throw new Error(result.error || 'Submission failed. Please try again.');
       }

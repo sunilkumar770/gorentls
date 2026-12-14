@@ -31,6 +31,10 @@ jobs:
         working-directory: ./gorentals-frontend
         run: npm run test:audit-harness
 
+      - name: Run 8-Layer Cross-Layer Contract Audit
+        working-directory: ./gorentals-frontend
+        run: npm run audit:contracts:strict
+
       - name: ESLint check
         working-directory: ./gorentals-frontend
         run: npm run lint
