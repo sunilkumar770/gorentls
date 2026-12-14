@@ -38,7 +38,7 @@ describe('KycStatusBanner Component', () => {
       />
     );
 
-    expect(screen.getByText(/KYC step 2 of 3 saved/i)).toBeDefined();
+    expect(screen.getByText(/KYC step 3 of 4 saved/i)).toBeDefined();
     const cta = screen.getByRole('link', { name: /Continue KYC/i });
     expect(cta).toBeDefined();
   });

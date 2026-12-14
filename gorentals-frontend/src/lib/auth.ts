@@ -150,6 +150,22 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
     const dbFullName = dbUser.full_name || '';
     const isVerified = kycStatus === 'APPROVED';
 
+    let listingCount: number | undefined = undefined;
+    if (userType === 'OWNER') {
+      try {
+        const adminClient = getSupabaseAdminClient();
+        const { count } = await adminClient
+          .from('listings')
+          .select('id', { count: 'exact', head: true })
+          .eq('owner_id', String(dbUser.id || authUser.id))
+          .eq('is_published', true)
+          .eq('status', 'active');
+        listingCount = count ?? 0;
+      } catch {
+        listingCount = undefined;
+      }
+    }
+
     const profile: Profile = {
       id:              String(dbUser.id || authUser.id),
       fullName:        dbFullName || verifiedPayload?.fullName || 'GoRentls User',
@@ -172,6 +188,7 @@ export const getLightweightUser = cache(async (): Promise<Profile | null> => {
       planType:           undefined,
       subscriptionExpiry: undefined,
       autoApproveBookings: false,
+      listingCount,
     };
 
     return profile;
@@ -399,14 +416,36 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
     }
 
     let listingCount = 0;
+    let publishedListingCount = 0;
     try {
       const supabase = getSupabaseServerClientCached(token);
-      const { count } = await supabase
+      const { data: initialListingsData, error: userListingsErr } = await supabase
         .from('listings')
-        .select('id', { count: 'exact', head: true })
+        .select('is_published, status')
         .eq('owner_id', userId)
         .neq('status', 'deleted');
-      listingCount = count ?? 0;
+      let userListingsData = initialListingsData;
+      if (userListingsErr || !Array.isArray(userListingsData)) {
+        try {
+          const adminClient = getSupabaseAdminClient();
+          const adminListings = await adminClient
+            .from('listings')
+            .select('is_published, status')
+            .eq('owner_id', userId)
+            .neq('status', 'deleted');
+          if (!adminListings.error && Array.isArray(adminListings.data)) {
+            userListingsData = adminListings.data;
+          }
+        } catch {
+          // ignore admin fallback errors
+        }
+      }
+      if (Array.isArray(userListingsData)) {
+        listingCount = userListingsData.length;
+        publishedListingCount = userListingsData.filter(
+          (l: any) => l.is_published === true && String(l.status || '').toLowerCase() === 'active'
+        ).length;
+      }
     } catch {
       // non-blocking fallback
     }
@@ -439,6 +478,7 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
       subscriptionExpiry: undefined,
       autoApproveBookings,
       listingCount,
+      publishedListingCount,
     };
 
     return profile;

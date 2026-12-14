@@ -121,6 +121,29 @@ describe('Tier 1: Feature Coverage — Shell Badge Resolution & Instant Booking 
         return {};
       });
 
+      mockAdminFromHandler.mockImplementation((table: string) => {
+        if (table === 'user_profiles') {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({ data: { kyc_status: 'APPROVED' }, error: null })),
+              })),
+            })),
+          };
+        }
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                limit: vi.fn(() => ({
+                  maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+                })),
+              })),
+            })),
+          })),
+        };
+      });
+
       const res = await updateAutoApproveAction(true);
 
       expect(res).toEqual({ success: true, autoApprove: true });
@@ -174,6 +197,15 @@ describe('Tier 1: Feature Coverage — Shell Badge Resolution & Instant Booking 
 
       let adminPayload: any = null;
       mockAdminFromHandler.mockImplementation((table: string) => {
+        if (table === 'user_profiles') {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({ data: { kyc_status: 'APPROVED' }, error: null })),
+              })),
+            })),
+          };
+        }
         if (table === 'user_settings') {
           return {
             upsert: vi.fn((payload) => {
@@ -182,7 +214,17 @@ describe('Tier 1: Feature Coverage — Shell Badge Resolution & Instant Booking 
             }),
           };
         }
-        return {};
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                limit: vi.fn(() => ({
+                  maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+                })),
+              })),
+            })),
+          })),
+        };
       });
 
       const res = await updateAutoApproveAction(true);
@@ -226,6 +268,15 @@ describe('Tier 1: Feature Coverage — Shell Badge Resolution & Instant Booking 
       });
 
       mockAdminFromHandler.mockImplementation((table: string) => {
+        if (table === 'user_profiles') {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({ data: { kyc_status: 'APPROVED' }, error: null })),
+              })),
+            })),
+          };
+        }
         if (table === 'user_settings') {
           return {
             upsert: vi.fn().mockResolvedValue({
@@ -234,7 +285,17 @@ describe('Tier 1: Feature Coverage — Shell Badge Resolution & Instant Booking 
             }),
           };
         }
-        return {};
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                limit: vi.fn(() => ({
+                  maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+                })),
+              })),
+            })),
+          })),
+        };
       });
 
       const res = await updateAutoApproveAction(true);
@@ -244,6 +305,26 @@ describe('Tier 1: Feature Coverage — Shell Badge Resolution & Instant Booking 
       });
       expect(res.error).not.toContain('42P01');
       expect(res.message).not.toContain('relation');
+    });
+
+    it('2.6 should reject enabling Instant Booking when owner KYC is not APPROVED', async () => {
+      setupAuthCookie(OWNER_ID, 'OWNER');
+
+      mockAdminFromHandler.mockImplementation(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+            eq: vi.fn(() => ({
+              limit: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+              })),
+            })),
+          })),
+        })),
+      }));
+
+      const res = await updateAutoApproveAction(true);
+      expect(res.error).toBe('KYC_REQUIRED');
     });
   });
 });

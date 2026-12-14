@@ -36,7 +36,7 @@ describe('Owner Dashboard KYC Lifecycle & State Transitions (E2E Integration)', 
     expect(kycState.state).toBe('draft');
     expect(kycState.currentStep).toBe(2);
     expect(CHECKLIST_COPY.items.kyc.descriptions.draft(kycState.currentStep)).toBe(
-      'Resume saved KYC draft (Step 2 of 3 completed).'
+      'Resume saved KYC draft (Step 3 of 4).'
     );
   });
 

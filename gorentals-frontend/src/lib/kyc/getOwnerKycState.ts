@@ -11,17 +11,26 @@ export interface OwnerKycStateResult {
   reviewedAt: string | null;
   adminNote: string | null;
   hasUpi: boolean;
+  hasVerifiedPayout?: boolean;
+  payoutType?: 'upi' | 'bank' | null;
+  payoutLabel?: string | null;
   payoutUpiId?: string | null;
+  storeName?: string | null;
+  videoCallScheduledAt?: string | null;
+  videoCallLink?: string | null;
 }
 
 export interface RawKycSourceData {
   app?: {
     status?: string | null;
+    store_name?: string | null;
     submitted_at?: string | null;
     created_at?: string | null;
     reviewed_at?: string | null;
     admin_notes?: string | null;
     rejection_reason?: string | null;
+    video_call_scheduled_at?: string | null;
+    video_call_link?: string | null;
   } | null;
   draft?: {
     current_step?: number | null;
@@ -29,6 +38,8 @@ export interface RawKycSourceData {
   } | null;
   payoutMethod?: {
     upi_id?: string | null;
+    verified_at?: string | null;
+    razorpay_fund_account_id?: string | null;
   } | null;
   payoutAccount?: {
     fund_account_id?: string | null;
@@ -39,6 +50,8 @@ export interface RawKycSourceData {
   profileKycStatus?: string | null;
   storeProfile?: {
     onboarding_status?: string | null;
+    store_display_name?: string | null;
+    payment_status?: string | null;
     created_at?: string | null;
     updated_at?: string | null;
   } | null;
@@ -51,13 +64,41 @@ export interface RawKycSourceData {
 export function resolveOwnerKycStateFromData(data: RawKycSourceData): OwnerKycStateResult {
   const { app, draft, payoutMethod, payoutAccount, profileKycStatus, storeProfile } = data;
 
-  const hasBankAccount = Boolean(payoutAccount?.fund_account_id && payoutAccount.fund_account_id.trim().length > 0);
-  const hasUpi = Boolean(payoutMethod?.upi_id && payoutMethod.upi_id.trim().length > 0) || hasBankAccount;
-  const payoutUpiId =
-    payoutMethod?.upi_id?.trim() ||
-    (hasBankAccount
+  const trimmedUpi = payoutMethod?.upi_id?.trim() || '';
+  const hasBankRecord = Boolean(
+    payoutAccount?.fund_account_id?.trim() || payoutAccount?.bank_account_number_masked?.trim()
+  );
+  const hasVerifiedBank =
+    payoutAccount?.status === 'VERIFIED' && hasBankRecord;
+  const hasVerifiedUpi = Boolean(
+    payoutMethod?.verified_at || payoutMethod?.razorpay_fund_account_id
+  );
+  const hasVerifiedPayout = hasVerifiedBank || hasVerifiedUpi;
+
+  const hasUpi = Boolean(trimmedUpi) || Boolean(payoutAccount?.fund_account_id?.trim());
+  const payoutType: 'upi' | 'bank' | null = hasVerifiedBank
+    ? 'bank'
+    : trimmedUpi
+      ? 'upi'
+      : hasBankRecord
+        ? 'bank'
+        : null;
+  const payoutLabel =
+    payoutType === 'bank'
       ? `Bank ${payoutAccount?.bank_account_number_masked || 'Linked'}`
-      : null);
+      : trimmedUpi || null;
+  const payoutUpiId = trimmedUpi || (payoutAccount?.fund_account_id?.trim() ? payoutLabel : null);
+
+  const storeName =
+    storeProfile?.store_display_name?.trim() ||
+    app?.store_name?.trim() ||
+    (typeof draft?.step_data?.store?.storeName === 'string'
+      ? draft.step_data.store.storeName.trim()
+      : '') ||
+    null;
+
+  const videoCallScheduledAt = app?.video_call_scheduled_at || null;
+  const videoCallLink = app?.video_call_link || null;
 
   // 1. Check if application has an authoritative review or submission status
   const rawStatus = (app?.status || '').toUpperCase().trim();
@@ -100,7 +141,13 @@ export function resolveOwnerKycStateFromData(data: RawKycSourceData): OwnerKycSt
     reviewedAt,
     adminNote,
     hasUpi,
+    hasVerifiedPayout,
+    payoutType,
+    payoutLabel,
     payoutUpiId,
+    storeName,
+    videoCallScheduledAt,
+    videoCallLink,
   };
 }
 
@@ -117,6 +164,12 @@ export async function getOwnerKycState(userId: string): Promise<OwnerKycStateRes
       reviewedAt: null,
       adminNote: null,
       hasUpi: false,
+      hasVerifiedPayout: false,
+      payoutType: null,
+      payoutLabel: null,
+      storeName: null,
+      videoCallScheduledAt: null,
+      videoCallLink: null,
     };
   }
 
@@ -126,7 +179,7 @@ export async function getOwnerKycState(userId: string): Promise<OwnerKycStateRes
     const [appRes, draftRes, payoutRes, payoutAccountRes, profileRes, storeRes] = await Promise.all([
       admin
         .from('owner_kyc_applications')
-        .select('status, submitted_at, created_at, reviewed_at, admin_notes, rejection_reason')
+        .select('status, store_name, submitted_at, created_at, reviewed_at, admin_notes, rejection_reason, video_call_scheduled_at, video_call_link')
         .eq('user_id', userId)
         .maybeSingle(),
       admin
@@ -136,9 +189,8 @@ export async function getOwnerKycState(userId: string): Promise<OwnerKycStateRes
         .maybeSingle(),
       admin
         .from('payout_methods')
-        .select('upi_id, is_primary')
+        .select('upi_id, is_primary, verified_at, razorpay_fund_account_id')
         .eq('user_id', userId)
-        .eq('is_primary', true)
         .maybeSingle(),
       admin
         .from('owner_payout_accounts')
@@ -152,7 +204,7 @@ export async function getOwnerKycState(userId: string): Promise<OwnerKycStateRes
         .maybeSingle(),
       admin
         .from('store_onboarding_profiles')
-        .select('onboarding_status, created_at, updated_at')
+        .select('onboarding_status, store_display_name, payment_status, created_at, updated_at')
         .eq('owner_user_id', userId)
         .order('created_at', { ascending: false })
         .limit(1)

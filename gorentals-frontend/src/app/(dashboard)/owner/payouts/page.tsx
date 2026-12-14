@@ -25,9 +25,20 @@ interface PayoutAccount {
   created_at: string;
 }
 
+interface UpiPayoutMethod {
+  id?: string;
+  upi_id: string;
+  holder_name?: string | null;
+  verified_at?: string | null;
+  razorpay_fund_account_id?: string | null;
+}
+
 export default function PayoutsPage() {
   const { user } = useAuth();
   const [payoutAccount, setPayoutAccount] = useState<PayoutAccount | null>(null);
+  const [upiMethod, setUpiMethod] = useState<UpiPayoutMethod | null>(null);
+  const [upiInput, setUpiInput] = useState('');
+  const [savingUpi, setSavingUpi] = useState(false);
   const [ledgerBalance, setLedgerBalance] = useState<number>(0);
   const [escrowHeld, setEscrowHeld] = useState<number>(0);
   const [loading, setLoading] = useState(true);
@@ -46,16 +57,28 @@ export default function PayoutsPage() {
     async function loadPayoutData(isSilent: boolean) {
       if (!isSilent) setLoading(true);
       try {
-        // Fetch payout account by canonical owner_id
-        const { data: account } = await supabase
-          .from('owner_payout_accounts')
-          .select('id, owner_id, fund_account_id, bank_account_number_masked, ifsc, status, created_at')
-          .eq('owner_id', ownerId)
-          .maybeSingle();
+        // Fetch bank payout account and UPI payout method in parallel
+        const [{ data: account }, { data: upiRow }] = await Promise.all([
+          supabase
+            .from('owner_payout_accounts')
+            .select('id, owner_id, fund_account_id, bank_account_number_masked, ifsc, status, created_at')
+            .eq('owner_id', ownerId)
+            .maybeSingle(),
+          supabase
+            .from('payout_methods')
+            .select('id, upi_id, holder_name, verified_at, razorpay_fund_account_id')
+            .eq('user_id', ownerId)
+            .maybeSingle(),
+        ]);
 
         if (cancelled) return;
         const typedAccount = (account as PayoutAccount | null) || null;
+        const typedUpi = (upiRow as UpiPayoutMethod | null) || null;
         setPayoutAccount(typedAccount);
+        setUpiMethod(typedUpi);
+        if (typedUpi?.upi_id) {
+          setUpiInput(typedUpi.upi_id);
+        }
 
         // Fetch owner's listing IDs to query bookings correctly
         const { data: listings } = await supabase
@@ -96,6 +119,7 @@ export default function PayoutsPage() {
         setEscrowHeld(totalEscrow);
         setSwrCache(cacheKey, {
           payoutAccount: typedAccount,
+          upiMethod: typedUpi,
           ledgerBalance: totalEarned,
           escrowHeld: totalEscrow,
         });
@@ -106,9 +130,13 @@ export default function PayoutsPage() {
       }
     }
 
-    const cached = getSwrCache<{ payoutAccount: PayoutAccount | null; ledgerBalance: number; escrowHeld: number }>(cacheKey);
+    const cached = getSwrCache<{ payoutAccount: PayoutAccount | null; upiMethod?: UpiPayoutMethod | null; ledgerBalance: number; escrowHeld: number }>(cacheKey);
     if (cached) {
       setPayoutAccount(cached.data.payoutAccount);
+      if (cached.data.upiMethod !== undefined) {
+        setUpiMethod(cached.data.upiMethod);
+        if (cached.data.upiMethod?.upi_id) setUpiInput(cached.data.upiMethod.upi_id);
+      }
       setLedgerBalance(cached.data.ledgerBalance);
       setEscrowHeld(cached.data.escrowHeld);
       setLoading(false);
@@ -164,7 +192,44 @@ export default function PayoutsPage() {
     }
   };
 
-  const isLinked = Boolean(payoutAccount?.fund_account_id);
+  const handleSaveUpi = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.id) return;
+    const cleanUpi = upiInput.trim();
+    if (!cleanUpi) {
+      toast.error('Please enter a valid UPI ID');
+      return;
+    }
+    setSavingUpi(true);
+    try {
+      const res = await fetch('/api/owner/payout-methods/upi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          upi_id: cleanUpi,
+          holder_name: user.fullName || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to save UPI ID');
+        return;
+      }
+      setUpiMethod({
+        upi_id: data.upi_id,
+        holder_name: data.holder_name,
+        verified_at: data.verified_at,
+      });
+      invalidateSwrCache(`owner-payouts:${user.id}`);
+      toast.success('Primary UPI payout method saved!');
+    } catch {
+      toast.error('Failed to update UPI payout method');
+    } finally {
+      setSavingUpi(false);
+    }
+  };
+
+  const isLinked = Boolean(payoutAccount?.fund_account_id || upiMethod?.upi_id);
   const maskedAccount = payoutAccount?.bank_account_number_masked || null;
 
   return (
@@ -238,9 +303,6 @@ export default function PayoutsPage() {
               >
                 Update Bank Account
               </Button>
-              <Button asChild variant="outline" className="rounded-full font-bold min-h-[44px]">
-                <Link href="/dashboard/kyc/payout">UPI Settings</Link>
-              </Button>
             </div>
           </div>
         ) : (
@@ -275,6 +337,49 @@ export default function PayoutsPage() {
             </p>
           </div>
         )}
+      </Card>
+
+      {/* Primary UPI Payout Method Card */}
+      <Card className="p-6 md:p-8 rounded-3xl border border-border-subtle/50 space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <Typography variant="h3" className="font-bold text-text-primary">
+              Primary UPI Payout ID
+            </Typography>
+            <p className="text-xs sm:text-sm text-text-secondary mt-1">
+              Manage your active UPI VPA for instant escrow payouts without repeating KYC verification.
+            </p>
+          </div>
+          {upiMethod?.upi_id && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5" /> Active UPI
+            </span>
+          )}
+        </div>
+
+        <form onSubmit={handleSaveUpi} className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+          <input
+            type="text"
+            value={upiInput}
+            onChange={(e) => setUpiInput(e.target.value)}
+            placeholder="e.g. yourstore@okaxis"
+            aria-label="Primary UPI ID"
+            className="flex-1 px-4 py-2.5 rounded-xl border border-border-subtle bg-surface-subtle text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary font-mono"
+          />
+          <Button
+            type="submit"
+            disabled={savingUpi}
+            className="rounded-full font-bold min-h-[44px] px-6 shrink-0"
+          >
+            {savingUpi ? (
+              <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Saving UPI...</>
+            ) : upiMethod?.upi_id ? (
+              'Update UPI ID'
+            ) : (
+              'Save UPI ID'
+            )}
+          </Button>
+        </form>
       </Card>
 
       {/* Bank Account Linking Modal */}

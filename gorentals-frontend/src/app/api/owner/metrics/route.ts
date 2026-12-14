@@ -1,5 +1,6 @@
 // src/app/api/owner/metrics/route.ts - High Performance Asynchronous Metrics Processing Engine
 import { cookies } from 'next/headers';
+import { resolveServerAuthSession } from '@/lib/auth';
 import { getSupabaseAdminClient } from '@/lib/supabase';
 import { getOwnerAnalytics } from '@/app/actions/analytics';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
@@ -12,19 +13,26 @@ export const revalidate = 0;
 
 export async function GET() {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
+    let ownerId: string | null = null;
 
-    if (!token) {
-      return Response.json({ error: 'Unauthenticated transaction request context' }, { status: 401 });
+    const session = await resolveServerAuthSession();
+    if (session?.userId) {
+      ownerId = session.userId;
+    } else {
+      const cookieStore = await cookies();
+      const token = cookieStore.get('gorentals_token')?.value || cookieStore.get('token')?.value;
+
+      if (!token) {
+        return Response.json({ error: 'Unauthenticated transaction request context' }, { status: 401 });
+      }
+
+      const payload = await verifyAndParseToken(token);
+      if (!payload || isTokenExpired(payload)) {
+        return Response.json({ error: 'Invalid or expired credentials token context' }, { status: 401 });
+      }
+
+      ownerId = payload.sub;
     }
-
-    const payload = await verifyAndParseToken(token);
-    if (!payload || isTokenExpired(payload)) {
-      return Response.json({ error: 'Invalid or expired credentials token context' }, { status: 401 });
-    }
-
-    const ownerId = payload.sub;
     const adminSupabase = getSupabaseAdminClient();
 
     const { data: dbUser, error: dbErr } = await adminSupabase

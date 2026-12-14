@@ -224,6 +224,18 @@ export async function setupOwnerKycPayoutAccount(userId: string): Promise<KycPay
       }
     }
 
+    const { error: onboardingSyncErr } = await supabaseAdmin
+      .from('store_onboarding_profiles')
+      .update({
+        payment_status: 'PAYMENT_ENABLED',
+        updated_at: nowIso,
+      })
+      .eq('owner_user_id', userId);
+
+    if (onboardingSyncErr) {
+      console.warn(`[kycPayoutSetup] Failed to sync store_onboarding_profiles payment_status for ${userId}:`, onboardingSyncErr.message);
+    }
+
     return {
       success: true,
       status: 200,

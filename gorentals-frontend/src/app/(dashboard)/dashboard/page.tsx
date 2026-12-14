@@ -383,7 +383,13 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
     const kycData = prefetchedKycData ?? await getOwnerKycState(user.id);
     const isOwnerVerified = user.isVerified || kycData.state === 'approved';
     const listingCount = user.listingCount ?? 0;
-    const isSetupMode = resolvedParams?.state === 'setup' || workspaceState === 'OWNER_SETUP' || listingCount === 0 || kycData.state !== 'approved';
+    const publishedListingCount = user.publishedListingCount ?? 0;
+    const isSetupMode =
+      resolvedParams?.state === 'setup' ||
+      workspaceState === 'OWNER_SETUP' ||
+      publishedListingCount === 0 ||
+      kycData.state !== 'approved' ||
+      !kycData.hasVerifiedPayout;
 
     return (
       <div className="space-y-8 animate-in fade-in duration-normal pb-12">
@@ -397,13 +403,21 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
           reviewedAt={kycData.reviewedAt}
           adminNote={kycData.adminNote}
           hasUpi={kycData.hasUpi}
+          hasVerifiedPayout={kycData.hasVerifiedPayout}
+          videoCallScheduledAt={kycData.videoCallScheduledAt}
+          videoCallLink={kycData.videoCallLink}
         />
 
-        {/* Next Best Action Card */}
-        <NextBestActionCard
-          kycState={kycData.state}
-          listingCount={listingCount}
-        />
+        {/* Next Best Action Card — shown once verified or when action needed alongside operational overview */}
+        {(kycData.state === 'approved' || listingCount > 0) && (
+          <NextBestActionCard
+            kycState={kycData.state}
+            listingCount={listingCount}
+            publishedListingCount={publishedListingCount}
+            hasVerifiedPayout={kycData.hasVerifiedPayout}
+            adminNote={kycData.adminNote}
+          />
+        )}
 
         {/* Store Activation Checklist */}
         {isSetupMode && (
@@ -411,7 +425,10 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
             kycState={kycData.state}
             kycStep={kycData.currentStep}
             listingCount={listingCount}
+            publishedListingCount={publishedListingCount}
             hasUpi={kycData.hasUpi}
+            hasVerifiedPayout={kycData.hasVerifiedPayout}
+            payoutLabel={kycData.payoutLabel}
             payoutUpiId={kycData.payoutUpiId}
           />
         )}
@@ -424,7 +441,7 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
             </div>
             <div>
               <Typography variant="h1" className="text-2xl sm:text-3xl text-text-primary font-display font-black tracking-tight leading-tight">
-                {(user.fullName || 'Owner').split(' ')[0]}&apos;s Store
+                {kycData.storeName || `${(user.fullName || 'Owner').split(' ')[0]}'s Store`}
               </Typography>
               <div className="flex items-center gap-2 mt-1">
                 <Typography variant="body-sm" className="font-semibold text-text-secondary">
@@ -450,28 +467,32 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
           </div>
         </div>
 
-        {/* Auto-Approve Toggle Card */}
-        <div className="bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/50 dark:border-slate-800 p-6 shadow-[0_4px_20px_rgba(11,28,48,0.03)]">
-          <AutoApproveToggle 
-            initialState={user.autoApproveBookings ?? false} 
-            userId={user.id} 
-            isVerified={isOwnerVerified} 
-            kycState={kycData.state}
-          />
-        </div>
-
-        {/* Store Performance (Action Center + Metrics + Calendar + Fast Inventory) */}
-        <div className="space-y-4">
-          <Typography variant="h3" className="text-text-primary font-black tracking-tight">Store Performance</Typography>
-          <Suspense fallback={
-            <div className="h-40 bg-surface-lowest rounded-[2rem] border border-border-subtle/30 flex items-center justify-center text-text-muted text-xs font-bold gap-2 animate-pulse">
-              <Loader2 className="w-4 h-4 animate-spin text-brand-primary" />
-              <span>Synchronizing real-time analytics stream...</span>
+        {(isOwnerVerified || listingCount > 0) && (
+          <>
+            {/* Auto-Approve Toggle Card */}
+            <div className="bg-surface-lowest dark:bg-surface-subtle rounded-3xl border border-border-subtle/50 dark:border-slate-800 p-6 shadow-[0_4px_20px_rgba(11,28,48,0.03)]">
+              <AutoApproveToggle 
+                initialState={user.autoApproveBookings ?? false} 
+                userId={user.id} 
+                isVerified={isOwnerVerified} 
+                kycState={kycData.state}
+              />
             </div>
-          }>
-            <OwnerDashboardContent userId={user.id} isVerified={user.isVerified} />
-          </Suspense>
-        </div>
+
+            {/* Store Performance (Action Center + Metrics + Calendar + Fast Inventory) */}
+            <div className="space-y-4">
+              <Typography variant="h3" className="text-text-primary font-black tracking-tight">Store Performance</Typography>
+              <Suspense fallback={
+                <div className="h-40 bg-surface-lowest rounded-[2rem] border border-border-subtle/30 flex items-center justify-center text-text-muted text-xs font-bold gap-2 animate-pulse">
+                  <Loader2 className="w-4 h-4 animate-spin text-brand-primary" />
+                  <span>Synchronizing real-time analytics stream...</span>
+                </div>
+              }>
+                <OwnerDashboardContent userId={user.id} isVerified={user.isVerified} />
+              </Suspense>
+            </div>
+          </>
+        )}
       </div>
     );
   }

@@ -21,6 +21,7 @@ import { formatISTDisplayDate } from '@/utils/dateIST';
 import {
   KYC_BANNER_COPY,
   KYC_TIMELINE_STEPS,
+  resolveKycResumeHref,
   type KycLifecycleState,
 } from '@/constants/kyc-dashboard';
 
@@ -31,6 +32,9 @@ export interface KycStatusBannerProps {
   reviewedAt?: string | null;
   adminNote?: string | null;
   hasUpi?: boolean;
+  hasVerifiedPayout?: boolean;
+  videoCallScheduledAt?: string | null;
+  videoCallLink?: string | null;
   onDismiss?: () => void;
   className?: string;
 }
@@ -42,9 +46,13 @@ export function KycStatusBanner({
   reviewedAt: _reviewedAt,
   adminNote,
   hasUpi: _hasUpi = false,
+  hasVerifiedPayout,
+  videoCallScheduledAt,
+  videoCallLink,
   onDismiss,
   className = '',
 }: KycStatusBannerProps) {
+  const effectiveVerifiedPayout = hasVerifiedPayout ?? _hasUpi;
   const [dismissed, setDismissed] = useState(false);
 
   if (dismissed) return null;
@@ -100,8 +108,9 @@ export function KycStatusBanner({
   // 2. Draft State
   if (state === 'draft') {
     const copy = KYC_BANNER_COPY.draft;
-    const stepNumber = Math.max(1, Math.min(3, currentStep));
+    const stepNumber = Math.max(1, Math.min(4, currentStep + 1));
     const title = `${copy.titlePrefix}${stepNumber}${copy.titleSuffix}`;
+    const resumeHref = resolveKycResumeHref(currentStep);
 
     return (
       <aside
@@ -133,7 +142,7 @@ export function KycStatusBanner({
           size="md"
           className="rounded-full shadow-md shrink-0 min-h-[44px] px-6 font-bold bg-sky-600 hover:bg-sky-700 text-white"
         >
-          <Link href={copy.href}>
+          <Link href={resumeHref}>
             {copy.cta} <ArrowRight className="w-4 h-4 ml-1.5 inline" aria-hidden="true" />
           </Link>
         </Button>
@@ -170,6 +179,23 @@ export function KycStatusBanner({
                 {formattedSubmittedDate ? `${copy.submittedOnPrefix}${formattedSubmittedDate}. ` : ''}
                 {copy.reviewTimeframe}
               </p>
+              {videoCallScheduledAt && (
+                <div className="mt-2 p-3 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/50 flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs font-semibold text-indigo-900 dark:text-indigo-200">
+                    Video verification scheduled for {formatISTDisplayDate(videoCallScheduledAt)}
+                  </span>
+                  {videoCallLink && (
+                    <a
+                      href={videoCallLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-bold text-indigo-700 dark:text-indigo-300 underline hover:no-underline"
+                    >
+                      Join Video Call
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
           </div>
           <Button
@@ -312,10 +338,12 @@ export function KycStatusBanner({
               </span>
             </div>
             <Typography variant="h3" className="text-lg font-black text-emerald-950 dark:text-emerald-100">
-              {copy.title}
+              {effectiveVerifiedPayout ? copy.title : 'Store KYC Verified — Add Payout Method to Receive Earnings'}
             </Typography>
             <p className="text-xs sm:text-sm text-emerald-900/80 dark:text-emerald-300/80 leading-relaxed max-w-2xl font-sans">
-              {copy.description}
+              {effectiveVerifiedPayout
+                ? copy.description
+                : 'Your store identity is verified. Link a UPI ID or bank account to receive automated rental settlements.'}
             </p>
           </div>
         </div>
@@ -326,8 +354,8 @@ export function KycStatusBanner({
           size="sm"
           className="rounded-full shadow-xs shrink-0 min-h-[40px] px-5 font-bold border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/50"
         >
-          <Link href={copy.href}>
-            {copy.cta}
+          <Link href={effectiveVerifiedPayout ? copy.href : '/dashboard/payouts'}>
+            {effectiveVerifiedPayout ? copy.cta : 'Set up Payouts'}
           </Link>
         </Button>
       </aside>

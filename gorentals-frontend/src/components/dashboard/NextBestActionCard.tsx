@@ -22,14 +22,21 @@ import {
 export interface NextBestActionCardProps {
   kycState: KycLifecycleState;
   listingCount?: number;
+  publishedListingCount?: number;
+  hasVerifiedPayout?: boolean;
+  adminNote?: string | null;
   className?: string;
 }
 
 export function NextBestActionCard({
   kycState,
   listingCount = 0,
+  publishedListingCount,
+  hasVerifiedPayout = true,
+  adminNote,
   className = '',
 }: NextBestActionCardProps) {
+  const effectivePublishedCount = publishedListingCount ?? listingCount;
   // Determine dominant action by strict priority
   let action: {
     badge: string;
@@ -55,12 +62,35 @@ export function NextBestActionCard({
       icon: <RotateCw className="w-5 h-5 text-sky-600 dark:text-sky-400" />,
       variant: 'info',
     };
-  } else if (kycState === 'not_started' || kycState === 'rejected') {
+  } else if (kycState === 'rejected') {
+    action = {
+      badge: 'Declined',
+      title: 'Store KYC Application Declined',
+      description:
+        adminNote ||
+        'Your store KYC verification was declined. Contact our compliance team for appeal or clarification.',
+      cta: 'Contact Support',
+      href: 'mailto:support@gorentls.com',
+      icon: <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400" />,
+      variant: 'warning',
+    };
+  } else if (kycState === 'not_started') {
     const p = NEXT_BEST_ACTION_COPY.priorities.start_kyc;
     action = {
       ...p,
       icon: <ShieldCheck className="w-5 h-5 text-brand-primary" />,
       variant: 'brand',
+    };
+  } else if (kycState === 'approved' && !hasVerifiedPayout) {
+    action = {
+      badge: 'Payouts Required',
+      title: 'Add Payout Method to Receive Earnings',
+      description:
+        'Your store KYC is verified. Link a UPI ID or bank account so customer bookings can settle to your account.',
+      cta: 'Add Payout Method',
+      href: '/dashboard/payouts',
+      icon: <ShieldCheck className="w-5 h-5 text-amber-600 dark:text-amber-400" />,
+      variant: 'warning',
     };
   } else if (listingCount === 0) {
     if (kycState === 'submitted') {
@@ -82,6 +112,17 @@ export function NextBestActionCard({
         variant: 'brand',
       };
     }
+  } else if (kycState === 'approved' && effectivePublishedCount === 0) {
+    action = {
+      badge: 'Publishing',
+      title: 'Publish Your First Listing',
+      description:
+        'Your vehicle drafts are saved and KYC is verified. Publish a listing to make it bookable by renters.',
+      cta: 'Review & Publish',
+      href: '/dashboard/listings',
+      icon: <Package className="w-5 h-5 text-brand-primary" />,
+      variant: 'brand',
+    };
   } else if (kycState === 'approved') {
     const p = NEXT_BEST_ACTION_COPY.priorities.store_ready;
     action = {
@@ -148,9 +189,15 @@ export function NextBestActionCard({
         size="md"
         className="rounded-full shadow-md font-bold shrink-0 min-h-[44px] px-6"
       >
-        <Link href={action.href}>
-          {action.cta} <ArrowRight className="w-4 h-4 ml-1.5 inline" aria-hidden="true" />
-        </Link>
+        {action.href.startsWith('mailto:') ? (
+          <a href={action.href}>
+            {action.cta} <ArrowRight className="w-4 h-4 ml-1.5 inline" aria-hidden="true" />
+          </a>
+        ) : (
+          <Link href={action.href}>
+            {action.cta} <ArrowRight className="w-4 h-4 ml-1.5 inline" aria-hidden="true" />
+          </Link>
+        )}
       </Button>
     </div>
   );

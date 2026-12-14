@@ -255,32 +255,71 @@ export async function fetchLiveReviewStats(listingIds: string[]): Promise<Record
   }
 }
 
+async function hydratePublicListingOwners(listings: Listing[]): Promise<void> {
+  if (!listings.length) return;
+  const ownerIds = Array.from(
+    new Set(
+      listings
+        .map((l) => l.owner_id)
+        .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+    )
+  );
+  if (ownerIds.length === 0 || typeof (supabase as any)?.rpc !== 'function') return;
+
+  try {
+    const { data, error } = await supabase.rpc('get_public_listing_owners', {
+      p_owner_ids: ownerIds,
+    });
+    if (error || !Array.isArray(data) || data.length === 0) {
+      return;
+    }
+
+    const ownerMap = new Map<string, any>();
+    for (const row of data) {
+      if (row?.owner_id) {
+        ownerMap.set(String(row.owner_id), row);
+      }
+    }
+
+    for (const listing of listings) {
+      const info = listing.owner_id ? ownerMap.get(listing.owner_id) : undefined;
+      if (!info) continue;
+
+      const isKycVerified = Boolean(info.kyc_verified);
+      const isPaymentVerified = Boolean(info.payment_verified);
+
+      listing.owner = {
+        id: String(info.owner_id),
+        fullName: info.display_name || listing.owner?.fullName || 'GoRentls Partner',
+        email: listing.owner?.email ?? '',
+        kycStatus: isKycVerified ? 'APPROVED' : (listing.owner?.kycStatus ?? 'PENDING'),
+        trustScore: listing.owner?.trustScore,
+        kycVerified: isKycVerified,
+        paymentVerified: isPaymentVerified,
+      };
+      listing.stores = {
+        id: String(info.owner_id),
+        store_name: info.store_name || info.display_name || listing.stores?.store_name || 'GoRentls Partner Store',
+        store_slug: info.store_slug ?? null,
+        store_city: info.city || listing.city || 'Hyderabad',
+        verification_status: isKycVerified ? 'verified' : 'pending',
+      };
+    }
+  } catch (err) {
+    console.warn('[listings] Non-fatal public owner hydration warning:', err);
+  }
+}
+
 export async function getListings(filters: SearchFilters = {}): Promise<Listing[]> {
-  const buildQuery = (includeUsersPublic: boolean) => {
-    const selectClause = includeUsersPublic
-      ? `
-        *,
-        users_public!listings_owner_id_fkey (
-          id,
-          full_name,
-          user_type,
-          kyc_status,
-          profile_picture
-        ),
-        blocked_dates (
-          start_date,
-          end_date,
-          reason
-        )
-      `
-      : `
-        *,
-        blocked_dates (
-          start_date,
-          end_date,
-          reason
-        )
-      `;
+  const buildQuery = () => {
+    const selectClause = `
+      *,
+      blocked_dates (
+        start_date,
+        end_date,
+        reason
+      )
+    `;
 
     let query = supabase
       .from('listings')
@@ -374,22 +413,20 @@ export async function getListings(filters: SearchFilters = {}): Promise<Listing[
   };
 
   try {
-    let { data, error } = await buildQuery(true);
-    if (error && (error.code === '42501' || error.message?.includes('users_public'))) {
-      const fallback = await buildQuery(false);
-      data = fallback.data;
-      error = fallback.error;
-    }
+    const { data, error } = await buildQuery();
     if (error) throw error;
 
     const listings = (data || [])
       .map(mapListingResponse)
       .filter((l) => l.fleet_active_units === undefined || l.fleet_active_units > 0);
 
-    // ── Live Review Stats Override ──────────────────────────────────────────────
+    // ── Live Review Stats & Public Verification Override ────────────────────────
     if (listings.length > 0) {
       const listingIds = listings.map(l => l.id);
-      const statsMap = await fetchLiveReviewStats(listingIds);
+      const [statsMap] = await Promise.all([
+        fetchLiveReviewStats(listingIds),
+        hydratePublicListingOwners(listings),
+      ]);
 
       for (const listing of listings) {
         const live = statsMap[listing.id];
@@ -437,57 +474,33 @@ export async function getListing(id: string): Promise<Listing | null> {
   }
 
   try {
-    let { data, error } = await supabase
+    const { data, error } = await supabase
       .from('listings')
-      .select(`
-        *,
-        users_public!listings_owner_id_fkey (
-          id,
-          full_name,
-          user_type,
-          kyc_status,
-          profile_picture
-        )
-      `)
+      .select('*')
       .eq('id', id)
       .single();
 
-    if (error && (error.code === '42501' || error.message?.includes('users_public'))) {
-      const fallback = await supabase
-        .from('listings')
-        .select('*')
-        .eq('id', id)
-        .single();
-      data = fallback.data;
-      error = fallback.error;
-    }
-
     if (error) throw error;
-    
+
     const mapped = mapListingResponse(data);
     if (mapped && mapped.owner_id) {
-      const [trustRes, profileRes] = await Promise.all([
-        supabase
-          .from('trust_scores')
-          .select('reputation_score')
-          .eq('user_id', mapped.owner_id)
-          .maybeSingle(),
-        supabase
-          .from('users_public')
-          .select('kyc_status')
-          .eq('id', mapped.owner_id)
-          .maybeSingle()
-          .then((res) => (res.error ? { data: null } : res)),
-      ]);
+      await hydratePublicListingOwners([mapped]);
 
-      const kycBonus = profileRes?.data?.kyc_status === 'APPROVED' ? 10 : 0;
+      const trustRes = await supabase
+        .from('trust_scores')
+        .select('reputation_score')
+        .eq('user_id', mapped.owner_id)
+        .maybeSingle();
+
+      const kycVerified = Boolean(mapped.owner?.kycVerified || mapped.owner?.kycStatus === 'APPROVED');
+      const kycBonus = kycVerified ? 10 : 0;
       const ownerTrustScore = trustRes?.data?.reputation_score !== undefined && trustRes?.data?.reputation_score !== null
         ? Number(trustRes.data.reputation_score)
         : (85 + kycBonus);
 
       if (mapped.owner) {
         mapped.owner.trustScore = ownerTrustScore;
-        mapped.owner.kycVerified = profileRes?.data?.kyc_status === 'APPROVED';
+        mapped.owner.kycVerified = kycVerified;
       }
     }
 
@@ -586,18 +599,9 @@ export async function getOwnerListings(): Promise<Listing[]> {
 
 export async function getListingsByOwner(ownerId: string): Promise<Listing[]> {
   try {
-    let { data, error } = await supabase
+    const { data, error } = await supabase
       .from('listings')
-      .select(`
-        *,
-        users_public!listings_owner_id_fkey (
-          id,
-          full_name,
-          user_type,
-          kyc_status,
-          profile_picture
-        )
-      `)
+      .select('*')
       .eq('owner_id', ownerId)
       .eq('is_published', true)
       .neq('status', 'draft')
@@ -605,22 +609,10 @@ export async function getListingsByOwner(ownerId: string): Promise<Listing[]> {
       .neq('status', 'deleted')
       .neq('is_bookable', false);
 
-    if (error && (error.code === '42501' || error.message?.includes('users_public'))) {
-      const fallback = await supabase
-        .from('listings')
-        .select('*')
-        .eq('owner_id', ownerId)
-        .eq('is_published', true)
-        .neq('status', 'draft')
-        .neq('status', 'archived')
-        .neq('status', 'deleted')
-        .neq('is_bookable', false);
-      data = fallback.data;
-      error = fallback.error;
-    }
-
     if (error) throw error;
-    return (data || []).map(mapListingResponse);
+    const listings = (data || []).map(mapListingResponse);
+    await hydratePublicListingOwners(listings);
+    return listings;
   } catch (err: unknown) {
     console.error('[listings] getListingsByOwner failed:', err);
     return [];

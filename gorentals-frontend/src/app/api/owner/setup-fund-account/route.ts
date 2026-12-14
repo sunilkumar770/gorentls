@@ -215,6 +215,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Failed to save payout account' }, { status: 500 });
     }
 
+    const { error: onboardingSyncErr } = await supabase
+      .from('store_onboarding_profiles')
+      .update({
+        payment_status: 'PAYMENT_ENABLED',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('owner_user_id', userId);
+
+    if (onboardingSyncErr) {
+      console.warn('[setup-fund-account] Failed to sync store_onboarding_profiles:', onboardingSyncErr.message);
+    }
+
     return NextResponse.json({ success: true, fund_account_id: fundAccountId, contact_id: contactId });
   } catch (err: any) {
     console.error('[setup-fund-account] Unexpected error:', err);

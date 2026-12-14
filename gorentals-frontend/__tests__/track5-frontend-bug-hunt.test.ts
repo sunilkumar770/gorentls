@@ -197,18 +197,10 @@ describe('Track 5 — Total Frontend & Full-Project Bug Hunt Remediation', () =>
       expect(fresh?.title).toBe('Car Version 2');
     });
 
-    it('A3: getListingsByOwner falls back cleanly when anon hits users_public 42501 error', async () => {
+    it('A3: getListingsByOwner returns public listings and hydrates owner metadata without querying users_public', async () => {
       const listingsMod = await import('@/services/listings');
-      let callIdx = 0;
       mockFrom.mockImplementation((table: string) => {
         if (table === 'listings') {
-          callIdx += 1;
-          if (callIdx === 1) {
-            return createChainBuilder({
-              data: null,
-              error: { code: '42501', message: 'permission denied for view users_public' },
-            });
-          }
           return createChainBuilder({
             data: [
               {
@@ -229,11 +221,28 @@ describe('Track 5 — Total Frontend & Full-Project Bug Hunt Remediation', () =>
         }
         return createChainBuilder();
       });
+      mockRpc.mockResolvedValue({
+        data: [
+          {
+            owner_id: OWNER_USER_ID,
+            display_name: 'Owner Name',
+            store_name: 'Swift Store',
+            store_slug: 'swift-store',
+            kyc_verified: true,
+            payment_verified: true,
+            payment_status: 'PAYMENT_ENABLED',
+            city: 'Hyderabad',
+            state: 'Telangana',
+          },
+        ],
+        error: null,
+      });
 
       const results = await listingsMod.getListingsByOwner(OWNER_USER_ID);
       expect(results).toHaveLength(1);
       expect(results[0].title).toBe('Swift Dzire Public');
       expect(results[0].images).toEqual(['https://cdn.gorentls.com/swift.jpg']);
+      expect(results[0].owner?.kycVerified).toBe(true);
     });
 
     it('A4: PATCH /api/owner/listings/[id] honours saveAsDraft:true and persists offers_self_drive/offers_with_driver & custom paise rates', async () => {

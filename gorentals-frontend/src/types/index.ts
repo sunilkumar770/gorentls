@@ -195,10 +195,12 @@ export interface Listing {
     kycStatus: string;
     trustScore?: number;
     kycVerified?: boolean;
+    paymentVerified?: boolean;
   };
   stores?: {
     id: string;
     store_name: string;
+    store_slug?: string | null;
     store_city: string;
     verification_status: string;
   };
@@ -346,6 +348,7 @@ export interface Profile {
   isActive?:   boolean;
   autoApproveBookings?: boolean;
   listingCount?:        number;
+  publishedListingCount?: number;
   createdAt:   string;
   updatedAt:   string;
   subscriptionStatus?: string;

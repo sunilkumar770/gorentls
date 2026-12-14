@@ -42,7 +42,6 @@ import TrustBadge, { getOwnerTrustVariant } from '@/components/trust/TrustBadge'
 import OwnerTrustCard, { OwnerTrustData } from '@/components/OwnerTrustCard';
 import { trackEvent } from '@/lib/analytics';
 import { supabase } from '@/lib/supabase';
-import { resolveCanonicalListingVisibilityAndCta } from '@/lib/compliance/gates';
 import { getListingReviewsPaginated, Review, submitCompletedBookingReview, disputeReview, getOwnerRenterRatingSummary, RealOwnerRatingSummary } from '@/services/reviews';
 import { BookingEnquiryModal } from '@/components/enquiry/BookingEnquiryModal';
 
@@ -256,8 +255,9 @@ export default function ListingDetailClient({
   const [blockedRanges, setBlockedRanges] = useState<BlockedRange[]>(initialBlockedRanges);
   const [isMobileCalendarVisible, setIsMobileCalendarVisible] = useState(false);
   const [ratingSummary, setRatingSummary] = useState<RealOwnerRatingSummary | null>(null);
-  const [canonicalCtaMode, setCanonicalCtaMode] = useState<string>('INSTANT_ESCROW_CHECKOUT');
-  const [isFoundingPartnerStore, setIsFoundingPartnerStore] = useState<boolean>(false);
+  const [storePayoutPendingNote, setStorePayoutPendingNote] = useState<boolean>(
+    Boolean(initialListing.owner?.kycVerified && initialListing.owner?.paymentVerified === false)
+  );
 
   useEffect(() => {
     if (!listing.owner_id) return;
@@ -265,23 +265,20 @@ export default function ListingDetailClient({
       try {
         const { data: store } = await supabase
           .from('v_public_store_directory')
-          .select('*')
+          .select('owner_user_id, onboarding_status, payment_verified')
           .eq('owner_user_id', listing.owner_id)
           .maybeSingle();
 
         if (store) {
-          const visibility = resolveCanonicalListingVisibilityAndCta(store, listing);
-          setCanonicalCtaMode(visibility.bookingCtaMode);
-          if (store.onboarding_status === 'APPROVED') {
-            setIsFoundingPartnerStore(true);
-          }
+          const isStoreKycApproved = store.onboarding_status === 'APPROVED' || listing.owner?.kycStatus === 'APPROVED';
+          setStorePayoutPendingNote(Boolean(isStoreKycApproved && store.payment_verified === false));
         }
       } catch (err) {
         console.warn('[ListingDetailClient] Store directory resolution warning:', err);
       }
     };
     fetchStoreEligibility();
-  }, [listing.owner_id, listing]);
+  }, [listing.owner_id, listing.owner?.kycStatus]);
 
   useEffect(() => {
     if (listing.owner_id) {
@@ -842,7 +839,16 @@ export default function ListingDetailClient({
                   )}
                 </div>
                 <p className="text-xs text-text-tertiary dark:text-slate-400 mt-0.5">
-                  {listing.owner?.kycStatus === 'APPROVED' ? 'KYC Identity Verified' : 'KYC Verification Pending'}
+                  {listing.owner?.kycStatus === 'APPROVED' ? (
+                    <>
+                      <span>KYC Identity Verified</span>
+                      {storePayoutPendingNote && (
+                        <span className="ml-2 text-amber-600 dark:text-amber-400">• Online payouts activating</span>
+                      )}
+                    </>
+                  ) : (
+                    'KYC Verification Pending'
+                  )}
                 </p>
               </div>
 
@@ -856,7 +862,7 @@ export default function ListingDetailClient({
                   Chat
                 </button>
                  <Link 
-                  href={listing.owner?.fullName ? `/stores/${listing.owner.fullName.toLowerCase().replace(/[^a-z0-9]/g, '')}` : (listing.owner_id ? `/stores/${listing.owner_id}` : '/stores')} 
+                  href={listing.stores?.store_slug ? `/stores/${listing.stores.store_slug}` : (listing.owner?.fullName ? `/stores/${listing.owner.fullName.toLowerCase().replace(/[^a-z0-9]/g, '')}` : (listing.owner_id ? `/stores/${listing.owner_id}` : '/stores'))} 
                   className="flex-1 sm:flex-initial px-6 py-3.5 bg-surface-subtle hover:bg-brand-50 text-text-primary text-sm font-bold rounded-full transition-all active:scale-95 text-center"
                 >
                   Store

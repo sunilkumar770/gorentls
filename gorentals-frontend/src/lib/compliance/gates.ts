@@ -87,11 +87,33 @@ export async function evaluateListingActivationGate(
 
     if (storeProfile) {
       if (storeProfile.onboarding_status !== 'APPROVED') {
-        return {
-          allowed: false,
-          reason: `Store onboarding status is ${storeProfile.onboarding_status}; must be APPROVED to activate listings`,
-          details: { ownerId, onboardingStatus: storeProfile.onboarding_status },
-        };
+        // Align with Migration #132 check_listing_kyc_status(): do not deadlock an approved
+        // owner_kyc_applications + user_profiles owner behind a stale DRAFT compliance row.
+        const [{ data: approvedApp }, { data: approvedProfile }] = await Promise.all([
+          adminClient
+            .from('owner_kyc_applications')
+            .select('id, status')
+            .eq('user_id', ownerId)
+            .eq('status', 'APPROVED')
+            .limit(1)
+            .maybeSingle(),
+          adminClient
+            .from('user_profiles')
+            .select('kyc_status')
+            .eq('user_id', ownerId)
+            .maybeSingle(),
+        ]);
+
+        const isLegacyApproved =
+          approvedApp?.status === 'APPROVED' && approvedProfile?.kyc_status === 'APPROVED';
+
+        if (!isLegacyApproved) {
+          return {
+            allowed: false,
+            reason: `Store onboarding status is ${storeProfile.onboarding_status}; must be APPROVED to activate listings`,
+            details: { ownerId, onboardingStatus: storeProfile.onboarding_status },
+          };
+        }
       }
 
       const isGstRegistered =

@@ -36,6 +36,40 @@ export async function updateAutoApproveAction(enabled: boolean) {
 
     const { userId, token } = caller;
     const autoApprove = Boolean(enabled);
+
+    if (autoApprove) {
+      const adminCheck = getSupabaseAdminClient();
+      const [profileRes, appRes, storeRes] = await Promise.all([
+        adminCheck.from('user_profiles').select('kyc_status').eq('user_id', userId).maybeSingle(),
+        adminCheck
+          .from('owner_kyc_applications')
+          .select('status')
+          .eq('user_id', userId)
+          .eq('status', 'APPROVED')
+          .limit(1)
+          .maybeSingle(),
+        adminCheck
+          .from('store_onboarding_profiles')
+          .select('onboarding_status')
+          .eq('owner_user_id', userId)
+          .eq('onboarding_status', 'APPROVED')
+          .limit(1)
+          .maybeSingle(),
+      ]);
+
+      const isKycApproved =
+        profileRes.data?.kyc_status === 'APPROVED' ||
+        appRes.data?.status === 'APPROVED' ||
+        storeRes.data?.onboarding_status === 'APPROVED';
+
+      if (!isKycApproved) {
+        return {
+          error: 'KYC_REQUIRED',
+          message: 'Complete Store KYC verification before enabling Instant Booking.',
+        };
+      }
+    }
+
     const supabase = getSupabaseServerClient(token);
 
     // Primary: Upsert user settings without non-existent columns (updated_at does not exist in user_settings)

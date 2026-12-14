@@ -357,9 +357,15 @@ export default function KycReviewStepPage() {
               </div>
               <div>
                 <span className="text-text-secondary block mb-0.5 text-xs">Aadhaar Front Document</span>
-                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold text-xs">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Uploaded & Encrypted
-                </span>
+                {draft?.store?.aadhaarFrontUrl ? (
+                  <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold text-xs">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Uploaded & Encrypted
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold text-xs">
+                    <AlertCircle className="w-3.5 h-3.5" /> Not uploaded
+                  </span>
+                )}
               </div>
             </div>
           </Card>

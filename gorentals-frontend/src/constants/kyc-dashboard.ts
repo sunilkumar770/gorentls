@@ -35,9 +35,9 @@ export const KYC_BANNER_COPY = {
     ariaLabel: 'KYC not started alert banner',
   },
   draft: {
-    title: 'KYC step 1 of 3 saved',
+    title: 'KYC step 1 of 4 saved',
     titlePrefix: 'KYC step ',
-    titleSuffix: ' of 3 saved',
+    titleSuffix: ' of 4 saved',
     description: 'Your progress is securely saved. Complete the remaining steps to submit your store for rapid review.',
     cta: 'Continue KYC',
     href: '/dashboard/kyc',
@@ -66,9 +66,9 @@ export const KYC_BANNER_COPY = {
   },
   approved: {
     title: 'Store KYC Verified & Active',
-    description: 'Your store is fully certified. Instant bookings and automated daily UPI escrow payouts are unlocked.',
+    description: 'Your store is fully certified. Manage your store profile, publish fleet vehicles, and accept bookings.',
     cta: 'View store profile',
-    href: '/dashboard/profile',
+    href: '/owner/profile',
     badge: 'Verified',
     badgeVariant: 'success',
     ariaLabel: 'KYC verified confirmation banner',
@@ -106,7 +106,7 @@ export const CHECKLIST_COPY = {
       title: 'Complete KYC Verification',
       descriptions: {
         not_started: 'Submit government identification to enable active payout routing and store approval.',
-        draft: (step: number) => `Resume saved KYC draft (Step ${step} of 3 completed).`,
+        draft: (step: number) => `Resume saved KYC draft (Step ${Math.min(4, Math.max(1, step + 1))} of 4).`,
         submitted: 'Application submitted and currently under compliance review (24–48 hours).',
         changes_requested: 'Compliance requested revisions. Click to review remarks and update.',
         approved: 'Government identification and store registration verified.',
@@ -246,13 +246,20 @@ export const LISTING_PUBLISH_GATE_COPY = {
 } as const;
 
 
+export function resolveKycResumeHref(currentStep: number = 0): string {
+  if (currentStep <= 0) return '/dashboard/kyc';
+  if (currentStep === 1) return '/dashboard/kyc/gst';
+  if (currentStep === 2) return '/dashboard/kyc/payout';
+  return '/dashboard/kyc/review';
+}
+
 export function resolveKycBannerTitle(
   state: keyof typeof KYC_BANNER_COPY,
-  draftStep: 1 | 2 | 3 = 1
+  draftStep: 0 | 1 | 2 | 3 = 0
 ): string {
   const entry = KYC_BANNER_COPY[state];
   if ('titlePrefix' in entry && 'titleSuffix' in entry) {
-    const clampedStep = Math.min(3, Math.max(1, draftStep));
+    const clampedStep = Math.min(4, Math.max(1, draftStep + 1));
     return `${entry.titlePrefix}${clampedStep}${entry.titleSuffix}`;
   }
   return entry.title;

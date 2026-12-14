@@ -41,7 +41,27 @@ vi.mock('@/lib/supabase', () => ({
           upsert: (...args: any[]) => mockAdminUpsert(...args),
         };
       }
-      return { upsert: vi.fn() };
+      if (table === 'user_profiles') {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn(async () => ({ data: { kyc_status: 'APPROVED' }, error: null })),
+            })),
+          })),
+        };
+      }
+      return {
+        upsert: vi.fn(),
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              limit: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+              })),
+            })),
+          })),
+        })),
+      };
     }),
   })),
 }));

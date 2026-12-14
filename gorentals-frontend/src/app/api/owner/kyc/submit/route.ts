@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
     };
 
     const { error: taxError } = await admin
-      .from('owner_tax_profiles')
+      .from('owner_tax_profile')
       .upsert(taxProfileData, { onConflict: 'user_id' });
 
     if (taxError) {

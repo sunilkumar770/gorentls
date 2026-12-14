@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
 import {
   CHECKLIST_COPY,
+  resolveKycResumeHref,
   type KycLifecycleState,
   type ChecklistItemStatus,
 } from '@/constants/kyc-dashboard';
@@ -26,7 +27,10 @@ export interface StoreActivationChecklistProps {
   kycState: KycLifecycleState;
   kycStep?: number;
   listingCount?: number;
+  publishedListingCount?: number;
   hasUpi?: boolean;
+  hasVerifiedPayout?: boolean;
+  payoutLabel?: string | null;
   payoutUpiId?: string | null;
   className?: string;
 }
@@ -45,10 +49,17 @@ export function StoreActivationChecklist({
   kycState,
   kycStep = 0,
   listingCount = 0,
+  publishedListingCount,
   hasUpi = false,
+  hasVerifiedPayout,
+  payoutLabel,
   payoutUpiId,
   className = '',
 }: StoreActivationChecklistProps) {
+  const effectivePublishedCount = publishedListingCount ?? listingCount;
+  const effectivePayoutReady = hasVerifiedPayout ?? hasUpi;
+  const displayPayoutLabel = payoutLabel || payoutUpiId;
+
   // 1. Resolve KYC item state
   let kycItemStatus: ChecklistItemStatus = 'todo';
   let kycDesc: string = CHECKLIST_COPY.items.kyc.descriptions.not_started;
@@ -59,7 +70,7 @@ export function StoreActivationChecklist({
     kycItemStatus = 'done';
     kycDesc = CHECKLIST_COPY.items.kyc.descriptions.approved;
     kycCta = CHECKLIST_COPY.items.kyc.ctaLabels.done;
-    kycHref = '/dashboard/profile';
+    kycHref = '/owner/profile';
   } else if (kycState === 'submitted') {
     kycItemStatus = 'in_review';
     kycDesc = CHECKLIST_COPY.items.kyc.descriptions.submitted;
@@ -72,9 +83,9 @@ export function StoreActivationChecklist({
     kycHref = CHECKLIST_COPY.items.kyc.href;
   } else if (kycState === 'draft') {
     kycItemStatus = 'in_progress';
-    kycDesc = CHECKLIST_COPY.items.kyc.descriptions.draft(Math.max(1, kycStep));
+    kycDesc = CHECKLIST_COPY.items.kyc.descriptions.draft(kycStep);
     kycCta = CHECKLIST_COPY.items.kyc.ctaLabels.in_progress;
-    kycHref = CHECKLIST_COPY.items.kyc.href;
+    kycHref = resolveKycResumeHref(kycStep);
   } else if (kycState === 'rejected') {
     kycItemStatus = 'needs_action';
     kycDesc = CHECKLIST_COPY.items.kyc.descriptions.rejected;
@@ -90,14 +101,17 @@ export function StoreActivationChecklist({
     : CHECKLIST_COPY.items.listing.ctaLabels.todo;
 
   // 3. Resolve Publish item state
+  const hasPublishedListing = effectivePublishedCount > 0;
   let publishItemStatus: ChecklistItemStatus = 'todo';
   let publishDesc: string = CHECKLIST_COPY.items.publish.descriptions.todo;
   let publishCta: string = CHECKLIST_COPY.items.publish.ctaLabels.todo;
+  let publishHref: string = hasListing ? CHECKLIST_COPY.items.publish.href : CHECKLIST_COPY.items.listing.href;
 
-  if (hasListing && kycState === 'approved') {
+  if (hasPublishedListing && kycState === 'approved') {
     publishItemStatus = 'done';
     publishDesc = CHECKLIST_COPY.items.publish.descriptions.done;
     publishCta = CHECKLIST_COPY.items.publish.ctaLabels.done;
+    publishHref = CHECKLIST_COPY.items.publish.href;
   } else if (hasListing && kycState === 'submitted') {
     publishItemStatus = 'in_review';
     publishDesc = CHECKLIST_COPY.items.publish.descriptions.in_review;
@@ -105,13 +119,19 @@ export function StoreActivationChecklist({
   }
 
   // 4. Resolve Payout item state
-  const payoutItemStatus: ChecklistItemStatus = hasUpi ? 'done' : 'todo';
-  const payoutDesc = hasUpi
-    ? CHECKLIST_COPY.items.payouts.descriptions.done(payoutUpiId || 'Active')
+  const isApprovedOwner = kycState === 'approved';
+  const payoutItemStatus: ChecklistItemStatus = effectivePayoutReady ? 'done' : 'todo';
+  const payoutDesc = effectivePayoutReady
+    ? CHECKLIST_COPY.items.payouts.descriptions.done(displayPayoutLabel || 'Active')
     : CHECKLIST_COPY.items.payouts.descriptions.todo;
-  const payoutCta = hasUpi
-    ? CHECKLIST_COPY.items.payouts.ctaLabels.done
-    : CHECKLIST_COPY.items.payouts.ctaLabels.todo;
+  const payoutCta = isApprovedOwner
+    ? (effectivePayoutReady ? 'Manage Payouts' : 'Add Payout Method')
+    : (effectivePayoutReady
+        ? CHECKLIST_COPY.items.payouts.ctaLabels.done
+        : CHECKLIST_COPY.items.payouts.ctaLabels.todo);
+  const payoutHref = isApprovedOwner
+    ? CHECKLIST_COPY.items.payouts.payoutsHref
+    : CHECKLIST_COPY.items.payouts.href;
 
   const steps: ChecklistStepResolved[] = [
     {
@@ -137,7 +157,7 @@ export function StoreActivationChecklist({
       title: CHECKLIST_COPY.items.publish.title,
       description: publishDesc,
       status: publishItemStatus,
-      href: CHECKLIST_COPY.items.publish.href,
+      href: publishHref,
       actionText: publishCta,
       icon: <Share2 className="w-5 h-5" aria-hidden="true" />,
     },
@@ -146,7 +166,7 @@ export function StoreActivationChecklist({
       title: CHECKLIST_COPY.items.payouts.title,
       description: payoutDesc,
       status: payoutItemStatus,
-      href: CHECKLIST_COPY.items.payouts.href,
+      href: payoutHref,
       actionText: payoutCta,
       icon: <CreditCard className="w-5 h-5" aria-hidden="true" />,
     },
