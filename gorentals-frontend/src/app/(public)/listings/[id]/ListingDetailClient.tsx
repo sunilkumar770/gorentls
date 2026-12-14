@@ -265,13 +265,15 @@ export default function ListingDetailClient({
       try {
         const { data: store } = await supabase
           .from('v_public_store_directory')
-          .select('owner_user_id, onboarding_status, payment_verified')
+          .select('owner_user_id, onboarding_status, payment_status')
           .eq('owner_user_id', listing.owner_id)
           .maybeSingle();
 
         if (store) {
           const isStoreKycApproved = store.onboarding_status === 'APPROVED' || listing.owner?.kycStatus === 'APPROVED';
-          setStorePayoutPendingNote(Boolean(isStoreKycApproved && store.payment_verified === false));
+          const hasPaymentEnabled =
+            store.payment_status === 'PAYMENT_ENABLED' || store.payment_status === 'PILOT_ENABLED';
+          setStorePayoutPendingNote(Boolean(isStoreKycApproved && !hasPaymentEnabled));
         }
       } catch (err) {
         console.warn('[ListingDetailClient] Store directory resolution warning:', err);
