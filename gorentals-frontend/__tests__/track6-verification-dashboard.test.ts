@@ -115,6 +115,10 @@ vi.mock('@/components/ui/Logo', () => ({
   Logo: () => React.createElement('span', null, 'GoRentls'),
 }));
 
+vi.mock('@/components/analytics/RealtimeAnalytics', () => ({
+  RealtimeAnalytics: () => React.createElement('div', { 'data-testid': 'realtime-analytics-mock' }),
+}));
+
 vi.mock('@/lib/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/auth')>();
   return {
