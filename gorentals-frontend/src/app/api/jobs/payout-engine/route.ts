@@ -198,7 +198,7 @@ async function handlePayoutEngine(req: Request) {
               throw new Error(`RazorpayX API returned status ${rzpXResponse.status}: ${errBody}`);
             }
 
-            const resJson = await rzpXResponse.json();
+            const resJson = await rzpXResponse.json().catch(() => ({}));
             rpPayoutId = resJson.id;
             console.info(`[payout-job] Real RazorpayX Payout initiated successfully: ${rpPayoutId}`);
           }

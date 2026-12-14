@@ -52,7 +52,7 @@ export const ComplianceWizard: React.FC = () => {
         // Fetch draft
         const res = await fetch('/api/owner/onboarding/draft', { cache: 'no-store' });
         if (res.ok) {
-          const draftRes = await res.json();
+          const draftRes = await res.json().catch(() => ({}));
           if (draftRes.success && draftRes.draft && isMounted) {
             const serverRevision = Number(draftRes.draft.draftRevision || 1);
             setDraftRevision(serverRevision);
@@ -80,7 +80,7 @@ export const ComplianceWizard: React.FC = () => {
         // Fetch status to check if already submitted
         const statusRes = await fetch('/api/owner/onboarding/status', { cache: 'no-store' });
         if (statusRes.ok) {
-          const statusData = await statusRes.json();
+          const statusData = await statusRes.json().catch(() => ({}));
           if (statusData.success && isMounted) {
             if (statusData.onboardingStatus === 'SUBMITTED' || statusData.onboardingStatus === 'APPROVED') {
               setSubmissionResult({
@@ -168,7 +168,7 @@ export const ComplianceWizard: React.FC = () => {
           });
 
           if (retryRes.ok) {
-            const retryResult = await retryRes.json();
+            const retryResult = await retryRes.json().catch(() => ({}));
             const newRev = Number(retryResult.draftRevision);
             setDraftRevision(newRev);
             latestRevisionRef.current = newRev;

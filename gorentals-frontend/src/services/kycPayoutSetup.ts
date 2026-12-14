@@ -110,7 +110,7 @@ export async function setupOwnerKycPayoutAccount(userId: string): Promise<KycPay
           return { success: false, status: 502, error: 'RazorpayX contact creation failed' };
         }
 
-        const contactData = await contactResponse.json();
+        const contactData = await contactResponse.json().catch(() => ({}));
         contactId = contactData?.id;
         if (!contactId) {
           console.error(`[CRITICAL_ALERT] kycPayoutSetup failed: RazorpayX contact response missing id for ${userId}.`);
@@ -170,7 +170,7 @@ export async function setupOwnerKycPayoutAccount(userId: string): Promise<KycPay
         return { success: false, status: 502, error: 'RazorpayX fund account creation failed' };
       }
 
-      const fundData = await fundResponse.json();
+      const fundData = await fundResponse.json().catch(() => ({}));
       fundAccountId = fundData?.id;
       if (!fundAccountId) {
         console.error(`[CRITICAL_ALERT] kycPayoutSetup failed: RazorpayX fund account response missing id for ${userId}.`);

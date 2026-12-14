@@ -203,7 +203,7 @@ export default function ProfilePage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ lat, lng, source: 'autocomplete' }),
         })
-        const json = await res.json()
+        const json = await res.json().catch(() => ({}))
         toast.dismiss(tid)
         if (json.success && json.data) {
           handleAddressChange({
@@ -256,7 +256,7 @@ export default function ProfilePage() {
         },
         body: JSON.stringify({ role: targetRole }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok || data.error) {
         const errMsg = data.error || 'Failed to switch role';
         setSwitchError(errMsg);

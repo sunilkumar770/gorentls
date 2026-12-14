@@ -339,7 +339,7 @@ export class ExternalBankVerificationProvider implements BankVerificationProvide
         };
       }
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       const registeredName = data.results?.registered_name || '';
       const { matches, score } = calculateNameMatch(input.accountHolderName, registeredName);
       const isAccountActive = data.results?.account_status === 'active';

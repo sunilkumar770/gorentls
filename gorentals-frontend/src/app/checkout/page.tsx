@@ -229,7 +229,7 @@ function CheckoutContent() {
           throw new Error(errText || 'Failed to fetch price quote from backend');
         }
 
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         if (active) {
           setQuote(data);
         }

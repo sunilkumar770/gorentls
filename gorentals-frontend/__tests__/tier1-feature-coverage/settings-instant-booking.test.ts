@@ -122,6 +122,15 @@ describe('Tier 1: Feature Coverage — Shell Badge Resolution & Instant Booking 
       });
 
       mockAdminFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({ data: { id: OWNER_ID, is_active: true }, error: null })),
+              })),
+            })),
+          };
+        }
         if (table === 'user_profiles') {
           return {
             select: vi.fn(() => ({
@@ -134,6 +143,11 @@ describe('Tier 1: Feature Coverage — Shell Badge Resolution & Instant Booking 
         return {
           select: vi.fn(() => ({
             eq: vi.fn(() => ({
+              order: vi.fn(() => ({
+                limit: vi.fn(() => ({
+                  maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+                })),
+              })),
               eq: vi.fn(() => ({
                 limit: vi.fn(() => ({
                   maybeSingle: vi.fn(async () => ({ data: null, error: null })),
@@ -197,6 +211,15 @@ describe('Tier 1: Feature Coverage — Shell Badge Resolution & Instant Booking 
 
       let adminPayload: any = null;
       mockAdminFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({ data: { id: OWNER_ID, is_active: true }, error: null })),
+              })),
+            })),
+          };
+        }
         if (table === 'user_profiles') {
           return {
             select: vi.fn(() => ({
@@ -217,6 +240,11 @@ describe('Tier 1: Feature Coverage — Shell Badge Resolution & Instant Booking 
         return {
           select: vi.fn(() => ({
             eq: vi.fn(() => ({
+              order: vi.fn(() => ({
+                limit: vi.fn(() => ({
+                  maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+                })),
+              })),
               eq: vi.fn(() => ({
                 limit: vi.fn(() => ({
                   maybeSingle: vi.fn(async () => ({ data: null, error: null })),
@@ -268,6 +296,15 @@ describe('Tier 1: Feature Coverage — Shell Badge Resolution & Instant Booking 
       });
 
       mockAdminFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({ data: { id: OWNER_ID, is_active: true }, error: null })),
+              })),
+            })),
+          };
+        }
         if (table === 'user_profiles') {
           return {
             select: vi.fn(() => ({
@@ -288,6 +325,11 @@ describe('Tier 1: Feature Coverage — Shell Badge Resolution & Instant Booking 
         return {
           select: vi.fn(() => ({
             eq: vi.fn(() => ({
+              order: vi.fn(() => ({
+                limit: vi.fn(() => ({
+                  maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+                })),
+              })),
               eq: vi.fn(() => ({
                 limit: vi.fn(() => ({
                   maybeSingle: vi.fn(async () => ({ data: null, error: null })),
@@ -310,18 +352,34 @@ describe('Tier 1: Feature Coverage — Shell Badge Resolution & Instant Booking 
     it('2.6 should reject enabling Instant Booking when owner KYC is not APPROVED', async () => {
       setupAuthCookie(OWNER_ID, 'OWNER');
 
-      mockAdminFromHandler.mockImplementation(() => ({
-        select: vi.fn(() => ({
-          eq: vi.fn(() => ({
-            maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+      mockAdminFromHandler.mockImplementation((table: string) => {
+        if (table === 'users') {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({ data: { id: OWNER_ID, is_active: true }, error: null })),
+              })),
+            })),
+          };
+        }
+        return {
+          select: vi.fn(() => ({
             eq: vi.fn(() => ({
-              limit: vi.fn(() => ({
-                maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+              maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+              order: vi.fn(() => ({
+                limit: vi.fn(() => ({
+                  maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+                })),
+              })),
+              eq: vi.fn(() => ({
+                limit: vi.fn(() => ({
+                  maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+                })),
               })),
             })),
           })),
-        })),
-      }));
+        };
+      });
 
       const res = await updateAutoApproveAction(true);
       expect(res.error).toBe('KYC_REQUIRED');

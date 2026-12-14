@@ -261,7 +261,7 @@ export async function POST(req: Request) {
         });
 
         if (osmRes.ok) {
-          const osmJson = await osmRes.json();
+          const osmJson = await osmRes.json().catch(() => ({}));
           const addr = osmJson.address || {};
           const locality = addr.suburb || addr.neighbourhood || addr.residential || addr.road || '';
           const city = addr.city || addr.town || addr.village || addr.county || '';

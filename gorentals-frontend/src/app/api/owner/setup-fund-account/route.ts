@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import crypto from 'crypto';
 import { verifyAndParseToken, isTokenExpired } from '@/utils/jwt';
 import { createClient } from '@supabase/supabase-js';
@@ -230,6 +231,11 @@ export async function POST(req: NextRequest) {
     if (onboardingSyncErr) {
       console.warn('[setup-fund-account] Failed to sync store_onboarding_profiles:', onboardingSyncErr.message);
     }
+
+    revalidatePath('/dashboard');
+    revalidatePath('/dashboard/payouts');
+    revalidatePath('/owner');
+    revalidatePath('/owner/payouts');
 
     return NextResponse.json({ success: true, fund_account_id: fundAccountId, contact_id: contactId });
   } catch (err: any) {

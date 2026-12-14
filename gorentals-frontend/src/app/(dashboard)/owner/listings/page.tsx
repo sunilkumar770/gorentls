@@ -273,7 +273,7 @@ export default function OwnerListingsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ submitForVerification: true }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success) {
         toast.error(data.message || 'Please complete vehicle details before submitting for verification.')
         router.push(`/owner/listings/${listingId}/edit`)

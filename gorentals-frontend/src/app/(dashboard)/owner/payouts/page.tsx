@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Typography } from '@/components/ui/Typography';
 import { Card } from '@/components/ui/Card';
@@ -31,6 +32,7 @@ interface UpiPayoutMethod {
 }
 
 export default function PayoutsPage() {
+  const router = useRouter();
   const { user } = useAuth();
   const [payoutAccount, setPayoutAccount] = useState<PayoutAccount | null>(null);
   const [upiMethod, setUpiMethod] = useState<UpiPayoutMethod | null>(null);
@@ -55,7 +57,7 @@ export default function PayoutsPage() {
       if (!isSilent) setLoading(true);
       try {
         // Fetch bank payout account and UPI payout method in parallel
-        const [{ data: account }, { data: upiRow }] = await Promise.all([
+        const [{ data: account, error: accountErr }, { data: upiRow, error: upiErr }] = await Promise.all([
           supabase
             .from('owner_payout_accounts')
             .select('id, owner_id, fund_account_id, bank_account_number_masked, ifsc, status, created_at')
@@ -69,6 +71,9 @@ export default function PayoutsPage() {
         ]);
 
         if (cancelled) return;
+        if (accountErr || upiErr) {
+          toast.error('Failed to load payout configuration details.');
+        }
         const typedAccount = (account as PayoutAccount | null) || null;
         const typedUpi = (upiRow as UpiPayoutMethod | null) || null;
         setPayoutAccount(typedAccount);
@@ -175,13 +180,18 @@ export default function PayoutsPage() {
       setShowModal(false);
       
       // Reload account data
-      const { data: account } = await supabase
+      const { data: account, error: reloadErr } = await supabase
         .from('owner_payout_accounts')
         .select('id, owner_id, fund_account_id, bank_account_number_masked, ifsc, status, created_at')
         .eq('owner_id', user.id)
         .maybeSingle();
-      setPayoutAccount(account as any);
+      if (reloadErr) {
+        toast.error('Bank account linked, but failed to refresh bank account card.');
+      } else {
+        setPayoutAccount(account as any);
+      }
       invalidateSwrCache(`owner-payouts:${user.id}`);
+      router.refresh();
     } catch (err) {
       toast.error('Failed to connect to bank setup service');
     } finally {
@@ -216,9 +226,15 @@ export default function PayoutsPage() {
         upi_id: data.upi_id,
         holder_name: data.holder_name,
         verified_at: data.verified_at,
+        razorpay_fund_account_id: data.fund_account_id ?? null,
       });
       invalidateSwrCache(`owner-payouts:${user.id}`);
-      toast.success('Primary UPI payout method saved!');
+      router.refresh();
+      if (data.verified === false) {
+        toast(data.message || 'UPI ID saved, pending RazorpayX verification.');
+      } else {
+        toast.success('Primary UPI payout method saved!');
+      }
     } catch {
       toast.error('Failed to update UPI payout method');
     } finally {
@@ -226,7 +242,8 @@ export default function PayoutsPage() {
     }
   };
 
-  const isLinked = Boolean(payoutAccount?.fund_account_id || upiMethod?.upi_id);
+  const isBankLinked = Boolean(payoutAccount?.fund_account_id);
+  const isUpiLinked = Boolean(upiMethod?.upi_id);
   const maskedAccount = payoutAccount?.bank_account_number_masked || null;
 
   return (
@@ -268,14 +285,22 @@ export default function PayoutsPage() {
           </div>
           <Typography variant="body-xs" className="font-bold text-text-muted uppercase tracking-widest">RazorpayX Status</Typography>
           <Typography variant="h2" className="text-2xl font-black text-text-primary mt-1">
-            {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : isLinked ? 'Linked' : 'Unlinked'}
+            {loading ? (
+              <Loader2 className="w-5 h-5 animate-spin" />
+            ) : isBankLinked ? (
+              'Bank Linked'
+            ) : isUpiLinked ? (
+              upiMethod?.razorpay_fund_account_id ? 'UPI Active' : 'UPI Saved (Pending)'
+            ) : (
+              'Unlinked'
+            )}
           </Typography>
         </div>
       </div>
 
       {/* Bank Account Status Card */}
       <Card className="p-6 md:p-8 rounded-3xl border border-border-subtle/50 space-y-4">
-        {isLinked ? (
+        {isBankLinked ? (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 flex items-center justify-center shrink-0">

@@ -178,7 +178,7 @@ export default function AdminCompliancePage() {
     setActionSuccess(null);
     try {
       const res = await fetch(`/api/admin/compliance/${ownerId}`);
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to fetch owner details');
       }

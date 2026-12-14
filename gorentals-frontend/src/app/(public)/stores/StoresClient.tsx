@@ -17,25 +17,32 @@ function deriveStores(listings: Listing[]) {
   const map = new Map<string, {
     id: string;
     name: string;
+    storeSlug: string | null;
     city: string;
     items: number;
     tags: string[];
+    kycVerified: boolean;
   }>();
 
   for (const l of listings) {
     const ownerId = l.owner_id;
     if (!ownerId) continue;
+    const isVerified = Boolean(l.owner?.kycVerified || l.owner?.kycStatus === 'APPROVED');
     if (map.has(ownerId)) {
       const s = map.get(ownerId)!;
       s.items += 1;
+      s.kycVerified = s.kycVerified || isVerified;
+      if (!s.storeSlug && l.stores?.store_slug) s.storeSlug = l.stores.store_slug;
       if (l.category && !s.tags.includes(l.category)) s.tags.push(l.category);
     } else {
       map.set(ownerId, {
         id:    ownerId,
         name:  l.stores?.store_name ?? 'Verified Owner',
+        storeSlug: l.stores?.store_slug ?? null,
         city:  l.stores?.store_city ?? l.city ?? 'Unknown',
         items: 1,
         tags:  l.category ? [l.category] : [],
+        kycVerified: isVerified,
       });
     }
   }
@@ -257,7 +264,7 @@ export default function StoresPage() {
                 {filtered.map((store, idx) => (
                   <Link
                     key={store.id}
-                    href={`/stores/${store.name ? store.name.toLowerCase().replace(/[^a-z0-9]/g, '') : store.id}`}
+                    href={`/stores/${store.storeSlug || store.id}`}
                     className="bg-surface-base border border-border-subtle rounded-3xl p-7 hover:shadow-[0_20px_40px_rgb(0,0,0,0.05)] transition-all duration-300 hover:-translate-y-0.5 flex flex-col hover:border-brand-300 cursor-pointer"
                   >
                     {/* Avatar + KYC badge */}
@@ -270,9 +277,11 @@ export default function StoresPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="font-bold text-text-primary text-lg">{store.name}</h3>
-                          <span className="flex items-center gap-1 px-2.5 py-0.5 bg-brand-50 border border-brand-200 text-brand-600 text-xs font-bold rounded-full flex-shrink-0">
-                            <ShieldCheck className="w-3.5 h-3.5" />KYC Verified
-                          </span>
+                          {store.kycVerified && (
+                            <span className="flex items-center gap-1 px-2.5 py-0.5 bg-brand-50 border border-brand-200 text-brand-600 text-xs font-bold rounded-full flex-shrink-0">
+                              <ShieldCheck className="w-3.5 h-3.5" />KYC Verified
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-1.5 text-sm text-text-secondary mt-1">
                           <MapPin className="w-3.5 h-3.5" />{store.city}

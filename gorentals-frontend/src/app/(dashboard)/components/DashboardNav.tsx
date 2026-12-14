@@ -64,6 +64,7 @@ export function DashboardNav({
     fullName: user?.fullName ?? clientUser?.fullName,
     isVerified: user?.isVerified ?? (clientUser as any)?.isVerified,
     kycStatus: (user as any)?.kycStatus ?? (clientUser as any)?.kycStatus,
+    listingCount: (user as any)?.listingCount ?? (clientUser as any)?.listingCount,
   }), [user, clientUser])
 
   // Hydration-safe localStorage reading via mounted state
@@ -88,7 +89,7 @@ export function DashboardNav({
 
   const viewer = useMemo(() => {
     return buildViewer(activeUser, pathname, savedMode)
-  }, [activeUser?.id, activeUser?.userType, activeUser?.role, activeUser?.fullName, activeUser?.isVerified, activeUser?.kycStatus, pathname, savedMode])
+  }, [activeUser?.id, activeUser?.userType, activeUser?.role, activeUser?.fullName, activeUser?.isVerified, activeUser?.kycStatus, activeUser?.listingCount, pathname, savedMode])
 
   // Immediate authoritative badge from canonical viewer across SSR and client renders
   const roleBadge = useMemo(() => {

@@ -86,8 +86,19 @@ export async function evaluateListingActivationGate(
       .maybeSingle();
 
     if (storeProfile) {
-      if (storeProfile.onboarding_status !== 'APPROVED') {
-        // Align with Migration #132 check_listing_kyc_status(): do not deadlock an approved
+      const storeStatus = String(storeProfile.onboarding_status || '').toUpperCase();
+      if (storeStatus !== 'APPROVED') {
+        // Fail closed on REJECTED/SUSPENDED/CHANGES_REQUESTED; only fall back on DRAFT/NOT_STARTED/PENDING
+        const canFallbackToLegacy = ['DRAFT', 'NOT_STARTED', 'PENDING'].includes(storeStatus);
+        if (!canFallbackToLegacy) {
+          return {
+            allowed: false,
+            reason: `Store onboarding status is ${storeProfile.onboarding_status}; must be APPROVED to activate listings`,
+            details: { ownerId, onboardingStatus: storeProfile.onboarding_status },
+          };
+        }
+
+        // Align with Migration #134 check_listing_kyc_status(): do not deadlock an approved
         // owner_kyc_applications + user_profiles owner behind a stale DRAFT compliance row.
         const [{ data: approvedApp }, { data: approvedProfile }] = await Promise.all([
           adminClient

@@ -233,7 +233,7 @@ export class ExternalGstVerificationProvider implements GstVerificationProvider 
         };
       }
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       
       // Extract status: Active vs Cancelled / Suspended
       const rawStatus = (data?.data?.sts || data?.data?.status || '').toUpperCase();

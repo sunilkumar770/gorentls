@@ -36,6 +36,15 @@ vi.mock('@/lib/supabase', () => ({
   })),
   getSupabaseAdminClient: vi.fn(() => ({
     from: vi.fn((table: string) => {
+      if (table === 'users') {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn(async () => ({ data: { id: USER_ID, is_active: true }, error: null })),
+            })),
+          })),
+        };
+      }
       if (table === 'user_settings') {
         return {
           upsert: (...args: any[]) => mockAdminUpsert(...args),
@@ -54,6 +63,11 @@ vi.mock('@/lib/supabase', () => ({
         upsert: vi.fn(),
         select: vi.fn(() => ({
           eq: vi.fn(() => ({
+            order: vi.fn(() => ({
+              limit: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({ data: null, error: null })),
+              })),
+            })),
             eq: vi.fn(() => ({
               limit: vi.fn(() => ({
                 maybeSingle: vi.fn(async () => ({ data: null, error: null })),

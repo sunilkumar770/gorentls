@@ -172,7 +172,7 @@ export default function OwnerKYCPage() {
           try {
             const draftRes = await fetch('/api/owner/kyc/draft');
             if (draftRes.ok) {
-              const draftJson = await draftRes.json();
+              const draftJson = await draftRes.json().catch(() => ({}));
               const savedStore = draftJson?.draft?.stepData?.store;
               if (savedStore && isSubscribed) {
                 populateStoreFields(savedStore);
@@ -515,7 +515,7 @@ export default function OwnerKYCPage() {
       try {
         const draftRes = await fetch('/api/owner/kyc/draft');
         if (draftRes.ok) {
-          const draftJson = await draftRes.json();
+          const draftJson = await draftRes.json().catch(() => ({}));
           existingStepData = draftJson?.draft?.stepData || {};
         }
       } catch {

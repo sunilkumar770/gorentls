@@ -314,7 +314,7 @@ export class ExternalPanVerificationProvider implements PanVerificationProvider 
         };
       }
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       const registeredName = data?.data?.full_name || data?.data?.name || '';
       const { matches: nameMatches, score: nameScore } = input.expectedName
         ? calculateNameMatch(input.expectedName, registeredName)

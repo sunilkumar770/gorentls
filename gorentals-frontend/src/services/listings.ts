@@ -523,7 +523,7 @@ export async function getOwnerListings(): Promise<Listing[]> {
     try {
       const res = await fetch('/api/owner/listings', { cache: 'no-store' });
       if (res.ok) {
-        const json = await res.json();
+        const json = await res.json().catch(() => ({}));
         if (json.success && Array.isArray(json.listings)) {
           return json.listings.map(mapListingResponse);
         }
@@ -854,7 +854,7 @@ export async function deleteListing(listingId: string): Promise<void> {
     const res = await fetch(`/api/owner/listings/${listingId}`, {
       method: 'DELETE',
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       const err = new Error(json.message || 'Failed to delete listing');
       (err as any).code = json.code || (res.status === 409 ? 'LISTING_HAS_FUTURE_BOOKINGS' : 'DELETE_FAILED');

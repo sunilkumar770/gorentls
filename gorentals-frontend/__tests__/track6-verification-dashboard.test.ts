@@ -590,6 +590,8 @@ describe('Track 6 — Live Listing Verification Parity & Owner Overview Dashboar
       const mod = await import('@/app/api/owner/payout-methods/upi/route');
       expect(typeof mod.POST).toBe('function');
 
+      vi.stubEnv('NEXT_PUBLIC_RAZORPAY_KEY_ID', 'rzp_test_x');
+      vi.stubEnv('RAZORPAY_KEY_SECRET', 'rzp_test_secret');
       mockResolveServerAuthSession.mockResolvedValue({ userId: OWNER_ID, role: 'OWNER', userType: 'OWNER' });
 
       let capturedPayoutUpsert: any = null;
@@ -598,7 +600,7 @@ describe('Track 6 — Live Listing Verification Parity & Owner Overview Dashboar
       mockAdminFrom.mockImplementation((table: string) => {
         if (table === 'users') {
           return createChainBuilder(async () => ({
-            data: { id: OWNER_ID, user_type: 'OWNER', full_name: 'Sunil Kumar', is_active: true },
+            data: { id: OWNER_ID, user_type: 'OWNER', full_name: 'Sunil Kumar', email: 'sunil@gorentls.com', is_active: true },
             error: null,
           }));
         }
@@ -620,6 +622,9 @@ describe('Track 6 — Live Listing Verification Parity & Owner Overview Dashboar
               capturedPayoutUpsert = state.upsertPayload;
               return { data: state.upsertPayload, error: null };
             }
+            if (capturedPayoutUpsert) {
+              return { data: { id: 'pm-1', ...capturedPayoutUpsert }, error: null };
+            }
             return { data: null, error: null };
           });
         }
@@ -628,7 +633,7 @@ describe('Track 6 — Live Listing Verification Parity & Owner Overview Dashboar
             if (state.updatePayload) {
               capturedOnboardingUpdate = state.updatePayload;
             }
-            return { data: null, error: null };
+            return { data: { store_id: 'store-1', onboarding_status: 'APPROVED' }, error: null };
           });
         }
         return createChainBuilder(async () => ({ data: null, error: null }));
@@ -718,6 +723,9 @@ describe('Track 6 — Live Listing Verification Parity & Owner Overview Dashboar
       });
 
       mockAdminFrom.mockImplementation((table: string) => {
+        if (table === 'users') {
+          return createChainBuilder(async () => ({ data: { id: OWNER_ID, is_active: true }, error: null }));
+        }
         if (table === 'user_profiles') {
           return createChainBuilder(async () => ({ data: { kyc_status: 'PENDING' }, error: null }));
         }
@@ -832,16 +840,11 @@ describe('Track 6 — Live Listing Verification Parity & Owner Overview Dashboar
         }
         if (table === 'listings') {
           return createChainBuilder(async (state) => {
-            if (state.selectCols && state.selectCols.includes('is_published')) {
-              return {
-                data: [
-                  { is_published: false, status: 'draft' },
-                  { is_published: false, status: 'draft' },
-                ],
-                error: null,
-              };
+            const hasPublishedFilter = state.eqFilters.some(([col]: [string, any]) => col === 'is_published');
+            if (hasPublishedFilter) {
+              return { count: 0, data: null, error: null };
             }
-            return { count: 0, error: null };
+            return { count: 2, data: null, error: null };
           });
         }
         return createChainBuilder(async () => ({ count: 0, data: null, error: null }));
@@ -853,6 +856,12 @@ describe('Track 6 — Live Listing Verification Parity & Owner Overview Dashboar
       expect(fullUser?.listingCount).toBe(2);
       expect(fullUser?.publishedListingCount).toBe(0);
 
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'listings') {
+          return createChainBuilder(async () => ({ count: 0, data: null, error: null }));
+        }
+        return userTablesHandler(table);
+      });
       const lightUser = await getLightweightUser();
       expect(lightUser?.listingCount).toBe(0);
 

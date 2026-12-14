@@ -412,6 +412,7 @@ export default async function RenterDashboardPage({ searchParams }: PageProps) {
         {(kycData.state === 'approved' || listingCount > 0) && (
           <NextBestActionCard
             kycState={kycData.state}
+            kycStep={kycData.currentStep}
             listingCount={listingCount}
             publishedListingCount={publishedListingCount}
             hasVerifiedPayout={kycData.hasVerifiedPayout}

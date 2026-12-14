@@ -52,7 +52,7 @@ export default function KycPayoutStepPage() {
         let loaded = false;
         const res = await fetch('/api/owner/kyc/draft', { cache: 'no-store' });
         if (res.ok) {
-          const json = await res.json();
+          const json = await res.json().catch(() => ({}));
           if (json.success && json.draft?.stepData?.payout) {
             const saved: Partial<PayoutStepData> = json.draft.stepData.payout;
             if (saved.primaryUpiId) setPrimaryUpiId(saved.primaryUpiId);
@@ -144,7 +144,7 @@ export default function KycPayoutStepPage() {
       try {
         const draftRes = await fetch('/api/owner/kyc/draft');
         if (draftRes.ok) {
-          const draftJson = await draftRes.json();
+          const draftJson = await draftRes.json().catch(() => ({}));
           existingData = draftJson?.draft?.stepData || {};
         }
       } catch {}

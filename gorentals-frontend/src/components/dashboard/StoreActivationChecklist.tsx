@@ -104,7 +104,7 @@ export function StoreActivationChecklist({
   const hasPublishedListing = effectivePublishedCount > 0;
   let publishItemStatus: ChecklistItemStatus = 'todo';
   let publishDesc: string = CHECKLIST_COPY.items.publish.descriptions.todo;
-  let publishCta: string = CHECKLIST_COPY.items.publish.ctaLabels.todo;
+  let publishCta: string = hasListing ? CHECKLIST_COPY.items.publish.ctaLabels.todo : 'Add First Listing';
   let publishHref: string = hasListing ? CHECKLIST_COPY.items.publish.href : CHECKLIST_COPY.items.listing.href;
 
   if (hasPublishedListing && kycState === 'approved') {
@@ -315,12 +315,21 @@ export function StoreActivationChecklist({
                       : ''
                   }`}
                 >
-                  <Link href={step.href}>
-                    {step.actionText}{' '}
-                    {!isDone && (
-                      <ArrowRight className="w-3.5 h-3.5 ml-1.5 inline" aria-hidden="true" />
-                    )}
-                  </Link>
+                  {step.href.startsWith('mailto:') ? (
+                    <a href={step.href}>
+                      {step.actionText}{' '}
+                      {!isDone && (
+                        <ArrowRight className="w-3.5 h-3.5 ml-1.5 inline" aria-hidden="true" />
+                      )}
+                    </a>
+                  ) : (
+                    <Link href={step.href}>
+                      {step.actionText}{' '}
+                      {!isDone && (
+                        <ArrowRight className="w-3.5 h-3.5 ml-1.5 inline" aria-hidden="true" />
+                      )}
+                    </Link>
+                  )}
                 </Button>
               </div>
             </div>

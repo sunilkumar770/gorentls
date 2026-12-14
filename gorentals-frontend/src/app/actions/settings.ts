@@ -37,25 +37,50 @@ export async function updateAutoApproveAction(enabled: boolean) {
     const { userId, token } = caller;
     const autoApprove = Boolean(enabled);
 
+    const adminCheck = getSupabaseAdminClient();
+    const { data: userRow, error: userCheckErr } = await adminCheck
+      .from('users')
+      .select('id, is_active')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (userCheckErr || !userRow || userRow.is_active !== true) {
+      return {
+        error: 'ACCOUNT_INACTIVE',
+        message: 'Your account is deactivated or unavailable.',
+      };
+    }
+
     if (autoApprove) {
-      const adminCheck = getSupabaseAdminClient();
       const [profileRes, appRes, storeRes] = await Promise.all([
         adminCheck.from('user_profiles').select('kyc_status').eq('user_id', userId).maybeSingle(),
         adminCheck
           .from('owner_kyc_applications')
           .select('status')
           .eq('user_id', userId)
-          .eq('status', 'APPROVED')
+          .order('updated_at', { ascending: false })
           .limit(1)
           .maybeSingle(),
         adminCheck
           .from('store_onboarding_profiles')
           .select('onboarding_status')
           .eq('owner_user_id', userId)
-          .eq('onboarding_status', 'APPROVED')
+          .order('updated_at', { ascending: false })
           .limit(1)
           .maybeSingle(),
       ]);
+
+      const blockedStatuses = new Set(['REJECTED', 'SUSPENDED']);
+      if (
+        blockedStatuses.has(String(profileRes.data?.kyc_status || '').toUpperCase()) ||
+        blockedStatuses.has(String(appRes.data?.status || '').toUpperCase()) ||
+        blockedStatuses.has(String(storeRes.data?.onboarding_status || '').toUpperCase())
+      ) {
+        return {
+          error: 'KYC_REJECTED',
+          message: 'Store KYC verification is rejected or suspended.',
+        };
+      }
 
       const isKycApproved =
         profileRes.data?.kyc_status === 'APPROVED' ||

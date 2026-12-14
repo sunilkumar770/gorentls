@@ -419,33 +419,52 @@ export const getCurrentUserFull = cache(async (): Promise<Profile | null> => {
     let publishedListingCount = 0;
     try {
       const supabase = getSupabaseServerClientCached(token);
-      const { data: initialListingsData, error: userListingsErr } = await supabase
-        .from('listings')
-        .select('is_published, status')
-        .eq('owner_id', userId)
-        .neq('status', 'deleted');
-      let userListingsData = initialListingsData;
-      if (userListingsErr || !Array.isArray(userListingsData)) {
+      const [totalRes, publishedRes] = await Promise.all([
+        supabase
+          .from('listings')
+          .select('id', { count: 'exact', head: true })
+          .eq('owner_id', userId)
+          .neq('status', 'deleted'),
+        supabase
+          .from('listings')
+          .select('id', { count: 'exact', head: true })
+          .eq('owner_id', userId)
+          .eq('is_published', true)
+          .eq('status', 'active'),
+      ]);
+
+      let totalCount = totalRes.error ? null : totalRes.count;
+      let pubCount = publishedRes.error ? null : publishedRes.count;
+
+      if (totalCount === null || pubCount === null) {
         try {
           const adminClient = getSupabaseAdminClient();
-          const adminListings = await adminClient
-            .from('listings')
-            .select('is_published, status')
-            .eq('owner_id', userId)
-            .neq('status', 'deleted');
-          if (!adminListings.error && Array.isArray(adminListings.data)) {
-            userListingsData = adminListings.data;
+          const [adminTotal, adminPub] = await Promise.all([
+            adminClient
+              .from('listings')
+              .select('id', { count: 'exact', head: true })
+              .eq('owner_id', userId)
+              .neq('status', 'deleted'),
+            adminClient
+              .from('listings')
+              .select('id', { count: 'exact', head: true })
+              .eq('owner_id', userId)
+              .eq('is_published', true)
+              .eq('status', 'active'),
+          ]);
+          if (!adminTotal.error && typeof adminTotal.count === 'number') {
+            totalCount = adminTotal.count;
+          }
+          if (!adminPub.error && typeof adminPub.count === 'number') {
+            pubCount = adminPub.count;
           }
         } catch {
           // ignore admin fallback errors
         }
       }
-      if (Array.isArray(userListingsData)) {
-        listingCount = userListingsData.length;
-        publishedListingCount = userListingsData.filter(
-          (l: any) => l.is_published === true && String(l.status || '').toLowerCase() === 'active'
-        ).length;
-      }
+
+      listingCount = typeof totalCount === 'number' ? totalCount : 0;
+      publishedListingCount = typeof pubCount === 'number' ? pubCount : 0;
     } catch {
       // non-blocking fallback
     }

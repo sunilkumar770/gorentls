@@ -78,7 +78,7 @@ export default function KycReviewStepPage() {
         try {
           const res = await fetch('/api/owner/kyc/draft', { cache: 'no-store' });
           if (res.ok) {
-            const json = await res.json();
+            const json = await res.json().catch(() => ({}));
             stepData = json?.draft?.stepData || {};
           }
         } catch {

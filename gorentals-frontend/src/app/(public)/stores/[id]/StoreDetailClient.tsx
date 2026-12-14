@@ -12,16 +12,25 @@ import { supabase } from '@/lib/supabase';
 import { getOwnerReviews, getOwnerTrustScore } from '@/services/reviews';
 import { trackEvent } from '@/lib/analytics';
 
-/** Derive store profile from the owner's listings */
-function deriveStoreProfile(listings: Listing[], ownerId: string) {
+/** Derive store profile from the owner's listings or fallback storeSummary (supports approved 0-listing stores) */
+function deriveStoreProfile(listings: Listing[], ownerId: string, storeSummary?: any) {
   const ownerListings = listings.filter(l => l.owner_id === ownerId);
-  if (ownerListings.length === 0) return null;
+  if (ownerListings.length === 0) {
+    if (!storeSummary) return null;
+    return {
+      id: ownerId,
+      name: storeSummary.store_name || 'GoRentls Partner Store',
+      city: storeSummary.city || 'Hyderabad',
+      categories: [] as string[],
+      listings: [] as Listing[],
+    };
+  }
 
   const first = ownerListings[0];
   return {
     id:         ownerId,
-    name:       first.stores?.store_name ?? 'Verified Owner',
-    city:       first.stores?.store_city ?? first.city ?? 'Unknown',
+    name:       storeSummary?.store_name || first.stores?.store_name || 'Verified Owner',
+    city:       storeSummary?.city || first.stores?.store_city || first.city || 'Unknown',
     categories: [...new Set(ownerListings.map(l => l.category).filter(Boolean))] as string[],
     listings:   ownerListings,
   };
@@ -57,6 +66,7 @@ export default function StoreDetailPage() {
   };
 
   const [resolvedId, setResolvedId] = useState<string | null>(null);
+  const [storeSummaryData, setStoreSummaryData] = useState<any>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -97,11 +107,12 @@ export default function StoreDetailPage() {
         }
 
         setResolvedId(uuid);
+        setStoreSummaryData(storeSummary || null);
 
         // Fetch listings
         const listings = await getListingsByOwner(uuid);
         setAllListings(listings);
-        const profile = deriveStoreProfile(listings, uuid);
+        const profile = deriveStoreProfile(listings, uuid, storeSummary);
         trackEvent('store_view', {
           store_id: uuid,
           store_name: storeSummary?.store_name || profile?.name || 'Verified Owner',
@@ -203,7 +214,7 @@ export default function StoreDetailPage() {
     );
   }
 
-  const store = resolvedId ? deriveStoreProfile(allListings, resolvedId) : null;
+  const store = resolvedId ? deriveStoreProfile(allListings, resolvedId, storeSummaryData) : null;
 
   if (error || !store) {
     return (

@@ -8,21 +8,57 @@ async function fetchPublicDisplayNameMap(userIds: string[]): Promise<Map<string,
   if (uniqueIds.length === 0 || typeof (supabase as any)?.rpc !== 'function') {
     return new Map();
   }
-  try {
-    const { data, error } = await (supabase as any).rpc('get_public_user_display_names', {
-      p_user_ids: uniqueIds,
-    });
-    if (error || !Array.isArray(data)) {
-      return new Map();
+  const result = new Map<string, string>();
+  const CHUNK_SIZE = 100;
+  for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+    const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+    try {
+      const { data, error } = await (supabase as any).rpc('get_public_user_display_names', {
+        p_user_ids: chunk,
+      });
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          if (row?.user_id && row?.display_name) {
+            result.set(String(row.user_id), String(row.display_name));
+          }
+        }
+      }
+    } catch {
+      // ignore chunk error and return partial resolved names
     }
-    return new Map(
-      data
-        .filter((row: any) => row?.user_id && row?.display_name)
-        .map((row: any) => [String(row.user_id), String(row.display_name)])
-    );
-  } catch {
-    return new Map();
   }
+  return result;
+}
+
+async function fetchAdminDisplayNameMap(userIds: string[]): Promise<Map<string, string>> {
+  const uniqueIds = Array.from(
+    new Set(userIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0))
+  );
+  const result = new Map<string, string>();
+  if (uniqueIds.length === 0 || typeof fetch !== 'function') {
+    return result;
+  }
+  const CHUNK_SIZE = 100;
+  for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+    const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+    try {
+      const res = await fetch(`/api/admin/reviews?namesFor=${encodeURIComponent(chunk.join(','))}`, {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json?.success && json?.names && typeof json.names === 'object') {
+        for (const [id, name] of Object.entries(json.names)) {
+          if (typeof name === 'string' && name.trim()) {
+            result.set(id, name);
+          }
+        }
+      }
+    } catch {
+      // non-fatal admin name lookup fallback
+    }
+  }
+  return result;
 }
 
 export interface ReviewResponse {
@@ -550,6 +586,35 @@ export function getReviewSummary(reviews: ReviewResponse[]): ReviewSummary {
 }
 
 export async function moderateReview(reviewId: string, status: string): Promise<ReviewResponse> {
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    try {
+      const res = await fetch('/api/admin/reviews', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ reviewId, status: status.toUpperCase() }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json?.success && json?.review) {
+        const rev = json.review;
+        return {
+          id: rev.id,
+          bookingId: rev.booking_id,
+          reviewerId: rev.reviewer_id,
+          reviewerName: rev.reviewer?.full_name || 'GoRentls Renter',
+          revieweeId: rev.reviewee_id,
+          revieweeName: rev.reviewee?.full_name || 'GoRentls Owner',
+          rating: rev.rating,
+          reviewText: rev.review_text,
+          moderationStatus: rev.moderation_status,
+          createdAt: rev.created_at,
+        };
+      }
+    } catch {
+      // Fall through to direct Supabase moderation fallback
+    }
+  }
+
   const { data: review, error: updateError } = await supabase
     .from('reviews')
     .update({ moderation_status: status.toUpperCase() })
@@ -561,7 +626,7 @@ export async function moderateReview(reviewId: string, status: string): Promise<
     throw new Error(updateError?.message || 'Failed to update moderation status directly on Supabase.');
   }
 
-  const nameMap = await fetchPublicDisplayNameMap([review.reviewer_id, review.reviewee_id]);
+  const nameMap = await fetchAdminDisplayNameMap([review.reviewer_id, review.reviewee_id]);
 
   return {
     id: review.id,
@@ -592,7 +657,7 @@ export async function getAllReviewsAdmin(): Promise<ReviewResponse[]> {
     ...reviewsData.map(r => r.reviewee_id)
   ]));
 
-  const nameMap = await fetchPublicDisplayNameMap(userIds);
+  const nameMap = await fetchAdminDisplayNameMap(userIds);
 
   return reviewsData.map(r => ({
     id: r.id,

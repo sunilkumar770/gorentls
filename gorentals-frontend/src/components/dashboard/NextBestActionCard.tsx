@@ -16,11 +16,13 @@ import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
 import {
   NEXT_BEST_ACTION_COPY,
+  resolveKycResumeHref,
   type KycLifecycleState,
 } from '@/constants/kyc-dashboard';
 
 export interface NextBestActionCardProps {
   kycState: KycLifecycleState;
+  kycStep?: number;
   listingCount?: number;
   publishedListingCount?: number;
   hasVerifiedPayout?: boolean;
@@ -30,6 +32,7 @@ export interface NextBestActionCardProps {
 
 export function NextBestActionCard({
   kycState,
+  kycStep = 0,
   listingCount = 0,
   publishedListingCount,
   hasVerifiedPayout = true,
@@ -59,6 +62,7 @@ export function NextBestActionCard({
     const p = NEXT_BEST_ACTION_COPY.priorities.continue_kyc;
     action = {
       ...p,
+      href: resolveKycResumeHref(kycStep),
       icon: <RotateCw className="w-5 h-5 text-sky-600 dark:text-sky-400" />,
       variant: 'info',
     };

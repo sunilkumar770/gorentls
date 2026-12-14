@@ -28,7 +28,7 @@ async function fetchEdgeUserRole(userId: string): Promise<{ role: string; isActi
       }
     );
     if (!res.ok) return null;
-    const rows = (await res.json()) as Array<{ user_type?: string | null; is_active?: boolean | null }>;
+    const rows = (await res.json().catch(() => [])) as Array<{ user_type?: string | null; is_active?: boolean | null }>;
     const row = rows?.[0];
     if (!row) return null;
     const normalized = String(row.user_type || '').replace(/^ROLE_/, '').toUpperCase();
@@ -158,7 +158,7 @@ export async function baseMiddleware(request: NextRequest) {
             { status: 503 }
           );
         }
-        const configData = await configRes.json();
+        const configData = await configRes.json().catch(() => []);
         if (configData && configData.length > 0 && configData[0].value === true) {
           console.warn('[Proxy] PAYMENT POST REJECTED: Payments are globally frozen.');
           return NextResponse.json(
@@ -188,6 +188,7 @@ export async function baseMiddleware(request: NextRequest) {
     '/api/jobs',
     '/api/owner/onboarding/verify-gstin',
     '/api/owner/onboarding/verify-bank',
+    '/api/owner/payout-methods',
     '/contact',
     '/otp'
   ];
@@ -444,6 +445,15 @@ export async function baseMiddleware(request: NextRequest) {
       } else {
         return NextResponse.json(
           { error: 'Forbidden: owner privilege required' },
+          { status: 403 }
+        );
+      }
+    }
+    if (isOwnerApi && (role === 'OWNER' || role === 'ADMIN' || role === 'SUPER_ADMIN')) {
+      const dbCheck = await fetchEdgeUserRole(userId);
+      if (dbCheck && !dbCheck.isActive) {
+        return NextResponse.json(
+          { error: 'Forbidden: owner account deactivated' },
           { status: 403 }
         );
       }

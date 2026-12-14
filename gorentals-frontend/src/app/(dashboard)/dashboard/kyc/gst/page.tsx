@@ -59,7 +59,7 @@ export default function KycGstStepPage() {
         let loaded = false;
         const res = await fetch('/api/owner/kyc/draft', { cache: 'no-store' });
         if (res.ok) {
-          const json = await res.json();
+          const json = await res.json().catch(() => ({}));
           if (json.success && json.draft?.stepData?.gst) {
             const saved: Partial<GstStepData> = json.draft.stepData.gst;
             if (saved.gstStatus) setGstStatus(saved.gstStatus);
@@ -151,7 +151,7 @@ export default function KycGstStepPage() {
         body: JSON.stringify({ gstin: gstinVal, stateCode }),
       });
       if (res.ok) {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (data.success && data.result) {
           setVerifiedTradeName(data.result.tradeName || data.result.legalBusinessName || null);
           setVerifiedState(data.result.stateCode || null);
@@ -209,7 +209,7 @@ export default function KycGstStepPage() {
       try {
         const draftRes = await fetch('/api/owner/kyc/draft');
         if (draftRes.ok) {
-          const draftJson = await draftRes.json();
+          const draftJson = await draftRes.json().catch(() => ({}));
           existingData = draftJson?.draft?.stepData || {};
         }
       } catch {}

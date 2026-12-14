@@ -39,38 +39,21 @@ export default function ReviewsTab() {
   const fetchReviews = useCallback(async () => {
     try {
       setLoading(true);
-      const from = page * PAGE_SIZE;
-      const to = from + PAGE_SIZE - 1;
-
-      let query = supabase
-        .from('reviews')
-        .select(
-          `
-          *,
-          reviewer:users!reviews_reviewer_id_fkey(id, full_name, email),
-          reviewee:users!reviews_reviewee_id_fkey(id, full_name, email)
-        `,
-          { count: 'exact' }
-        )
-        .order('created_at', { ascending: false })
-        .range(from, to);
-
-      if (filter === 'DISPUTED' || filter === 'PENDING_REVIEW' || filter === 'APPROVED') {
-        query = query.eq('moderation_status', filter);
-      } else if (filter === 'HIDDEN_ARCHIVED') {
-        query = query.in('moderation_status', ['HIDDEN', 'ARCHIVED', 'REJECTED']);
+      const res = await fetch(
+        `/api/admin/reviews?page=${page}&pageSize=${PAGE_SIZE}&filter=${encodeURIComponent(filter)}`,
+        { credentials: 'include', cache: 'no-store' }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json?.success && Array.isArray(json.reviews)) {
+        setReviews(json.reviews as ReviewWithDetails[]);
+        setTotalCount(Number(json.totalCount) || 0);
+        setTotalPages(Number(json.totalPages) || 0);
+        return;
       }
-
-      const { data, count, error } = await query;
-
-      if (error) throw error;
-      setReviews((data || []) as ReviewWithDetails[]);
-      const total = count || 0;
-      setTotalCount(total);
-      setTotalPages(Math.ceil(total / PAGE_SIZE));
+      throw new Error(json?.error || 'Failed to load reviews.');
     } catch (err: any) {
       console.error('[ReviewsTab] Error loading reviews:', err);
-      toast.error('Failed to load reviews.');
+      toast.error(err?.message || 'Failed to load reviews.');
     } finally {
       setLoading(false);
     }

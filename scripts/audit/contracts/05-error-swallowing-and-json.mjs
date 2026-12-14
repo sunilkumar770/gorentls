@@ -7,15 +7,12 @@ export default async function scanErrorSwallowingAndJson() {
     const content = fs.readFileSync(file, 'utf8');
     const rel = relPath(file);
 
-    // 1. Unguarded fetch response await res.json() without .catch(...) (skip NextRequest req.json() / request.json() inside route handlers)
-    for (const m of content.matchAll(/await\s+(\w+)\.json\(\)\s*;/g)) {
-      const rawVar = m[1];
-      const varName = rawVar.toLowerCase();
+    // 1. Catch any `await <res>.json()` lacking `.catch(...)` (handles optional `;`, ignores `req`/`request` body reads)
+    for (const m of content.matchAll(/await\s+(\w+)\.json\(\)\s*(?!\.catch\b)/g)) {
+      const varName = m[1].toLowerCase();
       if (varName === 'req' || varName === 'request') continue;
-      const preWindow = content.slice(Math.max(0, m.index - 800), m.index);
-      if (new RegExp(`if\\s*\\(\\s*!?\\s*${rawVar}\\.ok\\b`).test(preWindow)) continue;
       findings.push(
-        finding('P1', 'UNGUARDED_RES_JSON', rel, lineNumberAt(content, m.index), 'Unguarded `await res.json();` throws SyntaxError on non-JSON 500/HTML responses — use `.json().catch(() => ({}))`', m[0])
+        finding('P1', 'UNGUARDED_RES_JSON', rel, lineNumberAt(content, m.index), 'Unguarded `await res.json()` throws SyntaxError on non-JSON 500/HTML responses — use `.json().catch(() => ({}))`', m[0])
       );
     }
 

@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
-import { formatISTDisplayDate } from '@/utils/dateIST';
+import { formatISTDisplayDate, formatISTDateTime } from '@/utils/dateIST';
 import {
   KYC_BANNER_COPY,
   KYC_TIMELINE_STEPS,
@@ -182,7 +182,7 @@ export function KycStatusBanner({
               {videoCallScheduledAt && (
                 <div className="mt-2 p-3 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/50 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs font-semibold text-indigo-900 dark:text-indigo-200">
-                    Video verification scheduled for {formatISTDisplayDate(videoCallScheduledAt)}
+                    Video verification scheduled for {formatISTDateTime(videoCallScheduledAt)}
                   </span>
                   {videoCallLink && (
                     <a

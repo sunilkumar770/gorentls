@@ -64,7 +64,7 @@ export function OwnerDashboardContent({ userId, isVerified }: OwnerDashboardCont
       const res = await fetch('/api/owner/metrics');
       if (!res.ok) throw new Error('Failed to load dashboard metrics');
       
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (json.success) {
         setMetrics(json.metrics);
         setAnalytics(json.analytics);
@@ -241,11 +241,11 @@ function MetricDisplayCard({
           </span>
           <span className="text-text-tertiary text-xs font-medium">{trend.label}</span>
         </div>
-      ) : (
+      ) : Number(value) === 0 ? (
         <div className="flex items-center gap-1 mt-2 text-xs border-t border-border-subtle/20 pt-2">
           <span className="text-text-tertiary text-xs font-medium">Data appears after your first booking</span>
         </div>
-      )}
+      ) : null}
     </>
   );
 
