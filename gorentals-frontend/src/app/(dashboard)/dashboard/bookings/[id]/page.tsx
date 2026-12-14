@@ -379,7 +379,7 @@ export default function BookingDetailPage() {
                 )}
 
                 {/* Owner Actions */}
-                {isOwner && booking.status === 'PENDING' && (
+                {isOwner && (booking.status === 'PENDING' || booking.status === 'AWAITING_APPROVAL' || booking.status === 'PENDING_OWNER_REVIEW') && (
                   <div className="space-y-3">
                     <Button 
                       variant="primary" 

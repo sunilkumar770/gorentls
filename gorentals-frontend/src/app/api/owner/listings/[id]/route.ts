@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import { requireOwnerWithError } from '@/lib/requireOwner';
 import { checkListingHasFutureBookings } from '@/lib/listingBookings';
-import { draftListingSchema, formatZodIssueMessage, vehicleListingSchema } from '@/lib/validations/vehicleListing';
+import { draftListingSchema, formatZodIssueMessage, normalizeLegacyCategory, vehicleListingSchema } from '@/lib/validations/vehicleListing';
 
 export const dynamic = 'force-dynamic';
 
@@ -222,6 +222,13 @@ export async function PATCH(
       );
     }
 
+    if (existing.status === 'deleted' || existing.deleted_at != null) {
+      return NextResponse.json(
+        { success: false, message: 'Listing not found or has been deleted' },
+        { status: 404 }
+      );
+    }
+
     const isAdmin = owner.role === 'ADMIN' || owner.role === 'SUPER_ADMIN';
     if (existing.owner_id !== owner.id && !isAdmin) {
       return NextResponse.json(
@@ -261,7 +268,7 @@ export async function PATCH(
       images: body.images !== undefined ? body.images : existing.images,
     };
 
-    const schema = submitForVerification ? vehicleListingSchema : draftListingSchema;
+    const schema = submitForVerification || (!saveAsDraft && existing.is_published) ? vehicleListingSchema : draftListingSchema;
     const validationResult = schema.safeParse(mergedCandidate);
     if (!validationResult.success) {
       const fieldErrors: Record<string, string[]> = {};
@@ -322,10 +329,10 @@ export async function PATCH(
       fitness_expiry: validData.fitness_expiry || null,
       price_per_day: effectivePrice,
       security_deposit: effectiveDeposit,
-      offers_self_drive: validData.offers_self_drive ?? (existing.offers_self_drive ?? null),
-      offers_with_driver: validData.offers_with_driver ?? (existing.offers_with_driver ?? null),
-      self_drive_price_per_day: validData.self_drive_price_per_day ?? (existing.self_drive_price_per_day ?? null),
-      with_driver_price_per_day: validData.with_driver_price_per_day ?? (existing.with_driver_price_per_day ?? null),
+      offers_self_drive: validData.offers_self_drive ?? (existing.offers_self_drive ?? false),
+      offers_with_driver: validData.offers_with_driver ?? (existing.offers_with_driver ?? false),
+      self_drive_price_per_day: validData.self_drive_price_per_day !== undefined ? validData.self_drive_price_per_day : (existing.self_drive_price_per_day ?? null),
+      with_driver_price_per_day: validData.with_driver_price_per_day !== undefined ? validData.with_driver_price_per_day : (existing.with_driver_price_per_day ?? null),
       driver_notes: validData.driver_notes !== undefined ? (validData.driver_notes || null) : (existing.driver_notes ?? null),
       self_drive_rate_paise: Math.round(effectiveSelfDrivePrice * 100),
       with_driver_rate_paise: Math.round(effectiveWithDriverPrice * 100),
@@ -371,7 +378,7 @@ export async function PATCH(
     }
 
     const regulatoryChanged =
-      normStr(updatePayload.category) !== normStr(existing.category) ||
+      normStr(normalizeLegacyCategory(updatePayload.category)) !== normStr(normalizeLegacyCategory(existing.category)) ||
       normStr(updatePayload.vehicle_subtype) !== normStr(existing.vehicle_subtype) ||
       normNum(updatePayload.seating_capacity) !== normNum(existing.seating_capacity) ||
       normStr(updatePayload.driver_option) !== normStr(existing.driver_option) ||

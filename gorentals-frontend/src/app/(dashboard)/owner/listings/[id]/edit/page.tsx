@@ -212,29 +212,32 @@ export default function EditListingPage() {
     const { name, value, type } = e.target;
     if (name === 'category') {
       const normalizedCat = String(normalizeLegacyCategory(value) || 'cars') as keyof typeof CATEGORY_SEATING_LIMITS;
-      setForm(prev => ({
-        ...prev,
-        category: normalizedCat,
-        vehicle_subtype: VEHICLE_SUBTYPES[normalizedCat]?.[0] || '',
-        seating_capacity: CATEGORY_SEATING_LIMITS[normalizedCat]?.min || 5,
-        driver_option:
-          normalizedCat === 'bikes'
-            ? 'self_drive'
-            : normalizedCat === 'cars'
-            ? 'both'
-            : normalizedCat === 'tempo_travellers' || normalizedCat === 'mini_buses' || normalizedCat === 'buses'
-            ? 'with_driver'
-            : prev.driver_option,
-        permit_type:
-          normalizedCat === 'bikes'
-            ? 'RENT_A_MOTORCYCLE'
-            : normalizedCat === 'cars'
-            ? 'RENT_A_CAB'
-            : 'ALL_INDIA_TOURIST_PERMIT',
-        has_ac: normalizedCat === 'bikes' ? false : prev.has_ac,
-        offersSelfDrive: normalizedCat === 'cars' || normalizedCat === 'bikes' || normalizedCat === 'vans',
-        offersWithDriver: normalizedCat !== 'bikes',
-      }));
+      const limits = CATEGORY_SEATING_LIMITS[normalizedCat];
+      const offersSelfDrive = normalizedCat === 'cars' || normalizedCat === 'bikes' || normalizedCat === 'vans';
+      const offersWithDriver = normalizedCat !== 'bikes';
+      const driverOption: 'self_drive' | 'with_driver' | 'both' =
+        offersSelfDrive && offersWithDriver ? 'both' : offersWithDriver ? 'with_driver' : 'self_drive';
+      setForm(prev => {
+        const clampedSeating = limits
+          ? Math.min(limits.max, Math.max(limits.min, prev.seating_capacity || limits.min))
+          : prev.seating_capacity;
+        return {
+          ...prev,
+          category: normalizedCat,
+          vehicle_subtype: VEHICLE_SUBTYPES[normalizedCat]?.[0] || '',
+          seating_capacity: clampedSeating,
+          driver_option: driverOption,
+          permit_type:
+            normalizedCat === 'bikes'
+              ? 'RENT_A_MOTORCYCLE'
+              : normalizedCat === 'cars'
+              ? 'RENT_A_CAB'
+              : 'ALL_INDIA_TOURIST_PERMIT',
+          has_ac: normalizedCat === 'bikes' ? false : prev.has_ac,
+          offersSelfDrive,
+          offersWithDriver,
+        };
+      });
       return;
     }
     setForm(prev => ({
@@ -252,6 +255,12 @@ export default function EditListingPage() {
       withDriverPricePerDay: data.withDriverPricePerDay,
       driverNotes: data.driverNotes || null,
       pricePerDay: data.computedPricePerDay,
+      driver_option:
+        data.offersSelfDrive && data.offersWithDriver
+          ? 'both'
+          : data.offersWithDriver
+          ? 'with_driver'
+          : 'self_drive',
     }));
   }, []);
 
@@ -264,9 +273,9 @@ export default function EditListingPage() {
       driverNotes: form.driverNotes,
       pricePerDay: form.pricePerDay,
     }),
-    // Only re-seed when listing loads/replaces so user edits don't churn
+    // Only re-seed when listing or category changes so user edits don't churn
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [listing?.id]
+    [listing?.id, form.category]
   );
 
   const handleToggleAvailability = () => {
@@ -292,19 +301,22 @@ export default function EditListingPage() {
     }));
   };
 
-  const saveListingUpdate = async (submitForVerification: boolean) => {
+  const saveListingUpdate = async (submitForVerification: boolean, forceDraft = false) => {
     if (!form.title.trim()) {
       toast.error('Title is required');
       document.getElementById('title')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 
+    const isPublishedVerified = Boolean(listing?.is_published && listing?.verification_status === 'VERIFIED');
+    const saveAsDraft = forceDraft || (!submitForVerification && !isPublishedVerified);
+
     const isCar = form.category?.toLowerCase() === 'cars' || form.category?.toLowerCase() === 'car';
     const effectivePrice = isCar
       ? Number(form.selfDrivePricePerDay || form.withDriverPricePerDay || form.pricePerDay || 0)
       : Number(form.pricePerDay || 0);
 
-    if (submitForVerification) {
+    if (submitForVerification || !saveAsDraft) {
       if (isCar && !form.offersSelfDrive && !form.offersWithDriver) {
         toast.error('Please enable at least one driving option (Self Drive or With Driver).');
         document.getElementById('driving-options-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -385,7 +397,7 @@ export default function EditListingPage() {
           address_source: form.address_source || 'manual',
           is_address_verified: form.is_address_verified,
           images: currentImages,
-          saveAsDraft: !submitForVerification,
+          saveAsDraft,
           submitForVerification,
         }),
       });
@@ -402,7 +414,14 @@ export default function EditListingPage() {
       invalidateListingCache(id);
       invalidateSwrCache('owner-listings:');
       setSaveSuccess(true);
-      toast.success(data.message || (submitForVerification ? 'Submitted for verification!' : 'Draft saved!'));
+      toast.success(
+        data.message ||
+          (submitForVerification
+            ? 'Submitted for verification!'
+            : saveAsDraft
+            ? 'Draft saved!'
+            : 'Changes saved!')
+      );
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err: any) {
       console.error('[edit-listing] Update failed:', err);
@@ -414,7 +433,7 @@ export default function EditListingPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await saveListingUpdate(false);
+    await saveListingUpdate(false, false);
   };
 
   const handlePublishLive = async () => {
@@ -764,6 +783,7 @@ export default function EditListingPage() {
           {form.category?.toLowerCase() === 'cars' || form.category?.toLowerCase() === 'car' ? (
             <div id="driving-options-section" className="space-y-6">
               <DrivingOptionsSection
+                key={`${listing?.id}-${form.category}`}
                 initialData={drivingOptionsInitialData}
                 onChange={handleDrivingOptionsChange}
               />
@@ -949,25 +969,30 @@ export default function EditListingPage() {
                       toast.error(err?.message || `Failed to upload ${file.name}`);
                     }
                   }
-                  if (uploadedUrls.length > 0) {
-                    const newImages = [...getListingImagesList(listing), ...uploadedUrls];
-                    const res = await fetch(`/api/owner/listings/${listing.id}`, {
-                      method: 'PATCH',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ images: newImages, submitForVerification: false }),
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok || !data.success) {
-                      toast.error(data.message || 'Failed to save image changes');
-                    } else {
-                      const nextListing = data.listing ? mapListingResponse(data.listing) : { ...listing, images: newImages };
-                      setListing((prev) => (prev ? { ...prev, ...nextListing } : nextListing));
-                      invalidateListingCache(listing.id);
-                      invalidateSwrCache('owner-listings:');
-                      toast.success(`${uploadedUrls.length} image(s) added`);
+                  try {
+                    if (uploadedUrls.length > 0) {
+                      const newImages = [...getListingImagesList(listing), ...uploadedUrls];
+                      const res = await fetch(`/api/owner/listings/${listing.id}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ images: newImages, submitForVerification: false }),
+                      });
+                      const data = await res.json().catch(() => ({}));
+                      if (!res.ok || !data.success) {
+                        toast.error(data.message || 'Failed to save image changes');
+                      } else {
+                        const nextListing = data.listing ? mapListingResponse(data.listing) : { ...listing, images: newImages };
+                        setListing((prev) => (prev ? { ...prev, ...nextListing } : nextListing));
+                        invalidateListingCache(listing.id);
+                        invalidateSwrCache('owner-listings:');
+                        toast.success(`${uploadedUrls.length} image(s) added`);
+                      }
                     }
+                  } catch (err: any) {
+                    toast.error(err?.message || 'Failed to save image changes');
+                  } finally {
+                    e.target.value = '';
                   }
-                  e.target.value = '';
                 }}
               />
             </label>
@@ -1091,20 +1116,48 @@ export default function EditListingPage() {
             Cancel
           </Button>
           <div className="flex flex-wrap items-center gap-3">
-            <Button
-              type="submit"
-              variant="outline"
-              disabled={isSaving || isLifecycleLoading}
-              className="min-w-[130px]"
-            >
-              {isSaving ? (
-                <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</>
-              ) : saveSuccess ? (
-                <><CheckCircle2 className="w-4 h-4" /> Saved!</>
-              ) : (
-                <><Save className="w-4 h-4" /> Save Draft</>
-              )}
-            </Button>
+            {listing?.is_published && listing?.verification_status === 'VERIFIED' ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isSaving || isLifecycleLoading}
+                  onClick={() => saveListingUpdate(false, true)}
+                  className="min-w-[130px]"
+                >
+                  <EyeOff className="w-4 h-4" /> Move to Draft
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={isSaving || isLifecycleLoading}
+                  className="min-w-[140px]"
+                >
+                  {isSaving ? (
+                    <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</>
+                  ) : saveSuccess ? (
+                    <><CheckCircle2 className="w-4 h-4" /> Saved!</>
+                  ) : (
+                    <><Save className="w-4 h-4" /> Save Changes</>
+                  )}
+                </Button>
+              </>
+            ) : (
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={isSaving || isLifecycleLoading}
+                className="min-w-[130px]"
+              >
+                {isSaving ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</>
+                ) : saveSuccess ? (
+                  <><CheckCircle2 className="w-4 h-4" /> Saved!</>
+                ) : (
+                  <><Save className="w-4 h-4" /> Save Draft</>
+                )}
+              </Button>
+            )}
 
             {listing?.verification_status === 'VERIFIED' ? (
               !listing?.is_published && (

@@ -93,6 +93,9 @@ export function PhotoEvidenceUploader({
         continue;
       }
 
+      photo.error = undefined;
+      setPhotos([...updatedPhotos]);
+
       try {
         const fileExt = photo.file.name.split('.').pop()?.toLowerCase() || 'jpg';
         const fileName = `${bookingId}/${type}/${photo.id}.${fileExt}`;
@@ -115,7 +118,9 @@ export function PhotoEvidenceUploader({
         uploadedUrls.push(fileName);
       } catch (err: any) {
         console.error(`[PhotoEvidenceUploader] Upload failed for ${photo.file.name}:`, err);
-        photo.error = err.message || "Upload failed";
+        const msg = err?.message || `Failed to upload ${photo.file.name}`;
+        photo.error = msg;
+        toast.error(msg);
       }
 
       // Update state for progress rendering

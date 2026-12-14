@@ -47,7 +47,9 @@ const listingImageEntrySchema = z
   .trim()
   .min(1, 'Image path cannot be empty')
   .refine(
-    (val) => /^https?:\/\//i.test(val) || (!/\s/.test(val) && !val.startsWith('javascript:') && !val.startsWith('data:')),
+    (val) =>
+      !(/^(javascript|data|vbscript):/i.test(val) || /^\/\//.test(val)) &&
+      (/^https?:\/\//i.test(val) || !/\s/.test(val)),
     'Each image must be a valid URL or storage path'
   );
 
@@ -276,6 +278,41 @@ export const draftListingSchema = z.object({
     location: z.string().trim().optional().nullable(),
     city: z.string().trim().optional().nullable(),
     images: z.array(listingImageEntrySchema).optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.seating_capacity !== undefined && data.seating_capacity !== null) {
+      const limits = CATEGORY_SEATING_LIMITS[data.category];
+      if (limits && (data.seating_capacity < limits.min || data.seating_capacity > limits.max)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['seating_capacity'],
+          message: `${data.category} must have a seating capacity between ${limits.min} and ${limits.max} seats`,
+        });
+      }
+    }
+
+    if (data.driver_option !== undefined && data.driver_option !== null) {
+      if (data.category === 'bikes' && data.driver_option !== 'self_drive') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['driver_option'],
+          message: 'Bikes and two-wheelers are available for self_drive only',
+        });
+      }
+
+      if (
+        (data.category === 'tempo_travellers' ||
+          data.category === 'mini_buses' ||
+          data.category === 'buses') &&
+        data.driver_option !== 'with_driver'
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['driver_option'],
+          message: `${data.category} requires commercial driver badge (with_driver only)`,
+        });
+      }
+    }
   });
 
 export type DraftListingInput = z.infer<typeof draftListingSchema>;

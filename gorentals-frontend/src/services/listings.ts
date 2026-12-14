@@ -12,7 +12,7 @@ function resolveListingImageUrls(rawImages: unknown): string[] {
   return rawImages
     .filter((url): url is string => typeof url === 'string' && url.trim().length > 0)
     .map((url) =>
-      !url.startsWith('http') ? `${supabaseUrl}/storage/v1/object/public/listing-images/${url}` : url
+      !/^https?:\/\//i.test(url) ? `${supabaseUrl}/storage/v1/object/public/listing-images/${url}` : url
     );
 }
 

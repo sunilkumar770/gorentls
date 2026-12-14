@@ -290,33 +290,63 @@ function CheckoutContent() {
   }, [isMobileDrawerOpen]);
 
   useEffect(() => {
-    if (!itemId && !bookingId) { 
+    if (!itemId && !bookingId) {
       setError('Invalid booking parameters');
-      setIsLoading(false); 
-      return; 
+      setIsLoading(false);
+      return;
+    }
+    if (bookingId || !itemId) return;
+
+    let active = true;
+
+    async function fetchListing() {
+      try {
+        setIsLoading(true);
+        // Load vehicle
+        const data = await getListing(itemId as string);
+        if (!active) return;
+        if (data) {
+          setListing(data);
+          const { data: advanceRule } = await supabase.rpc('get_advance_percent', {
+            p_category_name: data.category,
+            p_city_name: data.city ?? null,
+            p_owner_id: data.owner_id ?? null
+          });
+          if (!active) return;
+          const minPct = advanceRule ? (Number(advanceRule) / 100) : 0.20;
+          setMinAdvancePct(minPct);
+          setAdvancePct(minPct);
+        } else {
+          setError('Listing not found');
+        }
+      } catch (err) {
+        console.error('Failed to fetch data:', err);
+        if (active) {
+          setError('Connection error while fetching vehicle details');
+        }
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
     }
 
-    async function fetchListingAndCompliance() {
-      try {
-        if (!bookingId && itemId) {
-          setIsLoading(true);
-          // Load vehicle
-          const data = await getListing(itemId as string);
-          if (data) {
-            setListing(data);
-            const { data: advanceRule } = await supabase.rpc('get_advance_percent', {
-              p_category_name: data.category,
-              p_city_name: data.city ?? null,
-              p_owner_id: data.owner_id ?? null
-            });
-            const minPct = advanceRule ? (Number(advanceRule) / 100) : 0.20;
-            setMinAdvancePct(minPct);
-            setAdvancePct(minPct);
-          } else {
-            setError('Listing not found');
-          }
-        }
+    fetchListing();
 
+    return () => {
+      active = false;
+    };
+  }, [itemId, bookingId]);
+
+  useEffect(() => {
+    if (bookingId && !authLoading && !user) {
+      setIsLoading(false);
+    }
+
+    let active = true;
+
+    async function fetchComplianceAndFlags() {
+      try {
         // Fetch compliance state directly via RPC or Client fetcher
         const { data: gates } = await supabase
           .from('compliance_gates')
@@ -330,8 +360,10 @@ function CheckoutContent() {
           .eq('id', 'GLOBAL_FLAGS')
           .maybeSingle();
 
+        if (!active) return;
+
         const isNodeProd = process.env.NODE_ENV === 'production';
-        const canFinalizeProd = gates && 
+        const canFinalizeProd = gates &&
           gates.company_registered &&
           gates.marketplace_settlement_provider_approved &&
           gates.kyc_provider_connected &&
@@ -350,18 +382,17 @@ function CheckoutContent() {
         } else {
           setActiveMode('sandbox');
         }
-
       } catch (err) {
-        console.error('Failed to fetch data:', err);
-        setError('Connection error while fetching vehicle details');
-      } finally {
-        if (!bookingId || (!authLoading && !user)) {
-          setIsLoading(false);
-        }
+        console.error('Failed to fetch compliance flags:', err);
       }
     }
-    fetchListingAndCompliance();
-  }, [itemId, bookingId, authLoading, user]);
+
+    fetchComplianceAndFlags();
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id, authLoading]);
 
   if (!bookingId && (!itemId || !startStr || !endStr)) {
     return (

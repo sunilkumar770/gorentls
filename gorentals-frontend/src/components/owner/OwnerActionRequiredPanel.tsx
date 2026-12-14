@@ -37,6 +37,7 @@ export function OwnerActionRequiredPanel({
   className = '',
 }: OwnerActionRequiredPanelProps) {
   const router = useRouter();
+  const [isActionLoading, setIsActionLoading] = useState(false);
   const topRequest = pendingRequests?.[0];
   const createdAt = topRequest?.createdAt || '';
   const [formattedAge, setFormattedAge] = useState(() =>
@@ -60,6 +61,31 @@ export function OwnerActionRequiredPanel({
   }
 
   const count = pendingRequests.length;
+
+  const handleBookingDecision = async (action: 'approve' | 'reject') => {
+    if (isActionLoading) return;
+    setIsActionLoading(true);
+    const { toast } = await import('react-hot-toast');
+    const toastId = toast.loading(action === 'approve' ? 'Approving request...' : 'Rejecting request...');
+    try {
+      const { acceptBookingAction, rejectBookingAction } = await import('@/app/actions/bookings');
+      const res =
+        action === 'approve'
+          ? await acceptBookingAction(topRequest.id)
+          : await rejectBookingAction(topRequest.id);
+      if (res?.success) {
+        toast.success(action === 'approve' ? 'Request approved!' : 'Request rejected!', { id: toastId });
+        await onActionComplete?.();
+        router.refresh();
+      } else {
+        toast.error(res?.message || res?.error || `Failed to ${action}`, { id: toastId });
+      }
+    } catch (e: any) {
+      toast.error(e?.message || `Failed to ${action}`, { id: toastId });
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
 
   return (
     <div
@@ -143,23 +169,8 @@ export function OwnerActionRequiredPanel({
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 self-end sm:self-center shrink-0 w-full sm:w-auto mt-3 sm:mt-0">
           <Button
             type="button"
-            onClick={async () => {
-              const { toast } = await import('react-hot-toast');
-              const toastId = toast.loading('Approving request...');
-              try {
-                const { acceptBookingAction } = await import('@/app/actions/bookings');
-                const res = await acceptBookingAction(topRequest.id);
-                if (res?.success) {
-                  toast.success('Request approved!', { id: toastId });
-                  await onActionComplete?.();
-                  router.refresh();
-                } else {
-                  toast.error(res?.message || res?.error || 'Failed to approve', { id: toastId });
-                }
-              } catch (e: any) {
-                toast.error(e?.message || 'Failed to approve', { id: toastId });
-              }
-            }}
+            disabled={isActionLoading}
+            onClick={() => handleBookingDecision('approve')}
             variant="primary"
             size="sm"
             className="rounded-full text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white min-h-[36px] px-4"
@@ -168,23 +179,8 @@ export function OwnerActionRequiredPanel({
           </Button>
           <Button
             type="button"
-            onClick={async () => {
-              const { toast } = await import('react-hot-toast');
-              const toastId = toast.loading('Rejecting request...');
-              try {
-                const { rejectBookingAction } = await import('@/app/actions/bookings');
-                const res = await rejectBookingAction(topRequest.id);
-                if (res?.success) {
-                  toast.success('Request rejected!', { id: toastId });
-                  await onActionComplete?.();
-                  router.refresh();
-                } else {
-                  toast.error(res?.message || res?.error || 'Failed to reject', { id: toastId });
-                }
-              } catch (e: any) {
-                toast.error(e?.message || 'Failed to reject', { id: toastId });
-              }
-            }}
+            disabled={isActionLoading}
+            onClick={() => handleBookingDecision('reject')}
             variant="outline"
             size="sm"
             className="rounded-full text-xs font-bold border-rose-500/40 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30 min-h-[36px] px-4"
