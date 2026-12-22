@@ -184,18 +184,12 @@ describe('Fatal Error Remediation Suite (8 Checks)', () => {
       resolveKycBannerTitle('not_started'),
       'Complete Store KYC Verification'
     );
-    assert.strictEqual(
-      resolveKycBannerTitle('draft', 1),
-      'KYC step 1 of 3 saved'
-    );
-    assert.strictEqual(
-      resolveKycBannerTitle('draft', 2),
-      'KYC step 2 of 3 saved'
-    );
-    assert.strictEqual(
-      resolveKycBannerTitle('draft', 3),
-      'KYC step 3 of 3 saved'
-    );
+    for (const step of [0, 1, 2, 3]) {
+      assert.strictEqual(
+        resolveKycBannerTitle('draft', step),
+        'KYC step ' + (step + 1) + ' of 4 saved'
+      );
+    }
     assert.strictEqual(
       resolveKycBannerTitle('submitted'),
       'Store KYC Under Review'
@@ -216,7 +210,7 @@ describe('Fatal Error Remediation Suite (8 Checks)', () => {
 
   it('Check 8: KYC_BANNER_COPY.draft.title is defined as string to prevent TS2339 / runtime crashes', () => {
     assert.strictEqual(typeof KYC_BANNER_COPY.draft.title, 'string');
-    assert.strictEqual(KYC_BANNER_COPY.draft.title, 'KYC step 1 of 3 saved');
+    assert.strictEqual(KYC_BANNER_COPY.draft.title, 'KYC step 1 of 4 saved');
     assert.strictEqual(typeof KYC_BANNER_COPY.not_started.title, 'string');
     assert.strictEqual(typeof KYC_BANNER_COPY.submitted.title, 'string');
   });
