@@ -11,6 +11,56 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  secret-defaults:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Check tracked secret defaults (no npm required)
+        run: python scripts/audit/check_secret_defaults.py
+
+      - name: Verify secret checker against synthetic offline fixtures
+        run: python scripts/audit/check_secret_defaults.py --self-test
+
+      - name: Verify PR 0A Python modules import without network access
+        run: |
+          python -c "
+          import importlib.util, pathlib, socket
+          def deny(*a, **k): raise AssertionError('Unexpected network call during import')
+          socket.create_connection = deny
+          root = pathlib.Path('.')
+          spec1 = importlib.util.spec_from_file_location('avo_hybrid_engine', root / '.avo' / 'hybrid_engine.py')
+          m1 = importlib.util.module_from_spec(spec1)
+          spec1.loader.exec_module(m1)
+          try:
+              m1.get_nvidia_api_key()
+              raise AssertionError('Expected RuntimeError for missing NVIDIA_API_KEY')
+          except RuntimeError:
+              pass
+          spec2 = importlib.util.spec_from_file_location('test_booking_flow', root / 'test_booking_flow.py')
+          m2 = importlib.util.module_from_spec(spec2)
+          spec2.loader.exec_module(m2)
+          try:
+              m2.load_test_config({})
+              raise AssertionError('Expected RuntimeError for missing test env vars')
+          except RuntimeError:
+              pass
+          for bad in ('https://www.gorentls.com/api', 'http://example.com:8080/api', 'http://user:pass@127.0.0.1:8080/api', 'http://127.0.0.1:8080/other'):
+              try:
+                  m2.validate_base_url(bad)
+                  raise AssertionError('Expected ValueError for disallowed URL')
+              except ValueError:
+                  pass
+          print('PR0A_IMPORT_SAFETY_OK')
+          "
+
   frontend:
     runs-on: ubuntu-latest
     steps:
