@@ -13,10 +13,11 @@ import hashlib
 import hmac
 import os
 import time
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 from urllib.parse import urlparse
 
-import requests
+if TYPE_CHECKING:
+    import requests
 
 ALLOWED_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 APPROVED_API_PREFIX = "/api"
@@ -90,6 +91,8 @@ def load_test_config(env: Mapping[str, str] | None = None) -> dict[str, str]:
 
 def create_local_session() -> requests.Session:
     """Create a requests Session that ignores proxy/netrc environment settings."""
+    import requests
+
     session = requests.Session()
     session.trust_env = False
     return session
