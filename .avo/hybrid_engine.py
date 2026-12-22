@@ -20,7 +20,14 @@ from datetime import datetime, timezone
 
 MEM_FILE = ".agent_memory.json"
 STAGNATION_THRESHOLD = 3
-NVIDIA_API_KEY = os.environ.get("NVIDIA_API_KEY", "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")
+NVIDIA_API_KEY = os.environ.get("NVIDIA_API_KEY")
+
+
+def get_nvidia_api_key() -> str:
+    key = (os.environ.get("NVIDIA_API_KEY") or "").strip()
+    if not key:
+        raise RuntimeError("[CRITICAL_SECURITY] NVIDIA_API_KEY environment variable is not configured. Failing closed.")
+    return key
 NVIDIA_NIM_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 
 # Model Routing on NVIDIA NIM
@@ -83,8 +90,9 @@ class HybridAVODSHEngine:
             "max_tokens": 1024
         }
         
+        api_key = get_nvidia_api_key()
         headers = {
-            "Authorization": f"Bearer {NVIDIA_API_KEY}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
             "User-Agent": "AVO-DSH-HybridEngine/1.5.0"
         }
@@ -127,7 +135,7 @@ class HybridAVODSHEngine:
             print(f"[DSH Engine] Invoking dsh CLI runner with NVIDIA NIM endpoint ({selected_model})...")
             env = os.environ.copy()
             env["OPENAI_API_BASE"] = "https://integrate.api.nvidia.com/v1"
-            env["OPENAI_API_KEY"] = NVIDIA_API_KEY
+            env["OPENAI_API_KEY"] = get_nvidia_api_key()
             cmd = f'dsh run --mode {mode} --workspace "{self.workspace_path}" "{task_prompt}"'
             proc = subprocess.run(cmd, shell=True, capture_output=True, text=True, cwd=self.workspace_path, env=env)
             output = proc.stdout + proc.stderr
