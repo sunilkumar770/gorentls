@@ -5,6 +5,7 @@ const {
   state,
   mockRazorpayCtor,
   mockRazorpayRefund,
+  mockRazorpayRefundFetch,
   mockGetRazorpayKeys,
   mockSupabaseFrom,
   mockSupabaseRpc,
@@ -27,16 +28,18 @@ const {
   };
 
   const mockRazorpayRefund = vi.fn();
+  const mockRazorpayRefundFetch = vi.fn(async (id: string) => ({ id, status: 'processed' }));
   const mockRazorpayCtor = vi.fn(function MockRazorpay(this: any) {
     state.razorpayCtorCalls += 1;
     this.payments = { refund: mockRazorpayRefund };
+    this.refunds = { fetch: mockRazorpayRefundFetch };
   });
 
   const mockGetRazorpayKeys = vi.fn(() => {
     state.razorpayKeyCalls += 1;
     return {
-      keyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_live_12345678901234',
-      keySecret: process.env.RAZORPAY_KEY_SECRET || '123456789012345678901234',
+      keyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_synthetic_worker',
+      keySecret: process.env.RAZORPAY_KEY_SECRET || 'synthetic_test_secret',
     };
   });
 
@@ -55,22 +58,46 @@ const {
     return 0;
   }
 
+  function evalSingleFilter(part: string, row: Record<string, any>): boolean {
+    const dotIdx = part.indexOf('.');
+    const rest = part.slice(dotIdx + 1);
+    const col = part.slice(0, dotIdx);
+    const dot2 = rest.indexOf('.');
+    const op = rest.slice(0, dot2);
+    const val = rest.slice(dot2 + 1);
+    const rv = row[col];
+    if (op === 'is' && val === 'null') return rv === null || rv === undefined;
+    if (op === 'lte') return rv !== null && rv !== undefined && String(rv) <= val;
+    if (op === 'lt') return rv !== null && rv !== undefined && String(rv) < val;
+    if (op === 'eq') return String(rv) === val;
+    return false;
+  }
+
+  function splitTopLevelOr(expr: string): string[] {
+    const parts: string[] = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < expr.length; i++) {
+      if (expr[i] === '(') depth++;
+      else if (expr[i] === ')') depth--;
+      else if (expr[i] === ',' && depth === 0) {
+        parts.push(expr.slice(start, i).trim());
+        start = i + 1;
+      }
+    }
+    parts.push(expr.slice(start).trim());
+    return parts.filter(Boolean);
+  }
+
   function parseOrClause(expr: string): (r: Record<string, any>) => boolean {
-    const parts = expr.split(',').map((s) => s.trim());
+    const parts = splitTopLevelOr(expr);
     return (row) =>
       parts.some((part) => {
-        const dotIdx = part.indexOf('.');
-        const rest = part.slice(dotIdx + 1);
-        const col = part.slice(0, dotIdx);
-        const dot2 = rest.indexOf('.');
-        const op = rest.slice(0, dot2);
-        const val = rest.slice(dot2 + 1);
-        const rv = row[col];
-        if (op === 'is' && val === 'null') return rv === null || rv === undefined;
-        if (op === 'lte') return rv !== null && rv !== undefined && String(rv) <= val;
-        if (op === 'lt') return rv !== null && rv !== undefined && String(rv) < val;
-        if (op === 'eq') return String(rv) === val;
-        return false;
+        if (part.startsWith('and(') && part.endsWith(')')) {
+          const inner = splitTopLevelOr(part.slice(4, -1));
+          return inner.every((sub) => evalSingleFilter(sub, row));
+        }
+        return evalSingleFilter(part, row);
       });
   }
 
@@ -210,9 +237,31 @@ const {
     update: (patch: Record<string, any>) => makeUpdateBuilder(table, patch),
   }));
 
-  const mockSupabaseRpc = vi.fn(async () => {
-    if (state.rpcError) return { error: state.rpcError };
-    return { error: null };
+  const mockSupabaseRpc = vi.fn(async (fnName?: string, args?: Record<string, any>): Promise<{ data?: any; error: any }> => {
+    if (state.rpcError) return { data: null, error: state.rpcError };
+    if (fnName === 'finalize_refund_claim_and_split' && args) {
+      const row = state.refund_outbox.find((r) => r.id === args.p_outbox_id);
+      if (!row) return { data: [{ applied: false, reason: 'OUTBOX_NOT_FOUND' }], error: null };
+      if (state.onBeforeUpdate) {
+        await state.onBeforeUpdate('refund_outbox', row, { status: 'COMPLETED' });
+      }
+      if (state.updateErrorHook) {
+        const key = 'refund_outbox';
+        state.updateCallCounts[key] = (state.updateCallCounts[key] || 0) + 1;
+        const err = state.updateErrorHook('refund_outbox', row, { status: 'COMPLETED' }, state.updateCallCounts[key]);
+        if (err) return { data: null, error: err };
+      }
+      if (row.status !== 'PROCESSING' || row.claim_token !== args.p_claim_token) {
+        return { data: [{ applied: false, reason: 'CLAIM_OWNERSHIP_LOST' }], error: null };
+      }
+      row.status = 'COMPLETED';
+      row.rp_refund_id = args.p_rp_refund_id || row.rp_refund_id;
+      row.claim_token = null;
+      row.claim_expires_at = null;
+      row.updated_at = new Date().toISOString();
+      return { data: [{ applied: true, reason: 'COMPLETED' }], error: null };
+    }
+    return { data: null, error: null };
   });
 
   const mockGetSupabaseAdminClient = vi.fn(() => {
@@ -226,6 +275,7 @@ const {
     state,
     mockRazorpayCtor,
     mockRazorpayRefund,
+    mockRazorpayRefundFetch,
     mockGetRazorpayKeys,
     mockSupabaseFrom,
     mockSupabaseRpc,
@@ -276,6 +326,7 @@ function resetState() {
 describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockRazorpayRefundFetch.mockImplementation(async (id: string) => ({ id, status: 'processed' }));
     resetState();
     vi.useFakeTimers();
     vi.setSystemTime(BASE_NOW);
@@ -286,8 +337,8 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service-role-test-key');
     vi.stubEnv('ENABLE_REFUNDS', 'true');
     vi.stubEnv('ENABLE_PAYOUTS', 'true');
-    vi.stubEnv('NEXT_PUBLIC_RAZORPAY_KEY_ID', 'rzp_live_12345678901234');
-    vi.stubEnv('RAZORPAY_KEY_SECRET', '123456789012345678901234');
+    vi.stubEnv('NEXT_PUBLIC_RAZORPAY_KEY_ID', 'rzp_test_synthetic_worker');
+    vi.stubEnv('RAZORPAY_KEY_SECRET', 'synthetic_test_secret');
     vi.stubEnv('RAZORPAY_X_ACCOUNT_NUMBER', '2323230012345678');
     vi.stubEnv('RAZORPAY_LIVE_MODE', 'true');
   });
@@ -500,8 +551,11 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
         succeeded: 1,
         failed: 1,
       });
-      // Must NOT revert back to PENDING after process_refund_split already succeeded
-      expect(state.refund_outbox.find((r) => r.id === 'r-fail-complete')?.status).toBe('PROCESSING');
+      // Because finalize_refund_claim_and_split is atomic, a failure rolls back both ledger and COMPLETED write, safely releasing to PENDING with rp_refund_id preserved
+      const failedRow = state.refund_outbox.find((r) => r.id === 'r-fail-complete');
+      expect(failedRow?.status).toBe('PENDING');
+      expect(failedRow?.rp_refund_id).toBe('rfnd_fc');
+      expect(failedRow?.claim_token).toBeNull();
     });
 
     it('two concurrent workers CAS-claim so provider refund is called exactly once', async () => {
@@ -561,7 +615,7 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
       });
       expect(mockRazorpayRefund).not.toHaveBeenCalled();
       expect(mockSupabaseRpc).toHaveBeenCalledWith(
-        'process_refund_split',
+        'finalize_refund_claim_and_split',
         expect.objectContaining({ p_rp_refund_id: 'rfnd_already_persisted' })
       );
       expect(state.refund_outbox[0].status).toBe('COMPLETED');
@@ -1446,7 +1500,10 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
         const row = state.refund_outbox.find((r) => r.id === 'r-reclaim-null-ok')!;
         tokenDuringRpc = row.claim_token;
         expiresDuringRpc = row.claim_expires_at;
-        return { error: null };
+        row.status = 'COMPLETED';
+        row.claim_token = null;
+        row.claim_expires_at = null;
+        return { data: [{ applied: true, reason: 'COMPLETED' }], error: null };
       });
 
       const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
@@ -1793,6 +1850,95 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
       expect(state.payouts[0].status).toBe('PENDING');
       expect(state.payouts[0].claim_token).toBeNull();
       expect(state.payouts[0].claim_expires_at).toBeNull();
+    });
+
+    it('refund-retry: keeps rp_refund_id and schedules PENDING retry when Razorpay refund status is pending', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-pending-status',
+          booking_id: 'bk-ps-01',
+          payment_id: 'pay_ps_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: null,
+          retry_count: 0,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockRazorpayRefund.mockResolvedValueOnce({ id: 'rfnd_pending_1', status: 'pending' });
+      mockRazorpayRefundFetch.mockResolvedValueOnce({ id: 'rfnd_pending_1', status: 'pending' });
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(500);
+      expect(mockSupabaseRpc).not.toHaveBeenCalled();
+      expect(state.refund_outbox[0].status).toBe('PENDING');
+      expect(state.refund_outbox[0].rp_refund_id).toBe('rfnd_pending_1');
+      expect(state.refund_outbox[0].claim_token).toBeNull();
+      expect(state.refund_outbox[0].next_retry_at).toBeTruthy();
+    });
+
+    it('refund-retry: halts to FAILED when persisted rp_refund_id resolves to failed on Razorpay fetch', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-failed-fetch',
+          booking_id: 'bk-ff-01',
+          payment_id: 'pay_ff_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: 'rfnd_failed_1',
+          retry_count: 0,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockRazorpayRefundFetch.mockResolvedValueOnce({ id: 'rfnd_failed_1', status: 'failed' });
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(500);
+      expect(mockRazorpayRefund).not.toHaveBeenCalled();
+      expect(mockRazorpayRefundFetch).toHaveBeenCalledWith('rfnd_failed_1');
+      expect(mockSupabaseRpc).not.toHaveBeenCalled();
+      expect(state.refund_outbox[0].status).toBe('FAILED');
+      expect(state.refund_outbox[0].claim_token).toBeNull();
+    });
+
+    it('refund-retry: skips finalization when transactional finalize_refund_claim_and_split reports claim ownership lost', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-lost-finalize',
+          booking_id: 'bk-lf-01',
+          payment_id: 'pay_lf_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: 'rfnd_ok_1',
+          retry_count: 0,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockRazorpayRefundFetch.mockResolvedValueOnce({ id: 'rfnd_ok_1', status: 'processed' });
+      state.onBeforeUpdate = async (table, row, patch) => {
+        if (table === 'refund_outbox' && patch.status === 'COMPLETED') {
+          row.claim_token = '00000000-0000-4000-8000-999999999999';
+        }
+      };
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      const json = await res.json();
+      expect(json.succeeded).toBe(0);
+      expect(json.skipped).toBe(1);
+      expect(state.refund_outbox[0].status).toBe('PROCESSING');
+      expect(state.refund_outbox[0].claim_token).toBe('00000000-0000-4000-8000-999999999999');
     });
   });
 });

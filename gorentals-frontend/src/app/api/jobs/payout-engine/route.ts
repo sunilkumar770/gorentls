@@ -220,12 +220,12 @@ async function handlePayoutEngine(req: Request) {
       }
     }
 
-    // 5. Find stale PROCESSING payout leases (NULL updated_at or older than STALE_PROCESSING_MS), bounded and oldest-first
+    // 5. Find stale PROCESSING payout leases (claim_expires_at expired, or legacy NULL claim_expires_at with old updated_at), bounded and oldest-first
     const { data: staleData, error: staleErr } = await supabase
       .from('payouts')
       .select('*')
       .eq('status', 'PROCESSING')
-      .or(`updated_at.is.null,updated_at.lte.${staleCutoffIso}`)
+      .or(`claim_expires_at.lte.${nowIso},and(claim_expires_at.is.null,updated_at.is.null),and(claim_expires_at.is.null,updated_at.lte.${staleCutoffIso})`)
       .order('updated_at', { ascending: true, nullsFirst: true })
       .order('id', { ascending: true })
       .limit(BATCH_SIZE);

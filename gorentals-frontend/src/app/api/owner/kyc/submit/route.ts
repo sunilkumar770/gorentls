@@ -34,12 +34,20 @@ export async function POST(req: NextRequest) {
     const admin = getSupabaseAdminClient();
     const nowIso = new Date().toISOString();
 
-    // Guard: Prevent demoting already approved owner KYC applications
-    const { data: existingApp } = await admin
+    // Guard: Prevent demoting already approved owner KYC applications (fail closed on read error)
+    const { data: existingApp, error: existingAppError } = await admin
       .from('owner_kyc_applications')
       .select('id, status')
       .eq('user_id', user.id)
       .maybeSingle();
+
+    if (existingAppError) {
+      console.error('[submitKYC] Failed to check existing KYC application:', existingAppError);
+      return NextResponse.json(
+        { success: false, error: 'Failed to verify current KYC application status.' },
+        { status: 500 }
+      );
+    }
 
     if (existingApp?.status === 'APPROVED') {
       return NextResponse.json(
@@ -158,7 +166,8 @@ export async function POST(req: NextRequest) {
       );
 
     if (payoutError) {
-      console.warn('[submitKYC] Payout methods upsert note:', payoutError);
+      console.error('[submitKYC] Failed to upsert payout_methods:', payoutError);
+      return NextResponse.json({ success: false, error: 'Failed to record payout method.' }, { status: 500 });
     }
 
     // 5. Update/Upsert owner_kyc_applications
@@ -203,7 +212,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 6. Update user_profiles kyc_status
-    await admin
+    const { error: profileError } = await admin
       .from('user_profiles')
       .update({
         kyc_status: 'SUBMITTED',
@@ -212,11 +221,21 @@ export async function POST(req: NextRequest) {
       })
       .eq('user_id', user.id);
 
+    if (profileError) {
+      console.error('[submitKYC] Failed to update user_profiles kyc_status:', profileError);
+      return NextResponse.json({ success: false, error: 'Failed to synchronize owner profile status.' }, { status: 500 });
+    }
+
     // 7. Clear or advance kyc_drafts
-    await admin
+    const { error: draftError } = await admin
       .from('kyc_drafts')
       .update({ current_step: 3, updated_at: nowIso })
       .eq('user_id', user.id);
+
+    if (draftError) {
+      console.error('[submitKYC] Failed to update kyc_drafts:', draftError);
+      return NextResponse.json({ success: false, error: 'Failed to update KYC draft progress.' }, { status: 500 });
+    }
 
     // 8. Dispatch notification & email to owner
     const notificationResult = await dispatchKycEventNotification({

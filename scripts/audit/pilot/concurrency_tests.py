@@ -123,7 +123,7 @@ def _capture_sql(booking_id: str, payment_id: str, order_id: str) -> str:
     """
 
 
-def run_pay12_capture_vs_expiry(cid: str) -> dict:
+def run_pay12_capture_vs_expiry(cid: str, expected_confirmed: int = 1) -> dict:
     """Verify PAY-12 across capture_first, expiry_first, and barrier-synchronized overlap schedules."""
     scenarios = {}
 
@@ -292,7 +292,7 @@ def run_pay12_capture_vs_expiry(cid: str) -> dict:
         and st4.get("payments_count") == 1
         and st4.get("outbox_count") == 1
         and st4.get("security_hold_rows") == 0
-        and confirmed_l4 == 1
+        and confirmed_l4 == expected_confirmed
     )
     scenarios["overlap_competitor"] = {
         "passed": ovc_ok,
@@ -473,13 +473,11 @@ def main() -> int:
         help="Force a failing race assertion and exit nonzero to prove CI catches concurrency failures",
     )
     args = ap.parse_args()
-    out = [run_pay12_capture_vs_expiry(args.container), run_ops10_two_worker_claim(args.container)]
-    if args.negative_control:
-        out.append({
-            "test": "NEGATIVE-CONTROL",
-            "status": "FAILED",
-            "error": "Forced negative-control failure to verify CI fails on broken concurrency assertions",
-        })
+    expected_confirmed = 2 if args.negative_control else 1
+    out = [
+        run_pay12_capture_vs_expiry(args.container, expected_confirmed=expected_confirmed),
+        run_ops10_two_worker_claim(args.container),
+    ]
     print(json.dumps(out, indent=2, sort_keys=True))
     return 0 if all(x["status"] == "PASSED" for x in out) else 1
 

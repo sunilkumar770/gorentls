@@ -23,7 +23,7 @@ SUITES = {'phase1_owner_compliance.test.sql': 78,
           'p0_late_capture_recovery.test.sql': 31}
 NEEDED = {'acquire_booking_lock','confirm_payment_and_booking','create_booking_transaction',
           'transition_booking_status','transition_expired_bookings','process_refund_split',
-          'process_payout_split'}
+          'process_payout_split','finalize_refund_claim_and_split'}
 
 class Stop(Exception):
     pass
@@ -117,15 +117,39 @@ def new_database(image_id):
                           '-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1',
                           '-v','VERBOSITY=verbose','-f','-',data=content)
         # Wait for final postgres server, not the temporary init process.
+        sql.cid = cid
+        diag = {'state': 'unknown', 'exit_code': 'unknown', 'oom_killed': 'unknown',
+                'pid1': 'unknown', 'socket_ready': False, 'sql_probe': False}
         for _ in range(90):
             try:
-                if docker('exec',cid,'cat','/proc/1/comm')=='postgres' and sql(b'SELECT 1;')=='1':
-                    break
+                state_line = docker('inspect', '--format',
+                                    '{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}', cid)
+                parts = state_line.split('|')
+                if len(parts) == 3:
+                    diag['state'], diag['exit_code'], diag['oom_killed'] = parts
+                if diag['state'] in ('exited', 'dead'):
+                    raise Stop(f"container exited during startup: state={diag['state']} exit_code={diag['exit_code']} oom_killed={diag['oom_killed']} pid1={diag['pid1']} socket_ready={diag['socket_ready']} sql_probe={diag['sql_probe']}")
+            except Stop as exc:
+                if 'container exited during startup' in str(exc):
+                    raise
+            try:
+                diag['pid1'] = docker('exec', cid, 'cat', '/proc/1/comm')
             except Stop:
-                pass
+                diag['pid1'] = 'unreachable'
+            try:
+                docker('exec', cid, 'pg_isready', '-U', 'postgres', '-h', '/var/run/postgresql')
+                diag['socket_ready'] = True
+            except Stop:
+                diag['socket_ready'] = False
+            try:
+                diag['sql_probe'] = (sql(b'SELECT 1;') == '1')
+            except Stop:
+                diag['sql_probe'] = False
+            if diag['pid1'] == 'postgres' and diag['socket_ready'] and diag['sql_probe']:
+                break
             time.sleep(1)
         else:
-            raise Stop('image startup failed, check local Supabase PG17 prerequisites')
+            raise Stop(f"image startup failed: state={diag['state']} exit_code={diag['exit_code']} oom_killed={diag['oom_killed']} pid1={diag['pid1']} socket_ready={diag['socket_ready']} sql_probe={diag['sql_probe']}")
         guards(json.loads(docker('inspect',cid))[0])
         probe = sql(b"""SELECT current_setting('server_version_num')::int/10000,
           (SELECT setting FROM pg_settings WHERE name='cron.launch_active_jobs'),

@@ -123,14 +123,10 @@ function makeValidRequest() {
 }
 
 describe('POST /api/owner/kyc/submit notification contract', () => {
-  const originalEnv = { ...process.env };
-  const originalFetch = global.fetch;
-
   beforeEach(() => {
     vi.resetAllMocks();
-    process.env = { ...originalEnv };
-    delete process.env.EMAIL_SINK_MODE;
-    process.env.RESEND_API_KEY = 're_test_synthetic';
+    vi.stubEnv('EMAIL_SINK_MODE', '');
+    vi.stubEnv('RESEND_API_KEY', 're_test_synthetic');
 
     mocks.getCurrentUser.mockResolvedValue({
       id: 'owner-user-1',
@@ -154,8 +150,8 @@ describe('POST /api/owner/kyc/submit notification contract', () => {
   });
 
   afterEach(() => {
-    process.env = originalEnv;
-    global.fetch = originalFetch;
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
@@ -163,7 +159,7 @@ describe('POST /api/owner/kyc/submit notification contract', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'em_201' }), { status: 201 }));
-    global.fetch = fetchMock;
+    vi.stubGlobal('fetch', fetchMock);
 
     const res = await POST(makeValidRequest());
     const body = await res.json();
@@ -184,7 +180,7 @@ describe('POST /api/owner/kyc/submit notification contract', () => {
     'retains submission receipt and flags email as retryable on Resend HTTP %i',
     async (status) => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      global.fetch = vi.fn().mockResolvedValueOnce(new Response('provider error', { status }));
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('provider error', { status })));
 
       const res = await POST(makeValidRequest());
       const body = await res.json();
@@ -216,9 +212,10 @@ describe('POST /api/owner/kyc/submit notification contract', () => {
       data: null,
       error: { message: 'insert denied' },
     });
-    global.fetch = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'em_ok' }), { status: 201 }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ id: 'em_ok' }), { status: 201 }))
+    );
 
     const res = await POST(makeValidRequest());
     const body = await res.json();
@@ -234,9 +231,9 @@ describe('POST /api/owner/kyc/submit notification contract', () => {
   });
 
   it('retains submission receipt and skips email without calling fetch when RESEND_API_KEY is missing', async () => {
-    delete process.env.RESEND_API_KEY;
+    vi.stubEnv('RESEND_API_KEY', '');
     const fetchMock = vi.fn();
-    global.fetch = fetchMock;
+    vi.stubGlobal('fetch', fetchMock);
 
     const res = await POST(makeValidRequest());
     const body = await res.json();
@@ -251,7 +248,7 @@ describe('POST /api/owner/kyc/submit notification contract', () => {
   });
 
   it('retains submission receipt and flags email as retryable on thrown fetch transport error', async () => {
-    global.fetch = vi.fn().mockRejectedValueOnce(new Error('network reset'));
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new Error('network reset')));
 
     const res = await POST(makeValidRequest());
     const body = await res.json();
@@ -267,9 +264,9 @@ describe('POST /api/owner/kyc/submit notification contract', () => {
   });
 
   it('retains submission receipt and sinks email without calling fetch when EMAIL_SINK_MODE=true', async () => {
-    process.env.EMAIL_SINK_MODE = 'true';
+    vi.stubEnv('EMAIL_SINK_MODE', 'true');
     const fetchMock = vi.fn();
-    global.fetch = fetchMock;
+    vi.stubGlobal('fetch', fetchMock);
 
     const res = await POST(makeValidRequest());
     const body = await res.json();
@@ -281,5 +278,32 @@ describe('POST /api/owner/kyc/submit notification contract', () => {
     expect(body.notification.channels.email.status).toBe('sunk');
     expect(body.notification.retryableChannels).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('fails closed with HTTP 500 when existing KYC application status lookup errors', async () => {
+    mocks.existingAppMaybeSingle.mockResolvedValueOnce({
+      data: null,
+      error: { message: 'db connection reset' },
+    });
+
+    const res = await POST(makeValidRequest());
+    const body = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(body.success).toBe(false);
+    expect(mocks.declarationsInsert).not.toHaveBeenCalled();
+  });
+
+  it('returns HTTP 500 when user_profiles kyc_status synchronization fails', async () => {
+    mocks.userProfilesUpdateEq.mockResolvedValueOnce({
+      error: { message: 'profile update failed' },
+    });
+
+    const res = await POST(makeValidRequest());
+    const body = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(body.success).toBe(false);
+    expect(mocks.notificationsInsertSingle).not.toHaveBeenCalled();
   });
 });

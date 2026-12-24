@@ -46,14 +46,10 @@ import { dispatchKycEventNotification } from '../src/lib/kyc/notifications';
 import { generateRecoveryLinkAction } from '../src/app/actions/recovery';
 
 describe('MSG-05 notification channel honesty and email sink guards', () => {
-  const originalEnv = { ...process.env };
-  const originalFetch = global.fetch;
-
   beforeEach(() => {
     vi.resetAllMocks();
-    process.env = { ...originalEnv };
-    delete process.env.EMAIL_SINK_MODE;
-    process.env.RESEND_API_KEY = 're_test_synthetic';
+    vi.stubEnv('EMAIL_SINK_MODE', '');
+    vi.stubEnv('RESEND_API_KEY', 're_test_synthetic');
     mocks.adminInsert.mockResolvedValue({ data: { id: 'notif-1' }, error: null });
     mocks.generateLink.mockResolvedValue({
       data: { properties: { action_link: 'https://example.invalid/reset' } },
@@ -65,13 +61,13 @@ describe('MSG-05 notification channel honesty and email sink guards', () => {
   });
 
   afterEach(() => {
-    process.env = originalEnv;
-    global.fetch = originalFetch;
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it('reports in-app failure honestly instead of returning success=true', async () => {
     mocks.adminInsert.mockResolvedValueOnce({ data: null, error: { message: 'insert denied' } });
-    global.fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ id: 'em_1' }), { status: 201 }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ id: 'em_1' }), { status: 201 })));
 
     const result = await dispatchKycEventNotification({
       userId: 'user-1',
@@ -87,7 +83,7 @@ describe('MSG-05 notification channel honesty and email sink guards', () => {
 
   it('treats Resend 429/503 as retryable email failure', async () => {
     for (const status of [429, 503]) {
-      global.fetch = vi.fn().mockResolvedValueOnce(new Response('rate limited', { status }));
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('rate limited', { status })));
       const result = await dispatchKycEventNotification({
         userId: 'user-1',
         event: 'SUBMITTED',
@@ -101,7 +97,7 @@ describe('MSG-05 notification channel honesty and email sink guards', () => {
   });
 
   it('records thrown email transport errors as retryable failure', async () => {
-    global.fetch = vi.fn().mockRejectedValueOnce(new Error('network reset'));
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new Error('network reset')));
     const result = await dispatchKycEventNotification({
       userId: 'user-1',
       event: 'SUBMITTED',
@@ -113,9 +109,9 @@ describe('MSG-05 notification channel honesty and email sink guards', () => {
   });
 
   it('sinks outbound KYC email without calling Resend when EMAIL_SINK_MODE=true', async () => {
-    process.env.EMAIL_SINK_MODE = 'true';
+    vi.stubEnv('EMAIL_SINK_MODE', 'true');
     const fetchMock = vi.fn();
-    global.fetch = fetchMock;
+    vi.stubGlobal('fetch', fetchMock);
 
     const result = await dispatchKycEventNotification({
       userId: 'user-1',
@@ -128,18 +124,18 @@ describe('MSG-05 notification channel honesty and email sink guards', () => {
   });
 
   it('refuses to call Resend in generateRecoveryLinkAction when RESEND_API_KEY is missing', async () => {
-    delete process.env.RESEND_API_KEY;
+    vi.stubEnv('RESEND_API_KEY', '');
     const fetchMock = vi.fn();
-    global.fetch = fetchMock;
+    vi.stubGlobal('fetch', fetchMock);
 
     await expect(generateRecoveryLinkAction('owner@example.invalid', 'reset')).rejects.toThrow(/email service/i);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('sinks recovery email without calling Resend when EMAIL_SINK_MODE=true', async () => {
-    process.env.EMAIL_SINK_MODE = 'true';
+    vi.stubEnv('EMAIL_SINK_MODE', 'true');
     const fetchMock = vi.fn();
-    global.fetch = fetchMock;
+    vi.stubGlobal('fetch', fetchMock);
 
     const res = await generateRecoveryLinkAction('owner@example.invalid', 'reset');
     expect(fetchMock).not.toHaveBeenCalled();
@@ -148,7 +144,7 @@ describe('MSG-05 notification channel honesty and email sink guards', () => {
   });
 
   it('reports Resend 201 as accepted (not final delivery) for recovery email', async () => {
-    global.fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ id: 'em_2' }), { status: 201 }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ id: 'em_2' }), { status: 201 })));
     const res = await generateRecoveryLinkAction('owner@example.invalid', 'reset');
     expect(res.success).toBe(true);
     expect(res.deliveryStatus).toBe('accepted');

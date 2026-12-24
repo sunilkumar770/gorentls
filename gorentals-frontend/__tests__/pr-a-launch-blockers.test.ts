@@ -25,6 +25,7 @@ vi.mock('@/lib/razorpay', () => ({
 vi.mock('razorpay', () => ({
   default: class MockRazorpay {
     payments = { refund: mockRazorpayRefund };
+    refunds = { fetch: vi.fn(async (id: string) => ({ id, status: 'processed' })) };
   },
 }));
 
@@ -122,7 +123,7 @@ describe('PR A Launch Blockers', () => {
       rp_refund_id: 'rfnd_already_created',
     };
 
-    mockRpc.mockResolvedValueOnce({ error: null });
+    mockRpc.mockResolvedValueOnce({ data: [{ applied: true, reason: 'COMPLETED' }], error: null });
 
     const makeSelectChain = (rows: any[]) => ({
       eq: vi.fn().mockImplementation((_col: string, val: string) => {
@@ -187,7 +188,7 @@ describe('PR A Launch Blockers', () => {
     const res = await refundRetryPost(req);
     expect(res.status).toBe(200);
     expect(mockRazorpayRefund).not.toHaveBeenCalled();
-    expect(mockRpc).toHaveBeenCalledWith('process_refund_split', expect.objectContaining({
+    expect(mockRpc).toHaveBeenCalledWith('finalize_refund_claim_and_split', expect.objectContaining({
       p_rp_refund_id: 'rfnd_already_created',
     }));
   });

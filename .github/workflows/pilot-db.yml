@@ -31,7 +31,7 @@ jobs:
           image = r.docker('image', 'inspect', '--format', '{{.Id}}', r.IMAGE)
           with r.new_database(image) as sql:
             for p in files: sql(p.read_bytes())
-            cid = r.docker('ps', '-q', '--filter', 'label=gorentls.disposable=pilot').splitlines()[0]
+            cid = sql.cid
             clean = subprocess.run([sys.executable, '-B', 'scripts/audit/pilot/concurrency_tests.py', '--container', cid], capture_output=True, text=True)
             print(clean.stdout)
             if clean.returncode != 0:
@@ -44,8 +44,26 @@ jobs:
             neg = subprocess.run([sys.executable, '-B', 'scripts/audit/pilot/concurrency_tests.py', '--container', cid, '--negative-control'], capture_output=True, text=True)
             assert neg.returncode != 0, 'negative-control MUST exit nonzero'
             neg_results = json.loads(neg.stdout)
-            assert any(x['test'] == 'NEGATIVE-CONTROL' and x['status'] == 'FAILED' for x in neg_results), 'missing NEGATIVE-CONTROL FAILED entry'
-            print(json.dumps({'clean_exit': clean.returncode, 'negative_control_exit': neg.returncode, 'negative_control_verified': True}, sort_keys=True))
+            neg_by_test = {x['test']: x for x in neg_results}
+            assert neg_by_test['PAY-12']['status'] == 'FAILED', 'negative-control MUST fail real PAY-12 assertion'
+          with r.new_database(image) as sql:
+            for i, p in enumerate(files, 1):
+              sql(p.read_bytes())
+              if i == cut:
+                sql((Path('scripts/audit/pilot') / 'legacy.sql').read_bytes())
+                assert sql((Path('scripts/audit/pilot') / 'preserve.sql').read_bytes()) == '1', 'fixture invalid before upgrade'
+            assert sql((Path('scripts/audit/pilot') / 'preserve.sql').read_bytes()) == '1', 'fixture invalid after upgrade'
+            cid_upg = sql.cid
+            upg = subprocess.run([sys.executable, '-B', 'scripts/audit/pilot/concurrency_tests.py', '--container', cid_upg], capture_output=True, text=True)
+            print(upg.stdout)
+            if upg.returncode != 0:
+              print(upg.stderr, file=sys.stderr)
+              sys.exit(upg.returncode)
+            upg_results = json.loads(upg.stdout)
+            upg_by_test = {x['test']: x for x in upg_results}
+            assert upg_by_test['PAY-12']['status'] == 'PASSED', f'upgrade PAY-12 failed: {upg_by_test[\"PAY-12\"]}'
+            assert upg_by_test['OPS-10']['status'] == 'PASSED', f'upgrade OPS-10 failed: {upg_by_test[\"OPS-10\"]}'
+            print(json.dumps({'fresh_exit': clean.returncode, 'upgrade_exit': upg.returncode, 'negative_control_exit': neg.returncode, 'negative_control_detected_by': 'PAY-12'}, sort_keys=True))
           " | tee "$RUNNER_TEMP/pilot-concurrency.json"
       - name: Summarize execution
         if: always()

@@ -106,12 +106,12 @@ async function handleRefundRetry(req: Request) {
     const nowIso = new Date(nowMs).toISOString();
     const staleCutoffIso = new Date(nowMs - STALE_PROCESSING_MS).toISOString();
 
-    // 3. Find stale PROCESSING leases (NULL updated_at or older than STALE_PROCESSING_MS), bounded and oldest-first
+    // 3. Find stale PROCESSING leases (claim_expires_at expired, or legacy NULL claim_expires_at with old updated_at), bounded and oldest-first
     const { data: staleData, error: staleError } = await supabase
       .from('refund_outbox')
       .select('*')
       .eq('status', 'PROCESSING')
-      .or(`updated_at.is.null,updated_at.lte.${staleCutoffIso}`)
+      .or(`claim_expires_at.lte.${nowIso},and(claim_expires_at.is.null,updated_at.is.null),and(claim_expires_at.is.null,updated_at.lte.${staleCutoffIso})`)
       .order('updated_at', { ascending: true, nullsFirst: true })
       .order('id', { ascending: true })
       .limit(BATCH_SIZE);
@@ -173,46 +173,76 @@ async function handleRefundRetry(req: Request) {
       return { rzp: rzpClient, keyId: rzpKeyId };
     };
 
+    const verifyRazorpayRefundSettled = async (
+      refund: any,
+      rpRefundId: string,
+      initialRefundRes?: any
+    ) => {
+      if (rpRefundId.startsWith('ref_mock_')) {
+        return;
+      }
+      const { rzp, keyId } = ensureRazorpay();
+      if (keyId === 'rzp_test_demo') {
+        return;
+      }
+      let res = initialRefundRes;
+      if (!res || res.status !== 'processed') {
+        if (typeof rzp.refunds?.fetch === 'function') {
+          res = await rzp.refunds.fetch(rpRefundId);
+        }
+      }
+      const status = typeof res?.status === 'string' ? res.status.toLowerCase() : 'unknown';
+      if (status === 'failed') {
+        throw new Error(
+          `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} failed for outbox ${refund.id}`
+        );
+      }
+      if (status !== 'processed') {
+        throw new Error(
+          `Razorpay refund ${rpRefundId} status is ${status}; awaiting settlement`
+        );
+      }
+      if (res?.payment_id && res.payment_id !== refund.payment_id) {
+        throw new Error(
+          `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} payment_id mismatch (${res.payment_id} != ${refund.payment_id})`
+        );
+      }
+      if (res?.currency && String(res.currency).toUpperCase() !== 'INR') {
+        throw new Error(
+          `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} currency mismatch (${res.currency})`
+        );
+      }
+      const expectedPaise = Math.round(Number(refund.amount) * 100);
+      if (typeof res?.amount === 'number' && res.amount !== expectedPaise) {
+        throw new Error(
+          `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} amount mismatch (${res.amount} != ${expectedPaise})`
+        );
+      }
+    };
+
     const completeRefundWithRpc = async (refund: any, rpRefundId: string, claimToken: string) => {
-      // C. Call DB stored procedure process_refund_split to execute splits and post ledger entries
-      const { error: rpcError } = await supabase.rpc('process_refund_split', {
-        p_booking_id: refund.booking_id,
-        p_refund_amount: Number(refund.amount),
-        p_reason: refund.reason || 'Cancelled booking',
-        p_rp_refund_id: rpRefundId,
-      });
+      // C. Atomically verify claim_token + lease, execute process_refund_split, and mark COMPLETED in one DB transaction
+      const { data: finalizedRows, error: rpcError } = await supabase.rpc(
+        'finalize_refund_claim_and_split',
+        {
+          p_outbox_id: refund.id,
+          p_claim_token: claimToken,
+          p_booking_id: refund.booking_id,
+          p_refund_amount: Number(refund.amount),
+          p_reason: refund.reason || 'Cancelled booking',
+          p_rp_refund_id: rpRefundId,
+        }
+      );
 
       if (rpcError) {
-        console.error(`[CRITICAL_ALERT] process_refund_split RPC failed for booking ${refund.booking_id}:`, rpcError);
+        console.error(`[CRITICAL_ALERT] finalize_refund_claim_and_split RPC failed for booking ${refund.booking_id}:`, rpcError);
         throw rpcError; // force backoff retry while preserving rp_refund_id
       }
 
-      // D. Mark outbox entry as COMPLETED — guard with status=PROCESSING and claim_token, never overwrite external/reclaimed state
-      const { data: completedRows, error: completedErr } = await supabase
-        .from('refund_outbox')
-        .update({
-          status: 'COMPLETED',
-          claim_token: null,
-          claim_expires_at: null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', refund.id)
-        .eq('status', 'PROCESSING')
-        .eq('claim_token', claimToken)
-        .select('id');
-
-      if (completedErr) {
-        console.error(
-          `[CRITICAL_ALERT] Refund ${refund.id} (rp_refund_id=${rpRefundId}) completed RPC but failed to persist COMPLETED status:`,
-          completedErr
-        );
-        counts.failed += 1;
-        return;
-      }
-
-      if (!completedRows || completedRows.length === 0) {
+      const outcomeRow = Array.isArray(finalizedRows) ? finalizedRows[0] : finalizedRows;
+      if (!outcomeRow || outcomeRow.applied !== true) {
         console.warn(
-          `[refund-job] Post-claim COMPLETED update skipped for refund ${refund.id}; claim ownership lost or row is no longer PROCESSING.`
+          `[refund-job] Transactional finalization skipped for refund ${refund.id}: ${outcomeRow?.reason || 'CLAIM_OWNERSHIP_LOST'}.`
         );
         counts.skipped += 1;
         return;
@@ -321,9 +351,10 @@ async function handleRefundRetry(req: Request) {
 
         counts.reclaimed += 1;
         console.info(
-          `[refund-job] Reconciling stale PROCESSING refund ${refund.id} with persisted rp_refund_id=${refund.rp_refund_id}; skipping Razorpay API call.`
+          `[refund-job] Reconciling stale PROCESSING refund ${refund.id} with persisted rp_refund_id=${refund.rp_refund_id}; verifying Razorpay status before finalizing.`
         );
         try {
+          await verifyRazorpayRefundSettled(refund, refund.rp_refund_id);
           await completeRefundWithRpc(refund, refund.rp_refund_id, claimToken);
         } catch (rpcErr: any) {
           await recordRetryOrHalt(refund, rpcErr, claimToken);
@@ -410,6 +441,7 @@ async function handleRefundRetry(req: Request) {
         }
 
         let rpRefundId = refund.rp_refund_id || '';
+        let initialRefundRes: any = undefined;
 
         // B. Trigger Razorpay Refund API call only if not already initiated/persisted
         if (!rpRefundId) {
@@ -424,7 +456,7 @@ async function handleRefundRetry(req: Request) {
             const amountPaise = Math.round(amountINR * 100);
 
             // Initialize refund with receipt idempotency
-            const refundRes = await rzp.payments.refund(refund.payment_id, {
+            initialRefundRes = await rzp.payments.refund(refund.payment_id, {
               amount: amountPaise,
               speed: 'optimum',
               receipt: `refund_${refund.id}`.slice(0, 40),
@@ -435,7 +467,7 @@ async function handleRefundRetry(req: Request) {
               },
             });
 
-            rpRefundId = typeof refundRes?.id === 'string' ? refundRes.id.trim() : '';
+            rpRefundId = typeof initialRefundRes?.id === 'string' ? initialRefundRes.id.trim() : '';
             if (!rpRefundId) {
               throw new Error(
                 `CRITICAL_MANUAL_REVIEW: Razorpay refund response missing id for outbox ${refund.id}`
@@ -472,10 +504,11 @@ async function handleRefundRetry(req: Request) {
           }
         } else {
           console.info(
-            `[refund-job] Reusing persisted rp_refund_id=${rpRefundId} for outbox ${refund.id}; skipping Razorpay API call.`
+            `[refund-job] Reusing persisted rp_refund_id=${rpRefundId} for outbox ${refund.id}; verifying Razorpay refund status.`
           );
         }
 
+        await verifyRazorpayRefundSettled(refund, rpRefundId, initialRefundRes);
         await completeRefundWithRpc(refund, rpRefundId, claimToken);
       } catch (apiErr: any) {
         await recordRetryOrHalt(refund, apiErr, claimToken);
