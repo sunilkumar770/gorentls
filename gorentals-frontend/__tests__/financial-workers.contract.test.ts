@@ -39,7 +39,7 @@ const {
       amount: matched ? Math.round(Number(matched.amount) * 100) : 0,
     };
   });
-  const mockRazorpayFetchMultipleRefund = vi.fn(async (_paymentId?: string, _opts?: any) => ({ items: [] as any[] }));
+  const mockRazorpayFetchMultipleRefund = vi.fn(async (_paymentId: string, _opts?: any) => ({ items: [] as any[] }));
   const mockRazorpayCtor = vi.fn(function MockRazorpay(this: any) {
     state.razorpayCtorCalls += 1;
     this.payments = {
