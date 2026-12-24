@@ -185,8 +185,13 @@ def new_database(image_id):
         guards(json.loads(docker('inspect',cid))[0])
         if sql(b"SELECT to_regclass('storage.objects') IS NOT NULL;") == 'f':
             # Minimal Supabase Storage bootstrap inside the same isolated --network none container
-            sql(b"""
+            # Executed as supabase_admin (database owner in supabase/postgres:17.6.1.136); migrations still run as postgres
+            docker('exec','-i',cid,'psql','-X','-qAtw','-h','/var/run/postgresql',
+                   '-U','supabase_admin','-d','postgres','-v','ON_ERROR_STOP=1',
+                   '-v','VERBOSITY=verbose','-f','-',data=b"""
                 CREATE SCHEMA IF NOT EXISTS storage;
+                GRANT USAGE, CREATE ON SCHEMA storage TO postgres, supabase_admin, service_role;
+                GRANT USAGE ON SCHEMA storage TO anon, authenticated;
                 CREATE TABLE IF NOT EXISTS storage.buckets (
                   id TEXT PRIMARY KEY,
                   name TEXT NOT NULL,
@@ -210,6 +215,10 @@ def new_database(image_id):
                   last_accessed_at TIMESTAMPTZ DEFAULT NOW()
                 );
                 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+                ALTER TABLE storage.buckets OWNER TO postgres;
+                ALTER TABLE storage.objects OWNER TO postgres;
+                GRANT ALL ON TABLE storage.buckets, storage.objects TO postgres, service_role;
+                GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE storage.buckets, storage.objects TO anon, authenticated;
                 CREATE OR REPLACE FUNCTION storage.foldername(name TEXT)
                 RETURNS TEXT[] LANGUAGE plpgsql AS $$
                 DECLARE _parts TEXT[];
