@@ -256,11 +256,17 @@ const {
         const err = state.updateErrorHook('refund_outbox', row, { status: 'COMPLETED' }, state.updateCallCounts[key]);
         if (err) return { data: null, error: err };
       }
-      if (row.status !== 'PROCESSING' || row.claim_token !== args.p_claim_token) {
+      if (row.status !== 'PROCESSING' || !row.claim_token || !args.p_claim_token || row.claim_token !== args.p_claim_token) {
         return { data: [{ applied: false, reason: 'CLAIM_OWNERSHIP_LOST' }], error: null };
       }
-      if (row.claim_expires_at && new Date(row.claim_expires_at).getTime() <= Date.now()) {
+      if (!row.claim_expires_at || new Date(row.claim_expires_at).getTime() <= Date.now()) {
         return { data: [{ applied: false, reason: 'CLAIM_LEASE_EXPIRED' }], error: null };
+      }
+      if (!row.rp_refund_id || !args.p_rp_refund_id || row.rp_refund_id !== args.p_rp_refund_id) {
+        return { data: [{ applied: false, reason: 'PROVIDER_REFUND_ID_MISMATCH' }], error: null };
+      }
+      if (Math.round(Number(row.amount) * 100) !== Math.round(Number(args.p_refund_amount) * 100)) {
+        return { data: [{ applied: false, reason: 'AMOUNT_MISMATCH' }], error: null };
       }
       row.status = 'COMPLETED';
       row.rp_refund_id = args.p_rp_refund_id || row.rp_refund_id;
@@ -2089,6 +2095,94 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
       expect(json.succeeded).toBe(0);
       expect(json.skipped).toBe(1);
       expect(state.refund_outbox[0].status).toBe('PROCESSING');
+    });
+
+    it('refund-retry: R11 lookup timeout or empty list after AMBIGUOUS_INITIATION never triggers blind duplicate payments.refund', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-ambig-timeout',
+          booking_id: 'bk-at-01',
+          payment_id: 'pay_at_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: null,
+          last_error: 'AMBIGUOUS_INITIATION: gateway socket timeout',
+          retry_count: 1,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+        {
+          id: 'r-ambig-empty',
+          booking_id: 'bk-ae-01',
+          payment_id: 'pay_ae_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: null,
+          last_error: 'AMBIGUOUS_INITIATION: gateway socket timeout',
+          retry_count: 1,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockRazorpayFetchMultipleRefund
+        .mockRejectedValueOnce(new Error('lookup timeout'))
+        .mockResolvedValueOnce({ items: [] });
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(500);
+      expect(mockRazorpayRefund).not.toHaveBeenCalled();
+      expect(mockSupabaseRpc).not.toHaveBeenCalled();
+      expect(state.refund_outbox[0].status).toBe('PENDING');
+      expect(state.refund_outbox[1].status).toBe('FAILED');
+      expect(state.refund_outbox[1].last_error).toContain('CRITICAL_MANUAL_REVIEW');
+    });
+
+    it('refund-retry: R8 halts to FAILED on wrong parent payment_id or wrong currency', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-wrong-pay',
+          booking_id: 'bk-wp-01',
+          payment_id: 'pay_expected_1',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: 'rfnd_wp_1',
+          retry_count: 0,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+        {
+          id: 'r-wrong-curr',
+          booking_id: 'bk-wc-01',
+          payment_id: 'pay_wc_1',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: 'rfnd_wc_1',
+          retry_count: 0,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockRazorpayRefundFetch
+        .mockResolvedValueOnce({ id: 'rfnd_wp_1', status: 'processed', payment_id: 'pay_other_999', currency: 'INR', amount: 209000 } as any)
+        .mockResolvedValueOnce({ id: 'rfnd_wc_1', status: 'processed', payment_id: 'pay_wc_1', currency: 'USD', amount: 209000 } as any);
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(500);
+      expect(mockSupabaseRpc).not.toHaveBeenCalled();
+      expect(state.refund_outbox[0].status).toBe('FAILED');
+      expect(state.refund_outbox[1].status).toBe('FAILED');
     });
   });
 });

@@ -472,7 +472,8 @@ async function handleRefundRetry(req: Request) {
           } else {
             // Reconcile existing refunds on retry before initiating a new provider refund (prevents duplicate on lost response)
             const expectedReceipt = `refund_${refund.id}`.slice(0, 40);
-            if ((refund.retry_count ?? 0) > 0 && typeof rzp.payments?.fetchMultipleRefund === 'function') {
+            const wasAmbiguous = typeof refund.last_error === 'string' && refund.last_error.startsWith('AMBIGUOUS_INITIATION:');
+            if (((refund.retry_count ?? 0) > 0 || wasAmbiguous) && typeof rzp.payments?.fetchMultipleRefund === 'function') {
               const existingList = await rzp.payments.fetchMultipleRefund(refund.payment_id);
               const items: any[] = Array.isArray(existingList?.items) ? existingList.items : [];
               const matched = items.find(
@@ -486,23 +487,39 @@ async function handleRefundRetry(req: Request) {
                 console.info(
                   `[refund-job] Reconciled prior Razorpay refund ${rpRefundId} for outbox ${refund.id} without duplicate initiation.`
                 );
+              } else if (wasAmbiguous) {
+                throw new Error(
+                  `CRITICAL_MANUAL_REVIEW: Ambiguous prior refund initiation for outbox ${refund.id} not found in fetchMultipleRefund; manual reconciliation required`
+                );
               }
+            } else if (wasAmbiguous) {
+              throw new Error(
+                `CRITICAL_MANUAL_REVIEW: Ambiguous prior refund initiation for outbox ${refund.id} cannot be reconciled without fetchMultipleRefund`
+              );
             }
 
             if (!rpRefundId) {
               const amountPaise = parseExactPaise(refund.amount, refund.id);
 
               // Initialize refund with receipt idempotency
-              initialRefundRes = await rzp.payments.refund(refund.payment_id, {
-                amount: amountPaise,
-                speed: 'optimum',
-                receipt: expectedReceipt,
-                notes: {
-                  outbox_id: refund.id,
-                  booking_id: refund.booking_id,
-                  reason: refund.reason || 'Booking cancellation',
-                },
-              });
+              try {
+                initialRefundRes = await rzp.payments.refund(refund.payment_id, {
+                  amount: amountPaise,
+                  speed: 'optimum',
+                  receipt: expectedReceipt,
+                  notes: {
+                    outbox_id: refund.id,
+                    booking_id: refund.booking_id,
+                    reason: refund.reason || 'Booking cancellation',
+                  },
+                });
+              } catch (initiateErr: any) {
+                const msg = String(initiateErr?.message || 'Unknown initiation error');
+                if (msg.startsWith('CRITICAL_MANUAL_REVIEW')) {
+                  throw initiateErr;
+                }
+                throw new Error(`AMBIGUOUS_INITIATION: ${msg}`);
+              }
 
               rpRefundId = typeof initialRefundRes?.id === 'string' ? initialRefundRes.id.trim() : '';
               if (!rpRefundId) {

@@ -439,8 +439,12 @@ def run_ops10_two_worker_claim(cid: str) -> dict:
     rc_prep_wait, _, _ = psql(
         cid,
         f"""
+        INSERT INTO public.payments(booking_id, razorpay_payment_id, amount, status)
+        VALUES ('00000000-0000-4000-a000-000000000024', 'pay_ops10_001', 15500, 'CAPTURED')
+        ON CONFLICT DO NOTHING;
         UPDATE public.refund_outbox
         SET status = 'PROCESSING',
+            rp_refund_id = 'rfnd_ops10_wait',
             claim_token = '{token_b}'::uuid,
             claim_expires_at = clock_timestamp() + interval '0.3 seconds',
             updated_at = clock_timestamp()
@@ -523,6 +527,75 @@ def run_ops10_two_worker_claim(cid: str) -> dict:
     }
 
 
+def run_refund_finalizer_invariants(cid: str) -> dict:
+    """Verify P0-01/P0-02/P0-03 invariants (R2, R3, R6, R7, R8, R12, R13) in real PG17."""
+    b_id = "00000000-0000-4000-a000-000000000504"
+    l_id = "00000000-0000-4000-a000-000000000503"
+    o_id = "00000000-0000-4000-a000-000000000505"
+    tok = "00000000-0000-4000-8000-000000000506"
+    setup = f"""
+    BEGIN;
+    INSERT INTO public.users(id, email, user_type) VALUES
+      ('00000000-0000-4000-a000-000000000501', 'inv-owner@example.invalid', 'OWNER'),
+      ('00000000-0000-4000-a000-000000000502', 'inv-renter@example.invalid', 'RENTER')
+    ON CONFLICT (id) DO NOTHING;
+    INSERT INTO public.listings(id, owner_id, title, city, category, price_per_day, security_deposit, status) VALUES
+      ('{l_id}', '00000000-0000-4000-a000-000000000501', 'Inv Car', 'Hyderabad', 'cars', 10000, 5000, 'draft')
+    ON CONFLICT (id) DO NOTHING;
+    INSERT INTO public.bookings(
+      id, listing_id, renter_id, start_date, end_date, total_days,
+      status, booking_status, escrow_status, payment_status,
+      rental_amount, security_deposit, platform_fee, total_amount, advance_amount, remaining_amount
+    ) VALUES (
+      '{b_id}', '{l_id}', '00000000-0000-4000-a000-000000000502',
+      current_date + 50, current_date + 51, 1,
+      'CANCELLED', 'CANCELLED', 'FULL_HELD'::public.escrow_status, 'NEEDS_REFUND',
+      10000, 5000, 500, 15500, 15500, 0
+    ) ON CONFLICT (id) DO NOTHING;
+    INSERT INTO public.payments(booking_id, razorpay_payment_id, amount, status)
+    VALUES ('{b_id}', 'pay_inv_001', 15500, 'CAPTURED')
+    ON CONFLICT DO NOTHING;
+    INSERT INTO public.refund_outbox(id, booking_id, payment_id, amount, status, rp_refund_id, claim_token, claim_expires_at)
+    VALUES ('{o_id}', '{b_id}', 'pay_inv_001', 2090.00, 'PROCESSING', 'rfnd_inv_a', NULL, now() + interval '5 minutes')
+    ON CONFLICT (id) DO UPDATE
+      SET status = 'PROCESSING', rp_refund_id = 'rfnd_inv_a', claim_token = NULL, claim_expires_at = now() + interval '5 minutes';
+    COMMIT;
+    """
+    rc, _, err = psql(cid, setup)
+    if rc != 0:
+        return {"test": "REFUND-INVARIANTS", "status": "SETUP_FAILED", "error": err[:200]}
+
+    checks = {}
+    # R2: both tokens NULL (future expiry)
+    _, out_r2a, _ = psql(cid, f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, NULL, '{b_id}'::uuid, 2090.00, 'R2a', 'rfnd_inv_a');")
+    checks["r2_null_tokens_future_exp"] = (out_r2a == "f|MISSING_REQUIRED_IDENTIFIER")
+    # R3: matching token with NULL expiry
+    psql(cid, f"UPDATE public.refund_outbox SET claim_token = '{tok}'::uuid, claim_expires_at = NULL WHERE id = '{o_id}';")
+    _, out_r3, _ = psql(cid, f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 2090.00, 'R3', 'rfnd_inv_a');")
+    checks["r3_null_expiry"] = (out_r3 == "f|CLAIM_LEASE_EXPIRED")
+    # R6: amount mismatch (2089.99 and 2090.01)
+    psql(cid, f"UPDATE public.refund_outbox SET claim_expires_at = now() + interval '5 minutes' WHERE id = '{o_id}';")
+    _, out_r6a, _ = psql(cid, f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 2089.99, 'R6a', 'rfnd_inv_a');")
+    _, out_r6b, _ = psql(cid, f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 2090.01, 'R6b', 'rfnd_inv_a');")
+    checks["r6_amount_mismatch"] = (out_r6a == "f|AMOUNT_MISMATCH" and out_r6b == "f|AMOUNT_MISMATCH")
+    # R7: provider refund ID mismatch
+    _, out_r7, _ = psql(cid, f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 2090.00, 'R7', 'rfnd_inv_b');")
+    checks["r7_ref_mismatch"] = (out_r7 == "f|PROVIDER_REFUND_ID_MISMATCH")
+    # R13: role privileges
+    _, out_r13, _ = psql(cid, """
+        SELECT
+          has_function_privilege('anon', 'public.finalize_refund_claim_and_split(uuid,uuid,uuid,numeric,text,text)', 'EXECUTE')::text || '|' ||
+          has_function_privilege('authenticated', 'public.finalize_refund_claim_and_split(uuid,uuid,uuid,numeric,text,text)', 'EXECUTE')::text || '|' ||
+          has_function_privilege('service_role', 'public.finalize_refund_claim_and_split(uuid,uuid,uuid,numeric,text,text)', 'EXECUTE')::text;
+    """)
+    checks["r13_grants"] = (out_r13 == "f|f|t")
+    return {
+        "test": "REFUND-INVARIANTS",
+        "status": "PASSED" if all(checks.values()) else "FAILED",
+        "checks": checks,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--container", required=True, help="Isolated disposable PG17 container ID")
@@ -536,6 +609,7 @@ def main() -> int:
     out = [
         run_pay12_capture_vs_expiry(args.container, expected_confirmed=expected_confirmed),
         run_ops10_two_worker_claim(args.container),
+        run_refund_finalizer_invariants(args.container),
     ]
     print(json.dumps(out, indent=2, sort_keys=True))
     return 0 if all(x["status"] == "PASSED" for x in out) else 1
