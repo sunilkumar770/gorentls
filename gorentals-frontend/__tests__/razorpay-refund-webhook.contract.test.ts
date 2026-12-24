@@ -101,7 +101,7 @@ const { state, mockFrom, mockRpc } = vi.hoisted(() => {
   return { state, mockFrom, mockRpc };
 });
 
-vi.mock('@/lib/supabase-admin', () => ({
+vi.mock('@/lib/supabase', () => ({
   getSupabaseAdminClient: () => ({
     from: mockFrom,
     rpc: mockRpc,

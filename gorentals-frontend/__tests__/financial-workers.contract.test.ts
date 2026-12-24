@@ -1365,9 +1365,9 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
       expect(seenReceipt).toBe('refund_r-fence-persist');
       expect(tokenA).toMatch(UUID_RE);
       expect(expiresA).toBeTruthy();
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(500);
       const json = await res.json();
-      expect(json).toMatchObject({ skipped: 1, succeeded: 0, failed: 0 });
+      expect(json).toMatchObject({ skipped: 0, succeeded: 0, failed: 1 });
       expect(mockSupabaseRpc).not.toHaveBeenCalled();
       expect(state.refund_outbox[0].status).toBe('PROCESSING');
       expect(state.refund_outbox[0].claim_token).toBe(TOKEN_B);

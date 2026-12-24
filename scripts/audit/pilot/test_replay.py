@@ -64,13 +64,41 @@ class Tests(unittest.TestCase):
 
     def test_refund_psql_cast_outputs(self):
         import concurrency_tests as c
-        results = iter(['', 'false|MISSING_REQUIRED_IDENTIFIER', 'false|CLAIM_OWNERSHIP_LOST',
-                        '', 'false|CLAIM_LEASE_EXPIRED', '', 'false|AMOUNT_MISMATCH',
-                        'false|AMOUNT_MISMATCH', 'false|INVALID_REFUND_AMOUNT_PRECISION',
-                        'false|PROVIDER_REFUND_ID_MISMATCH', '', 'false|CAPTURED_PAYMENT_NOT_FOUND',
-                        '', 'true|COMPLETED', 'COMPLETED|NULL|NULL|rfnd_inv_a', '',
-                        'false|PAYMENT_CAP_EXCEEDED', 'false|false|true', 'false|false|false'])
-        with patch.object(c, 'psql', side_effect=lambda *_: (0, next(results), '')):
+        results = iter([
+            (0, '', ''),                                   # setup
+            (0, 'false|MISSING_REQUIRED_IDENTIFIER', ''),  # R2a
+            (0, 'false|CLAIM_OWNERSHIP_LOST', ''),         # R2b
+            (0, '', ''),                                   # R3 update
+            (0, 'false|CLAIM_LEASE_EXPIRED', ''),          # R3
+            (0, '', ''),                                   # R6 update
+            (0, 'false|AMOUNT_MISMATCH', ''),              # R6a
+            (0, 'false|AMOUNT_MISMATCH', ''),              # R6b
+            (0, 'false|INVALID_REFUND_AMOUNT_PRECISION', ''),  # R6c
+            (0, 'false|PROVIDER_REFUND_ID_MISMATCH', ''),  # R7
+            (0, '', ''),                                   # R8 update
+            (0, 'false|CAPTURED_PAYMENT_NOT_FOUND', ''),   # R8
+            (0, '', ''),                                   # R8 restore
+            (0, 'true|COMPLETED', ''),                     # R1
+            (0, 'COMPLETED|NULL|NULL|rfnd_inv_a', ''),     # R1 verify
+            (0, '', ''),                                   # R9 setup
+            (1, '', 'ERROR: P0001: REFUND_FINALIZE_UPDATE_CONFLICT'),  # R9 suppressed update raises
+            (0, '0', ''),                                  # R9 ledger unchanged
+            (0, 'PROCESSING', ''),                         # R9 status unchanged
+            (0, '', ''),                                   # R9 drop trigger
+            (0, 'true|COMPLETED', ''),                     # R9 normal after drop
+            (0, '', ''),                                   # R12 setup
+            (0, 'false|PAYMENT_CAP_EXCEEDED', ''),         # R12 8400.01 rejected
+            (0, '', ''),                                   # R12 race setup
+            (0, 'false|PAYMENT_CAP_EXCEEDED', ''),         # R12 competing 1
+            (0, 'false|PAYMENT_CAP_EXCEEDED', ''),         # R12 competing 2
+            (0, '', ''),                                   # R12 cancel 2nd
+            (0, 'true|COMPLETED', ''),                     # R12 exact 8400.00 wins
+            (0, '', ''),                                   # R12 extra 0.01 insert
+            (0, 'false|PAYMENT_CAP_EXCEEDED', ''),         # R12 extra 0.01 rejected
+            (0, 'false|false|true', ''),                   # R13a finalize_refund_claim_and_split
+            (0, 'false|false|false', ''),                  # R13b process_refund_split revoked
+        ])
+        with patch.object(c, 'psql', side_effect=lambda *_: next(results)):
             result = c.run_refund_finalizer_invariants('offline')
         self.assertEqual(result['status'], 'PASSED', result['checks'])
         self.assertIsNone(next(results, None))

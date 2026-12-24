@@ -169,7 +169,7 @@ describe('PR A Launch Blockers', () => {
             eq: vi.fn().mockReturnValue({
               eq: vi.fn().mockReturnValue({
                 or: vi.fn().mockReturnValue({
-                  select: vi.fn().mockResolvedValue({ data: [{ id: outboxRow.id }], error: null }),
+                  select: vi.fn().mockResolvedValue({ data: [outboxRow], error: null }),
                 }),
               }),
             }),
