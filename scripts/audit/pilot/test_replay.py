@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 from tempfile import TemporaryDirectory
 import json
+import re
 import replay as r
 
 def tap(n):
@@ -68,6 +69,7 @@ class Tests(unittest.TestCase):
         (m/r.EXPIRY_MIGRATION).write_bytes(b'expiry')
         (m/r.LATE_CAPTURE_MIGRATION).write_bytes(b'late_capture')
         (m/r.CLAIM_TOKEN_MIGRATION).write_bytes(b'claim_tokens')
+        (m/r.FINALIZATION_MIGRATION).write_bytes(b'finalization')
         for k,n in r.SUITES.items():(t/k).write_bytes(tap(n).encode())
         return m,t
     def test_bad_inventory(self):
@@ -91,6 +93,29 @@ class Tests(unittest.TestCase):
             m,_=self.setup_files(p)
             (m/r.CLAIM_TOKEN_MIGRATION).unlink()
             self.assertRaises(r.Stop,r.inventory,p)
+    def test_missing_finalization_migration(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)
+            m,_=self.setup_files(p)
+            (m/r.FINALIZATION_MIGRATION).unlink()
+            self.assertRaises(r.Stop,r.inventory,p)
+    def test_rpc_sql_selects_all_required_rpcs_independently(self):
+        rpc_sql = (r.HERE / 'rpc.sql').read_text(encoding='utf-8')
+        match = re.search(r"p\.proname\s+IN\s*\(([^)]+)\)", rpc_sql, re.IGNORECASE | re.DOTALL)
+        self.assertIsNotNone(match, 'rpc.sql missing p.proname IN (...) clause')
+        selected = set(re.findall(r"'([a-z0-9_]+)'", match.group(1)))
+        expected_literal = {
+            'acquire_booking_lock',
+            'confirm_payment_and_booking',
+            'create_booking_transaction',
+            'transition_booking_status',
+            'transition_expired_bookings',
+            'process_refund_split',
+            'process_payout_split',
+            'finalize_refund_claim_and_split',
+        }
+        self.assertTrue(expected_literal <= selected, f'missing from rpc.sql: {expected_literal - selected}')
+        self.assertTrue(r.NEEDED <= selected, f'NEEDED not covered by rpc.sql: {r.NEEDED - selected}')
     def test_missing_suite(self):
         with TemporaryDirectory() as d:
             p=Path(d)
@@ -127,7 +152,7 @@ class Tests(unittest.TestCase):
                     return '1'
                 record={}
                 r.replay(sql,*args,upgrade,record)
-                self.assertEqual(record['applied'],137)
+                self.assertEqual(record['applied'],138)
                 self.assertEqual(sum(record['tests'].values()),133)
                 self.assertEqual(calls[120]==(r.HERE/'legacy.sql').read_bytes(),upgrade)
                 self.assertEqual(calls.count((r.HERE/'preserve.sql').read_bytes()),2 if upgrade else 0)

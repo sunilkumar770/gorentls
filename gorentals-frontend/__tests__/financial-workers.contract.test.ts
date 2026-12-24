@@ -6,6 +6,7 @@ const {
   mockRazorpayCtor,
   mockRazorpayRefund,
   mockRazorpayRefundFetch,
+  mockRazorpayFetchMultipleRefund,
   mockGetRazorpayKeys,
   mockSupabaseFrom,
   mockSupabaseRpc,
@@ -29,9 +30,13 @@ const {
 
   const mockRazorpayRefund = vi.fn();
   const mockRazorpayRefundFetch = vi.fn(async (id: string) => ({ id, status: 'processed' }));
+  const mockRazorpayFetchMultipleRefund = vi.fn(async () => ({ items: [] as any[] }));
   const mockRazorpayCtor = vi.fn(function MockRazorpay(this: any) {
     state.razorpayCtorCalls += 1;
-    this.payments = { refund: mockRazorpayRefund };
+    this.payments = {
+      refund: mockRazorpayRefund,
+      fetchMultipleRefund: mockRazorpayFetchMultipleRefund,
+    };
     this.refunds = { fetch: mockRazorpayRefundFetch };
   });
 
@@ -254,6 +259,9 @@ const {
       if (row.status !== 'PROCESSING' || row.claim_token !== args.p_claim_token) {
         return { data: [{ applied: false, reason: 'CLAIM_OWNERSHIP_LOST' }], error: null };
       }
+      if (row.claim_expires_at && new Date(row.claim_expires_at).getTime() <= Date.now()) {
+        return { data: [{ applied: false, reason: 'CLAIM_LEASE_EXPIRED' }], error: null };
+      }
       row.status = 'COMPLETED';
       row.rp_refund_id = args.p_rp_refund_id || row.rp_refund_id;
       row.claim_token = null;
@@ -276,6 +284,7 @@ const {
     mockRazorpayCtor,
     mockRazorpayRefund,
     mockRazorpayRefundFetch,
+    mockRazorpayFetchMultipleRefund,
     mockGetRazorpayKeys,
     mockSupabaseFrom,
     mockSupabaseRpc,
@@ -327,6 +336,7 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockRazorpayRefundFetch.mockImplementation(async (id: string) => ({ id, status: 'processed' }));
+    mockRazorpayFetchMultipleRefund.mockImplementation(async () => ({ items: [] }));
     resetState();
     vi.useFakeTimers();
     vi.setSystemTime(BASE_NOW);
@@ -1939,6 +1949,146 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
       expect(json.skipped).toBe(1);
       expect(state.refund_outbox[0].status).toBe('PROCESSING');
       expect(state.refund_outbox[0].claim_token).toBe('00000000-0000-4000-8000-999999999999');
+    });
+
+    it('refund-retry: keeps rp_refund_id and does NOT finalize on unknown Razorpay status', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-unknown-status',
+          booking_id: 'bk-us-01',
+          payment_id: 'pay_us_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: 'rfnd_unknown_1',
+          retry_count: 1,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockRazorpayRefundFetch.mockResolvedValueOnce({ id: 'rfnd_unknown_1' } as any);
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(500);
+      expect(mockRazorpayRefund).not.toHaveBeenCalled();
+      expect(mockSupabaseRpc).not.toHaveBeenCalled();
+      expect(state.refund_outbox[0].status).toBe('PENDING');
+      expect(state.refund_outbox[0].rp_refund_id).toBe('rfnd_unknown_1');
+    });
+
+    it('refund-retry: halts to FAILED on exact integer-paise, payment_id, or currency mismatch', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-mismatch-paise',
+          booking_id: 'bk-mm-01',
+          payment_id: 'pay_mm_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: 'rfnd_mm_1',
+          retry_count: 0,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+        {
+          id: 'r-mismatch-nonint',
+          booking_id: 'bk-mm-02',
+          payment_id: 'pay_mm_02',
+          amount: 10.125,
+          status: 'PENDING',
+          rp_refund_id: 'rfnd_mm_2',
+          retry_count: 0,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockRazorpayRefundFetch
+        .mockResolvedValueOnce({ id: 'rfnd_mm_1', status: 'processed', amount: 209001, currency: 'INR', payment_id: 'pay_mm_01' } as any);
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(500);
+      expect(mockSupabaseRpc).not.toHaveBeenCalled();
+      expect(state.refund_outbox[0].status).toBe('FAILED');
+      expect(state.refund_outbox[1].status).toBe('FAILED');
+    });
+
+    it('refund-retry: reconciles lost-response refund via fetchMultipleRefund on retry without duplicate payments.refund', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-lost-resp',
+          booking_id: 'bk-lr-01',
+          payment_id: 'pay_lr_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: null,
+          retry_count: 1,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockRazorpayFetchMultipleRefund.mockResolvedValueOnce({
+        items: [
+          {
+            id: 'rfnd_recovered_1',
+            status: 'processed',
+            amount: 209000,
+            currency: 'INR',
+            payment_id: 'pay_lr_01',
+            receipt: 'refund_r-lost-resp',
+          },
+        ],
+      });
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(200);
+      expect(mockRazorpayRefund).not.toHaveBeenCalled();
+      expect(mockSupabaseRpc).toHaveBeenCalledWith(
+        'finalize_refund_claim_and_split',
+        expect.objectContaining({ p_rp_refund_id: 'rfnd_recovered_1' })
+      );
+      expect(state.refund_outbox[0].status).toBe('COMPLETED');
+    });
+
+    it('refund-retry: rejects finalization when lock wait exceeds claim_expires_at (CLAIM_LEASE_EXPIRED)', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-wait-expired',
+          booking_id: 'bk-we-01',
+          payment_id: 'pay_we_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: 'rfnd_we_1',
+          retry_count: 0,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockRazorpayRefundFetch.mockResolvedValueOnce({ id: 'rfnd_we_1', status: 'processed', amount: 209000 });
+      state.onBeforeUpdate = async (table, row, patch) => {
+        if (table === 'refund_outbox' && patch.status === 'COMPLETED') {
+          // Simulate waiting on FOR UPDATE lock beyond claim_expires_at
+          row.claim_expires_at = new Date(Date.now() - 1000).toISOString();
+        }
+      };
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      const json = await res.json();
+      expect(json.succeeded).toBe(0);
+      expect(json.skipped).toBe(1);
+      expect(state.refund_outbox[0].status).toBe('PROCESSING');
     });
   });
 });

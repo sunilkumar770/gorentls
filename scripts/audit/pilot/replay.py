@@ -17,6 +17,7 @@ NEXT = '20261210000000_multi_unit_fleet_calendar.sql'
 EXPIRY_MIGRATION = '20261224000000_p0_expiry_hold_safety.sql'
 LATE_CAPTURE_MIGRATION = '20261224010000_p0_late_capture_recovery.sql'
 CLAIM_TOKEN_MIGRATION = '20261224020000_p0_worker_claim_tokens.sql'
+FINALIZATION_MIGRATION = '20261224030000_p0_transactional_worker_finalization.sql'
 SUITES = {'phase1_owner_compliance.test.sql': 78,
           'phase2_security_isolation_and_negative_gates.test.sql': 10,
           'p0_expiry_hold_safety.test.sql': 14,
@@ -42,10 +43,11 @@ def inventory(root):
     require(CUT in names,'missing upgrade boundary')
     boundary = names.index(CUT)+1
     require(names[boundary:boundary+1] == [NEXT], 'recheck the legacy boundary')
-    require(boundary==120 and len(files)>=137, 'baseline migration count changed')
+    require(boundary==120 and len(files)>=138, 'baseline migration count changed')
     require(EXPIRY_MIGRATION in names,'missing required expiry hold safety migration')
     require(LATE_CAPTURE_MIGRATION in names,'missing required late-capture recovery migration')
     require(CLAIM_TOKEN_MIGRATION in names,'missing required worker claim token migration')
+    require(FINALIZATION_MIGRATION in names,'missing required transactional worker finalization migration')
     tests = sorted((root/'supabase/tests/database').glob('*.test.sql'))
     discovered = {p.name for p in tests}
     require(set(SUITES) <= discovered,'missing required pgTAP suite')

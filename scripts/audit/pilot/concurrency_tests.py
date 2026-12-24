@@ -435,6 +435,56 @@ def run_ops10_two_worker_claim(cid: str) -> dict:
         )
         stale_writes[label] = {"rc": rc_s, "rows": 0 if out_s == "" else len(out_s.splitlines())}
 
+    # Phase 4: Two-session lock wait beyond lease expiry inside finalize_refund_claim_and_split
+    rc_prep_wait, _, _ = psql(
+        cid,
+        f"""
+        UPDATE public.refund_outbox
+        SET status = 'PROCESSING',
+            claim_token = '{token_b}'::uuid,
+            claim_expires_at = clock_timestamp() + interval '0.3 seconds',
+            updated_at = clock_timestamp()
+        WHERE id = '{row_id}';
+        """,
+    )
+    wait_result: dict = {}
+
+    def lock_holder():
+        rc_h, out_h, _ = psql(
+            cid,
+            f"""
+            BEGIN;
+            SELECT id FROM public.refund_outbox WHERE id = '{row_id}' FOR UPDATE;
+            SELECT pg_sleep(0.6);
+            COMMIT;
+            """,
+        )
+        wait_result["holder_rc"] = rc_h
+
+    def blocked_finalizer():
+        time.sleep(0.1)
+        rc_w, out_w, err_w = psql(
+            cid,
+            f"""
+            SELECT applied::text || '|' || reason
+            FROM public.finalize_refund_claim_and_split(
+              '{row_id}'::uuid,
+              '{token_b}'::uuid,
+              '00000000-0000-4000-a000-000000000024'::uuid,
+              7100,
+              'OPS-10 wait test',
+              'rfnd_ops10_wait'
+            );
+            """,
+        )
+        wait_result["finalizer_rc"] = rc_w
+        wait_result["finalizer_out"] = out_w if rc_w == 0 else err_w[:160]
+
+    th1 = threading.Thread(target=lock_holder)
+    th2 = threading.Thread(target=blocked_finalizer)
+    th1.start(); th2.start()
+    th1.join(timeout=15); th2.join(timeout=15)
+
     rc_f, final_out, _ = psql(
         cid,
         f"""
@@ -446,10 +496,17 @@ def run_ops10_two_worker_claim(cid: str) -> dict:
     )
     final_state = json.loads(final_out) if rc_f == 0 and final_out else {}
     all_stale_zero = all(v["rc"] == 0 and v["rows"] == 0 for v in stale_writes.values())
+    lease_wait_rejected = (
+        rc_prep_wait == 0
+        and wait_result.get("holder_rc") == 0
+        and wait_result.get("finalizer_rc") == 0
+        and wait_result.get("finalizer_out") == "f|CLAIM_LEASE_EXPIRED"
+    )
     passed = (
         rc_exp == 0 and out_exp == row_id
         and rc_rec == 0 and out_rec == token_b
         and all_stale_zero
+        and lease_wait_rejected
         and final_state.get("status") == "PROCESSING"
         and final_state.get("claim_token") == token_b
     )
@@ -459,6 +516,8 @@ def run_ops10_two_worker_claim(cid: str) -> dict:
         "winners": [c["worker"] for c in claims],
         "reclaimed": rc_rec == 0 and out_rec == token_b,
         "stale_writes": stale_writes,
+        "lease_wait_rejected": lease_wait_rejected,
+        "lease_wait_out": wait_result.get("finalizer_out"),
         "final_status": final_state.get("status"),
         "owner_preserved": final_state.get("claim_token") == token_b,
     }

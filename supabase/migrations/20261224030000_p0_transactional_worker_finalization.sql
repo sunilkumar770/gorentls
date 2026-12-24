@@ -33,7 +33,8 @@ BEGIN
     RETURN;
   END IF;
 
-  IF v_row.claim_expires_at IS NOT NULL AND v_row.claim_expires_at <= NOW() THEN
+  -- Evaluate lease expiry using clock_timestamp() AFTER acquiring FOR UPDATE row lock
+  IF v_row.claim_expires_at IS NOT NULL AND v_row.claim_expires_at <= clock_timestamp() THEN
     RETURN QUERY SELECT false, 'CLAIM_LEASE_EXPIRED'::TEXT;
     RETURN;
   END IF;

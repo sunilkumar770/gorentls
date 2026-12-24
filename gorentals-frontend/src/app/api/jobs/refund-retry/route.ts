@@ -173,11 +173,29 @@ async function handleRefundRetry(req: Request) {
       return { rzp: rzpClient, keyId: rzpKeyId };
     };
 
+    const parseExactPaise = (amountInr: unknown, outboxId: string): number => {
+      const raw = Number(amountInr);
+      const paise = Math.round(raw * 100);
+      if (
+        !Number.isFinite(raw) ||
+        raw <= 0 ||
+        Math.abs(raw * 100 - paise) > 1e-6 ||
+        !Number.isSafeInteger(paise) ||
+        paise <= 0
+      ) {
+        throw new Error(
+          `CRITICAL_MANUAL_REVIEW: Non-integer paise refund amount ${String(amountInr)} for outbox ${outboxId}`
+        );
+      }
+      return paise;
+    };
+
     const verifyRazorpayRefundSettled = async (
       refund: any,
       rpRefundId: string,
       initialRefundRes?: any
     ) => {
+      const expectedPaise = parseExactPaise(refund.amount, refund.id);
       if (rpRefundId.startsWith('ref_mock_')) {
         return;
       }
@@ -212,11 +230,12 @@ async function handleRefundRetry(req: Request) {
           `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} currency mismatch (${res.currency})`
         );
       }
-      const expectedPaise = Math.round(Number(refund.amount) * 100);
-      if (typeof res?.amount === 'number' && res.amount !== expectedPaise) {
-        throw new Error(
-          `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} amount mismatch (${res.amount} != ${expectedPaise})`
-        );
+      if (res?.amount !== undefined && res?.amount !== null) {
+        if (typeof res.amount !== 'number' || !Number.isSafeInteger(res.amount) || res.amount !== expectedPaise) {
+          throw new Error(
+            `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} exact integer-paise mismatch (${String(res.amount)} != ${expectedPaise})`
+          );
+        }
       }
     };
 
@@ -451,29 +470,48 @@ async function handleRefundRetry(req: Request) {
             rpRefundId = `ref_mock_${refund.id.replace(/-/g, '').substring(0, 14)}`;
             console.info(`[refund-job] MOCK Refund processed: refundId=${refund.id} -> ${rpRefundId}`);
           } else {
-            // Production Real Refund
-            const amountINR = Number(refund.amount);
-            const amountPaise = Math.round(amountINR * 100);
-
-            // Initialize refund with receipt idempotency
-            initialRefundRes = await rzp.payments.refund(refund.payment_id, {
-              amount: amountPaise,
-              speed: 'optimum',
-              receipt: `refund_${refund.id}`.slice(0, 40),
-              notes: {
-                outbox_id: refund.id,
-                booking_id: refund.booking_id,
-                reason: refund.reason || 'Booking cancellation',
-              },
-            });
-
-            rpRefundId = typeof initialRefundRes?.id === 'string' ? initialRefundRes.id.trim() : '';
-            if (!rpRefundId) {
-              throw new Error(
-                `CRITICAL_MANUAL_REVIEW: Razorpay refund response missing id for outbox ${refund.id}`
+            // Reconcile existing refunds on retry before initiating a new provider refund (prevents duplicate on lost response)
+            const expectedReceipt = `refund_${refund.id}`.slice(0, 40);
+            if ((refund.retry_count ?? 0) > 0 && typeof rzp.payments?.fetchMultipleRefund === 'function') {
+              const existingList = await rzp.payments.fetchMultipleRefund(refund.payment_id);
+              const items: any[] = Array.isArray(existingList?.items) ? existingList.items : [];
+              const matched = items.find(
+                (item) =>
+                  item?.receipt === expectedReceipt ||
+                  item?.notes?.outbox_id === refund.id
               );
+              if (matched?.id) {
+                initialRefundRes = matched;
+                rpRefundId = String(matched.id).trim();
+                console.info(
+                  `[refund-job] Reconciled prior Razorpay refund ${rpRefundId} for outbox ${refund.id} without duplicate initiation.`
+                );
+              }
             }
-            console.info(`[refund-job] Real Razorpay Refund initiated: ${rpRefundId}`);
+
+            if (!rpRefundId) {
+              const amountPaise = parseExactPaise(refund.amount, refund.id);
+
+              // Initialize refund with receipt idempotency
+              initialRefundRes = await rzp.payments.refund(refund.payment_id, {
+                amount: amountPaise,
+                speed: 'optimum',
+                receipt: expectedReceipt,
+                notes: {
+                  outbox_id: refund.id,
+                  booking_id: refund.booking_id,
+                  reason: refund.reason || 'Booking cancellation',
+                },
+              });
+
+              rpRefundId = typeof initialRefundRes?.id === 'string' ? initialRefundRes.id.trim() : '';
+              if (!rpRefundId) {
+                throw new Error(
+                  `CRITICAL_MANUAL_REVIEW: Razorpay refund response missing id for outbox ${refund.id}`
+                );
+              }
+              console.info(`[refund-job] Real Razorpay Refund initiated: ${rpRefundId}`);
+            }
           }
 
           // Persist rp_refund_id immediately (guarded by status=PROCESSING and claim_token) so subsequent retries never double-refund
