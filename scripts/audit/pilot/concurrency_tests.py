@@ -648,6 +648,7 @@ def run_refund_finalizer_invariants(cid: str) -> dict:
         ok_r9_setup
         and (not ok_r9_call)
         and "P0001" in out_r9_call
+        and "REFUND_FINALIZE_UPDATE_CONFLICT" in out_r9_call
         and ok_r9_ledger and out_r9_ledger == "0"
         and ok_r9_status and out_r9_status == "PROCESSING"
         and ok_r9_drop
@@ -736,6 +737,118 @@ def run_refund_finalizer_invariants(cid: str) -> dict:
     }
 
 
+def run_refund_reservation_race(cid: str) -> dict:
+    """Verify Phase 1E pre-dispatch refund capacity reservation (Cases A, B, C, D) in real PG17."""
+    b_a = "00000000-0000-4000-a000-000000000604"
+    b_c = "00000000-0000-4000-a000-000000000614"
+    l_id = "00000000-0000-4000-a000-000000000603"
+    setup = f"""
+    BEGIN;
+    DELETE FROM public.ledger_transactions WHERE booking_id IN ('{b_a}', '{b_c}');
+    DELETE FROM public.refund_outbox WHERE booking_id IN ('{b_a}', '{b_c}');
+    INSERT INTO public.users(id, email, user_type) VALUES
+      ('00000000-0000-4000-a000-000000000601', 'res-owner@example.invalid', 'OWNER'),
+      ('00000000-0000-4000-a000-000000000602', 'res-renter@example.invalid', 'RENTER')
+    ON CONFLICT (id) DO NOTHING;
+    INSERT INTO public.listings(id, owner_id, title, city, category, price_per_day, security_deposit, status) VALUES
+      ('{l_id}', '00000000-0000-4000-a000-000000000601', 'Res Car', 'Hyderabad', 'cars', 10000, 5000, 'draft')
+    ON CONFLICT (id) DO NOTHING;
+    INSERT INTO public.bookings(
+      id, listing_id, renter_id, start_date, end_date, total_days,
+      status, booking_status, escrow_status, payment_status,
+      rental_amount, security_deposit, platform_fee, total_amount, advance_amount, remaining_amount,
+      razorpay_payment_id
+    ) VALUES
+      ('{b_a}', '{l_id}', '00000000-0000-4000-a000-000000000602', current_date + 60, current_date + 61, 1,
+       'CONFIRMED', 'CONFIRMED', 'FULL_HELD'::public.escrow_status, 'PAID',
+       10000, 5000, 500, 15500, 7100, 0, 'pay_case_a'),
+      ('{b_c}', '{l_id}', '00000000-0000-4000-a000-000000000602', current_date + 62, current_date + 63, 1,
+       'CANCELLED', 'CANCELLED', 'FULL_HELD'::public.escrow_status, 'NEEDS_REFUND',
+       10000, 5000, 500, 15500, 15500, 0, 'pay_case_c')
+    ON CONFLICT (id) DO UPDATE
+      SET status = EXCLUDED.status, booking_status = EXCLUDED.booking_status,
+          escrow_status = EXCLUDED.escrow_status, payment_status = EXCLUDED.payment_status,
+          advance_amount = EXCLUDED.advance_amount, remaining_amount = EXCLUDED.remaining_amount;
+    INSERT INTO public.payments(id, booking_id, payment_type, razorpay_payment_id, amount, status, kind) VALUES
+      ('00000000-0000-4000-a000-000000000621', '{b_a}', 'ONLINE', 'pay_case_a', 15500, 'CAPTURED', 'ADVANCE'),
+      ('00000000-0000-4000-a000-000000000622', '{b_c}', 'ONLINE', 'pay_case_c', 15500, 'CAPTURED', 'ADVANCE')
+    ON CONFLICT (id) DO UPDATE SET status = 'CAPTURED', amount = 15500;
+    INSERT INTO public.refund_outbox(id, booking_id, payment_id, amount, status, rp_refund_id) VALUES
+      ('00000000-0000-4000-a000-000000000631', '{b_c}', 'pay_case_c', 3000.00, 'COMPLETED', 'rfnd_cc_1'),
+      ('00000000-0000-4000-a000-000000000632', '{b_c}', 'pay_case_c', 4100.00, 'COMPLETED', 'rfnd_cc_2');
+    COMMIT;
+    """
+    rc, _, err = psql(cid, setup)
+    if rc != 0:
+        return {"test": "REFUND-RESERVATION", "status": "SETUP_FAILED", "error": err[:200]}
+
+    def q(sql_stmt: str) -> tuple[bool, str]:
+        rc_q, out_q, err_q = psql(cid, sql_stmt)
+        return rc_q == 0, (out_q if rc_q == 0 else err_q[:160])
+
+    checks = {}
+    # Case B: trigger rejects outbox insert -> booking remains CONFIRMED -> drop trigger -> retry succeeds once (Case A: 1,550,000 paise)
+    ok_b_trg, _ = q(f"""
+        BEGIN;
+        CREATE OR REPLACE FUNCTION public._fail_case_b_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.booking_id = '{b_a}'::uuid THEN
+            RAISE EXCEPTION 'SIMULATED_OUTBOX_INSERT_FAULT';
+          END IF;
+          RETURN NEW;
+        END;
+        $$;
+        DROP TRIGGER IF EXISTS trg_fail_case_b_insert ON public.refund_outbox;
+        CREATE TRIGGER trg_fail_case_b_insert BEFORE INSERT ON public.refund_outbox
+          FOR EACH ROW EXECUTE FUNCTION public._fail_case_b_insert();
+        COMMIT;
+    """)
+    ok_b_fail, _ = q(f"SELECT applied::text || '|' || reason || '|' || reserved_paise::text FROM public.admin_cancel_booking_and_reserve_refund('{b_a}'::uuid, 'Case B test', true, 'key_case_ab');")
+    ok_b_state, out_b_state = q(f"SELECT status FROM public.bookings WHERE id = '{b_a}';")
+    ok_b_drop, _ = q("BEGIN; DROP TRIGGER IF EXISTS trg_fail_case_b_insert ON public.refund_outbox; DROP FUNCTION IF EXISTS public._fail_case_b_insert(); COMMIT;")
+    ok_a_ok, out_a_ok = q(f"SELECT applied::text || '|' || reason || '|' || reserved_paise::text FROM public.admin_cancel_booking_and_reserve_refund('{b_a}'::uuid, 'Case B test', true, 'key_case_ab');")
+    checks["case_a_full_capture_and_b_rollback"] = (
+        ok_b_trg and (not ok_b_fail)
+        and ok_b_state and out_b_state == "CONFIRMED"
+        and ok_b_drop
+        and ok_a_ok and out_a_ok == "true|CANCELLED|1550000"
+    )
+
+    # Case D (before race): 840,001 paise rejected
+    ok_d1, out_d1 = q(f"SELECT applied::text || '|' || reason FROM public.reserve_refund_obligation('{b_c}'::uuid, 'pay_case_c', 840001, 'Case D over', 'key_case_d_over');")
+    # Case C: race two distinct 840,000 paise reservations via Barrier(2) -> EXACTLY ONE wins!
+    barrier_c = threading.Barrier(2)
+    c_outs: list[str] = []
+    c_lock = threading.Lock()
+
+    def race_worker(key: str):
+        barrier_c.wait()
+        rc_w, out_w, err_w = psql(
+            cid,
+            f"SELECT applied::text || '|' || reason FROM public.reserve_refund_obligation('{b_c}'::uuid, 'pay_case_c', 840000, 'Case C race', '{key}');",
+        )
+        with c_lock:
+            c_outs.append(out_w if rc_w == 0 else err_w[:120])
+
+    tc1 = threading.Thread(target=race_worker, args=("key_case_c_1",))
+    tc2 = threading.Thread(target=race_worker, args=("key_case_c_2",))
+    tc1.start(); tc2.start()
+    tc1.join(timeout=20); tc2.join(timeout=20)
+    # Case D (after winning reservation): 1 paise rejected
+    ok_d2, out_d2 = q(f"SELECT applied::text || '|' || reason FROM public.reserve_refund_obligation('{b_c}'::uuid, 'pay_case_c', 1, 'Case D extra', 'key_case_d_extra');")
+    checks["case_c_exclusive_race_and_d_rejects"] = (
+        ok_d1 and out_d1 == "false|INSUFFICIENT_REFUND_CAPACITY"
+        and not tc1.is_alive() and not tc2.is_alive()
+        and sorted(c_outs) == ["false|INSUFFICIENT_REFUND_CAPACITY", "true|RESERVED"]
+        and ok_d2 and out_d2 == "false|INSUFFICIENT_REFUND_CAPACITY"
+    )
+    return {
+        "test": "REFUND-RESERVATION",
+        "status": "PASSED" if all(checks.values()) else "FAILED",
+        "checks": checks,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--container", required=True, help="Isolated disposable PG17 container ID")
@@ -750,6 +863,7 @@ def main() -> int:
         run_pay12_capture_vs_expiry(args.container, expected_confirmed=expected_confirmed),
         run_ops10_two_worker_claim(args.container),
         run_refund_finalizer_invariants(args.container),
+        run_refund_reservation_race(args.container),
     ]
     print(json.dumps(out, indent=2, sort_keys=True))
     return 0 if all(x["status"] == "PASSED" for x in out) else 1

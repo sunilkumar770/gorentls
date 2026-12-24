@@ -18,13 +18,15 @@ EXPIRY_MIGRATION = '20261224000000_p0_expiry_hold_safety.sql'
 LATE_CAPTURE_MIGRATION = '20261224010000_p0_late_capture_recovery.sql'
 CLAIM_TOKEN_MIGRATION = '20261224020000_p0_worker_claim_tokens.sql'
 FINALIZATION_MIGRATION = '20261224030000_p0_transactional_worker_finalization.sql'
+RESERVATION_MIGRATION = '20261224040000_p0_refund_reservation_and_cancel_rpc.sql'
 SUITES = {'phase1_owner_compliance.test.sql': 78,
           'phase2_security_isolation_and_negative_gates.test.sql': 10,
           'p0_expiry_hold_safety.test.sql': 14,
           'p0_late_capture_recovery.test.sql': 31}
 NEEDED = {'acquire_booking_lock','confirm_payment_and_booking','create_booking_transaction',
           'transition_booking_status','transition_expired_bookings','process_refund_split',
-          'process_payout_split','finalize_refund_claim_and_split'}
+          'process_payout_split','finalize_refund_claim_and_split',
+          'reserve_refund_obligation','admin_cancel_booking_and_reserve_refund'}
 
 class Stop(Exception):
     pass
@@ -43,11 +45,12 @@ def inventory(root):
     require(CUT in names,'missing upgrade boundary')
     boundary = names.index(CUT)+1
     require(names[boundary:boundary+1] == [NEXT], 'recheck the legacy boundary')
-    require(boundary==120 and len(files)>=138, 'baseline migration count changed')
+    require(boundary==120 and len(files)>=139, 'baseline migration count changed')
     require(EXPIRY_MIGRATION in names,'missing required expiry hold safety migration')
     require(LATE_CAPTURE_MIGRATION in names,'missing required late-capture recovery migration')
     require(CLAIM_TOKEN_MIGRATION in names,'missing required worker claim token migration')
     require(FINALIZATION_MIGRATION in names,'missing required transactional worker finalization migration')
+    require(RESERVATION_MIGRATION in names,'missing required refund reservation and cancel migration')
     tests = sorted((root/'supabase/tests/database').glob('*.test.sql'))
     discovered = {p.name for p in tests}
     require(set(SUITES) <= discovered,'missing required pgTAP suite')
@@ -111,6 +114,14 @@ def check_rpc(output):
            ['p_outbox_id', 'p_claim_token'] + split_names + ['applied', 'reason'],
            ['uuid', 'uuid'] + split_types + ['boolean', 'text'],
            ['i'] * 6 + ['t', 't'], True)
+    verify('reserve_refund_obligation',
+           ['p_booking_id', 'p_payment_id', 'p_amount_paise', 'p_reason', 'p_idempotency_key', 'applied', 'reason', 'outbox_id'],
+           ['uuid', 'text', 'bigint', 'text', 'text', 'boolean', 'text', 'uuid'],
+           ['i'] * 5 + ['t', 't', 't'], True)
+    verify('admin_cancel_booking_and_reserve_refund',
+           ['p_booking_id', 'p_reason', 'p_enqueue_refund', 'p_idempotency_key', 'applied', 'reason', 'outbox_id', 'reserved_paise'],
+           ['uuid', 'text', 'boolean', 'text', 'boolean', 'text', 'uuid', 'bigint'],
+           ['i'] * 4 + ['t', 't', 't', 't'], True)
     return rows
 
 def guards(info):

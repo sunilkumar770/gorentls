@@ -22,6 +22,18 @@ def rpc_json():
                     'arg_modes': ['i','i','i','i','i','i','t','t'], 'definer': True,
                     'arg_types': ['uuid','uuid','uuid','numeric','text','text','boolean','text'],
                     'anon': False, 'authenticated': False, 'service_role': True}
+        if s == 'reserve_refund_obligation':
+            return {'name': s, 'args': ['p_booking_id','p_payment_id','p_amount_paise','p_reason','p_idempotency_key',
+                                       'applied','reason','outbox_id'],
+                    'arg_modes': ['i','i','i','i','i','t','t','t'], 'definer': True,
+                    'arg_types': ['uuid','text','bigint','text','text','boolean','text','uuid'],
+                    'anon': False, 'authenticated': False, 'service_role': True}
+        if s == 'admin_cancel_booking_and_reserve_refund':
+            return {'name': s, 'args': ['p_booking_id','p_reason','p_enqueue_refund','p_idempotency_key',
+                                       'applied','reason','outbox_id','reserved_paise'],
+                    'arg_modes': ['i','i','i','i','t','t','t','t'], 'definer': True,
+                    'arg_types': ['uuid','text','boolean','text','boolean','text','uuid','bigint'],
+                    'anon': False, 'authenticated': False, 'service_role': True}
         return {'name': s, 'args': [], 'anon': False, 'authenticated': False, 'service_role': True}
     return '\n'.join(json.dumps(row(s)) for s in sorted(r.NEEDED))
 
@@ -141,6 +153,7 @@ class Tests(unittest.TestCase):
         (m/r.LATE_CAPTURE_MIGRATION).write_bytes(b'late_capture')
         (m/r.CLAIM_TOKEN_MIGRATION).write_bytes(b'claim_tokens')
         (m/r.FINALIZATION_MIGRATION).write_bytes(b'finalization')
+        (m/r.RESERVATION_MIGRATION).write_bytes(b'reservation')
         for k,n in r.SUITES.items():(t/k).write_bytes(tap(n).encode())
         return m,t
     def test_bad_inventory(self):
@@ -170,6 +183,12 @@ class Tests(unittest.TestCase):
             m,_=self.setup_files(p)
             (m/r.FINALIZATION_MIGRATION).unlink()
             self.assertRaises(r.Stop,r.inventory,p)
+    def test_missing_reservation_migration(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)
+            m,_=self.setup_files(p)
+            (m/r.RESERVATION_MIGRATION).unlink()
+            self.assertRaises(r.Stop,r.inventory,p)
     def test_rpc_sql_selects_all_required_rpcs_independently(self):
         rpc_sql = (r.HERE / 'rpc.sql').read_text(encoding='utf-8')
         match = re.search(r"p\.proname\s+IN\s*\(([^)]+)\)", rpc_sql, re.IGNORECASE | re.DOTALL)
@@ -184,6 +203,8 @@ class Tests(unittest.TestCase):
             'process_refund_split',
             'process_payout_split',
             'finalize_refund_claim_and_split',
+            'reserve_refund_obligation',
+            'admin_cancel_booking_and_reserve_refund',
         }
         self.assertTrue(expected_literal <= selected, f'missing from rpc.sql: {expected_literal - selected}')
         self.assertTrue(r.NEEDED <= selected, f'NEEDED not covered by rpc.sql: {r.NEEDED - selected}')
@@ -223,7 +244,7 @@ class Tests(unittest.TestCase):
                     return '1'
                 record={}
                 r.replay(sql,*args,upgrade,record)
-                self.assertEqual(record['applied'],138)
+                self.assertEqual(record['applied'],139)
                 self.assertEqual(sum(record['tests'].values()),133)
                 self.assertEqual(calls[120]==(r.HERE/'legacy.sql').read_bytes(),upgrade)
                 self.assertEqual(calls.count((r.HERE/'preserve.sql').read_bytes()),2 if upgrade else 0)

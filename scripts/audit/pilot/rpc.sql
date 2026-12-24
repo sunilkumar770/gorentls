@@ -27,6 +27,7 @@ WHERE n.nspname='public' AND p.prokind='f' AND p.proname IN
  ('acquire_booking_lock','confirm_payment_and_booking','create_booking_transaction',
   'transition_booking_status','transition_expired_bookings','expire_pending_bookings',
   'process_refund_split','process_payout_split','sync_booking_status_column',
-  'finalize_refund_claim_and_split')
+  'finalize_refund_claim_and_split','reserve_refund_obligation',
+  'admin_cancel_booking_and_reserve_refund')
 ORDER BY p.proname,pg_get_function_identity_arguments(p.oid);
 ROLLBACK;

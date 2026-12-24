@@ -42,6 +42,7 @@ jobs:
             assert by_test['PAY-12']['status'] == 'PASSED', f'PAY-12 failed: {by_test[\"PAY-12\"]}'
             assert by_test['OPS-10']['status'] == 'PASSED', f'OPS-10 failed: {by_test[\"OPS-10\"]}'
             assert by_test['REFUND-INVARIANTS']['status'] == 'PASSED', f'REFUND-INVARIANTS failed: {by_test[\"REFUND-INVARIANTS\"]}'
+            assert by_test['REFUND-RESERVATION']['status'] == 'PASSED', f'REFUND-RESERVATION failed: {by_test[\"REFUND-RESERVATION\"]}'
             neg = subprocess.run([sys.executable, '-B', 'scripts/audit/pilot/concurrency_tests.py', '--container', cid, '--negative-control'], capture_output=True, text=True)
             assert neg.returncode != 0, 'negative-control MUST exit nonzero'
             neg_results = json.loads(neg.stdout)
@@ -65,6 +66,7 @@ jobs:
             assert upg_by_test['PAY-12']['status'] == 'PASSED', f'upgrade PAY-12 failed: {upg_by_test[\"PAY-12\"]}'
             assert upg_by_test['OPS-10']['status'] == 'PASSED', f'upgrade OPS-10 failed: {upg_by_test[\"OPS-10\"]}'
             assert upg_by_test['REFUND-INVARIANTS']['status'] == 'PASSED', f'upgrade REFUND-INVARIANTS failed: {upg_by_test[\"REFUND-INVARIANTS\"]}'
+            assert upg_by_test['REFUND-RESERVATION']['status'] == 'PASSED', f'upgrade REFUND-RESERVATION failed: {upg_by_test[\"REFUND-RESERVATION\"]}'
             print(json.dumps({'fresh_exit': clean.returncode, 'upgrade_exit': upg.returncode, 'negative_control_exit': neg.returncode, 'negative_control_detected_by': 'PAY-12'}, sort_keys=True))
           " | tee "$RUNNER_TEMP/pilot-concurrency.json"
       - name: Summarize execution
