@@ -1,5 +1,6 @@
 // src/app/api/jobs/refund-retry/route.ts
 import { NextResponse } from 'next/server';
+import { randomUUID } from 'crypto';
 import { getSupabaseAdminClient } from '@/lib/supabase';
 import Razorpay from 'razorpay';
 import { verifyCronSecret } from '@/lib/cronAuth';
@@ -172,7 +173,7 @@ async function handleRefundRetry(req: Request) {
       return { rzp: rzpClient, keyId: rzpKeyId };
     };
 
-    const completeRefundWithRpc = async (refund: any, rpRefundId: string) => {
+    const completeRefundWithRpc = async (refund: any, rpRefundId: string, claimToken: string) => {
       // C. Call DB stored procedure process_refund_split to execute splits and post ledger entries
       const { error: rpcError } = await supabase.rpc('process_refund_split', {
         p_booking_id: refund.booking_id,
@@ -186,15 +187,18 @@ async function handleRefundRetry(req: Request) {
         throw rpcError; // force backoff retry while preserving rp_refund_id
       }
 
-      // D. Mark outbox entry as COMPLETED — guard with status=PROCESSING, never swallow errors or overwrite external state
+      // D. Mark outbox entry as COMPLETED — guard with status=PROCESSING and claim_token, never overwrite external/reclaimed state
       const { data: completedRows, error: completedErr } = await supabase
         .from('refund_outbox')
         .update({
           status: 'COMPLETED',
+          claim_token: null,
+          claim_expires_at: null,
           updated_at: new Date().toISOString(),
         })
         .eq('id', refund.id)
         .eq('status', 'PROCESSING')
+        .eq('claim_token', claimToken)
         .select('id');
 
       if (completedErr) {
@@ -208,7 +212,7 @@ async function handleRefundRetry(req: Request) {
 
       if (!completedRows || completedRows.length === 0) {
         console.warn(
-          `[refund-job] Post-claim COMPLETED update skipped for refund ${refund.id}; row is no longer PROCESSING.`
+          `[refund-job] Post-claim COMPLETED update skipped for refund ${refund.id}; claim ownership lost or row is no longer PROCESSING.`
         );
         counts.skipped += 1;
         return;
@@ -217,7 +221,7 @@ async function handleRefundRetry(req: Request) {
       counts.succeeded += 1;
     };
 
-    const recordRetryOrHalt = async (refund: any, apiErr: any) => {
+    const recordRetryOrHalt = async (refund: any, apiErr: any, claimToken: string) => {
       console.error(`[CRITICAL_ALERT] Refund processing failed for outbox ${refund.id}:`, apiErr?.message || apiErr);
 
       const retryCount = refund.retry_count ?? 0;
@@ -242,10 +246,13 @@ async function handleRefundRetry(req: Request) {
           retry_count: retryCount + 1,
           next_retry_at: nextRetry,
           last_error: errMessage,
+          claim_token: null,
+          claim_expires_at: null,
           updated_at: new Date().toISOString(),
         })
         .eq('id', refund.id)
         .eq('status', 'PROCESSING')
+        .eq('claim_token', claimToken)
         .select('id');
 
       if (updateErr) {
@@ -259,7 +266,7 @@ async function handleRefundRetry(req: Request) {
 
       if (!updatedRows || updatedRows.length === 0) {
         console.warn(
-          `[refund-job] Post-claim retry/FAILED update skipped for refund ${refund.id}; row is no longer PROCESSING.`
+          `[refund-job] Post-claim retry/FAILED update skipped for refund ${refund.id}; claim ownership lost or row is no longer PROCESSING.`
         );
         counts.skipped += 1;
         return;
@@ -267,6 +274,9 @@ async function handleRefundRetry(req: Request) {
 
       counts.failed += 1;
     };
+
+    const applyOldClaimTokenFilter = (query: any, token: unknown) =>
+      token === null || token === undefined ? query.is('claim_token', null) : query.eq('claim_token', token);
 
     // 5. Reconcile stale PROCESSING leases safely
     for (const refund of staleRefunds) {
@@ -276,12 +286,23 @@ async function handleRefundRetry(req: Request) {
       }
 
       if (refund.rp_refund_id) {
-        // Provider refund ID already persisted — CAS refresh lease and resume idempotent RPC without calling Razorpay again
-        const claimBase = supabase
-          .from('refund_outbox')
-          .update({ updated_at: new Date().toISOString() })
-          .eq('id', refund.id)
-          .eq('status', 'PROCESSING');
+        // Provider refund ID already persisted — CAS refresh lease with a fresh claim_token and resume idempotent RPC without calling Razorpay again
+        const claimToken = randomUUID();
+        const claimNowMs = Date.now();
+        const claimIso = new Date(claimNowMs).toISOString();
+        const claimExpiresAt = new Date(claimNowMs + STALE_PROCESSING_MS).toISOString();
+        const claimBase = applyOldClaimTokenFilter(
+          supabase
+            .from('refund_outbox')
+            .update({
+              claim_token: claimToken,
+              claim_expires_at: claimExpiresAt,
+              updated_at: claimIso,
+            })
+            .eq('id', refund.id)
+            .eq('status', 'PROCESSING'),
+          refund.claim_token
+        );
         const claimQuery =
           refund.updated_at === null || refund.updated_at === undefined
             ? claimBase.is('updated_at', null)
@@ -303,24 +324,29 @@ async function handleRefundRetry(req: Request) {
           `[refund-job] Reconciling stale PROCESSING refund ${refund.id} with persisted rp_refund_id=${refund.rp_refund_id}; skipping Razorpay API call.`
         );
         try {
-          await completeRefundWithRpc(refund, refund.rp_refund_id);
+          await completeRefundWithRpc(refund, refund.rp_refund_id, claimToken);
         } catch (rpcErr: any) {
-          await recordRetryOrHalt(refund, rpcErr);
+          await recordRetryOrHalt(refund, rpcErr, claimToken);
         }
       } else {
         // Without a persisted rp_refund_id, a prior worker may have already triggered Razorpay.
         // Quarantine to FAILED / CRITICAL_MANUAL_REVIEW so we never risk a double-refund.
-        const quarantineBase = supabase
-          .from('refund_outbox')
-          .update({
-            status: 'FAILED',
-            next_retry_at: null,
-            last_error:
-              'CRITICAL_MANUAL_REVIEW: Stale PROCESSING refund lease without persisted rp_refund_id; verify in Razorpay before retrying',
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', refund.id)
-          .eq('status', 'PROCESSING');
+        const quarantineBase = applyOldClaimTokenFilter(
+          supabase
+            .from('refund_outbox')
+            .update({
+              status: 'FAILED',
+              next_retry_at: null,
+              last_error:
+                'CRITICAL_MANUAL_REVIEW: Stale PROCESSING refund lease without persisted rp_refund_id; verify in Razorpay before retrying',
+              claim_token: null,
+              claim_expires_at: null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', refund.id)
+            .eq('status', 'PROCESSING'),
+          refund.claim_token
+        );
         const quarantineQuery =
           refund.updated_at === null || refund.updated_at === undefined
             ? quarantineBase.is('updated_at', null)
@@ -352,12 +378,20 @@ async function handleRefundRetry(req: Request) {
         break;
       }
 
+      const claimToken = randomUUID();
       try {
-        // A. Mark outbox entry as PROCESSING with final due-state recheck (CAS)
-        const claimIso = new Date().toISOString();
+        // A. Mark outbox entry as PROCESSING with final due-state recheck (CAS) and unique claim_token
+        const claimNowMs = Date.now();
+        const claimIso = new Date(claimNowMs).toISOString();
+        const claimExpiresAt = new Date(claimNowMs + STALE_PROCESSING_MS).toISOString();
         const { data: lockedRows, error: lockError } = await supabase
           .from('refund_outbox')
-          .update({ status: 'PROCESSING', updated_at: claimIso })
+          .update({
+            status: 'PROCESSING',
+            claim_token: claimToken,
+            claim_expires_at: claimExpiresAt,
+            updated_at: claimIso,
+          })
           .eq('id', refund.id)
           .eq('status', 'PENDING')
           .or(`next_retry_at.is.null,next_retry_at.lte.${claimIso}`)
@@ -410,12 +444,13 @@ async function handleRefundRetry(req: Request) {
             console.info(`[refund-job] Real Razorpay Refund initiated: ${rpRefundId}`);
           }
 
-          // Persist rp_refund_id immediately (guarded by status=PROCESSING) so subsequent retries never double-refund
+          // Persist rp_refund_id immediately (guarded by status=PROCESSING and claim_token) so subsequent retries never double-refund
           const { data: persistedRows, error: persistRefundErr } = await supabase
             .from('refund_outbox')
             .update({ rp_refund_id: rpRefundId, updated_at: new Date().toISOString() })
             .eq('id', refund.id)
             .eq('status', 'PROCESSING')
+            .eq('claim_token', claimToken)
             .select('id');
 
           if (persistRefundErr) {
@@ -430,7 +465,7 @@ async function handleRefundRetry(req: Request) {
 
           if (!persistedRows || persistedRows.length === 0) {
             console.warn(
-              `[refund-job] Post-claim rp_refund_id persistence skipped for refund ${refund.id}; row is no longer PROCESSING.`
+              `[refund-job] Post-claim rp_refund_id persistence skipped for refund ${refund.id}; claim ownership lost or row is no longer PROCESSING.`
             );
             counts.skipped += 1;
             continue;
@@ -441,9 +476,9 @@ async function handleRefundRetry(req: Request) {
           );
         }
 
-        await completeRefundWithRpc(refund, rpRefundId);
+        await completeRefundWithRpc(refund, rpRefundId, claimToken);
       } catch (apiErr: any) {
-        await recordRetryOrHalt(refund, apiErr);
+        await recordRetryOrHalt(refund, apiErr, claimToken);
       }
     }
 

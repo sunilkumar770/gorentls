@@ -1,5 +1,6 @@
 // src/app/api/jobs/payout-engine/route.ts
 import { NextResponse } from 'next/server';
+import { randomUUID } from 'crypto';
 import { getSupabaseAdminClient } from '@/lib/supabase';
 import { verifyCronSecret } from '@/lib/cronAuth';
 import { getRazorpayKeys } from '@/lib/razorpay';
@@ -276,6 +277,9 @@ async function handlePayoutEngine(req: Request) {
 
     const { keyId, keySecret, accountNumber } = getRazorpayXCredentials();
 
+    const applyOldClaimTokenFilter = (query: any, token: unknown) =>
+      token === null || token === undefined ? query.is('claim_token', null) : query.eq('claim_token', token);
+
     // 7. Reconcile stale PROCESSING payouts safely
     // Note: Although live calls include X-Payout-Idempotency: payout.id, a stale PROCESSING row
     // WITHOUT a persisted rp_payout_id is quarantined to ON_HOLD/MANUAL_REVIEW so operators confirm
@@ -288,15 +292,20 @@ async function handlePayoutEngine(req: Request) {
 
       if (payout.rp_payout_id) {
         // Provider payout ID already exists — move to INITIATED (NOT SUCCESS; settlement is async via webhook/recon)
-        const reconcileBase = supabase
-          .from('payouts')
-          .update({
-            status: 'INITIATED',
-            last_retry_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', payout.id)
-          .eq('status', 'PROCESSING');
+        const reconcileBase = applyOldClaimTokenFilter(
+          supabase
+            .from('payouts')
+            .update({
+              status: 'INITIATED',
+              claim_token: null,
+              claim_expires_at: null,
+              last_retry_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', payout.id)
+            .eq('status', 'PROCESSING'),
+          payout.claim_token
+        );
         const reconcileQuery =
           payout.updated_at === null || payout.updated_at === undefined
             ? reconcileBase.is('updated_at', null)
@@ -320,17 +329,22 @@ async function handlePayoutEngine(req: Request) {
         );
       } else {
         // Use valid payout_status enum 'ON_HOLD' (never invalid 'MANUAL_REVIEW' or 'CONFIG_ERROR')
-        const quarantineBase = supabase
-          .from('payouts')
-          .update({
-            status: 'ON_HOLD',
-            failure_reason: truncateReason(
-              'MANUAL_REVIEW: Stale PROCESSING payout lease without persisted rp_payout_id; verify RazorpayX before retry'
-            ),
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', payout.id)
-          .eq('status', 'PROCESSING');
+        const quarantineBase = applyOldClaimTokenFilter(
+          supabase
+            .from('payouts')
+            .update({
+              status: 'ON_HOLD',
+              failure_reason: truncateReason(
+                'MANUAL_REVIEW: Stale PROCESSING payout lease without persisted rp_payout_id; verify RazorpayX before retry'
+              ),
+              claim_token: null,
+              claim_expires_at: null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', payout.id)
+            .eq('status', 'PROCESSING'),
+          payout.claim_token
+        );
         const quarantineQuery =
           payout.updated_at === null || payout.updated_at === undefined
             ? quarantineBase.is('updated_at', null)
@@ -362,6 +376,7 @@ async function handlePayoutEngine(req: Request) {
         break;
       }
 
+      const claimToken = randomUUID();
       try {
         // Alert if payout has been pending for more than 48 hours
         const ageHours = (Date.now() - new Date(payout.created_at).getTime()) / (1000 * 60 * 60);
@@ -387,6 +402,8 @@ async function handlePayoutEngine(req: Request) {
               failure_reason: truncateReason(
                 'CONFIG_ERROR: RAZORPAY_X_ACCOUNT_NUMBER not configured or is mock value'
               ),
+              claim_token: null,
+              claim_expires_at: null,
               updated_at: new Date().toISOString(),
             })
             .eq('id', payout.id)
@@ -400,11 +417,18 @@ async function handlePayoutEngine(req: Request) {
           continue;
         }
 
-        // A. Mark payout as PROCESSING with final due-state recheck (CAS)
-        const claimIso = new Date().toISOString();
+        // A. Mark payout as PROCESSING with final due-state recheck (CAS) and unique claim_token
+        const claimNowMs = Date.now();
+        const claimIso = new Date(claimNowMs).toISOString();
+        const claimExpiresAt = new Date(claimNowMs + STALE_PROCESSING_MS).toISOString();
         const { data: lockedRows, error: lockError } = await supabase
           .from('payouts')
-          .update({ status: 'PROCESSING', updated_at: claimIso })
+          .update({
+            status: 'PROCESSING',
+            claim_token: claimToken,
+            claim_expires_at: claimExpiresAt,
+            updated_at: claimIso,
+          })
           .eq('id', payout.id)
           .eq('status', 'PENDING') // CAS (Compare and Swap) guarantee
           .or(`next_retry_at.is.null,next_retry_at.lte.${claimIso}`)
@@ -478,10 +502,13 @@ async function handlePayoutEngine(req: Request) {
                   failure_reason: truncateReason(
                     'MANUAL_REVIEW: RazorpayX returned HTTP 200 without payout id; verify transfer before retry'
                   ),
+                  claim_token: null,
+                  claim_expires_at: null,
                   updated_at: new Date().toISOString(),
                 })
                 .eq('id', payout.id)
                 .eq('status', 'PROCESSING')
+                .eq('claim_token', claimToken)
                 .select('id');
 
               if (holdErr) {
@@ -494,7 +521,7 @@ async function handlePayoutEngine(req: Request) {
               }
               if (!heldRows || heldRows.length === 0) {
                 console.warn(
-                  `[payout-job] Post-claim ON_HOLD update skipped for payout ${payout.id} after empty 200; row is no longer PROCESSING.`
+                  `[payout-job] Post-claim ON_HOLD update skipped for payout ${payout.id} after empty 200; claim ownership lost or row is no longer PROCESSING.`
                 );
                 counts.skipped += 1;
                 continue;
@@ -514,17 +541,20 @@ async function handlePayoutEngine(req: Request) {
           );
         }
 
-        // C. Update Payout status to INITIATED (guarded by status=PROCESSING; NEVER SUCCESS)
+        // C. Update Payout status to INITIATED (guarded by status=PROCESSING and claim_token; NEVER SUCCESS)
         const { data: initiatedRows, error: initiateErr } = await supabase
           .from('payouts')
           .update({
             status: 'INITIATED',
             rp_payout_id: rpPayoutId,
+            claim_token: null,
+            claim_expires_at: null,
             last_retry_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           })
           .eq('id', payout.id)
           .eq('status', 'PROCESSING')
+          .eq('claim_token', claimToken)
           .select('id');
 
         if (initiateErr) {
@@ -533,17 +563,20 @@ async function handlePayoutEngine(req: Request) {
             `[CRITICAL_ALERT] RazorpayX payout ${rpPayoutId} initiated but failed to persist INITIATED status for payout ${payout.id}:`,
             initiateErr
           );
-          const { error: holdErr } = await supabase
+          const { data: holdRows, error: holdErr } = await supabase
             .from('payouts')
             .update({
               status: 'ON_HOLD',
               failure_reason: truncateReason(
                 `CRITICAL_MANUAL_REVIEW: RazorpayX payout ${rpPayoutId} initiated but INITIATED persistence failed: ${initiateErr.message}`
               ),
+              claim_token: null,
+              claim_expires_at: null,
               updated_at: new Date().toISOString(),
             })
             .eq('id', payout.id)
             .eq('status', 'PROCESSING')
+            .eq('claim_token', claimToken)
             .select('id');
 
           if (holdErr) {
@@ -551,6 +584,15 @@ async function handlePayoutEngine(req: Request) {
               `[CRITICAL_ALERT] Failed to mark payout ${payout.id} ON_HOLD after INITIATED persistence failure:`,
               holdErr
             );
+            counts.failed += 1;
+            continue;
+          }
+          if (!holdRows || holdRows.length === 0) {
+            console.warn(
+              `[payout-job] Post-claim ON_HOLD update skipped for payout ${payout.id} after INITIATED persistence failure; claim ownership lost or row is no longer PROCESSING.`
+            );
+            counts.skipped += 1;
+            continue;
           }
           counts.failed += 1;
           continue;
@@ -558,7 +600,7 @@ async function handlePayoutEngine(req: Request) {
 
         if (!initiatedRows || initiatedRows.length === 0) {
           console.warn(
-            `[payout-job] Post-claim INITIATED update skipped for payout ${payout.id}; row is no longer PROCESSING.`
+            `[payout-job] Post-claim INITIATED update skipped for payout ${payout.id}; claim ownership lost or row is no longer PROCESSING.`
           );
           counts.skipped += 1;
           continue;
@@ -582,10 +624,13 @@ async function handlePayoutEngine(req: Request) {
             retry_count: retryCount + 1,
             next_retry_at: nextRetry,
             failure_reason: truncateReason(String(apiErr?.message || 'Unknown payout error')),
+            claim_token: null,
+            claim_expires_at: null,
             updated_at: new Date().toISOString(),
           })
           .eq('id', payout.id)
           .eq('status', 'PROCESSING')
+          .eq('claim_token', claimToken)
           .select('id');
 
         if (retryErr) {
@@ -596,7 +641,7 @@ async function handlePayoutEngine(req: Request) {
 
         if (!retryRows || retryRows.length === 0) {
           console.warn(
-            `[payout-job] Post-claim retry/FAILED update skipped for payout ${payout.id}; row is no longer PROCESSING.`
+            `[payout-job] Post-claim retry/FAILED update skipped for payout ${payout.id}; claim ownership lost or row is no longer PROCESSING.`
           );
           counts.skipped += 1;
           continue;

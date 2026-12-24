@@ -166,11 +166,13 @@ describe('PR A Launch Blockers', () => {
             }),
           };
         }
-        // Final COMPLETED update (guarded by status=PROCESSING)
+        // Final COMPLETED update (guarded by status=PROCESSING and claim_token)
         return {
           eq: vi.fn().mockReturnValue({
             eq: vi.fn().mockReturnValue({
-              select: vi.fn().mockResolvedValue({ data: [{ id: outboxRow.id }], error: null }),
+              eq: vi.fn().mockReturnValue({
+                select: vi.fn().mockResolvedValue({ data: [{ id: outboxRow.id }], error: null }),
+              }),
             }),
           }),
         };
