@@ -5,7 +5,7 @@ permissions:
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -14,11 +14,31 @@ jobs:
         run: python3 -B scripts/audit/pilot/test_replay.py -v
       - name: Prepare isolated database image
         run: docker pull supabase/postgres:17.6.1.136
-      - name: Fresh installation, upgrade and pgTAP
+      - name: Fresh installation, upgrade and pgTAP (112 assertions/path)
         shell: bash
         run: |
           set -eo pipefail
           python3 -B scripts/audit/pilot/replay.py | tee "$RUNNER_TEMP/pilot-result.json"
+      - name: Two-session concurrency tests (PAY-12 + OPS-10)
+        shell: bash
+        run: |
+          set -eo pipefail
+          python3 -B -c "
+          import sys; sys.path.insert(0, 'scripts/audit/pilot')
+          from pathlib import Path
+          import json, replay as r, concurrency_tests as c
+          files, cut, tests = r.inventory(Path('.').resolve())
+          image = r.docker('image', 'inspect', '--format', '{{.Id}}', r.IMAGE)
+          out = {}
+          with r.new_database(image) as sql:
+            for p in files: sql(p.read_bytes())
+            cid = r.docker('ps', '-q', '--filter', 'label=gorentls.disposable=pilot').splitlines()[0]
+            out['pay12'] = c.run_pay12_capture_vs_expiry(cid)
+            out['ops10'] = c.run_ops10_two_worker_claim(cid)
+          print(json.dumps(out, indent=2, sort_keys=True))
+          assert out['ops10']['status'] == 'PASSED', f'OPS-10 failed: {out[\"ops10\"]}'
+          assert out['pay12']['status'] == 'EXECUTED', f'PAY-12 failed: {out[\"pay12\"]}'
+          " | tee "$RUNNER_TEMP/pilot-concurrency.json"
       - name: Summarize execution
         if: always()
         shell: bash
@@ -28,5 +48,11 @@ jobs:
             sed 's/^/    /' "$RUNNER_TEMP/pilot-result.json" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "HOLD. Database replay did not produce a result." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if test -s "$RUNNER_TEMP/pilot-concurrency.json"; then
+            sed 's/^/    /' "$RUNNER_TEMP/pilot-concurrency.json" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "HOLD. Two-session concurrency suite did not produce a result." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi

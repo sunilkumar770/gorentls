@@ -15,9 +15,11 @@ IMAGE = 'supabase/postgres:17.6.1.136'
 CUT = '20261208193000_sprint4b_rls_security_and_payout_unification.sql'
 NEXT = '20261210000000_multi_unit_fleet_calendar.sql'
 EXPIRY_MIGRATION = '20261224000000_p0_expiry_hold_safety.sql'
+LATE_CAPTURE_MIGRATION = '20261224010000_p0_late_capture_recovery.sql'
 SUITES = {'phase1_owner_compliance.test.sql': 78,
           'phase2_security_isolation_and_negative_gates.test.sql': 10,
-          'p0_expiry_hold_safety.test.sql': 14}
+          'p0_expiry_hold_safety.test.sql': 14,
+          'p0_late_capture_recovery.test.sql': 10}
 NEEDED = {'acquire_booking_lock','confirm_payment_and_booking','create_booking_transaction',
           'transition_booking_status','transition_expired_bookings','process_refund_split',
           'process_payout_split'}
@@ -39,8 +41,9 @@ def inventory(root):
     require(CUT in names,'missing upgrade boundary')
     boundary = names.index(CUT)+1
     require(names[boundary:boundary+1] == [NEXT], 'recheck the legacy boundary')
-    require(boundary==120 and len(files)>=135, 'baseline migration count changed')
+    require(boundary==120 and len(files)>=136, 'baseline migration count changed')
     require(EXPIRY_MIGRATION in names,'missing required expiry hold safety migration')
+    require(LATE_CAPTURE_MIGRATION in names,'missing required late-capture recovery migration')
     tests = sorted((root/'supabase/tests/database').glob('*.test.sql'))
     discovered = {p.name for p in tests}
     require(set(SUITES) <= discovered,'missing required pgTAP suite')
