@@ -1,6 +1,6 @@
 // src/lib/kyc/notifications.ts
 // Centralized notification dispatcher for owner KYC lifecycle events.
-// Inserts append-only in-app notifications and sends transactional emails.
+// Inserts append-only in-app notifications and reports each channel outcome honestly.
 
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 
@@ -10,6 +10,25 @@ export type KycNotificationEvent =
   | 'CHANGES_REQUESTED'
   | 'REJECTED';
 
+export interface NotificationChannelResult {
+  ok: boolean;
+  status: 'persisted' | 'accepted' | 'skipped' | 'sunk' | 'failed';
+  id?: string;
+  httpStatus?: number;
+  retryable: boolean;
+  error?: string;
+}
+
+export interface DispatchKycNotificationResult {
+  success: boolean;
+  notificationId?: string;
+  error?: string;
+  channels: {
+    inApp: NotificationChannelResult;
+    email: NotificationChannelResult;
+  };
+}
+
 interface DispatchKycNotificationParams {
   userId: string;
   event: KycNotificationEvent;
@@ -18,13 +37,28 @@ interface DispatchKycNotificationParams {
   ownerEmail?: string | null;
 }
 
+function isRetryableHttpStatus(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
+
 export async function dispatchKycEventNotification({
   userId,
   event,
   note,
   storeName,
   ownerEmail,
-}: DispatchKycNotificationParams): Promise<{ success: boolean; notificationId?: string; error?: string }> {
+}: DispatchKycNotificationParams): Promise<DispatchKycNotificationResult> {
+  const inApp: NotificationChannelResult = {
+    ok: false,
+    status: 'failed',
+    retryable: false,
+  };
+  const email: NotificationChannelResult = {
+    ok: true,
+    status: 'skipped',
+    retryable: false,
+  };
+
   try {
     const admin = getSupabaseAdminClient();
 
@@ -69,7 +103,7 @@ export async function dispatchKycEventNotification({
         break;
     }
 
-    // 1. Insert In-App Notification (Always execute)
+    // 1. Insert In-App Notification and inspect error independently
     const { data: inserted, error: notifErr } = await admin
       .from('notifications')
       .insert({
@@ -83,38 +117,95 @@ export async function dispatchKycEventNotification({
       .select('id')
       .single();
 
-    if (notifErr) {
-      console.warn('[dispatchKycEventNotification] In-app notification write warning:', notifErr.message);
+    if (notifErr || !inserted?.id) {
+      inApp.ok = false;
+      inApp.status = 'failed';
+      inApp.retryable = true;
+      inApp.error = notifErr?.message || 'In-app notification insert did not return an id';
+      console.warn('[dispatchKycEventNotification] In-app notification write failed:', inApp.error);
+    } else {
+      inApp.ok = true;
+      inApp.status = 'persisted';
+      inApp.id = inserted.id;
     }
 
-    // 2. Send Transactional Email via Resend if RESEND_API_KEY is configured
-    const resendKey = process.env.RESEND_API_KEY;
-    if (resendKey && ownerEmail) {
-      try {
-        await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${resendKey}`,
-          },
-          body: JSON.stringify({
-            from: 'GoRentls Compliance <notifications@gorentls.com>',
-            to: [ownerEmail],
-            subject: emailSubject,
-            text: emailBody,
-          }),
-        });
-      } catch (emailErr) {
-        console.warn('[dispatchKycEventNotification] Resend email dispatch note:', emailErr);
+    // 2. Send Transactional Email via Resend (sink in explicit sink mode; HTTP 201 = accepted only)
+    const resendKey = process.env.RESEND_API_KEY?.trim();
+    const sinkEnabled = process.env.EMAIL_SINK_MODE === 'true';
+
+    if (ownerEmail) {
+      if (sinkEnabled) {
+        email.ok = true;
+        email.status = 'sunk';
+        email.retryable = false;
+      } else if (!resendKey) {
+        email.ok = false;
+        email.status = 'skipped';
+        email.retryable = false;
+        email.error = 'RESEND_API_KEY not configured';
+      } else {
+        try {
+          const emailRes = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${resendKey}`,
+            },
+            body: JSON.stringify({
+              from: 'GoRentls Compliance <notifications@gorentls.com>',
+              to: [ownerEmail],
+              subject: emailSubject,
+              text: emailBody,
+            }),
+          });
+
+          email.httpStatus = emailRes.status;
+          if (emailRes.ok) {
+            const payload = await emailRes.json().catch(() => null);
+            email.ok = true;
+            // HTTP 200/201 means accepted by provider, not final inbox delivery
+            email.status = 'accepted';
+            email.id = typeof payload?.id === 'string' ? payload.id : undefined;
+            email.retryable = false;
+          } else {
+            email.ok = false;
+            email.status = 'failed';
+            email.retryable = isRetryableHttpStatus(emailRes.status);
+            email.error = `Email provider returned HTTP ${emailRes.status}`;
+            console.warn('[dispatchKycEventNotification] Resend email dispatch failed:', email.error);
+          }
+        } catch (emailErr) {
+          email.ok = false;
+          email.status = 'failed';
+          email.retryable = true;
+          email.error = emailErr instanceof Error ? emailErr.message : 'Email transport failure';
+          console.warn('[dispatchKycEventNotification] Resend email dispatch note:', email.error);
+        }
       }
     }
 
+    const overallSuccess = inApp.ok && email.ok;
+    const errors = [
+      !inApp.ok ? `inApp: ${inApp.error || 'failed'}` : null,
+      !email.ok ? `email: ${email.error || 'failed'}` : null,
+    ].filter(Boolean);
+
     return {
-      success: true,
-      notificationId: inserted?.id,
+      success: overallSuccess,
+      notificationId: inApp.id,
+      error: errors.length > 0 ? errors.join('; ') : undefined,
+      channels: { inApp, email },
     };
-  } catch (err: any) {
-    console.error('[dispatchKycEventNotification] Unexpected error:', err);
-    return { success: false, error: err?.message || 'Notification error' };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Notification error';
+    console.error('[dispatchKycEventNotification] Unexpected error:', message);
+    return {
+      success: false,
+      error: message,
+      channels: {
+        inApp: { ...inApp, error: inApp.error || message, retryable: true },
+        email,
+      },
+    };
   }
 }

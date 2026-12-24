@@ -419,50 +419,186 @@ export async function POST(req: Request) {
       }
 
       case 'refund.processed': {
-        const refundEntity = payload.payload.refund.entity;
-        const rpRefundId = refundEntity.id;
-        const rpPaymentId = refundEntity.payment_id;
-        const bookingId = refundEntity.notes?.booking_id;
+        const refundEntity = payload.payload?.refund?.entity;
+        const rpRefundId = typeof refundEntity?.id === 'string' ? refundEntity.id.trim() : '';
+        const rpPaymentId = typeof refundEntity?.payment_id === 'string' ? refundEntity.payment_id.trim() : '';
+        const bookingId = typeof refundEntity?.notes?.booking_id === 'string' ? refundEntity.notes.booking_id.trim() : '';
+        const currency = typeof refundEntity?.currency === 'string' ? refundEntity.currency.trim().toUpperCase() : '';
+        const amountPaise = refundEntity?.amount;
 
-        if (bookingId) {
-          const { error: outboxErr } = await supabase
-            .from('refund_outbox')
-            .update({ status: 'COMPLETED' })
-            .eq('booking_id', bookingId)
-            .eq('payment_id', rpPaymentId);
-
-          if (outboxErr) {
-            console.error(`[webhook] Failed to mark refund_outbox COMPLETED for booking ${bookingId}:`, outboxErr);
-          } else {
-            console.info(`[webhook] Confirmed refund.processed webhook for booking ${bookingId}`);
-          }
+        if (!rpRefundId || !rpPaymentId || currency !== 'INR' || typeof amountPaise !== 'number' || !Number.isSafeInteger(amountPaise) || amountPaise <= 0) {
+          console.error('[CRITICAL_ALERT] Invalid refund.processed webhook payload identity fields', {
+            rpRefundId: rpRefundId || null,
+            rpPaymentId: rpPaymentId || null,
+            currency: currency || null,
+          });
+          throw new Error('Invalid refund.processed webhook payload');
         }
+
+        // Bind strictly by unique provider refund ID — never update by booking_id + payment_id alone
+        const { data: outboxRow, error: lookupErr } = await supabase
+          .from('refund_outbox')
+          .select('*')
+          .eq('rp_refund_id', rpRefundId)
+          .maybeSingle();
+
+        if (lookupErr) {
+          console.error(`[CRITICAL_ALERT] Failed to lookup refund_outbox for rp_refund_id=${rpRefundId}:`, lookupErr);
+          throw lookupErr;
+        }
+
+        if (!outboxRow) {
+          // Arrived before worker persisted rp_refund_id; do NOT mutate unrelated rows by booking/payment
+          console.warn(`[webhook] refund.processed for rp_refund_id=${rpRefundId} has no bound refund_outbox row yet; deferring to worker reconciliation.`);
+          return NextResponse.json({
+            success: true,
+            reconciled: false,
+            reason: 'REFUND_OUTBOX_NOT_BOUND_YET',
+          });
+        }
+
+        const expectedPaise = Math.round(Number(outboxRow.amount) * 100);
+        if (
+          outboxRow.payment_id !== rpPaymentId ||
+          expectedPaise !== amountPaise ||
+          (bookingId && outboxRow.booking_id !== bookingId)
+        ) {
+          console.error(`[CRITICAL_ALERT] refund.processed mismatch for rp_refund_id=${rpRefundId}`, {
+            outboxId: outboxRow.id,
+            bookingMatch: !bookingId || outboxRow.booking_id === bookingId,
+            paymentMatch: outboxRow.payment_id === rpPaymentId,
+            amountMatch: expectedPaise === amountPaise,
+          });
+          throw new Error(`Webhook refund.processed obligation mismatch for ${rpRefundId}`);
+        }
+
+        if (outboxRow.status === 'COMPLETED') {
+          console.info(`[webhook] Duplicate refund.processed ignored; outbox ${outboxRow.id} already COMPLETED.`);
+          break;
+        }
+
+        if (outboxRow.status !== 'PENDING') {
+          // Active worker claim (PROCESSING) or manual review quarantine (FAILED) — never overwrite
+          console.info(`[webhook] refund.processed deferred for outbox ${outboxRow.id} in status=${outboxRow.status}.`);
+          break;
+        }
+
+        const claimToken = crypto.randomUUID();
+        const claimNowMs = Date.now();
+        const claimIso = new Date(claimNowMs).toISOString();
+        const claimExpiresAt = new Date(claimNowMs + 10 * 60 * 1000).toISOString();
+
+        const { data: claimedRows, error: claimErr } = await supabase
+          .from('refund_outbox')
+          .update({
+            status: 'PROCESSING',
+            claim_token: claimToken,
+            claim_expires_at: claimExpiresAt,
+            updated_at: claimIso,
+          })
+          .eq('id', outboxRow.id)
+          .eq('status', 'PENDING')
+          .eq('rp_refund_id', rpRefundId)
+          .select('*');
+
+        if (claimErr) {
+          console.error(`[CRITICAL_ALERT] Webhook failed to claim refund_outbox ${outboxRow.id}:`, claimErr);
+          throw claimErr;
+        }
+
+        if (!claimedRows || claimedRows.length === 0) {
+          console.info(`[webhook] refund.processed skipped claim for outbox ${outboxRow.id}; worker owns row.`);
+          break;
+        }
+
+        const claimed = claimedRows[0];
+        const { data: finalizedRows, error: rpcErr } = await supabase.rpc(
+          'finalize_refund_claim_and_split',
+          {
+            p_outbox_id: claimed.id,
+            p_claim_token: claimToken,
+            p_booking_id: claimed.booking_id,
+            p_refund_amount: claimed.amount,
+            p_reason: claimed.reason || 'Razorpay refund processed webhook',
+            p_rp_refund_id: claimed.rp_refund_id,
+          }
+        );
+
+        if (rpcErr) {
+          console.error(`[CRITICAL_ALERT] Webhook finalize_refund_claim_and_split failed for outbox ${claimed.id}:`, rpcErr);
+          throw rpcErr;
+        }
+
+        const outcomeRow = Array.isArray(finalizedRows) ? finalizedRows[0] : finalizedRows;
+        if (!outcomeRow || outcomeRow.applied !== true) {
+          const finReason = typeof outcomeRow?.reason === 'string' ? outcomeRow.reason : 'EMPTY_FINALIZER_RESPONSE';
+          if (finReason === 'CLAIM_OWNERSHIP_LOST' || finReason === 'CLAIM_LEASE_EXPIRED') {
+            console.warn(`[webhook] finalize_refund_claim_and_split skipped for outbox ${claimed.id}: ${finReason}`);
+            break;
+          }
+          throw new Error(`Webhook finalize_refund_claim_and_split rejected outbox ${claimed.id}: ${finReason}`);
+        }
+
+        console.info(`[webhook] Finalized refund.processed via transactional RPC for outbox ${claimed.id} (${rpRefundId})`);
         break;
       }
 
       case 'refund.failed': {
-        const refundEntity = payload.payload.refund.entity;
-        const rpPaymentId = refundEntity.payment_id;
-        const bookingId = refundEntity.notes?.booking_id;
-        const reason = refundEntity.status_details?.reason || 'Razorpay internal refund failure';
+        const refundEntity = payload.payload?.refund?.entity;
+        const rpRefundId = typeof refundEntity?.id === 'string' ? refundEntity.id.trim() : '';
+        const rpPaymentId = typeof refundEntity?.payment_id === 'string' ? refundEntity.payment_id.trim() : '';
+        const bookingId = typeof refundEntity?.notes?.booking_id === 'string' ? refundEntity.notes.booking_id.trim() : '';
+        const reason = refundEntity?.status_details?.reason || 'Razorpay internal refund failure';
 
-        if (bookingId) {
-          const { error: outboxErr } = await supabase
-            .from('refund_outbox')
-            .update({ 
-              status: 'PENDING', 
-              next_retry_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
-              last_error: reason
-            })
-            .eq('booking_id', bookingId)
-            .eq('payment_id', rpPaymentId);
-
-          if (outboxErr) {
-            console.error(`[webhook] Failed to update refund_outbox to PENDING for booking ${bookingId}:`, outboxErr);
-          } else {
-            console.info(`[webhook] Re-queued failed refund for booking ${bookingId} to retry in 5 minutes: ${reason}`);
-          }
+        if (!rpRefundId || !rpPaymentId) {
+          console.error('[CRITICAL_ALERT] Invalid refund.failed webhook payload missing id/payment_id');
+          throw new Error('Invalid refund.failed webhook payload');
         }
+
+        const { data: outboxRow, error: lookupErr } = await supabase
+          .from('refund_outbox')
+          .select('*')
+          .eq('rp_refund_id', rpRefundId)
+          .maybeSingle();
+
+        if (lookupErr) {
+          console.error(`[CRITICAL_ALERT] Failed to lookup refund_outbox for refund.failed ${rpRefundId}:`, lookupErr);
+          throw lookupErr;
+        }
+
+        if (!outboxRow) {
+          console.warn(`[webhook] refund.failed for unbound rp_refund_id=${rpRefundId}; ignoring without broad booking/payment update.`);
+          break;
+        }
+
+        if (outboxRow.payment_id !== rpPaymentId || (bookingId && outboxRow.booking_id !== bookingId)) {
+          console.error(`[CRITICAL_ALERT] refund.failed mismatch for rp_refund_id=${rpRefundId}`);
+          throw new Error(`Webhook refund.failed obligation mismatch for ${rpRefundId}`);
+        }
+
+        // Never overwrite COMPLETED, active PROCESSING, or already-FAILED rows
+        if (outboxRow.status !== 'PENDING') {
+          console.info(`[webhook] refund.failed ignored for outbox ${outboxRow.id} in status=${outboxRow.status}.`);
+          break;
+        }
+
+        const { error: outboxErr } = await supabase
+          .from('refund_outbox')
+          .update({
+            status: 'FAILED',
+            next_retry_at: null,
+            last_error: `CRITICAL_MANUAL_REVIEW: webhook refund.failed: ${reason}`,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', outboxRow.id)
+          .eq('status', 'PENDING')
+          .eq('rp_refund_id', rpRefundId);
+
+        if (outboxErr) {
+          console.error(`[CRITICAL_ALERT] Failed to quarantine refund_outbox ${outboxRow.id} on refund.failed:`, outboxErr);
+          throw outboxErr;
+        }
+        console.error(`[CRITICAL_ALERT] Quarantined PENDING refund_outbox ${outboxRow.id} (${rpRefundId}) on refund.failed: ${reason}`);
         break;
       }
 

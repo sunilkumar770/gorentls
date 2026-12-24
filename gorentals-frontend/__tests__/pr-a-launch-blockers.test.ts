@@ -25,6 +25,15 @@ vi.mock('@/lib/razorpay', () => ({
 vi.mock('razorpay', () => ({
   default: class MockRazorpay {
     payments = { refund: mockRazorpayRefund };
+    refunds = {
+      fetch: vi.fn(async (id: string) => ({
+        id,
+        status: 'processed',
+        payment_id: 'pay_456',
+        currency: 'INR',
+        amount: 150000,
+      })),
+    };
   },
 }));
 
@@ -62,18 +71,39 @@ describe('PR A Launch Blockers', () => {
       rp_refund_id: null,
     };
 
-    mockFrom.mockImplementation(() => ({
-      select: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnValue({
-          lte: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue({ data: [outboxRow], error: null }),
+    const makeSelectChain = (rows: any[]) => ({
+      eq: vi.fn().mockImplementation((_col: string, val: string) => {
+        if (val === 'PROCESSING') {
+          return {
+            or: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                order: vi.fn().mockReturnValue({
+                  limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+                }),
+              }),
+            }),
+          };
+        }
+        return {
+          or: vi.fn().mockReturnValue({
+            order: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue({ data: rows, error: null }),
+              }),
+            }),
           }),
-        }),
+        };
       }),
+    });
+
+    mockFrom.mockImplementation(() => ({
+      select: vi.fn().mockImplementation(() => makeSelectChain([outboxRow])),
       update: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            select: vi.fn().mockResolvedValue({ data: [], error: null }), // 0-row CAS miss!
+            or: vi.fn().mockReturnValue({
+              select: vi.fn().mockResolvedValue({ data: [], error: null }), // 0-row CAS miss!
+            }),
           }),
         }),
       }),
@@ -101,17 +131,36 @@ describe('PR A Launch Blockers', () => {
       rp_refund_id: 'rfnd_already_created',
     };
 
-    mockRpc.mockResolvedValueOnce({ error: null });
+    mockRpc.mockResolvedValueOnce({ data: [{ applied: true, reason: 'COMPLETED' }], error: null });
+
+    const makeSelectChain = (rows: any[]) => ({
+      eq: vi.fn().mockImplementation((_col: string, val: string) => {
+        if (val === 'PROCESSING') {
+          return {
+            or: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                order: vi.fn().mockReturnValue({
+                  limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+                }),
+              }),
+            }),
+          };
+        }
+        return {
+          or: vi.fn().mockReturnValue({
+            order: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue({ data: rows, error: null }),
+              }),
+            }),
+          }),
+        };
+      }),
+    });
 
     let updateCalls = 0;
     mockFrom.mockImplementation(() => ({
-      select: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnValue({
-          lte: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue({ data: [outboxRow], error: null }),
-          }),
-        }),
-      }),
+      select: vi.fn().mockImplementation(() => makeSelectChain([outboxRow])),
       update: vi.fn().mockImplementation(() => {
         updateCalls += 1;
         if (updateCalls === 1) {
@@ -119,13 +168,23 @@ describe('PR A Launch Blockers', () => {
           return {
             eq: vi.fn().mockReturnValue({
               eq: vi.fn().mockReturnValue({
-                select: vi.fn().mockResolvedValue({ data: [{ id: outboxRow.id }], error: null }),
+                or: vi.fn().mockReturnValue({
+                  select: vi.fn().mockResolvedValue({ data: [outboxRow], error: null }),
+                }),
               }),
             }),
           };
         }
-        // Final COMPLETED update
-        return { eq: vi.fn().mockResolvedValue({ error: null }) };
+        // Final COMPLETED update (guarded by status=PROCESSING and claim_token)
+        return {
+          eq: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                select: vi.fn().mockResolvedValue({ data: [{ id: outboxRow.id }], error: null }),
+              }),
+            }),
+          }),
+        };
       }),
     }));
 
@@ -137,7 +196,7 @@ describe('PR A Launch Blockers', () => {
     const res = await refundRetryPost(req);
     expect(res.status).toBe(200);
     expect(mockRazorpayRefund).not.toHaveBeenCalled();
-    expect(mockRpc).toHaveBeenCalledWith('process_refund_split', expect.objectContaining({
+    expect(mockRpc).toHaveBeenCalledWith('finalize_refund_claim_and_split', expect.objectContaining({
       p_rp_refund_id: 'rfnd_already_created',
     }));
   });

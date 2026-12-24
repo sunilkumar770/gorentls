@@ -1,0 +1,88 @@
+name: Pilot database replay
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify audit controls
+        run: python3 -B scripts/audit/pilot/test_replay.py -v
+      - name: Prepare isolated database image
+        run: docker pull supabase/postgres:17.6.1.136
+      - name: Fresh installation, upgrade and pgTAP (133 assertions/path)
+        shell: bash
+        run: |
+          set -eo pipefail
+          python3 -B scripts/audit/pilot/replay.py | tee "$RUNNER_TEMP/pilot-result.json"
+      - name: Two-session concurrency tests (PAY-12 + OPS-10) and negative control
+        shell: bash
+        run: |
+          set -eo pipefail
+          python3 -B -c "
+          import sys; sys.path.insert(0, 'scripts/audit/pilot')
+          from pathlib import Path
+          import json, subprocess, replay as r
+          files, cut, tests = r.inventory(Path('.').resolve())
+          image = r.docker('image', 'inspect', '--format', '{{.Id}}', r.IMAGE)
+          with r.new_database(image) as sql:
+            for p in files: sql(p.read_bytes())
+            cid = sql.cid
+            clean = subprocess.run([sys.executable, '-B', 'scripts/audit/pilot/concurrency_tests.py', '--container', cid], capture_output=True, text=True)
+            print(clean.stdout)
+            if clean.returncode != 0:
+              print(clean.stderr, file=sys.stderr)
+              sys.exit(clean.returncode)
+            results = json.loads(clean.stdout)
+            by_test = {x['test']: x for x in results}
+            assert by_test['PAY-12']['status'] == 'PASSED', f'PAY-12 failed: {by_test[\"PAY-12\"]}'
+            assert by_test['OPS-10']['status'] == 'PASSED', f'OPS-10 failed: {by_test[\"OPS-10\"]}'
+            assert by_test['REFUND-INVARIANTS']['status'] == 'PASSED', f'REFUND-INVARIANTS failed: {by_test[\"REFUND-INVARIANTS\"]}'
+            assert by_test['REFUND-RESERVATION']['status'] == 'PASSED', f'REFUND-RESERVATION failed: {by_test[\"REFUND-RESERVATION\"]}'
+            neg = subprocess.run([sys.executable, '-B', 'scripts/audit/pilot/concurrency_tests.py', '--container', cid, '--negative-control'], capture_output=True, text=True)
+            assert neg.returncode != 0, 'negative-control MUST exit nonzero'
+            neg_results = json.loads(neg.stdout)
+            neg_by_test = {x['test']: x for x in neg_results}
+            assert neg_by_test['PAY-12']['status'] == 'FAILED', 'negative-control MUST fail real PAY-12 assertion'
+          with r.new_database(image) as sql:
+            for i, p in enumerate(files, 1):
+              sql(p.read_bytes())
+              if i == cut:
+                sql((Path('scripts/audit/pilot') / 'legacy.sql').read_bytes())
+                assert sql((Path('scripts/audit/pilot') / 'preserve.sql').read_bytes()) == '1', 'fixture invalid before upgrade'
+            assert sql((Path('scripts/audit/pilot') / 'preserve.sql').read_bytes()) == '1', 'fixture invalid after upgrade'
+            cid_upg = sql.cid
+            upg = subprocess.run([sys.executable, '-B', 'scripts/audit/pilot/concurrency_tests.py', '--container', cid_upg], capture_output=True, text=True)
+            print(upg.stdout)
+            if upg.returncode != 0:
+              print(upg.stderr, file=sys.stderr)
+              sys.exit(upg.returncode)
+            upg_results = json.loads(upg.stdout)
+            upg_by_test = {x['test']: x for x in upg_results}
+            assert upg_by_test['PAY-12']['status'] == 'PASSED', f'upgrade PAY-12 failed: {upg_by_test[\"PAY-12\"]}'
+            assert upg_by_test['OPS-10']['status'] == 'PASSED', f'upgrade OPS-10 failed: {upg_by_test[\"OPS-10\"]}'
+            assert upg_by_test['REFUND-INVARIANTS']['status'] == 'PASSED', f'upgrade REFUND-INVARIANTS failed: {upg_by_test[\"REFUND-INVARIANTS\"]}'
+            assert upg_by_test['REFUND-RESERVATION']['status'] == 'PASSED', f'upgrade REFUND-RESERVATION failed: {upg_by_test[\"REFUND-RESERVATION\"]}'
+            print(json.dumps({'fresh_exit': clean.returncode, 'upgrade_exit': upg.returncode, 'negative_control_exit': neg.returncode, 'negative_control_detected_by': 'PAY-12'}, sort_keys=True))
+          " | tee "$RUNNER_TEMP/pilot-concurrency.json"
+      - name: Summarize execution
+        if: always()
+        shell: bash
+        run: |
+          echo "Candidate $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          if test -s "$RUNNER_TEMP/pilot-result.json"; then
+            sed 's/^/    /' "$RUNNER_TEMP/pilot-result.json" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "HOLD. Database replay did not produce a result." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if test -s "$RUNNER_TEMP/pilot-concurrency.json"; then
+            sed 's/^/    /' "$RUNNER_TEMP/pilot-concurrency.json" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "HOLD. Two-session concurrency suite did not produce a result." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

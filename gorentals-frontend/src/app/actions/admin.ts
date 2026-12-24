@@ -1532,71 +1532,43 @@ const ESCROW_STATUS_BY_DISPUTE_RESOLUTION = {
 export async function adminCancelBookingAction(
   bookingId: string,
   reason: string,
-  enqueueRefund = false
+  enqueueRefund = false,
+  idempotencyKey?: string
 ) {
   try {
     const admin = await assertAdmin();
     uuidSchema.parse(bookingId);
     const cleanReason = z.string().trim().min(3, 'Cancellation reason is required.').parse(reason);
     const supabaseAdmin = getSupabaseAdminClient();
+    const effectiveKey =
+      typeof idempotencyKey === 'string' && idempotencyKey.trim()
+        ? idempotencyKey.trim()
+        : `admin_cancel:${bookingId}`;
 
-    const { data: booking, error: fetchErr } = await supabaseAdmin
-      .from('bookings')
-      .select('id, status, booking_status, total_amount, advance_amount, razorpay_payment_id, payment_status')
-      .eq('id', bookingId)
-      .single();
+    // P0-07 & P0-08: Atomically cancel booking and reserve full verified captured refund capacity in one DB transaction
+    const { data: rpcRows, error: rpcErr } = await supabaseAdmin.rpc(
+      'admin_cancel_booking_and_reserve_refund',
+      {
+        p_booking_id: bookingId,
+        p_reason: cleanReason,
+        p_enqueue_refund: enqueueRefund,
+        p_idempotency_key: effectiveKey,
+      }
+    );
 
-    if (fetchErr || !booking) throw new Error('Booking not found.');
-    if (booking.status === 'CANCELLED' || booking.status === 'COMPLETED') {
-      throw new Error(`Cannot cancel booking in status ${booking.status}.`);
+    if (rpcErr) {
+      throw new Error(rpcErr.message || 'Atomic booking cancellation failed.');
     }
 
-    const nowIso = new Date().toISOString();
-    const { data: updated, error: cancelErr } = await supabaseAdmin
-      .from('bookings')
-      .update({
-        status: 'CANCELLED',
-        booking_status: 'CANCELLED',
-        updated_at: nowIso,
-      })
-      .eq('id', bookingId)
-      .neq('status', 'CANCELLED')
-      .neq('status', 'COMPLETED')
-      .select('id')
-      .maybeSingle();
-
-    if (cancelErr) throw cancelErr;
-    if (!updated) throw new Error('Booking was already cancelled or completed concurrently.');
-
-    if (enqueueRefund && booking.razorpay_payment_id && booking.payment_status === 'PAID') {
-      const refundAmount = Number(booking.advance_amount || booking.total_amount || 0);
-      if (refundAmount > 0) {
-        const { data: existingRefund, error: lookupErr } = await supabaseAdmin
-          .from('refund_outbox')
-          .select('id')
-          .eq('booking_id', bookingId)
-          .eq('payment_id', booking.razorpay_payment_id)
-          .limit(1)
-          .maybeSingle();
-
-        if (lookupErr) {
-          throw new Error(`Booking cancelled, but failed checking existing refund: ${lookupErr.message}`);
-        }
-
-        if (!existingRefund) {
-          const { error: refErr } = await supabaseAdmin.from('refund_outbox').insert({
-            booking_id: bookingId,
-            payment_id: booking.razorpay_payment_id,
-            amount: refundAmount,
-            reason: `ADMIN_CANCEL: ${cleanReason}`,
-            status: 'PENDING',
-            created_at: nowIso,
-          });
-          if (refErr) {
-            throw new Error(`Booking cancelled, but failed to enqueue refund: ${refErr.message}`);
-          }
-        }
-      }
+    const resultRow = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+    if (!resultRow || resultRow.applied !== true) {
+      throw new Error(
+        resultRow?.reason === 'BOOKING_NOT_FOUND'
+          ? 'Booking not found.'
+          : resultRow?.reason === 'BOOKING_NOT_CANCELLABLE'
+            ? 'Booking is already cancelled or completed.'
+            : `Booking cancellation rejected: ${resultRow?.reason || 'UNKNOWN_ERROR'}.`
+      );
     }
 
     await writeAuditLog(
@@ -1606,11 +1578,15 @@ export async function adminCancelBookingAction(
       'ADMIN_CANCEL_BOOKING',
       'BOOKING',
       bookingId,
-      `Admin cancelled booking (enqueueRefund=${enqueueRefund}). Reason: ${cleanReason}`
+      `Admin cancelled booking (enqueueRefund=${enqueueRefund}, reservedPaise=${resultRow.reserved_paise ?? 0}, outboxId=${resultRow.outbox_id ?? 'none'}). Reason: ${cleanReason}`
     );
 
     revalidatePath('/admin');
-    return { success: true };
+    return {
+      success: true,
+      outboxId: resultRow.outbox_id ?? null,
+      reservedPaise: Number(resultRow.reserved_paise ?? 0),
+    };
   } catch (err: any) {
     console.error(`[adminActions] adminCancelBooking failed for ${bookingId}:`, err.message || err);
     return { error: err.message || 'Booking cancellation failed.' };
