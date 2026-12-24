@@ -1,0 +1,32 @@
+name: Pilot database replay
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify audit controls
+        run: python3 -B scripts/audit/pilot/test_replay.py -v
+      - name: Prepare isolated database image
+        run: docker pull supabase/postgres:17.6.1.136
+      - name: Fresh installation, upgrade and pgTAP
+        shell: bash
+        run: |
+          set -eo pipefail
+          python3 -B scripts/audit/pilot/replay.py | tee "$RUNNER_TEMP/pilot-result.json"
+      - name: Summarize execution
+        if: always()
+        shell: bash
+        run: |
+          echo "Candidate $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          if test -s "$RUNNER_TEMP/pilot-result.json"; then
+            sed 's/^/    /' "$RUNNER_TEMP/pilot-result.json" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "HOLD. Database replay did not produce a result." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
