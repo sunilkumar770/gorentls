@@ -68,12 +68,27 @@ export async function generateRecoveryLinkAction(email: string, type: 'reset' | 
       throw new Error('Failed to generate action link');
     }
 
+    // Sink outbound mail in explicit test/sink mode; fail closed when API key is missing
+    if (process.env.EMAIL_SINK_MODE === 'true') {
+      return {
+        success: true,
+        deliveryStatus: 'sunk' as const,
+        message: type === 'reset' ? 'Recovery email captured by sink.' : 'Login email captured by sink.',
+      };
+    }
+
+    const resendKey = process.env.RESEND_API_KEY?.trim();
+    if (!resendKey) {
+      console.error('[generateRecoveryLinkAction] Email service unavailable: RESEND_API_KEY missing');
+      throw new Error('Email service is currently unavailable. Please try again later.');
+    }
+
     // Send email server-side via Resend API
     const resendRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${process.env.RESEND_API_KEY}`
+        'Authorization': `Bearer ${resendKey}`
       },
       body: JSON.stringify({
         from: 'GoRentls <noreply@gorentls.com>',
@@ -87,13 +102,15 @@ export async function generateRecoveryLinkAction(email: string, type: 'reset' | 
 
     if (!resendRes.ok) {
       const errText = await resendRes.text();
-      console.error('[generateRecoveryLinkAction] Resend API error:', errText);
+      console.error('[generateRecoveryLinkAction] Resend API error:', resendRes.status, errText);
       throw new Error('Failed to send email. Please try again later.');
     }
 
     return {
       success: true,
-      message: type === 'reset' ? 'Recovery email sent successfully!' : 'Login email sent successfully!'
+      // HTTP 200/201 means accepted by the provider, not confirmed inbox delivery
+      deliveryStatus: 'accepted' as const,
+      message: type === 'reset' ? 'Recovery email accepted for delivery!' : 'Login email accepted for delivery!'
     };
   } catch (err: unknown) {
     const error = err as Error;
