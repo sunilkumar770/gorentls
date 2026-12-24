@@ -177,7 +177,7 @@ def new_database(image_id):
                 diag['sql_probe'] = (sql(b'SELECT 1;') == '1')
             except Stop:
                 diag['sql_probe'] = False
-            if diag['pid1'] == 'postgres' and diag['socket_ready'] and diag['sql_probe']:
+            if diag['pid1'] in ('postgres', '.postgres-wrapp') and diag['socket_ready'] and diag['sql_probe']:
                 break
             time.sleep(1)
         else:
