@@ -26,10 +26,36 @@ vi.mock('@/lib/requireOwner', () => ({
   requireOwner: vi.fn(async () => ({ id: 'owner-s2-1', email: 'owner@gorentls.com', role: 'OWNER' })),
 }));
 
+vi.mock('@/lib/auth', () => ({
+  resolveServerAuthSession: vi.fn(async () => ({ userId: 'renter-user-1', role: 'RENTER' })),
+}));
+
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: vi.fn(() => ({
+    from: vi.fn(() => ({
+      select: vi.fn(() => ({
+        eq: vi.fn(() => ({
+          maybeSingle: vi.fn(async () => ({
+            data: { user_type: 'RENTER', is_active: true },
+            error: null,
+          })),
+        })),
+      })),
+    })),
+  })),
+}));
+
 vi.mock('@/lib/supabase', () => ({
   getSupabaseAdminClient: vi.fn(() => ({
     from: vi.fn(() => ({
-      select: vi.fn(() => ({ eq: vi.fn(() => ({ maybeSingle: vi.fn(async () => ({ data: null, error: null })) })) })),
+      select: vi.fn(() => ({
+        eq: vi.fn(() => ({
+          maybeSingle: vi.fn(async () => ({
+            data: { user_type: 'RENTER', is_active: true },
+            error: null,
+          })),
+        })),
+      })),
     })),
   })),
   supabase: {
