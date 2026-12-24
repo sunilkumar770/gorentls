@@ -219,13 +219,13 @@ async function handlePayoutEngine(req: Request) {
       }
     }
 
-    // 5. Find stale PROCESSING payout leases (older than STALE_PROCESSING_MS), bounded and oldest-first
+    // 5. Find stale PROCESSING payout leases (NULL updated_at or older than STALE_PROCESSING_MS), bounded and oldest-first
     const { data: staleData, error: staleErr } = await supabase
       .from('payouts')
       .select('*')
       .eq('status', 'PROCESSING')
-      .lte('updated_at', staleCutoffIso)
-      .order('updated_at', { ascending: true })
+      .or(`updated_at.is.null,updated_at.lte.${staleCutoffIso}`)
+      .order('updated_at', { ascending: true, nullsFirst: true })
       .order('id', { ascending: true })
       .limit(BATCH_SIZE);
 
@@ -288,7 +288,7 @@ async function handlePayoutEngine(req: Request) {
 
       if (payout.rp_payout_id) {
         // Provider payout ID already exists — move to INITIATED (NOT SUCCESS; settlement is async via webhook/recon)
-        const { data: reconciled, error: reconcileErr } = await supabase
+        const reconcileBase = supabase
           .from('payouts')
           .update({
             status: 'INITIATED',
@@ -296,9 +296,12 @@ async function handlePayoutEngine(req: Request) {
             updated_at: new Date().toISOString(),
           })
           .eq('id', payout.id)
-          .eq('status', 'PROCESSING')
-          .eq('updated_at', payout.updated_at)
-          .select('id');
+          .eq('status', 'PROCESSING');
+        const reconcileQuery =
+          payout.updated_at === null || payout.updated_at === undefined
+            ? reconcileBase.is('updated_at', null)
+            : reconcileBase.eq('updated_at', payout.updated_at);
+        const { data: reconciled, error: reconcileErr } = await reconcileQuery.select('id');
 
         if (reconcileErr) {
           console.error(`[CRITICAL_ALERT] Failed to reconcile stale payout ${payout.id}:`, reconcileErr);
@@ -317,7 +320,7 @@ async function handlePayoutEngine(req: Request) {
         );
       } else {
         // Use valid payout_status enum 'ON_HOLD' (never invalid 'MANUAL_REVIEW' or 'CONFIG_ERROR')
-        const { data: quarantined, error: quarantineErr } = await supabase
+        const quarantineBase = supabase
           .from('payouts')
           .update({
             status: 'ON_HOLD',
@@ -327,9 +330,12 @@ async function handlePayoutEngine(req: Request) {
             updated_at: new Date().toISOString(),
           })
           .eq('id', payout.id)
-          .eq('status', 'PROCESSING')
-          .eq('updated_at', payout.updated_at)
-          .select('id');
+          .eq('status', 'PROCESSING');
+        const quarantineQuery =
+          payout.updated_at === null || payout.updated_at === undefined
+            ? quarantineBase.is('updated_at', null)
+            : quarantineBase.eq('updated_at', payout.updated_at);
+        const { data: quarantined, error: quarantineErr } = await quarantineQuery.select('id');
 
         if (quarantineErr) {
           console.error(`[CRITICAL_ALERT] Failed to quarantine stale payout ${payout.id}:`, quarantineErr);
@@ -394,12 +400,14 @@ async function handlePayoutEngine(req: Request) {
           continue;
         }
 
-        // A. Mark payout as PROCESSING to lock it and prevent double execution (CAS)
+        // A. Mark payout as PROCESSING with final due-state recheck (CAS)
+        const claimIso = new Date().toISOString();
         const { data: lockedRows, error: lockError } = await supabase
           .from('payouts')
-          .update({ status: 'PROCESSING', updated_at: new Date().toISOString() })
+          .update({ status: 'PROCESSING', updated_at: claimIso })
           .eq('id', payout.id)
           .eq('status', 'PENDING') // CAS (Compare and Swap) guarantee
+          .or(`next_retry_at.is.null,next_retry_at.lte.${claimIso}`)
           .select('id');
 
         if (lockError) {
@@ -430,6 +438,8 @@ async function handlePayoutEngine(req: Request) {
             const mode = amountINR >= 200000 ? 'NEFT' : 'IMPS';
 
             const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+            const remainingBudgetMs = TIME_BUDGET_MS - (Date.now() - startedAt);
+            const fetchTimeoutMs = Math.min(15_000, Math.max(1_000, remainingBudgetMs));
 
             const rzpXResponse = await fetch('https://api.razorpay.com/v1/payouts', {
               method: 'POST',
@@ -438,6 +448,7 @@ async function handlePayoutEngine(req: Request) {
                 'X-Payout-Idempotency': payout.id, // Payout UUID acts as idempotency key
                 Authorization: `Basic ${auth}`,
               },
+              signal: AbortSignal.timeout(fetchTimeoutMs),
               body: JSON.stringify({
                 account_number: accountNumber,
                 fund_account_id: payout.fund_account_id,
@@ -460,7 +471,7 @@ async function handlePayoutEngine(req: Request) {
 
             // Never equate HTTP 200 without a payout id with initiation or settlement
             if (!rpPayoutId) {
-              const { error: holdErr } = await supabase
+              const { data: heldRows, error: holdErr } = await supabase
                 .from('payouts')
                 .update({
                   status: 'ON_HOLD',
@@ -469,13 +480,24 @@ async function handlePayoutEngine(req: Request) {
                   ),
                   updated_at: new Date().toISOString(),
                 })
-                .eq('id', payout.id);
+                .eq('id', payout.id)
+                .eq('status', 'PROCESSING')
+                .select('id');
 
               if (holdErr) {
                 console.error(
                   `[CRITICAL_ALERT] Failed to mark payout ${payout.id} ON_HOLD after empty 200 response:`,
                   holdErr
                 );
+                counts.failed += 1;
+                continue;
+              }
+              if (!heldRows || heldRows.length === 0) {
+                console.warn(
+                  `[payout-job] Post-claim ON_HOLD update skipped for payout ${payout.id} after empty 200; row is no longer PROCESSING.`
+                );
+                counts.skipped += 1;
+                continue;
               }
               console.error(
                 `[CRITICAL_ALERT] RazorpayX returned HTTP 200 without id for payout ${payout.id}; moved to ON_HOLD.`
@@ -492,8 +514,8 @@ async function handlePayoutEngine(req: Request) {
           );
         }
 
-        // C. Update Payout status to INITIATED (NEVER SUCCESS; final settlement arrives asynchronously)
-        const { error: initiateErr } = await supabase
+        // C. Update Payout status to INITIATED (guarded by status=PROCESSING; NEVER SUCCESS)
+        const { data: initiatedRows, error: initiateErr } = await supabase
           .from('payouts')
           .update({
             status: 'INITIATED',
@@ -501,7 +523,9 @@ async function handlePayoutEngine(req: Request) {
             last_retry_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           })
-          .eq('id', payout.id);
+          .eq('id', payout.id)
+          .eq('status', 'PROCESSING')
+          .select('id');
 
         if (initiateErr) {
           // Provider transfer succeeded — NEVER revert back to PENDING! Hold for manual review.
@@ -518,7 +542,9 @@ async function handlePayoutEngine(req: Request) {
               ),
               updated_at: new Date().toISOString(),
             })
-            .eq('id', payout.id);
+            .eq('id', payout.id)
+            .eq('status', 'PROCESSING')
+            .select('id');
 
           if (holdErr) {
             console.error(
@@ -527,6 +553,14 @@ async function handlePayoutEngine(req: Request) {
             );
           }
           counts.failed += 1;
+          continue;
+        }
+
+        if (!initiatedRows || initiatedRows.length === 0) {
+          console.warn(
+            `[payout-job] Post-claim INITIATED update skipped for payout ${payout.id}; row is no longer PROCESSING.`
+          );
+          counts.skipped += 1;
           continue;
         }
 
@@ -541,7 +575,7 @@ async function handlePayoutEngine(req: Request) {
             ? null
             : new Date(Date.now() + Math.pow(2, retryCount + 1) * 60 * 1000).toISOString();
 
-        const { error: retryErr } = await supabase
+        const { data: retryRows, error: retryErr } = await supabase
           .from('payouts')
           .update({
             status: retryCount >= 5 ? 'FAILED' : 'PENDING',
@@ -550,10 +584,22 @@ async function handlePayoutEngine(req: Request) {
             failure_reason: truncateReason(String(apiErr?.message || 'Unknown payout error')),
             updated_at: new Date().toISOString(),
           })
-          .eq('id', payout.id);
+          .eq('id', payout.id)
+          .eq('status', 'PROCESSING')
+          .select('id');
 
         if (retryErr) {
           console.error(`[CRITICAL_ALERT] Failed to persist retry/FAILED state for payout ${payout.id}:`, retryErr);
+          counts.failed += 1;
+          continue;
+        }
+
+        if (!retryRows || retryRows.length === 0) {
+          console.warn(
+            `[payout-job] Post-claim retry/FAILED update skipped for payout ${payout.id}; row is no longer PROCESSING.`
+          );
+          counts.skipped += 1;
+          continue;
         }
 
         counts.failed += 1;

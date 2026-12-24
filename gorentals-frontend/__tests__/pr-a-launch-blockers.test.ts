@@ -66,7 +66,7 @@ describe('PR A Launch Blockers', () => {
       eq: vi.fn().mockImplementation((_col: string, val: string) => {
         if (val === 'PROCESSING') {
           return {
-            lte: vi.fn().mockReturnValue({
+            or: vi.fn().mockReturnValue({
               order: vi.fn().mockReturnValue({
                 order: vi.fn().mockReturnValue({
                   limit: vi.fn().mockResolvedValue({ data: [], error: null }),
@@ -92,7 +92,9 @@ describe('PR A Launch Blockers', () => {
       update: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            select: vi.fn().mockResolvedValue({ data: [], error: null }), // 0-row CAS miss!
+            or: vi.fn().mockReturnValue({
+              select: vi.fn().mockResolvedValue({ data: [], error: null }), // 0-row CAS miss!
+            }),
           }),
         }),
       }),
@@ -126,7 +128,7 @@ describe('PR A Launch Blockers', () => {
       eq: vi.fn().mockImplementation((_col: string, val: string) => {
         if (val === 'PROCESSING') {
           return {
-            lte: vi.fn().mockReturnValue({
+            or: vi.fn().mockReturnValue({
               order: vi.fn().mockReturnValue({
                 order: vi.fn().mockReturnValue({
                   limit: vi.fn().mockResolvedValue({ data: [], error: null }),
@@ -157,13 +159,21 @@ describe('PR A Launch Blockers', () => {
           return {
             eq: vi.fn().mockReturnValue({
               eq: vi.fn().mockReturnValue({
-                select: vi.fn().mockResolvedValue({ data: [{ id: outboxRow.id }], error: null }),
+                or: vi.fn().mockReturnValue({
+                  select: vi.fn().mockResolvedValue({ data: [{ id: outboxRow.id }], error: null }),
+                }),
               }),
             }),
           };
         }
-        // Final COMPLETED update
-        return { eq: vi.fn().mockResolvedValue({ error: null }) };
+        // Final COMPLETED update (guarded by status=PROCESSING)
+        return {
+          eq: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              select: vi.fn().mockResolvedValue({ data: [{ id: outboxRow.id }], error: null }),
+            }),
+          }),
+        };
       }),
     }));
 

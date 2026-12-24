@@ -19,6 +19,7 @@ const {
     updateErrorHook: null as null | ((table: string, row: Record<string, any>, patch: Record<string, any>, callIndex: number) => { message: string } | null),
     updateCallCounts: {} as Record<string, number>,
     onBeforeUpdate: null as null | ((table: string, row: Record<string, any>, patch: Record<string, any>) => Promise<void> | void),
+    onAfterSelect: null as null | ((table: string, result: Record<string, any>[]) => void),
     rpcError: null as { message: string } | null,
     razorpayKeyCalls: 0,
     razorpayCtorCalls: 0,
@@ -95,6 +96,9 @@ const {
       }
       if (limitN !== null) {
         result = result.slice(0, limitN);
+      }
+      if (state.onAfterSelect) {
+        state.onAfterSelect(table, result);
       }
       return { data: result, error: null };
     };
@@ -187,6 +191,10 @@ const {
         filters.push((r) => (val === null ? r[col] === null || r[col] === undefined : r[col] === val));
         return builder;
       },
+      or(expr: string) {
+        filters.push(parseOrClause(expr));
+        return builder;
+      },
       select() {
         return execute();
       },
@@ -258,6 +266,7 @@ function resetState() {
   state.updateErrorHook = null;
   state.updateCallCounts = {};
   state.onBeforeUpdate = null;
+  state.onAfterSelect = null;
   state.rpcError = null;
   state.razorpayKeyCalls = 0;
   state.razorpayCtorCalls = 0;
@@ -962,6 +971,264 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
       const json = await res.json();
       expect(json.outcome).toBe('failure');
       expect(json.failed).toBe(1);
+      expect(state.payouts[0].status).toBe('ON_HOLD');
+      expect(state.payouts[0].failure_reason).toMatch(/MANUAL_REVIEW/i);
+    });
+  });
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Review-requested regression guards
+  // ───────────────────────────────────────────────────────────────────────────
+  describe('Review Follow-up Regressions', () => {
+    it('[1] refund-retry rechecks next_retry_at on CAS claim (skips row rescheduled into future after SELECT)', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-resched',
+          booking_id: 'b-resched',
+          payment_id: 'pay_resched',
+          amount: 100,
+          status: 'PENDING',
+          retry_count: 0,
+          next_retry_at: '2026-12-24T03:00:00.000Z',
+          rp_refund_id: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      state.onAfterSelect = (table, result) => {
+        if (table === 'refund_outbox' && result.some((r) => r.id === 'r-resched')) {
+          state.refund_outbox[0].next_retry_at = '2026-12-24T05:00:00.000Z';
+        }
+      };
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.skipped).toBe(1);
+      expect(json.succeeded).toBe(0);
+      expect(mockRazorpayRefund).not.toHaveBeenCalled();
+      expect(state.refund_outbox[0].status).toBe('PENDING');
+    });
+
+    it('[1] payout-engine rechecks next_retry_at on CAS claim (skips row rescheduled into future after SELECT)', async () => {
+      state.payouts = [
+        {
+          id: 'p-resched',
+          booking_id: 'bk-resched-1',
+          owner_id: 'o-1',
+          status: 'PENDING',
+          net_amount: 1000,
+          fund_account_id: 'fa_123',
+          rp_payout_id: null,
+          retry_count: 0,
+          scheduled_at: '2026-12-24T03:00:00.000Z',
+          next_retry_at: '2026-12-24T03:00:00.000Z',
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      state.onAfterSelect = (table, result) => {
+        if (table === 'payouts' && result.some((r) => r.id === 'p-resched')) {
+          state.payouts[0].next_retry_at = '2026-12-24T06:00:00.000Z';
+        }
+      };
+
+      const res = await payoutEnginePOST(makeReq('/api/jobs/payout-engine'));
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.skipped).toBe(1);
+      expect(json.succeeded).toBe(0);
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(state.payouts[0].status).toBe('PENDING');
+    });
+
+    it('[2] payout-engine passes bounded AbortSignal.timeout to RazorpayX fetch', async () => {
+      state.payouts = [
+        {
+          id: 'p-signal',
+          booking_id: 'bk-signal-1',
+          owner_id: 'o-1',
+          status: 'PENDING',
+          net_amount: 1000,
+          fund_account_id: 'fa_123',
+          rp_payout_id: null,
+          retry_count: 0,
+          scheduled_at: '2026-12-24T03:00:00.000Z',
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+
+      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+      let receivedSignal: AbortSignal | undefined;
+      mockFetch.mockImplementationOnce(async (_url: string, init: any) => {
+        receivedSignal = init?.signal;
+        return new Response(JSON.stringify({ id: 'pout_signal_1' }), { status: 200 });
+      });
+
+      const res = await payoutEnginePOST(makeReq('/api/jobs/payout-engine'));
+      expect(res.status).toBe(200);
+      expect(receivedSignal).toBeInstanceOf(AbortSignal);
+      expect(timeoutSpy).toHaveBeenCalledTimes(1);
+      const timeoutMs = timeoutSpy.mock.calls[0][0];
+      expect(timeoutMs).toBeGreaterThanOrEqual(1_000);
+      expect(timeoutMs).toBeLessThanOrEqual(15_000);
+      timeoutSpy.mockRestore();
+    });
+
+    it('[3] refund-retry guards post-claim updates with status=PROCESSING (does not overwrite concurrent external status)', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-ext-mod',
+          booking_id: 'b-ext',
+          payment_id: 'pay_ext',
+          amount: 400,
+          status: 'PENDING',
+          retry_count: 0,
+          next_retry_at: '2026-12-24T03:00:00.000Z',
+          rp_refund_id: 'rfnd_ext_1',
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockSupabaseRpc.mockImplementationOnce(async () => {
+        // Simulate concurrent admin/webhook transitioning row out of PROCESSING
+        state.refund_outbox[0].status = 'FAILED';
+        return { error: null };
+      });
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.skipped).toBe(1);
+      expect(json.succeeded).toBe(0);
+      expect(state.refund_outbox[0].status).toBe('FAILED');
+    });
+
+    it('[3] payout-engine guards post-claim updates with status=PROCESSING (does not overwrite concurrent webhook SUCCESS/ON_HOLD)', async () => {
+      state.payouts = [
+        {
+          id: 'p-ext-mod',
+          booking_id: 'bk-ext-01',
+          owner_id: 'o-1',
+          status: 'PENDING',
+          net_amount: 1000,
+          fund_account_id: 'fa_123',
+          rp_payout_id: null,
+          retry_count: 0,
+          scheduled_at: '2026-12-24T03:00:00.000Z',
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockFetch.mockImplementationOnce(async () => {
+        // Simulate webhook marking payout SUCCESS before INITIATED write executes
+        state.payouts[0].status = 'SUCCESS';
+        return new Response(JSON.stringify({ id: 'pout_ext_1' }), { status: 200 });
+      });
+
+      const res = await payoutEnginePOST(makeReq('/api/jobs/payout-engine'));
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.skipped).toBe(1);
+      expect(json.succeeded).toBe(0);
+      expect(state.payouts[0].status).toBe('SUCCESS');
+    });
+
+    it('[4] refund-retry trims refundRes.id so whitespace-only id triggers CRITICAL_MANUAL_REVIEW guard', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-ws-id',
+          booking_id: 'b-ws',
+          payment_id: 'pay_ws',
+          amount: 200,
+          status: 'PENDING',
+          retry_count: 0,
+          next_retry_at: '2026-12-24T03:00:00.000Z',
+          rp_refund_id: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockRazorpayRefund.mockResolvedValueOnce({ id: '   ' });
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(500);
+      const json = await res.json();
+      expect(json.outcome).toBe('failure');
+      expect(json.failed).toBe(1);
+      expect(json.succeeded).toBe(0);
+      expect(state.refund_outbox[0].status).toBe('FAILED');
+      expect(state.refund_outbox[0].next_retry_at).toBeNull();
+      expect(state.refund_outbox[0].last_error).toMatch(/CRITICAL_MANUAL_REVIEW/i);
+      expect(state.refund_outbox[0].rp_refund_id).toBeNull();
+    });
+
+    it('[5] refund-retry reclaims stale PROCESSING row with NULL updated_at (quarantines when no rp_refund_id, resumes when set)', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-null-upd-noid',
+          booking_id: 'b-nu-1',
+          payment_id: 'pay_nu1',
+          amount: 100,
+          status: 'PROCESSING',
+          retry_count: 0,
+          next_retry_at: '2026-12-24T03:00:00.000Z',
+          rp_refund_id: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: null,
+        },
+        {
+          id: 'r-null-upd-withid',
+          booking_id: 'b-nu-2',
+          payment_id: 'pay_nu2',
+          amount: 100,
+          status: 'PROCESSING',
+          retry_count: 0,
+          next_retry_at: '2026-12-24T03:00:00.000Z',
+          rp_refund_id: 'rfnd_null_upd',
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: null,
+        },
+      ];
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(207);
+      const json = await res.json();
+      expect(json.reclaimed).toBe(2);
+      expect(json.succeeded).toBe(1);
+      expect(json.failed).toBe(1);
+      expect(mockRazorpayRefund).not.toHaveBeenCalled();
+      expect(state.refund_outbox.find((r) => r.id === 'r-null-upd-noid')?.status).toBe('FAILED');
+      expect(state.refund_outbox.find((r) => r.id === 'r-null-upd-withid')?.status).toBe('COMPLETED');
+    });
+
+    it('[5] payout-engine reclaims stale PROCESSING row with NULL updated_at (quarantines to ON_HOLD when no rp_payout_id)', async () => {
+      state.payouts = [
+        {
+          id: 'p-null-upd-noid',
+          booking_id: 'bk-nu-01',
+          owner_id: 'o-1',
+          status: 'PROCESSING',
+          net_amount: 1000,
+          fund_account_id: 'fa_123',
+          rp_payout_id: null,
+          retry_count: 0,
+          scheduled_at: '2026-12-24T03:00:00.000Z',
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: null,
+        },
+      ];
+
+      const res = await payoutEnginePOST(makeReq('/api/jobs/payout-engine'));
+      expect(res.status).toBe(500);
+      const json = await res.json();
+      expect(json.reclaimed).toBe(1);
+      expect(json.failed).toBe(1);
+      expect(mockFetch).not.toHaveBeenCalled();
       expect(state.payouts[0].status).toBe('ON_HOLD');
       expect(state.payouts[0].failure_reason).toMatch(/MANUAL_REVIEW/i);
     });
