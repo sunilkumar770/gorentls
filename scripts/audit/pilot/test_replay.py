@@ -1,0 +1,120 @@
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
+import json
+import replay as r
+
+def tap(n):
+    return '1..'+str(n)+'\n'+'\n'.join('ok '+str(i)+' - case' for i in range(1,n+1))
+
+def rpc_json():
+    return '\n'.join(json.dumps({'name':s,'args':['p_booking_id','p_refund_amount','p_reason','p_rp_refund_id']
+                                 if s=='process_refund_split' else []}) for s in sorted(r.NEEDED))
+
+def metadata():
+    return '\n'.join(x+'|1|digest' for x in ['columns','tables','triggers','indexes','routines','constraints'])
+
+class Tests(unittest.TestCase):
+    def test_good_plan(self):
+        self.assertEqual(r.tap_count(tap(78)),78)
+    def test_zero(self):
+        self.assertRaises(r.Stop,r.tap_count,'1..0')
+    def test_bad_tap(self):
+        for v in ['','1..1\nnot ok 1','1..2\nok 1','1..1\nok 1 # SKIP','1..1\nok 1 # TODO',
+                  'ok 1','1..1\nok 1\nBail out!','1..2\nok 1\nok 1']:
+            with self.subTest(v=v):self.assertRaises(r.Stop,r.tap_count,v)
+    def test_shrunk_plan(self):
+        self.assertRaises(r.Stop,r.tap_count,tap(9),10)
+    def test_missing_or_ambiguous_rpc(self):
+        ok=rpc_json()
+        r.check_rpc(ok)
+        for v in [ok.replace('p_rp_refund_id','legacy'),ok+'\n'+ok,ok.replace('acquire_booking_lock','x')]:
+            self.assertRaises(r.Stop,r.check_rpc,v)
+    def test_isolation(self):
+        cfg={'NetworkMode':'none'}
+        info={'HostConfig':cfg,'Mounts':[]}
+        r.guards(info)
+        for extra in [{'NetworkMode':'bridge'},{'Binds':['data']},{'Privileged':True},{'PortBindings':{'5432':['x']}}]:
+            self.assertRaises(r.Stop,r.guards,dict(info,HostConfig={**cfg,**extra}))
+    def test_remote_rejected(self):
+        with patch.dict(r.os.environ,{'DOCKER_HOST':'tcp://untrusted.invalid'}):
+            self.assertRaises(r.Stop,r.safe_context)
+    def test_cleanup(self):
+        calls=[]
+        cid='a'*64
+        def driver(*args,**kwargs):
+            calls.append(args)
+            if args[0]=='create':return cid
+            if args[0]=='inspect':return '[{"HostConfig":{"NetworkMode":"bridge"},"Mounts":[]}]'
+        with patch.object(r,'docker',driver),self.assertRaises(r.Stop):
+            with r.new_database('image'):self.fail()
+        self.assertEqual(calls[-1],('rm','-f','-v',cid))
+        self.assertFalse(any(c[0]=='start' for c in calls))
+    def test_hidden_output(self):
+        with patch.object(r.subprocess,'run',return_value=r.subprocess.CompletedProcess(
+                [],1,b'',b'psql:<stdin>:45: ERROR:  23505: fake-sensitive-data')):
+            with self.assertRaises(r.Stop) as caught:r.docker('exec')
+            self.assertEqual(str(caught.exception),'docker exec failed SQLSTATE 23505 line 45')
+    def setup_files(self,p):
+        m=p/'supabase/migrations'
+        t=p/'supabase/tests/database'
+        m.mkdir(parents=True)
+        t.mkdir(parents=True)
+        for i in range(119):(m/f'{20260101000000+i}_a.sql').write_bytes(b'before')
+        (m/r.CUT).write_bytes(b'cut')
+        (m/r.NEXT).write_bytes(b'next')
+        for i in range(13):(m/f'{20261211000000+i}_a.sql').write_bytes(b'after')
+        for k,n in r.SUITES.items():(t/k).write_bytes(tap(n).encode())
+        return m,t
+    def test_bad_inventory(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)
+            m,t=self.setup_files(p)
+            (m/'20261210000000_dup.sql').touch()
+            self.assertRaises(r.Stop,r.inventory,p)
+            (m/'20261210000000_dup.sql').unlink()
+            (m/r.CUT).unlink()
+            self.assertRaises(r.Stop,r.inventory,p)
+    def test_missing_suite(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)
+            _,t=self.setup_files(p)
+            (t/next(iter(r.SUITES))).unlink()
+            self.assertRaises(r.Stop,r.inventory,p)
+    def test_two_paths_simulated(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)
+            self.setup_files(p)
+            args=r.inventory(p)
+            for upgrade in (False,True):
+                calls=[]
+                def sql(b):
+                    calls.append(b)
+                    if b.startswith(b'1..'):return b.decode()
+                    if b.startswith(b'SELECT setting'):return 'off'
+                    if b==(r.HERE/'compare.sql').read_bytes():return metadata()
+                    if b==(r.HERE/'rpc.sql').read_bytes():return rpc_json()
+                    return '1'
+                record={}
+                r.replay(sql,*args,upgrade,record)
+                self.assertEqual(record['applied'],134)
+                self.assertEqual(sum(record['tests'].values()),88)
+                self.assertEqual(calls[120]==(r.HERE/'legacy.sql').read_bytes(),upgrade)
+                self.assertEqual(calls.count((r.HERE/'preserve.sql').read_bytes()),2 if upgrade else 0)
+    def test_fixture_failure(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)
+            self.setup_files(p)
+            self.assertRaises(r.Stop,r.replay,lambda b:'0',*r.inventory(p),True,{})
+    def test_migration_failure(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)
+            self.setup_files(p)
+            record={}
+            def fail(b):
+                if b==b'next':raise r.Stop('fail')
+            self.assertRaises(r.Stop,r.replay,fail,*r.inventory(p),False,record)
+            self.assertEqual(record,{'step':r.NEXT,'applied':120})
+
+if __name__=='__main__':unittest.main()

@@ -1,0 +1,193 @@
+"""GoRentls disposable database check. Python 3.10+. No DB URLs or shared targets."""
+import argparse
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+import time
+
+HERE = Path(__file__).resolve().parent
+IMAGE = 'supabase/postgres:17.6.1.136'
+CUT = '20261208193000_sprint4b_rls_security_and_payout_unification.sql'
+NEXT = '20261210000000_multi_unit_fleet_calendar.sql'
+SUITES = {'phase1_owner_compliance.test.sql': 78,
+          'phase2_security_isolation_and_negative_gates.test.sql': 10}
+NEEDED = {'acquire_booking_lock','confirm_payment_and_booking','create_booking_transaction',
+          'transition_booking_status','transition_expired_bookings','process_refund_split',
+          'process_payout_split'}
+
+class Stop(Exception):
+    pass
+
+def require(condition, reason):
+    if not condition:
+        raise Stop(reason)
+
+def inventory(root):
+    files = sorted((root/'supabase/migrations').glob('*.sql'),key=lambda p:p.name)
+    names = [p.name for p in files]
+    versions = [n.split('_')[0] for n in names]
+    require(all(re.fullmatch(r'[0-9]{12,14}_[A-Za-z0-9_]+\.sql',n) for n in names),
+            'invalid migration name')
+    require(len(set(versions)) == len(files),'duplicate migration version')
+    require(CUT in names,'missing upgrade boundary')
+    boundary = names.index(CUT)+1
+    require(names[boundary:boundary+1] == [NEXT], 'recheck the legacy boundary')
+    require(boundary==120 and len(files)>=134, 'baseline migration count changed')
+    tests = sorted((root/'supabase/tests/database').glob('*.test.sql'))
+    require(set(SUITES) <= {p.name for p in tests},'missing baseline pgTAP suite')
+    require(all(p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root)
+                for p in files+tests),'unexpected SQL path')
+    return files,boundary,tests
+
+def tap_count(output,minimum=1):
+    lines = [x.strip() for x in output.splitlines()]
+    plans = [int(x[3:]) for x in lines if re.fullmatch(r'1\.\.[0-9]+',x)]
+    require(not any(re.search(r'^(?:not ok\b|Bail out!)|#\s*(skip|todo)\b',x,re.I)
+                    for x in lines),'failed, skipped, TODO or aborted pgTAP case')
+    seq = [int(m[1]) for x in lines if (m:=re.match(r'^ok\s+(\d+)\b',x))]
+    require(len(plans)==1 and plans[0]>=minimum and len(seq)==plans[0] and
+            all(n==i for i,n in enumerate(seq,1)),'missing or incomplete pgTAP results')
+    return len(seq)
+
+def docker(*args, data=None, timeout=80, env=None):
+    try:
+        cp = subprocess.run(['docker',*args],input=data,capture_output=True,timeout=timeout,env=env)
+    except (OSError,subprocess.TimeoutExpired):
+        raise Stop('Docker unavailable or command timed out') from None
+    if cp.returncode:
+        # Report SQLSTATE and statement location only. SQL and job bodies may contain secrets.
+        code = re.search(rb'(?:ERROR|FATAL):\s+([A-Z0-9]{5}):',cp.stderr)
+        line = re.search(rb'psql:<stdin>:(\d+)',cp.stderr)
+        raise Stop('docker '+args[0]+' failed'+
+                   (' SQLSTATE '+code[1].decode() if code else '')+
+                   (' line '+line[1].decode() if line else ''))
+    return cp.stdout.decode('utf-8').strip()
+
+def safe_context():
+    require(not os.getenv('DOCKER_HOST'),'unset DOCKER_HOST and use local Docker Desktop')
+    endpoint=docker('context','inspect','--format','{{.Endpoints.docker.Host}}')
+    require(endpoint.startswith(('unix:///','npipe:////./pipe/')), 'local Docker context required')
+    require(docker('info','--format','{{.OSType}}')=='linux','use Linux containers')
+
+def check_rpc(output):
+    rows = [json.loads(x) for x in output.splitlines() if x]
+    require(NEEDED <= {x['name'] for x in rows},'missing required RPC')
+    match = [x for x in rows if x['name']=='process_refund_split' and
+             set(x['args'] or []) == {'p_booking_id','p_refund_amount','p_reason','p_rp_refund_id'}]
+    require(len(match)==1,'refund RPC named parameters missing or ambiguous')
+    return rows
+
+def guards(info):
+    cfg=info['HostConfig']
+    require(cfg['NetworkMode']=='none' and not cfg.get('PortBindings') and not cfg.get('Privileged')
+            and not cfg.get('Binds') and not any(m['Type']=='bind' for m in info['Mounts']),
+            'container isolation check failed')
+
+@contextmanager
+def new_database(image_id):
+    pwd=secrets.token_hex(24)
+    env=dict(os.environ, POSTGRES_PASSWORD=pwd, PGPASSWORD=pwd)
+    cid=docker('create','--pull=never','--network','none','--log-driver','none',
+               '--label','gorentls.disposable=pilot','-e','POSTGRES_PASSWORD','-e','PGPASSWORD',
+               '-e','POSTGRES_DB=postgres','-e','JWT_EXP=3600',image_id,
+               'postgres','-c','config_file=/etc/postgresql/postgresql.conf',
+               '-c','cron.launch_active_jobs=off','-c','cron.log_statement=off',
+               '-c','log_statement=none','-c','log_min_error_statement=panic',env=env)
+    require(re.fullmatch('[a-f0-9]{64}',cid),'invalid container ID')
+    try:
+        guards(json.loads(docker('inspect',cid))[0])
+        docker('start',cid)
+        def sql(content):
+            return docker('exec','-i',cid,'psql','-X','-qAtw','-h','/var/run/postgresql',
+                          '-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1',
+                          '-v','VERBOSITY=verbose','-f','-',data=content)
+        # Wait for final postgres server, not the temporary init process.
+        for _ in range(90):
+            try:
+                if docker('exec',cid,'cat','/proc/1/comm')=='postgres' and sql(b'SELECT 1;')=='1':
+                    break
+            except Stop:
+                pass
+            time.sleep(1)
+        else:
+            raise Stop('image startup failed, check local Supabase PG17 prerequisites')
+        guards(json.loads(docker('inspect',cid))[0])
+        probe = sql(b"""SELECT current_setting('server_version_num')::int/10000,
+          (SELECT setting FROM pg_settings WHERE name='cron.launch_active_jobs'),
+          to_regclass('auth.users') IS NOT NULL, to_regclass('storage.objects') IS NOT NULL,
+          to_regrole('authenticated') IS NOT NULL,
+          EXISTS(SELECT 1 FROM pg_available_extensions WHERE name='pgtap');""")
+        fields=probe.split('|')
+        require(len(fields)==6,'incomplete preflight')
+        missing=[label for label,actual,expected in zip(
+            ['PG17','loaded pg_cron off','auth.users','storage.objects','authenticated','pgTAP'],
+            fields,['17','off','t','t','t','t']) if actual!=expected]
+        require(not missing,'missing prerequisites: '+', '.join(missing))
+        yield sql
+    finally:
+        docker('rm','-f','-v',cid)
+
+def replay(sql,files,boundary,tests,upgrade,record):
+    for i,path in enumerate(files,1):
+        record['step']=path.name
+        sql(path.read_bytes())
+        record['applied']=i
+        if upgrade and i==boundary:
+            record['step']='legacy fixture'
+            sql((HERE/'legacy.sql').read_bytes())
+            require(sql((HERE/'preserve.sql').read_bytes())=='1','fixture invalid before upgrade')
+    if upgrade:
+        record['step']='preservation'
+        require(sql((HERE/'preserve.sql').read_bytes())=='1','legacy booking money or status changed')
+        record['legacy_preserved']=True
+    record['step']='compare definitions'
+    require(sql(b"SELECT setting FROM pg_settings WHERE name='cron.launch_active_jobs';")=='off',
+            'cron changed')
+    meta=sql((HERE/'compare.sql').read_bytes())
+    require({'constraints','tables','columns','routines','indexes','triggers'} <=
+            {x.split('|')[0] for x in meta.splitlines()},'incomplete schema snapshot')
+    rows=check_rpc(sql((HERE/'rpc.sql').read_bytes()))
+    record['rpc_count']=len(rows)
+    # Omit potentially sensitive definitions. Production metadata stays with the DBA.
+    record['rpc_fingerprints']=[{k:x[k] for k in ('name','identity','body_sha256','owner','definer','anon','authenticated','service_role') if k in x}
+                                for x in rows]
+    record['tests']={}
+    for path in tests:
+        record['step']=path.name
+        record['tests'][path.name]=tap_count(sql(path.read_bytes()),SUITES.get(path.name,1))
+    record['step']='complete'
+    return meta,rows
+
+def run(root,result):
+    files,cut,tests=inventory(root.resolve())
+    result.update(migrations=len(files),cutoff=CUT,after_cut=len(files)-cut)
+    safe_context()
+    image=docker('image','inspect','--format','{{.Id}}',IMAGE)
+    require(re.fullmatch('sha256:[a-f0-9]{64}',image),'missing pinned local image')
+    result['image']=image
+    snapshots=[]
+    for name in ('fresh','upgrade'):
+        result[name]={'step':'preflight','applied':0}
+        with new_database(image) as sql:
+            snapshots.append(replay(sql,files,cut,tests,name=='upgrade',result[name]))
+    require(snapshots[0]==snapshots[1],'fresh/upgrade schema or RPC differences')
+    result['status']='LOCAL_CHECKS_PASSED'
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser()
+    p.add_argument('--root',type=Path,default=Path.cwd())
+    opts=p.parse_args()
+    result={'status':'HOLD','live_drift':'not_checked'}
+    try:
+        run(opts.root,result)
+    except Stop as e:
+        result['error']=str(e)
+    except Exception as e:
+        result['error']=type(e).__name__
+    print(json.dumps(result,sort_keys=True))
+    sys.exit(0 if result['status']=='LOCAL_CHECKS_PASSED' else 1)
