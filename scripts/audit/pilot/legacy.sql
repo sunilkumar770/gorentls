@@ -4,9 +4,9 @@ BEGIN;
 INSERT INTO public.users(id,email,user_type) VALUES
 ('dc38a810-bc05-4212-a22d-000000000001','pilot-owner@example.invalid','OWNER'),
 ('dc38a810-bc05-4212-a22d-000000000002','pilot-renter@example.invalid','RENTER');
-INSERT INTO public.listings(id,owner_id,title,city,category,price_per_day,security_deposit)
+INSERT INTO public.listings(id,owner_id,title,city,category,status,price_per_day,security_deposit)
 VALUES ('dc38a810-bc05-4212-a22d-000000000003','dc38a810-bc05-4212-a22d-000000000001',
-        'Synthetic legacy car','Hyderabad','cars',10000,5000);
+        'Synthetic legacy car','Hyderabad','cars','draft',10000,5000);
 INSERT INTO public.bookings
 (id,listing_id,renter_id,start_date,end_date,total_days,status,booking_status,
  rental_amount,security_deposit,platform_fee,total_amount,advance_amount,remaining_amount,
