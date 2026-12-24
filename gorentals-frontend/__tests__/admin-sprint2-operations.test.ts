@@ -200,14 +200,23 @@ describe('Sprint 2 & 2.1: Admin Operations, Schema Parity & Unified KYC Orchestr
       return {};
     });
 
+    mockRpc.mockResolvedValueOnce({
+      data: [{ applied: false, reason: 'BOOKING_NOT_CANCELLABLE', outbox_id: null, reserved_paise: 0 }],
+      error: null,
+    });
+
     const res = await adminCancelBookingAction(BOOKING_ID, 'Duplicate order', true);
-    expect(res.error).toMatch(/Cannot cancel booking in status COMPLETED/i);
+    expect(res.error).toMatch(/already cancelled or completed/i);
   });
 
-  it('(4) adminCancelBookingAction checks existing refund_outbox before insert (never upserts with broken onConflict)', async () => {
-    const outboxInserts: any[] = [];
+  it('(4) adminCancelBookingAction invokes atomic admin_cancel_booking_and_reserve_refund RPC (never upserts with broken onConflict)', async () => {
     const outboxUpsertSpy = vi.fn();
     const auditLogs: any[] = [];
+
+    mockRpc.mockResolvedValueOnce({
+      data: [{ applied: true, reason: 'CANCELLED', outbox_id: 'ob-1', reserved_paise: 500000 }],
+      error: null,
+    });
 
     mockFrom.mockImplementation((table: string) => {
       if (table === 'users') {
@@ -222,52 +231,8 @@ describe('Sprint 2 & 2.1: Admin Operations, Schema Parity & Unified KYC Orchestr
           }),
         };
       }
-      if (table === 'bookings') {
-        return {
-          select: () => ({
-            eq: () => ({
-              single: async () => ({
-                data: {
-                  id: BOOKING_ID,
-                  status: 'CONFIRMED',
-                  booking_status: 'CONFIRMED',
-                  total_amount: 5000,
-                  advance_amount: 1500,
-                  razorpay_payment_id: 'pay_abc123',
-                  payment_status: 'PAID',
-                },
-                error: null,
-              }),
-            }),
-          }),
-          update: () => ({
-            eq: () => ({
-              neq: () => ({
-                neq: () => ({
-                  select: () => ({
-                    maybeSingle: async () => ({ data: { id: BOOKING_ID }, error: null }),
-                  }),
-                }),
-              }),
-            }),
-          }),
-        };
-      }
       if (table === 'refund_outbox') {
         return {
-          select: () => ({
-            eq: () => ({
-              eq: () => ({
-                limit: () => ({
-                  maybeSingle: async () => ({ data: null, error: null }),
-                }),
-              }),
-            }),
-          }),
-          insert: async (row: any) => {
-            outboxInserts.push(row);
-            return { error: null };
-          },
           upsert: outboxUpsertSpy,
         };
       }
@@ -285,12 +250,15 @@ describe('Sprint 2 & 2.1: Admin Operations, Schema Parity & Unified KYC Orchestr
     const res = await adminCancelBookingAction(BOOKING_ID, 'Vehicle breakdown', true);
     expect(res.success).toBe(true);
     expect(outboxUpsertSpy).not.toHaveBeenCalled();
-    expect(outboxInserts[0]).toMatchObject({
-      booking_id: BOOKING_ID,
-      payment_id: 'pay_abc123',
-      amount: 1500,
-      status: 'PENDING',
-    });
+    expect(mockRpc).toHaveBeenCalledWith(
+      'admin_cancel_booking_and_reserve_refund',
+      expect.objectContaining({
+        p_booking_id: BOOKING_ID,
+        p_enqueue_refund: true,
+        p_idempotency_key: `admin_cancel:${BOOKING_ID}`,
+      })
+    );
+    expect(res.reservedPaise).toBe(500000);
     expect(auditLogs[0]?.action).toBe('ADMIN_CANCEL_BOOKING');
   });
 
