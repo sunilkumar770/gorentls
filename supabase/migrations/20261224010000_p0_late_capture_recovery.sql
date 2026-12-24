@@ -51,6 +51,7 @@ DECLARE
   v_total_invoice NUMERIC;
   v_is_paid_in_full BOOLEAN;
   v_cap RECORD;
+  v_existing_payment public.payments%ROWTYPE;
 BEGIN
   SELECT * INTO v_booking FROM public.bookings WHERE id = p_booking_id;
   IF NOT FOUND THEN
@@ -60,6 +61,91 @@ BEGIN
   -- Lock listing fleet capacity before re-checking expired locks
   PERFORM pg_advisory_xact_lock(hashtextextended(v_booking.listing_id::text, 0));
   SELECT * INTO v_booking FROM public.bookings WHERE id = p_booking_id FOR UPDATE;
+
+  -- Payment ownership and idempotency guards (must run before any state mutation)
+  SELECT * INTO v_existing_payment
+  FROM public.payments
+  WHERE razorpay_payment_id = p_payment_id
+  LIMIT 1;
+
+  IF FOUND AND v_existing_payment.booking_id IS DISTINCT FROM p_booking_id THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'PAYMENT_BOOKING_MISMATCH',
+      'code', 'PAYMENT_MISMATCH'
+    );
+  END IF;
+
+  IF v_booking.status = 'CANCELLED' AND v_booking.payment_status IN ('NEEDS_REFUND', 'REFUNDED') THEN
+    IF v_existing_payment.id IS NOT NULL THEN
+      RETURN jsonb_build_object(
+        'success', false,
+        'error', 'LOCK_EXPIRED_DATES_CONFLICT',
+        'code', v_booking.payment_status,
+        'escrow_status', v_booking.escrow_status::text,
+        'idempotent', true
+      );
+    END IF;
+
+    IF p_amount IS NULL OR p_amount <= 0 THEN
+      RETURN jsonb_build_object('success', false, 'error', 'INVALID_AMOUNT', 'code', 'PAYMENT_AMOUNT_MISMATCH');
+    END IF;
+
+    -- Distinct second late capture on an already-cancelled booking: never drop funds, never confirm
+    INSERT INTO public.payments (id, booking_id, payment_type, razorpay_order_id, razorpay_payment_id, amount, status, kind, created_at, updated_at)
+    VALUES (gen_random_uuid(), p_booking_id, 'ONLINE', p_razorpay_order_id, p_payment_id, p_amount, 'CAPTURED', p_payment_kind, now(), now());
+
+    IF NOT EXISTS (SELECT 1 FROM public.ledger_transactions WHERE reference_id = p_payment_id) THEN
+      INSERT INTO public.ledger_transactions (booking_id, account, direction, amount, description, reference_id, created_at)
+      VALUES (p_booking_id, 'BANK_SETTLEMENT'::public.ledger_account, 'DEBIT', p_amount, 'Late capture awaiting full refund (booking already cancelled)', p_payment_id, now());
+
+      INSERT INTO public.ledger_transactions (booking_id, account, direction, amount, description, reference_id, created_at)
+      VALUES (p_booking_id, 'RENTER_ESCROW'::public.ledger_account, 'CREDIT', p_amount, 'Late capture awaiting full refund (booking already cancelled)', p_payment_id, now());
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM public.refund_outbox WHERE payment_id = p_payment_id) THEN
+      INSERT INTO public.refund_outbox (
+        id, booking_id, payment_id, amount, reason, status, retry_count, next_retry_at, created_at, updated_at
+      )
+      VALUES (
+        gen_random_uuid(), p_booking_id, p_payment_id, p_amount,
+        'LOCK_EXPIRED_DATES_CONFLICT', 'PENDING', 0, now(), now(), now()
+      );
+    END IF;
+
+    UPDATE public.bookings
+    SET
+      payment_status = 'NEEDS_REFUND',
+      escrow_status = 'ON_HOLD'::public.escrow_status,
+      updated_at = now()
+    WHERE id = p_booking_id;
+
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'LOCK_EXPIRED_DATES_CONFLICT',
+      'code', 'NEEDS_REFUND',
+      'escrow_status', 'ON_HOLD',
+      'idempotent', false
+    );
+  END IF;
+
+  IF v_existing_payment.id IS NOT NULL
+     AND UPPER(COALESCE(v_existing_payment.status, '')) = 'CAPTURED'
+     AND (
+       v_booking.status IN ('CONFIRMED', 'IN_PROGRESS', 'IN_USE', 'RETURNED', 'COMPLETED')
+       OR v_booking.payment_status IN ('PAID', 'PARTIALLY_PAID')
+     ) THEN
+    RETURN jsonb_build_object(
+      'success', true,
+      'booking_id', p_booking_id,
+      'status', v_booking.status,
+      'idempotent', true
+    );
+  END IF;
+
+  IF p_amount IS NULL OR p_amount <= 0 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_AMOUNT', 'code', 'PAYMENT_AMOUNT_MISMATCH');
+  END IF;
 
   IF p_payment_kind = 'ADVANCE' AND p_amount < (COALESCE(v_booking.advance_amount, (v_booking.advance_amount_paise / 100.0), 0) - 1.0) THEN
     RETURN jsonb_build_object('success', false, 'error', 'UNDERPAID_AMOUNT', 'code', 'PAYMENT_AMOUNT_MISMATCH');
@@ -223,49 +309,72 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_booking public.bookings%ROWTYPE;
-  v_security_deposit NUMERIC(12,2);
-  v_advance_amount NUMERIC(12,2);
-  v_remaining_amount NUMERIC(12,2);
-  v_captured_total NUMERIC(12,2);
-  v_total_held NUMERIC(12,2);
-  v_cancellation_fee NUMERIC(12,2);
-  v_platform_fee NUMERIC(12,2);
-  v_owner_amount NUMERIC(12,2);
-  v_owner_id UUID;
-  v_security_deposit_bal NUMERIC(12,2);
-  v_to_refund_from_security NUMERIC(12,2);
-  v_to_refund_from_escrow NUMERIC(12,2);
-  v_owner_ytd_payouts NUMERIC(12,2);
-  v_tds_amount NUMERIC(12,2);
-  v_net_payout_amount NUMERIC(12,2);
-  v_fund_account_id VARCHAR(100);
+  v_outbox_row public.refund_outbox%ROWTYPE;
+  v_security_deposit NUMERIC(14,2);
+  v_advance_amount NUMERIC(14,2);
+  v_remaining_amount NUMERIC(14,2);
+  v_captured_total NUMERIC(14,2);
+  v_total_held NUMERIC(14,2);
+  v_already_refunded NUMERIC(14,2);
+  v_reserved_other_pending NUMERIC(14,2);
+  v_refundable_cap NUMERIC(14,2);
+  v_available NUMERIC(14,2);
+  v_payment_captured NUMERIC(14,2);
+  v_payment_already_refunded NUMERIC(14,2);
+  v_payment_cap NUMERIC(14,2);
+  v_remaining_balance NUMERIC(14,2);
+  v_new_escrow_status public.escrow_status;
+  v_cancellation_fee NUMERIC(14,2);
+  v_security_deposit_bal NUMERIC(14,2);
+  v_to_refund_from_security NUMERIC(14,2);
+  v_to_refund_from_escrow NUMERIC(14,2);
 BEGIN
+  IF p_refund_amount IS NULL OR p_refund_amount <= 0 THEN
+    RAISE EXCEPTION 'Refund amount must be positive';
+  END IF;
+
+  IF p_rp_refund_id IS NULL OR btrim(p_rp_refund_id) = '' THEN
+    RAISE EXCEPTION 'Provider refund ID is required';
+  END IF;
+
   -- A. Fetch and lock booking row
   SELECT * INTO v_booking FROM public.bookings WHERE id = p_booking_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Booking not found';
   END IF;
 
-  IF NOT (
-    v_booking.escrow_status IN ('ADVANCE_HELD'::public.escrow_status, 'FULL_HELD'::public.escrow_status)
-    OR (v_booking.escrow_status = 'ON_HOLD'::public.escrow_status AND v_booking.payment_status = 'NEEDS_REFUND')
+  -- Booking isolation & idempotency guard on provider refund ID
+  IF EXISTS (
+    SELECT 1 FROM public.ledger_transactions
+    WHERE reference_id = p_rp_refund_id
+      AND booking_id <> p_booking_id
   ) THEN
-    RAISE EXCEPTION 'Cannot refund booking: No funds held in escrow';
+    RAISE EXCEPTION 'Provider refund ID belongs to a different booking';
   END IF;
 
-  -- Idempotency guard: if this provider refund ID is already journaled, return cleanly
-  IF p_rp_refund_id IS NOT NULL AND EXISTS (
-    SELECT 1 FROM public.ledger_transactions WHERE reference_id = p_rp_refund_id
+  IF EXISTS (
+    SELECT 1 FROM public.ledger_transactions
+    WHERE reference_id = p_rp_refund_id
+      AND booking_id = p_booking_id
   ) THEN
     RETURN;
   END IF;
 
-  -- B. Resolve Listing Owner ID
-  SELECT owner_id INTO v_owner_id FROM public.listings WHERE id = v_booking.listing_id;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Listing owner not found';
+  IF NOT (
+    v_booking.escrow_status IN (
+      'ADVANCE_HELD'::public.escrow_status,
+      'FULL_HELD'::public.escrow_status,
+      'PARTIALLY_REFUNDED'::public.escrow_status
+    )
+    OR (
+      v_booking.escrow_status = 'ON_HOLD'::public.escrow_status
+      AND v_booking.payment_status = 'NEEDS_REFUND'
+    )
+  ) THEN
+    RAISE EXCEPTION 'Cannot refund booking: No funds held in escrow';
   END IF;
 
+  -- B. Resolve captured/held balance
   v_security_deposit := COALESCE(v_booking.security_deposit, 0);
   v_advance_amount := COALESCE(v_booking.advance_amount, 0);
   v_remaining_amount := COALESCE(v_booking.remaining_amount, 0);
@@ -275,15 +384,74 @@ BEGIN
   WHERE booking_id = p_booking_id
     AND UPPER(status) = 'CAPTURED';
 
-  IF v_booking.payment_status = 'NEEDS_REFUND' AND v_captured_total > 0 THEN
+  IF v_captured_total > 0 THEN
     v_total_held := v_captured_total;
   ELSIF v_booking.escrow_status = 'FULL_HELD'::public.escrow_status THEN
-    v_total_held := GREATEST(v_advance_amount + v_remaining_amount, v_captured_total);
+    v_total_held := v_advance_amount + v_remaining_amount;
   ELSE
     v_total_held := v_advance_amount;
   END IF;
 
-  v_cancellation_fee := GREATEST(0.00, v_total_held - p_refund_amount);
+  SELECT COALESCE(SUM(amount), 0) INTO v_already_refunded
+  FROM public.ledger_transactions
+  WHERE booking_id = p_booking_id
+    AND account IN ('SECURITY_HOLD'::public.ledger_account, 'RENTER_ESCROW'::public.ledger_account)
+    AND direction = 'DEBIT'
+    AND description LIKE 'Refund %';
+
+  SELECT COALESCE(SUM(amount), 0) INTO v_reserved_other_pending
+  FROM public.refund_outbox
+  WHERE booking_id = p_booking_id
+    AND status IN ('PENDING', 'PROCESSING')
+    AND (rp_refund_id IS NULL OR rp_refund_id <> p_rp_refund_id);
+
+  v_refundable_cap := v_total_held;
+  v_available := v_refundable_cap - v_already_refunded - v_reserved_other_pending;
+
+  IF p_refund_amount > v_available THEN
+    RAISE EXCEPTION 'Refund amount exceeds available refundable balance';
+  END IF;
+
+  -- Optional payment-scoped cap when an outbox row is bound to p_rp_refund_id
+  SELECT * INTO v_outbox_row
+  FROM public.refund_outbox
+  WHERE rp_refund_id = p_rp_refund_id
+  LIMIT 1;
+
+  IF FOUND THEN
+    IF v_outbox_row.booking_id IS DISTINCT FROM p_booking_id THEN
+      RAISE EXCEPTION 'Refund outbox row belongs to a different booking';
+    END IF;
+
+    SELECT COALESCE(SUM(amount), 0) INTO v_payment_captured
+    FROM public.payments
+    WHERE booking_id = p_booking_id
+      AND razorpay_payment_id = v_outbox_row.payment_id
+      AND UPPER(status) = 'CAPTURED';
+
+    IF v_payment_captured > 0 THEN
+      SELECT COALESCE(SUM(ro.amount), 0) INTO v_payment_already_refunded
+      FROM public.refund_outbox ro
+      WHERE ro.booking_id = p_booking_id
+        AND ro.payment_id = v_outbox_row.payment_id
+        AND ro.id <> v_outbox_row.id
+        AND ro.status IN ('PENDING', 'PROCESSING', 'COMPLETED');
+
+      v_payment_cap := v_payment_captured - v_payment_already_refunded;
+      IF p_refund_amount > v_payment_cap THEN
+        RAISE EXCEPTION 'Refund amount exceeds available balance for payment %', v_outbox_row.payment_id;
+      END IF;
+    END IF;
+  END IF;
+
+  v_remaining_balance := v_total_held - v_already_refunded - p_refund_amount;
+  IF v_remaining_balance > 0 THEN
+    v_new_escrow_status := 'PARTIALLY_REFUNDED'::public.escrow_status;
+  ELSE
+    v_new_escrow_status := 'REFUNDED'::public.escrow_status;
+  END IF;
+
+  v_cancellation_fee := GREATEST(0.00, v_remaining_balance);
 
   -- C. Ledger Posts: Refund to Renter
   SELECT COALESCE(SUM(CASE WHEN direction = 'CREDIT' THEN amount ELSE -amount END), 0)
@@ -308,45 +476,20 @@ BEGIN
     VALUES (p_booking_id, 'BANK_SETTLEMENT'::public.ledger_account, 'CREDIT', v_to_refund_from_escrow, 'Refund rental portion to renter: ' || p_reason, p_rp_refund_id, NOW());
   END IF;
 
-  -- D. Cancellation fee split only when forfeit > 0 and NOT a late-capture full refund
-  IF v_cancellation_fee > 0 AND v_booking.payment_status IS DISTINCT FROM 'NEEDS_REFUND' THEN
-    v_platform_fee := ROUND(v_cancellation_fee * 0.05, 2);
-    v_owner_amount := v_cancellation_fee - v_platform_fee;
-
-    INSERT INTO public.ledger_transactions (booking_id, account, direction, amount, description, reference_id, created_at)
-    VALUES (p_booking_id, 'RENTER_ESCROW'::public.ledger_account, 'DEBIT', v_cancellation_fee, 'Cancellation fee forfeited', p_rp_refund_id, NOW());
-    INSERT INTO public.ledger_transactions (booking_id, account, direction, amount, description, reference_id, created_at)
-    VALUES (p_booking_id, 'PLATFORM_FEE'::public.ledger_account, 'CREDIT', v_platform_fee, 'Platform fee on cancellation forfeit', p_rp_refund_id, NOW());
-    INSERT INTO public.ledger_transactions (booking_id, account, direction, amount, description, reference_id, created_at)
-    VALUES (p_booking_id, 'OWNER_ESCROW'::public.ledger_account, 'CREDIT', v_owner_amount, 'Owner share on cancellation forfeit', p_rp_refund_id, NOW());
-
-    SELECT COALESCE(SUM(gross_amount), 0) INTO v_owner_ytd_payouts
-    FROM public.payouts
-    WHERE owner_id = v_owner_id
-      AND created_at >= date_trunc('year', NOW());
-
-    IF (v_owner_ytd_payouts + v_owner_amount) > 500000 THEN
-      v_tds_amount := ROUND(v_owner_amount * 0.001, 2);
-    ELSE
-      v_tds_amount := 0.00;
-    END IF;
-
-    v_net_payout_amount := v_owner_amount - v_tds_amount;
-    SELECT razorpayx_fund_account_id INTO v_fund_account_id FROM public.user_profiles WHERE user_id = v_owner_id;
-
-    INSERT INTO public.payouts (
-      owner_id, booking_id, gross_amount, tds_amount, net_amount, status, fund_account_id, created_at, updated_at
-    ) VALUES (
-      v_owner_id, p_booking_id, v_owner_amount, v_tds_amount, v_net_payout_amount, 'PENDING',
-      v_fund_account_id, NOW(), NOW()
-    );
-  END IF;
+  -- D. Cancellation forfeits / owner payouts are NOT triggered by process_refund_split.
+  -- Any remaining balance (v_cancellation_fee > 0) keeps escrow_status = 'PARTIALLY_REFUNDED'
+  -- until an explicit cancellation-close/settlement operation is approved and executed.
 
   -- E. Update booking refund state cleanly
   UPDATE public.bookings
   SET
-    escrow_status = 'REFUNDED'::public.escrow_status,
-    payment_status = CASE WHEN v_booking.payment_status = 'NEEDS_REFUND' THEN 'REFUNDED' ELSE payment_status END,
+    escrow_status = v_new_escrow_status,
+    payment_status = CASE
+      WHEN v_booking.payment_status = 'NEEDS_REFUND'
+           AND v_new_escrow_status = 'REFUNDED'::public.escrow_status
+        THEN 'REFUNDED'
+      ELSE payment_status
+    END,
     updated_at = NOW()
   WHERE id = p_booking_id;
 END;

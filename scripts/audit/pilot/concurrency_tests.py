@@ -8,10 +8,7 @@ import json
 import subprocess
 import sys
 import threading
-import time
-from pathlib import Path
-
-HERE = Path(__file__).resolve().parent
+import uuid
 
 
 def psql(cid: str, sql: str, timeout: int = 30) -> tuple[int, str, str]:
@@ -26,88 +23,296 @@ def psql(cid: str, sql: str, timeout: int = 30) -> tuple[int, str, str]:
         capture_output=True,
         timeout=timeout,
     )
-    return cp.returncode, cp.stdout.decode("utf-8", errors="replace").strip(), cp.stderr.decode("utf-8", errors="replace").strip()
+    return (
+        cp.returncode,
+        cp.stdout.decode("utf-8", errors="replace").strip(),
+        cp.stderr.decode("utf-8", errors="replace").strip(),
+    )
 
 
-def run_pay12_capture_vs_expiry(cid: str) -> dict:
-    """Two independent sessions racing expire (transition_expired_bookings) vs capture (confirm_payment_and_booking)."""
-    setup = """
+def _seed_pay12_scenario(
+    cid: str,
+    listing_id: str,
+    booking_id: str,
+    order_id: str,
+    day_offset: int,
+    competitor_booking_id: str | None = None,
+) -> tuple[int, str]:
+    competitor_sql = ""
+    if competitor_booking_id:
+        competitor_sql = f"""
+        INSERT INTO public.bookings(
+          id, listing_id, renter_id, start_date, end_date, total_days,
+          status, booking_status, escrow_status, payment_status,
+          rental_amount, security_deposit, platform_fee, total_amount, advance_amount, remaining_amount,
+          units_requested
+        ) VALUES (
+          '{competitor_booking_id}', '{listing_id}', '00000000-0000-4000-a000-000000000015',
+          current_date + {day_offset}, current_date + {day_offset + 1}, 1,
+          'CONFIRMED', 'CONFIRMED', 'ADVANCE_HELD'::public.escrow_status, 'PARTIALLY_PAID',
+          10000, 5000, 500, 15500, 7100, 8400, 1
+        ) ON CONFLICT (id) DO NOTHING;
+        """
+    setup = f"""
     BEGIN;
     INSERT INTO public.users(id, email, user_type) VALUES
       ('00000000-0000-4000-a000-000000000011', 'race-owner@example.invalid', 'OWNER'),
-      ('00000000-0000-4000-a000-000000000012', 'race-renter@example.invalid', 'RENTER')
+      ('00000000-0000-4000-a000-000000000012', 'race-renter@example.invalid', 'RENTER'),
+      ('00000000-0000-4000-a000-000000000015', 'race-renter-b@example.invalid', 'RENTER')
     ON CONFLICT (id) DO NOTHING;
-    INSERT INTO public.listings(id, owner_id, title, city, category, price_per_day, security_deposit, status) VALUES
-      ('00000000-0000-4000-a000-000000000013', '00000000-0000-4000-a000-000000000011', 'Race Car', 'Hyderabad', 'cars', 10000, 5000, 'draft')
+    INSERT INTO public.listings(id, owner_id, title, city, category, price_per_day, security_deposit, status, fleet_total_units, fleet_active_units) VALUES
+      ('{listing_id}', '00000000-0000-4000-a000-000000000011', 'Race Car', 'Hyderabad', 'cars', 10000, 5000, 'draft', 1, 1)
     ON CONFLICT (id) DO NOTHING;
     INSERT INTO public.bookings(
       id, listing_id, renter_id, start_date, end_date, total_days,
       status, booking_status, escrow_status, payment_status,
       rental_amount, security_deposit, platform_fee, total_amount, advance_amount, remaining_amount,
       base_rental_paise, deposit_paise, platform_fee_paise, total_trip_paise, advance_amount_paise, balance_handover_paise,
-      lock_expires_at, razorpay_order_id
+      lock_expires_at, razorpay_order_id, units_requested
     ) VALUES (
-      '00000000-0000-4000-a000-000000000014', '00000000-0000-4000-a000-000000000013', '00000000-0000-4000-a000-000000000012',
-      current_date + 20, current_date + 21, 1,
+      '{booking_id}', '{listing_id}', '00000000-0000-4000-a000-000000000012',
+      current_date + {day_offset}, current_date + {day_offset + 1}, 1,
       'PENDING_PAYMENT', 'PENDING_PAYMENT', 'PENDING'::public.escrow_status, 'PENDING',
       10000, 5000, 500, 15500, 7100, 8400,
       1000000, 500000, 50000, 1050000, 710000, 840000,
-      now() - interval '5 minutes', 'order_race_001'
-    );
+      now() - interval '5 minutes', '{order_id}', 1
+    ) ON CONFLICT (id) DO NOTHING;
+    {competitor_sql}
     COMMIT;
     """
     rc, _, err = psql(cid, setup)
-    if rc != 0:
-        return {"test": "PAY-12", "status": "SETUP_FAILED", "error": err[:200]}
+    return rc, err
 
-    results: dict[str, str] = {}
+
+def _fetch_pay12_state(cid: str, booking_id: str, payment_id: str) -> tuple[int, dict]:
+    rc, out, _ = psql(
+        cid,
+        f"""
+        SELECT json_build_object(
+          'status', status,
+          'booking_status', booking_status,
+          'escrow_status', escrow_status::text,
+          'payment_status', payment_status,
+          'payments_count', (SELECT count(*)::int FROM public.payments WHERE booking_id = '{booking_id}'),
+          'outbox_count', (SELECT count(*)::int FROM public.refund_outbox WHERE payment_id = '{payment_id}'),
+          'security_hold_rows', (
+            SELECT count(*)::int FROM public.ledger_transactions
+            WHERE reference_id = '{payment_id}' AND account = 'SECURITY_HOLD'::public.ledger_account
+          )
+        ) FROM public.bookings WHERE id = '{booking_id}';
+        """,
+    )
+    if rc != 0 or not out:
+        return 1, {}
+    return 0, json.loads(out)
+
+
+def _capture_sql(booking_id: str, payment_id: str, order_id: str) -> str:
+    return f"""
+    SELECT public.confirm_payment_and_booking(
+      '{booking_id}'::uuid,
+      '{payment_id}',
+      '{order_id}',
+      7100,
+      'ADVANCE',
+      'ADVANCE_HELD'::public.escrow_status,
+      'PARTIALLY_PAID',
+      'CONFIRMED',
+      'CONFIRMED'
+    );
+    """
+
+
+def run_pay12_capture_vs_expiry(cid: str) -> dict:
+    """Verify PAY-12 across capture_first, expiry_first, and barrier-synchronized overlap schedules."""
+    scenarios = {}
+
+    # 1. capture_first: salvage confirms booking, subsequent expiry MUST leave it untouched
+    b1 = "00000000-0000-4000-a000-000000000114"
+    l1 = "00000000-0000-4000-a000-000000000113"
+    p1 = "pay_race_cf_001"
+    o1 = "order_race_cf_001"
+    rc, err = _seed_pay12_scenario(cid, l1, b1, o1, 20)
+    if rc != 0:
+        return {"test": "PAY-12", "status": "SETUP_FAILED", "scenario": "capture_first", "error": err[:200]}
+    rc_c, out_c, err_c = psql(cid, _capture_sql(b1, p1, o1))
+    rc_e, out_e, err_e = psql(cid, "SELECT * FROM public.transition_expired_bookings();")
+    rc_s, st1 = _fetch_pay12_state(cid, b1, p1)
+    cf_ok = (
+        rc_c == 0 and rc_e == 0 and rc_s == 0
+        and st1.get("status") == "CONFIRMED"
+        and st1.get("escrow_status") == "ADVANCE_HELD"
+        and st1.get("payments_count") == 1
+        and st1.get("outbox_count") == 0
+    )
+    scenarios["capture_first"] = {
+        "passed": cf_ok,
+        "capture_rc": rc_c,
+        "expiry_rc": rc_e,
+        "capture_out": out_c[:160] if rc_c == 0 else err_c[:160],
+        "expiry_out": out_e[:80] if rc_e == 0 else err_e[:80],
+        "final_state": st1,
+    }
+
+    # 2. expiry_first: hold expires, competitor acquires unit, late capture MUST queue NEEDS_REFUND + ON_HOLD
+    b2 = "00000000-0000-4000-a000-000000000214"
+    l2 = "00000000-0000-4000-a000-000000000213"
+    p2 = "pay_race_ef_001"
+    o2 = "order_race_ef_001"
+    comp2 = "00000000-0000-4000-a000-000000000215"
+    rc, err = _seed_pay12_scenario(cid, l2, b2, o2, 25, competitor_booking_id=comp2)
+    if rc != 0:
+        return {"test": "PAY-12", "status": "SETUP_FAILED", "scenario": "expiry_first", "error": err[:200]}
+    rc_e2, out_e2, err_e2 = psql(cid, "SELECT * FROM public.transition_expired_bookings();")
+    rc_c2, out_c2, err_c2 = psql(cid, _capture_sql(b2, p2, o2))
+    rc_s2, st2 = _fetch_pay12_state(cid, b2, p2)
+    ef_ok = (
+        rc_e2 == 0 and rc_c2 == 0 and rc_s2 == 0
+        and st2.get("status") == "CANCELLED"
+        and st2.get("escrow_status") == "ON_HOLD"
+        and st2.get("payment_status") == "NEEDS_REFUND"
+        and st2.get("payments_count") == 1
+        and st2.get("outbox_count") == 1
+        and st2.get("security_hold_rows") == 0
+    )
+    scenarios["expiry_first"] = {
+        "passed": ef_ok,
+        "expiry_rc": rc_e2,
+        "capture_rc": rc_c2,
+        "expiry_out": out_e2[:80] if rc_e2 == 0 else err_e2[:80],
+        "capture_out": out_c2[:160] if rc_c2 == 0 else err_c2[:160],
+        "final_state": st2,
+    }
+
+    # 3. overlap: synchronous Barrier(2) racing expiry and capture on two independent sessions
+    b3 = "00000000-0000-4000-a000-000000000314"
+    l3 = "00000000-0000-4000-a000-000000000313"
+    p3 = "pay_race_ov_001"
+    o3 = "order_race_ov_001"
+    rc, err = _seed_pay12_scenario(cid, l3, b3, o3, 30)
+    if rc != 0:
+        return {"test": "PAY-12", "status": "SETUP_FAILED", "scenario": "overlap", "error": err[:200]}
+
+    barrier = threading.Barrier(2)
+    sessions: dict[str, dict] = {}
 
     def expire_session():
-        rc_e, out_e, err_e = psql(cid, "SELECT * FROM public.transition_expired_bookings();")
-        results["expire"] = f"rc={rc_e} out={out_e}" if rc_e == 0 else f"rc={rc_e} err={err_e[:120]}"
+        barrier.wait()
+        rc_w, out_w, err_w = psql(cid, "SELECT * FROM public.transition_expired_bookings();")
+        sessions["expire"] = {"rc": rc_w, "out": (out_w if rc_w == 0 else err_w)[:160]}
 
     def capture_session():
-        rc_c, out_c, err_c = psql(
-            cid,
-            """
-            SELECT public.confirm_payment_and_booking(
-              '00000000-0000-4000-a000-000000000014'::uuid,
-              'pay_race_001',
-              'order_race_001',
-              7100,
-              'ADVANCE',
-              'ADVANCE_HELD'::public.escrow_status,
-              'PARTIALLY_PAID',
-              'CONFIRMED',
-              'CONFIRMED'
-            );
-            """,
-        )
-        results["capture"] = f"rc={rc_c} out={out_c[:160]}" if rc_c == 0 else f"rc={rc_c} err={err_c[:160]}"
+        barrier.wait()
+        rc_w, out_w, err_w = psql(cid, _capture_sql(b3, p3, o3))
+        sessions["capture"] = {"rc": rc_w, "out": (out_w if rc_w == 0 else err_w)[:160]}
 
     t1 = threading.Thread(target=expire_session)
     t2 = threading.Thread(target=capture_session)
     t1.start(); t2.start()
     t1.join(timeout=30); t2.join(timeout=30)
 
-    rc_v, state, _ = psql(
+    rc_s3, st3 = _fetch_pay12_state(cid, b3, p3)
+    rc_cnt3, cnt3_out, _ = psql(
         cid,
-        """
-        SELECT json_build_object(
-          'status', status,
-          'booking_status', booking_status,
-          'escrow_status', escrow_status,
-          'razorpay_payment_id', razorpay_payment_id,
-          'payments_count', (SELECT count(*) FROM public.payments WHERE booking_id='00000000-0000-4000-a000-000000000014')
-        ) FROM public.bookings WHERE id='00000000-0000-4000-a000-000000000014';
-        """,
+        f"SELECT count(*)::int FROM public.bookings WHERE listing_id = '{l3}' AND status = 'CONFIRMED';",
     )
-    return {"test": "PAY-12", "status": "EXECUTED" if rc_v == 0 else "VERIFY_FAILED", "sessions": results, "final_state": state}
+    confirmed_l3 = int(cnt3_out) if rc_cnt3 == 0 and cnt3_out.isdigit() else -1
+    valid_confirmed = (
+        st3.get("status") == "CONFIRMED"
+        and st3.get("escrow_status") == "ADVANCE_HELD"
+        and st3.get("payments_count") == 1
+        and st3.get("outbox_count") == 0
+        and confirmed_l3 == 1
+    )
+    valid_late_refund = (
+        st3.get("status") == "CANCELLED"
+        and st3.get("escrow_status") == "ON_HOLD"
+        and st3.get("payment_status") == "NEEDS_REFUND"
+        and st3.get("payments_count") == 1
+        and st3.get("outbox_count") == 1
+        and st3.get("security_hold_rows") == 0
+        and confirmed_l3 == 0
+    )
+    ov_ok = (
+        rc_s3 == 0
+        and rc_cnt3 == 0
+        and sessions.get("expire", {}).get("rc") == 0
+        and sessions.get("capture", {}).get("rc") == 0
+        and (valid_confirmed or valid_late_refund)
+    )
+    scenarios["overlap"] = {
+        "passed": ov_ok,
+        "sessions": sessions,
+        "confirmed_on_listing": confirmed_l3,
+        "final_state": st3,
+    }
+
+    # 4. overlap_competitor: Barrier(2) racing expiry vs capture while a competitor already holds the sole unit
+    b4 = "00000000-0000-4000-a000-000000000414"
+    l4 = "00000000-0000-4000-a000-000000000413"
+    p4 = "pay_race_ovc_001"
+    o4 = "order_race_ovc_001"
+    comp4 = "00000000-0000-4000-a000-000000000415"
+    rc, err = _seed_pay12_scenario(cid, l4, b4, o4, 35, competitor_booking_id=comp4)
+    if rc != 0:
+        return {"test": "PAY-12", "status": "SETUP_FAILED", "scenario": "overlap_competitor", "error": err[:200]}
+
+    barrier4 = threading.Barrier(2)
+    sessions4: dict[str, dict] = {}
+
+    def expire_session4():
+        barrier4.wait()
+        rc_w, out_w, err_w = psql(cid, "SELECT * FROM public.transition_expired_bookings();")
+        sessions4["expire"] = {"rc": rc_w, "out": (out_w if rc_w == 0 else err_w)[:160]}
+
+    def capture_session4():
+        barrier4.wait()
+        rc_w, out_w, err_w = psql(cid, _capture_sql(b4, p4, o4))
+        sessions4["capture"] = {"rc": rc_w, "out": (out_w if rc_w == 0 else err_w)[:160]}
+
+    t3 = threading.Thread(target=expire_session4)
+    t4 = threading.Thread(target=capture_session4)
+    t3.start(); t4.start()
+    t3.join(timeout=30); t4.join(timeout=30)
+
+    rc_s4, st4 = _fetch_pay12_state(cid, b4, p4)
+    rc_cnt4, cnt4_out, _ = psql(
+        cid,
+        f"SELECT count(*)::int FROM public.bookings WHERE listing_id = '{l4}' AND status = 'CONFIRMED';",
+    )
+    confirmed_l4 = int(cnt4_out) if rc_cnt4 == 0 and cnt4_out.isdigit() else -1
+    ovc_ok = (
+        rc_s4 == 0
+        and rc_cnt4 == 0
+        and sessions4.get("expire", {}).get("rc") == 0
+        and sessions4.get("capture", {}).get("rc") == 0
+        and st4.get("status") == "CANCELLED"
+        and st4.get("escrow_status") == "ON_HOLD"
+        and st4.get("payment_status") == "NEEDS_REFUND"
+        and st4.get("payments_count") == 1
+        and st4.get("outbox_count") == 1
+        and st4.get("security_hold_rows") == 0
+        and confirmed_l4 == 1
+    )
+    scenarios["overlap_competitor"] = {
+        "passed": ovc_ok,
+        "sessions": sessions4,
+        "confirmed_on_listing": confirmed_l4,
+        "final_state": st4,
+    }
+
+    all_passed = all(s["passed"] for s in scenarios.values())
+    return {
+        "test": "PAY-12",
+        "status": "PASSED" if all_passed else "FAILED",
+        "scenarios": scenarios,
+    }
 
 
 def run_ops10_two_worker_claim(cid: str) -> dict:
-    """Two independent sessions racing CAS claim on the exact same PENDING refund_outbox row."""
-    setup = """
+    """Two-worker CAS claim race plus real claim_token UUID stale-owner fencing check."""
+    row_id = "00000000-0000-4000-a000-000000000025"
+    setup = f"""
     BEGIN;
     INSERT INTO public.users(id, email, user_type) VALUES
       ('00000000-0000-4000-a000-000000000021', 'w-owner@example.invalid', 'OWNER'),
@@ -122,73 +327,161 @@ def run_ops10_two_worker_claim(cid: str) -> dict:
       rental_amount, security_deposit, platform_fee, total_amount, advance_amount, remaining_amount
     ) VALUES (
       '00000000-0000-4000-a000-000000000024', '00000000-0000-4000-a000-000000000023', '00000000-0000-4000-a000-000000000022',
-      current_date + 30, current_date + 31, 1,
+      current_date + 40, current_date + 41, 1,
       'CANCELLED', 'CANCELLED', 'ADVANCE_HELD'::public.escrow_status,
       10000, 5000, 500, 15500, 7100, 8400
     ) ON CONFLICT (id) DO NOTHING;
-    INSERT INTO public.refund_outbox(id, booking_id, payment_id, amount, status, next_retry_at, updated_at)
-    VALUES ('00000000-0000-4000-a000-000000000025', '00000000-0000-4000-a000-000000000024', 'pay_ops10_001', 7100, 'PENDING', now() - interval '1 minute', now() - interval '1 minute');
+    INSERT INTO public.refund_outbox(id, booking_id, payment_id, amount, status, next_retry_at, updated_at, claim_token, claim_expires_at)
+    VALUES ('{row_id}', '00000000-0000-4000-a000-000000000024', 'pay_ops10_001', 7100, 'PENDING', now() - interval '1 minute', now() - interval '1 minute', NULL, NULL)
+    ON CONFLICT (id) DO UPDATE
+      SET status = 'PENDING',
+          next_retry_at = now() - interval '1 minute',
+          updated_at = now() - interval '1 minute',
+          claim_token = NULL,
+          claim_expires_at = NULL;
     COMMIT;
     """
     rc, _, err = psql(cid, setup)
     if rc != 0:
         return {"test": "OPS-10", "status": "SETUP_FAILED", "error": err[:200]}
 
+    # Phase 1: synchronous two-worker CAS claim race with distinct UUID claim_tokens
     barrier = threading.Barrier(2)
-    claims: list[str] = []
+    claims: list[dict] = []
     lock = threading.Lock()
+    worker_tokens = {"w1": str(uuid.uuid4()), "w2": str(uuid.uuid4())}
 
     def worker(label: str):
+        tok = worker_tokens[label]
         barrier.wait()
-        rc_w, out_w, err_w = psql(
+        rc_w, out_w, _ = psql(
             cid,
-            """
+            f"""
             UPDATE public.refund_outbox
-            SET status = 'PROCESSING', updated_at = clock_timestamp()
-            WHERE id = '00000000-0000-4000-a000-000000000025'
+            SET status = 'PROCESSING',
+                claim_token = '{tok}'::uuid,
+                claim_expires_at = clock_timestamp() + interval '10 minutes',
+                updated_at = clock_timestamp()
+            WHERE id = '{row_id}'
               AND status = 'PENDING'
               AND (next_retry_at IS NULL OR next_retry_at <= NOW())
-            RETURNING id;
+            RETURNING claim_token::text;
             """,
         )
         with lock:
-            if rc_w == 0 and out_w:
-                claims.append(label)
+            if rc_w == 0 and out_w == tok:
+                claims.append({"worker": label, "token": tok})
 
     t1 = threading.Thread(target=worker, args=("w1",))
     t2 = threading.Thread(target=worker, args=("w2",))
     t1.start(); t2.start()
     t1.join(timeout=30); t2.join(timeout=30)
 
-    # Stale claim token check: old worker with stale updated_at must update 0 rows after reclaim
-    rc_s, stale_out, _ = psql(
+    if len(claims) != 1:
+        return {
+            "test": "OPS-10",
+            "status": "FAILED",
+            "winners": [c["worker"] for c in claims],
+            "error": "Expected exactly 1 claim winner",
+        }
+
+    # Phase 2: Worker A (winner) pauses, lease expires, Worker B reclaims with fresh tokenB
+    token_a = claims[0]["token"]
+    token_b = str(uuid.uuid4())
+    rc_exp, out_exp, _ = psql(
         cid,
-        """
-        UPDATE public.refund_outbox SET updated_at = '2026-01-01T00:00:00Z'
-        WHERE id = '00000000-0000-4000-a000-000000000025';
-        UPDATE public.refund_outbox SET updated_at = '2026-01-02T00:00:00Z'
-        WHERE id = '00000000-0000-4000-a000-000000000025' AND status = 'PROCESSING' AND updated_at = '2026-01-01T00:00:00Z';
-        UPDATE public.refund_outbox SET status = 'COMPLETED'
-        WHERE id = '00000000-0000-4000-a000-000000000025' AND status = 'PROCESSING' AND updated_at = '2026-01-01T00:00:00Z'
-        RETURNING id;
+        f"""
+        UPDATE public.refund_outbox
+        SET claim_expires_at = clock_timestamp() - interval '1 second',
+            updated_at = clock_timestamp() - interval '15 minutes'
+        WHERE id = '{row_id}'
+          AND status = 'PROCESSING'
+          AND claim_token = '{token_a}'::uuid
+        RETURNING id::text;
         """,
     )
-    passed = len(claims) == 1 and rc_s == 0 and stale_out == ""
+    rc_rec, out_rec, _ = psql(
+        cid,
+        f"""
+        UPDATE public.refund_outbox
+        SET claim_token = '{token_b}'::uuid,
+            claim_expires_at = clock_timestamp() + interval '10 minutes',
+            updated_at = clock_timestamp()
+        WHERE id = '{row_id}'
+          AND status = 'PROCESSING'
+          AND claim_token = '{token_a}'::uuid
+          AND claim_expires_at <= clock_timestamp()
+        RETURNING claim_token::text;
+        """,
+    )
+
+    # Phase 3: Stale Worker A attempts success, retry, and quarantine using tokenA -> MUST affect 0 rows each
+    stale_writes = {}
+    for label, set_clause in (
+        ("success", "status = 'COMPLETED', claim_token = NULL, claim_expires_at = NULL"),
+        ("retry", "status = 'PENDING', retry_count = retry_count + 1, claim_token = NULL, claim_expires_at = NULL"),
+        ("quarantine", "status = 'FAILED', last_error = 'STALE_OWNER', claim_token = NULL, claim_expires_at = NULL"),
+    ):
+        rc_s, out_s, _ = psql(
+            cid,
+            f"""
+            UPDATE public.refund_outbox
+            SET {set_clause}, updated_at = clock_timestamp()
+            WHERE id = '{row_id}'
+              AND status = 'PROCESSING'
+              AND claim_token = '{token_a}'::uuid
+            RETURNING id::text;
+            """,
+        )
+        stale_writes[label] = {"rc": rc_s, "rows": 0 if out_s == "" else len(out_s.splitlines())}
+
+    rc_f, final_out, _ = psql(
+        cid,
+        f"""
+        SELECT json_build_object(
+          'status', status,
+          'claim_token', claim_token::text
+        ) FROM public.refund_outbox WHERE id = '{row_id}';
+        """,
+    )
+    final_state = json.loads(final_out) if rc_f == 0 and final_out else {}
+    all_stale_zero = all(v["rc"] == 0 and v["rows"] == 0 for v in stale_writes.values())
+    passed = (
+        rc_exp == 0 and out_exp == row_id
+        and rc_rec == 0 and out_rec == token_b
+        and all_stale_zero
+        and final_state.get("status") == "PROCESSING"
+        and final_state.get("claim_token") == token_b
+    )
     return {
         "test": "OPS-10",
         "status": "PASSED" if passed else "FAILED",
-        "winners": claims,
-        "stale_write_rows": 0 if stale_out == "" else 1,
+        "winners": [c["worker"] for c in claims],
+        "reclaimed": rc_rec == 0 and out_rec == token_b,
+        "stale_writes": stale_writes,
+        "final_status": final_state.get("status"),
+        "owner_preserved": final_state.get("claim_token") == token_b,
     }
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--container", required=True, help="Isolated disposable PG17 container ID")
+    ap.add_argument(
+        "--negative-control",
+        action="store_true",
+        help="Force a failing race assertion and exit nonzero to prove CI catches concurrency failures",
+    )
     args = ap.parse_args()
     out = [run_pay12_capture_vs_expiry(args.container), run_ops10_two_worker_claim(args.container)]
+    if args.negative_control:
+        out.append({
+            "test": "NEGATIVE-CONTROL",
+            "status": "FAILED",
+            "error": "Forced negative-control failure to verify CI fails on broken concurrency assertions",
+        })
     print(json.dumps(out, indent=2, sort_keys=True))
-    return 0 if all(x["status"] in ("PASSED", "EXECUTED") for x in out) else 1
+    return 0 if all(x["status"] == "PASSED" for x in out) else 1
 
 
 if __name__ == "__main__":

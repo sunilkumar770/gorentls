@@ -67,6 +67,7 @@ class Tests(unittest.TestCase):
         for i in range(13):(m/f'{20261211000000+i}_a.sql').write_bytes(b'after')
         (m/r.EXPIRY_MIGRATION).write_bytes(b'expiry')
         (m/r.LATE_CAPTURE_MIGRATION).write_bytes(b'late_capture')
+        (m/r.CLAIM_TOKEN_MIGRATION).write_bytes(b'claim_tokens')
         for k,n in r.SUITES.items():(t/k).write_bytes(tap(n).encode())
         return m,t
     def test_bad_inventory(self):
@@ -83,6 +84,12 @@ class Tests(unittest.TestCase):
             p=Path(d)
             m,_=self.setup_files(p)
             (m/r.EXPIRY_MIGRATION).unlink()
+            self.assertRaises(r.Stop,r.inventory,p)
+    def test_missing_claim_token_migration(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)
+            m,_=self.setup_files(p)
+            (m/r.CLAIM_TOKEN_MIGRATION).unlink()
             self.assertRaises(r.Stop,r.inventory,p)
     def test_missing_suite(self):
         with TemporaryDirectory() as d:
@@ -120,8 +127,8 @@ class Tests(unittest.TestCase):
                     return '1'
                 record={}
                 r.replay(sql,*args,upgrade,record)
-                self.assertEqual(record['applied'],136)
-                self.assertEqual(sum(record['tests'].values()),112)
+                self.assertEqual(record['applied'],137)
+                self.assertEqual(sum(record['tests'].values()),133)
                 self.assertEqual(calls[120]==(r.HERE/'legacy.sql').read_bytes(),upgrade)
                 self.assertEqual(calls.count((r.HERE/'preserve.sql').read_bytes()),2 if upgrade else 0)
     def test_fixture_failure(self):
