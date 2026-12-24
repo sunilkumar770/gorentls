@@ -39,6 +39,22 @@ describe('expiry must only invoke the approved database operation', () => {
       expect((await res.json()).success).not.toBe(true)
     })
   }
+  for (const [label, payload] of [
+    ['negative count', [{ transitioned_count: -1, cleared_blocks_count: 0 }]],
+    ['negative cleared count', [{ transitioned_count: 0, cleared_blocks_count: -1 }]],
+    ['fractional count', [{ transitioned_count: 1.25, cleared_blocks_count: 0 }]],
+    ['unsafe integer', [{ transitioned_count: Number.MAX_SAFE_INTEGER + 1, cleared_blocks_count: 0 }]],
+    ['two rows', [{ transitioned_count: 0, cleared_blocks_count: 0 }, { transitioned_count: 1, cleared_blocks_count: 0 }]],
+  ] as const) {
+    it('rejects invalid RPC summary: ' + label, async () => {
+      f.rpc.mockResolvedValueOnce({ error: null, data: payload })
+      const res = await invoke()
+      expect(f.rpc).toHaveBeenCalledTimes(1)
+      expect(f.from).not.toHaveBeenCalled()
+      expect(res.status).toBeGreaterThanOrEqual(500)
+      expect((await res.json()).success).not.toBe(true)
+    })
+  }
   it('accepts a valid zero count without attempting direct table cleanup', async () => {
     f.rpc.mockResolvedValueOnce({
       error: null, data: [{ transitioned_count: 0, cleared_blocks_count: 0 }],

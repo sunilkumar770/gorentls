@@ -6,22 +6,23 @@ import { getTodayIST } from '@/utils/dateIST';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+function isNonNegativeSafeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 function isValidExpiryRpcResult(
   data: unknown
-): data is Array<{ transitioned_count: number; cleared_blocks_count: number }> {
-  if (!Array.isArray(data) || data.length === 0) {
+): data is [{ transitioned_count: number; cleared_blocks_count: number }] {
+  if (!Array.isArray(data) || data.length !== 1) {
     return false;
   }
-  return data.every((row) => {
-    if (!row || typeof row !== 'object') return false;
-    const record = row as Record<string, unknown>;
-    return (
-      typeof record.transitioned_count === 'number' &&
-      Number.isFinite(record.transitioned_count) &&
-      typeof record.cleared_blocks_count === 'number' &&
-      Number.isFinite(record.cleared_blocks_count)
-    );
-  });
+  const row = data[0];
+  if (!row || typeof row !== 'object') return false;
+  const record = row as Record<string, unknown>;
+  return (
+    isNonNegativeSafeInteger(record.transitioned_count) &&
+    isNonNegativeSafeInteger(record.cleared_blocks_count)
+  );
 }
 
 export async function GET(req: NextRequest) {
