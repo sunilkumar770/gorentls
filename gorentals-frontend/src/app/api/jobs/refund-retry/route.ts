@@ -3,11 +3,82 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase';
 import Razorpay from 'razorpay';
 import { verifyCronSecret } from '@/lib/cronAuth';
-
 import { getRazorpayKeys } from '@/lib/razorpay';
 import { validateEnv } from '@/lib/validateEnv';
 
+const BATCH_SIZE = 10;
+const TIME_BUDGET_MS = 45_000;
+const STALE_PROCESSING_MS = 10 * 60 * 1000;
+
+type WorkerOutcome = 'disabled' | 'no_work' | 'success' | 'partial_failure' | 'failure';
+
+interface WorkerCounts {
+  selected: number;
+  succeeded: number;
+  failed: number;
+  skipped: number;
+  reclaimed: number;
+}
+
+function buildWorkerResponse(
+  outcome: WorkerOutcome,
+  message: string,
+  counts: WorkerCounts,
+  oldestDueAgeMs: number | null,
+  timeBudgetExceeded: boolean
+) {
+  const success = outcome !== 'partial_failure' && outcome !== 'failure';
+  const status = outcome === 'partial_failure' ? 207 : outcome === 'failure' ? 500 : 200;
+  return NextResponse.json(
+    {
+      success,
+      outcome,
+      message,
+      ...counts,
+      oldest_due_age_ms: oldestDueAgeMs,
+      time_budget_exceeded: timeBudgetExceeded,
+    },
+    { status }
+  );
+}
+
+function computeOldestDueAgeMs(
+  nowMs: number,
+  staleRows: Array<{ updated_at?: string | null }>,
+  pendingRows: Array<{ next_retry_at?: string | null; created_at?: string | null }>
+): number | null {
+  let oldest: number | null = null;
+  const record = (ts?: string | null) => {
+    if (!ts) return;
+    const ms = Date.parse(ts);
+    if (!Number.isFinite(ms)) return;
+    const age = Math.max(0, nowMs - ms);
+    oldest = oldest === null ? age : Math.max(oldest, age);
+  };
+  for (const row of staleRows) record(row.updated_at);
+  for (const row of pendingRows) record(row.next_retry_at ?? row.created_at);
+  return oldest;
+}
+
+function resolveOutcome(counts: WorkerCounts): WorkerOutcome {
+  if (counts.failed > 0 && counts.succeeded > 0) return 'partial_failure';
+  if (counts.failed > 0) return 'failure';
+  if (counts.succeeded > 0) return 'success';
+  return 'no_work';
+}
+
 async function handleRefundRetry(req: Request) {
+  const startedAt = Date.now();
+  const counts: WorkerCounts = {
+    selected: 0,
+    succeeded: 0,
+    failed: 0,
+    skipped: 0,
+    reclaimed: 0,
+  };
+  let oldestDueAgeMs: number | null = null;
+  let timeBudgetExceeded = false;
+
   try {
     // 1. Authenticate cron call FIRST using constant-time comparison (SEC-09, F-08)
     if (!verifyCronSecret(req)) {
@@ -17,157 +88,339 @@ async function handleRefundRetry(req: Request) {
 
     validateEnv('refund-retry');
 
+    // 2. Fail-closed feature flag check BEFORE DB or provider initialization
     if (process.env.ENABLE_REFUNDS !== 'true') {
       console.warn('[refund-job] Refund engine is disabled by ENABLE_REFUNDS feature flag.');
-      return NextResponse.json({ success: true, message: 'Refund engine is disabled by feature flag' });
+      return buildWorkerResponse(
+        'disabled',
+        'Refund engine is disabled by feature flag',
+        counts,
+        null,
+        false
+      );
     }
 
     const supabase = getSupabaseAdminClient();
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const staleCutoffIso = new Date(nowMs - STALE_PROCESSING_MS).toISOString();
 
-    // 2. Fetch pending outbox refunds whose retry window has arrived
-    const { data: pendingRefunds, error: fetchError } = await supabase
+    // 3. Find stale PROCESSING leases (older than STALE_PROCESSING_MS), bounded and oldest-first
+    const { data: staleData, error: staleError } = await supabase
       .from('refund_outbox')
       .select('*')
-      .eq('status', 'PENDING')
-      .lte('next_retry_at', new Date().toISOString())
-      .limit(10);
+      .eq('status', 'PROCESSING')
+      .lte('updated_at', staleCutoffIso)
+      .order('updated_at', { ascending: true })
+      .order('id', { ascending: true })
+      .limit(BATCH_SIZE);
 
-    if (fetchError) {
-      console.error('[CRITICAL_ALERT] Refund Cron database error: Failed to fetch pending refunds:', fetchError);
-      return NextResponse.json({ error: 'Database error fetching refunds' }, { status: 500 });
+    if (staleError) {
+      console.error('[CRITICAL_ALERT] Refund Cron database error: Failed to fetch stale PROCESSING refunds:', staleError);
+      return NextResponse.json(
+        { error: 'Database error fetching stale refunds', success: false, outcome: 'failure' },
+        { status: 500 }
+      );
     }
 
-    console.info(`[refund-job] Found ${pendingRefunds?.length || 0} refunds ready for retry processing.`);
+    const staleRefunds = staleData ?? [];
+    const remainingBatch = Math.max(0, BATCH_SIZE - staleRefunds.length);
 
-    const { keyId, keySecret } = getRazorpayKeys();
-    const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
+    // 4. Fetch pending outbox refunds whose retry window has arrived (NULL next_retry_at = immediately due)
+    let pendingRefunds: any[] = [];
+    if (remainingBatch > 0) {
+      const { data: pendingData, error: fetchError } = await supabase
+        .from('refund_outbox')
+        .select('*')
+        .eq('status', 'PENDING')
+        .or(`next_retry_at.is.null,next_retry_at.lte.${nowIso}`)
+        .order('next_retry_at', { ascending: true, nullsFirst: true })
+        .order('id', { ascending: true })
+        .limit(remainingBatch);
 
-    // 3. Process each refund
-    if (pendingRefunds && pendingRefunds.length > 0) {
-      for (const refund of pendingRefunds) {
-        try {
-          // A. Mark outbox entry as PROCESSING to lock it and guarantee single run (CAS)
-          const { data: lockedRows, error: lockError } = await supabase
-            .from('refund_outbox')
-            .update({ status: 'PROCESSING', updated_at: new Date().toISOString() })
-            .eq('id', refund.id)
-            .eq('status', 'PENDING')
-            .select('id');
+      if (fetchError) {
+        console.error('[CRITICAL_ALERT] Refund Cron database error: Failed to fetch pending refunds:', fetchError);
+        return NextResponse.json(
+          { error: 'Database error fetching refunds', success: false, outcome: 'failure' },
+          { status: 500 }
+        );
+      }
 
-          if (lockError || !lockedRows || lockedRows.length === 0) {
-            console.warn(`[refund-job] Failed to lock refund outbox entry ${refund.id}. Skipping.`);
-            continue;
-          }
+      pendingRefunds = pendingData ?? [];
+    }
 
-          let rpRefundId = refund.rp_refund_id || '';
+    counts.selected = staleRefunds.length + pendingRefunds.length;
+    oldestDueAgeMs = computeOldestDueAgeMs(nowMs, staleRefunds, pendingRefunds);
 
-          // B. Trigger Razorpay Refund API call only if not already initiated/persisted
-          if (!rpRefundId) {
-            if (keyId === 'rzp_test_demo') {
-              // Mock Mode
-              rpRefundId = `ref_mock_${refund.id.replace(/-/g, '').substring(0, 14)}`;
-              console.info(`[refund-job] MOCK Refund processed: refundId=${refund.id} -> ${rpRefundId}`);
-            } else {
-              // Production Real Refund
-              const amountINR = Number(refund.amount);
-              const amountPaise = Math.round(amountINR * 100);
+    console.info(
+      `[refund-job] Selected ${counts.selected} refunds (stale=${staleRefunds.length}, pending=${pendingRefunds.length}, oldest_due_age_ms=${oldestDueAgeMs}).`
+    );
 
-              // Initialize refund with receipt idempotency
-              const refundRes = await rzp.payments.refund(refund.payment_id, {
-                amount: amountPaise,
-                speed: 'optimum',
-                receipt: `refund_${refund.id}`.slice(0, 40),
-                notes: {
-                  outbox_id: refund.id,
-                  booking_id: refund.booking_id,
-                  reason: refund.reason || 'Booking cancellation',
-                },
-              });
+    if (counts.selected === 0) {
+      return buildWorkerResponse('no_work', 'No refunds due for processing', counts, null, false);
+    }
 
-              rpRefundId = refundRes.id;
-              console.info(`[refund-job] Real Razorpay Refund initiated: ${rpRefundId}`);
-            }
+    // Lazily initialize Razorpay only when an item actually requires a provider call
+    let rzpClient: Razorpay | null = null;
+    let rzpKeyId: string | null = null;
+    const ensureRazorpay = () => {
+      if (!rzpClient || !rzpKeyId) {
+        const { keyId, keySecret } = getRazorpayKeys();
+        rzpKeyId = keyId;
+        rzpClient = new Razorpay({ key_id: keyId, key_secret: keySecret });
+      }
+      return { rzp: rzpClient, keyId: rzpKeyId };
+    };
 
-            // Persist rp_refund_id immediately so subsequent retries never double-refund
-            const { error: persistRefundErr } = await supabase
-              .from('refund_outbox')
-              .update({ rp_refund_id: rpRefundId, updated_at: new Date().toISOString() })
-              .eq('id', refund.id);
+    const completeRefundWithRpc = async (refund: any, rpRefundId: string) => {
+      // C. Call DB stored procedure process_refund_split to execute splits and post ledger entries
+      const { error: rpcError } = await supabase.rpc('process_refund_split', {
+        p_booking_id: refund.booking_id,
+        p_refund_amount: Number(refund.amount),
+        p_reason: refund.reason || 'Cancelled booking',
+        p_rp_refund_id: rpRefundId,
+      });
 
-            if (persistRefundErr) {
-              console.error(
-                `[CRITICAL_ALERT] Razorpay refund ${rpRefundId} succeeded but failed to persist on outbox ${refund.id}:`,
-                persistRefundErr
-              );
-              throw new Error(
-                `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} initiated but rp_refund_id failed to persist`
-              );
-            }
-          } else {
-            console.info(
-              `[refund-job] Reusing persisted rp_refund_id=${rpRefundId} for outbox ${refund.id}; skipping Razorpay API call.`
-            );
-          }
+      if (rpcError) {
+        console.error(`[CRITICAL_ALERT] process_refund_split RPC failed for booking ${refund.booking_id}:`, rpcError);
+        throw rpcError; // force backoff retry while preserving rp_refund_id
+      }
 
-          // C. Call DB stored procedure process_refund_split to execute splits and post ledger entries
-          const { error: rpcError } = await supabase.rpc('process_refund_split', {
-            p_booking_id: refund.booking_id,
-            p_refund_amount: Number(refund.amount),
-            p_reason: refund.reason || 'Cancelled booking',
-            p_rp_refund_id: rpRefundId,
-          });
+      // D. Mark outbox entry as COMPLETED — never swallow persistence errors or revert to PENDING
+      const { error: completedErr } = await supabase
+        .from('refund_outbox')
+        .update({
+          status: 'COMPLETED',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', refund.id);
 
-          if (rpcError) {
-            console.error(`[CRITICAL_ALERT] process_refund_split RPC failed for booking ${refund.booking_id}:`, rpcError);
-            throw rpcError; // force backoff retry
-          }
+      if (completedErr) {
+        console.error(
+          `[CRITICAL_ALERT] Refund ${refund.id} (rp_refund_id=${rpRefundId}) completed RPC but failed to persist COMPLETED status:`,
+          completedErr
+        );
+        counts.failed += 1;
+        return;
+      }
 
-          // D. Mark outbox entry as COMPLETED
-          await supabase
-            .from('refund_outbox')
-            .update({
-              status: 'COMPLETED',
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', refund.id);
+      counts.succeeded += 1;
+    };
 
-        } catch (apiErr: any) {
-          console.error(`[CRITICAL_ALERT] Refund processing failed for outbox ${refund.id}:`, apiErr.message);
+    const recordRetryOrHalt = async (refund: any, apiErr: any) => {
+      console.error(`[CRITICAL_ALERT] Refund processing failed for outbox ${refund.id}:`, apiErr?.message || apiErr);
 
-          // E. Implement exponential backoff schedule (halt immediately on unpersisted live refund)
-          const retryCount = refund.retry_count || 0;
-          const mustHaltRetries =
-            retryCount >= 5 || String(apiErr?.message || '').startsWith('CRITICAL_MANUAL_REVIEW');
+      const retryCount = refund.retry_count ?? 0;
+      const errMessage = String(apiErr?.message || 'Unknown refund error');
+      const mustHaltRetries =
+        retryCount >= 5 || errMessage.startsWith('CRITICAL_MANUAL_REVIEW');
 
-          if (mustHaltRetries) {
-            console.error(
-              `[CRITICAL_ALERT] Refund halted (FAILED): outbox_id=${refund.id}, booking_id=${refund.booking_id}, payment_id=${refund.payment_id}, amount=${refund.amount}.`
-            );
-          }
+      if (mustHaltRetries) {
+        console.error(
+          `[CRITICAL_ALERT] Refund halted (FAILED): outbox_id=${refund.id}, booking_id=${refund.booking_id}, payment_id=${refund.payment_id}, amount=${refund.amount}.`
+        );
+      }
 
-          const nextRetry = mustHaltRetries
-            ? null
-            : new Date(Date.now() + Math.pow(2, retryCount + 1) * 60 * 1000).toISOString();
+      const nextRetry = mustHaltRetries
+        ? null
+        : new Date(Date.now() + Math.pow(2, retryCount + 1) * 60 * 1000).toISOString();
 
-          await supabase
-            .from('refund_outbox')
-            .update({
-              status: mustHaltRetries ? 'FAILED' : 'PENDING',
-              retry_count: retryCount + 1,
-              next_retry_at: nextRetry,
-              last_error: apiErr.message,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', refund.id);
+      const { error: updateErr } = await supabase
+        .from('refund_outbox')
+        .update({
+          status: mustHaltRetries ? 'FAILED' : 'PENDING',
+          retry_count: retryCount + 1,
+          next_retry_at: nextRetry,
+          last_error: errMessage,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', refund.id);
+
+      if (updateErr) {
+        console.error(
+          `[CRITICAL_ALERT] Failed to persist retry/FAILED state for refund outbox ${refund.id}:`,
+          updateErr
+        );
+      }
+
+      counts.failed += 1;
+    };
+
+    // 5. Reconcile stale PROCESSING leases safely
+    for (const refund of staleRefunds) {
+      if (Date.now() - startedAt >= TIME_BUDGET_MS) {
+        timeBudgetExceeded = true;
+        break;
+      }
+
+      if (refund.rp_refund_id) {
+        // Provider refund ID already persisted — CAS refresh lease and resume idempotent RPC without calling Razorpay again
+        const { data: claimed, error: claimErr } = await supabase
+          .from('refund_outbox')
+          .update({ updated_at: new Date().toISOString() })
+          .eq('id', refund.id)
+          .eq('status', 'PROCESSING')
+          .eq('updated_at', refund.updated_at)
+          .select('id');
+
+        if (claimErr) {
+          console.error(`[CRITICAL_ALERT] Failed to claim stale refund ${refund.id}:`, claimErr);
+          counts.failed += 1;
+          continue;
         }
+        if (!claimed || claimed.length === 0) {
+          counts.skipped += 1;
+          continue;
+        }
+
+        counts.reclaimed += 1;
+        console.info(
+          `[refund-job] Reconciling stale PROCESSING refund ${refund.id} with persisted rp_refund_id=${refund.rp_refund_id}; skipping Razorpay API call.`
+        );
+        try {
+          await completeRefundWithRpc(refund, refund.rp_refund_id);
+        } catch (rpcErr: any) {
+          await recordRetryOrHalt(refund, rpcErr);
+        }
+      } else {
+        // Without a persisted rp_refund_id, a prior worker may have already triggered Razorpay.
+        // Quarantine to FAILED / CRITICAL_MANUAL_REVIEW so we never risk a double-refund.
+        const { data: quarantined, error: quarantineErr } = await supabase
+          .from('refund_outbox')
+          .update({
+            status: 'FAILED',
+            next_retry_at: null,
+            last_error:
+              'CRITICAL_MANUAL_REVIEW: Stale PROCESSING refund lease without persisted rp_refund_id; verify in Razorpay before retrying',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', refund.id)
+          .eq('status', 'PROCESSING')
+          .eq('updated_at', refund.updated_at)
+          .select('id');
+
+        if (quarantineErr) {
+          console.error(`[CRITICAL_ALERT] Failed to quarantine stale refund ${refund.id}:`, quarantineErr);
+          counts.failed += 1;
+          continue;
+        }
+        if (!quarantined || quarantined.length === 0) {
+          counts.skipped += 1;
+          continue;
+        }
+
+        counts.reclaimed += 1;
+        counts.failed += 1;
+        console.error(
+          `[CRITICAL_ALERT] Quarantined stale PROCESSING refund without rp_refund_id: outbox_id=${refund.id}, booking_id=${refund.booking_id}.`
+        );
       }
     }
 
-    return NextResponse.json({ success: true, message: 'Refund retry processing complete' });
+    // 6. Process each due PENDING refund
+    for (const refund of pendingRefunds) {
+      if (Date.now() - startedAt >= TIME_BUDGET_MS) {
+        timeBudgetExceeded = true;
+        break;
+      }
 
+      try {
+        // A. Mark outbox entry as PROCESSING to lock it and guarantee single run (CAS)
+        const { data: lockedRows, error: lockError } = await supabase
+          .from('refund_outbox')
+          .update({ status: 'PROCESSING', updated_at: new Date().toISOString() })
+          .eq('id', refund.id)
+          .eq('status', 'PENDING')
+          .select('id');
+
+        if (lockError) {
+          console.error(`[CRITICAL_ALERT] DB error locking refund outbox entry ${refund.id}:`, lockError);
+          counts.failed += 1;
+          continue;
+        }
+
+        if (!lockedRows || lockedRows.length === 0) {
+          console.warn(`[refund-job] Failed to lock refund outbox entry ${refund.id}. Skipping.`);
+          counts.skipped += 1;
+          continue;
+        }
+
+        let rpRefundId = refund.rp_refund_id || '';
+
+        // B. Trigger Razorpay Refund API call only if not already initiated/persisted
+        if (!rpRefundId) {
+          const { rzp, keyId } = ensureRazorpay();
+          if (keyId === 'rzp_test_demo') {
+            // Mock Mode
+            rpRefundId = `ref_mock_${refund.id.replace(/-/g, '').substring(0, 14)}`;
+            console.info(`[refund-job] MOCK Refund processed: refundId=${refund.id} -> ${rpRefundId}`);
+          } else {
+            // Production Real Refund
+            const amountINR = Number(refund.amount);
+            const amountPaise = Math.round(amountINR * 100);
+
+            // Initialize refund with receipt idempotency
+            const refundRes = await rzp.payments.refund(refund.payment_id, {
+              amount: amountPaise,
+              speed: 'optimum',
+              receipt: `refund_${refund.id}`.slice(0, 40),
+              notes: {
+                outbox_id: refund.id,
+                booking_id: refund.booking_id,
+                reason: refund.reason || 'Booking cancellation',
+              },
+            });
+
+            rpRefundId = refundRes?.id || '';
+            if (!rpRefundId) {
+              throw new Error(
+                `CRITICAL_MANUAL_REVIEW: Razorpay refund response missing id for outbox ${refund.id}`
+              );
+            }
+            console.info(`[refund-job] Real Razorpay Refund initiated: ${rpRefundId}`);
+          }
+
+          // Persist rp_refund_id immediately so subsequent retries never double-refund
+          const { error: persistRefundErr } = await supabase
+            .from('refund_outbox')
+            .update({ rp_refund_id: rpRefundId, updated_at: new Date().toISOString() })
+            .eq('id', refund.id);
+
+          if (persistRefundErr) {
+            console.error(
+              `[CRITICAL_ALERT] Razorpay refund ${rpRefundId} succeeded but failed to persist on outbox ${refund.id}:`,
+              persistRefundErr
+            );
+            throw new Error(
+              `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} initiated but rp_refund_id failed to persist`
+            );
+          }
+        } else {
+          console.info(
+            `[refund-job] Reusing persisted rp_refund_id=${rpRefundId} for outbox ${refund.id}; skipping Razorpay API call.`
+          );
+        }
+
+        await completeRefundWithRpc(refund, rpRefundId);
+      } catch (apiErr: any) {
+        await recordRetryOrHalt(refund, apiErr);
+      }
+    }
+
+    const outcome = resolveOutcome(counts);
+    return buildWorkerResponse(
+      outcome,
+      `Refund retry processing complete (${outcome})`,
+      counts,
+      oldestDueAgeMs,
+      timeBudgetExceeded
+    );
   } catch (err: any) {
     console.error('[CRITICAL_ALERT] Refund retry crash: Unexpected error in refund retry route:', err);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Internal Server Error', success: false, outcome: 'failure' },
+      { status: 500 }
+    );
   }
 }
 
