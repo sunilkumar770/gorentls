@@ -29,7 +29,16 @@ const {
   };
 
   const mockRazorpayRefund = vi.fn();
-  const mockRazorpayRefundFetch = vi.fn(async (id: string) => ({ id, status: 'processed' }));
+  const mockRazorpayRefundFetch = vi.fn(async (id: string): Promise<any> => {
+    const matched = state.refund_outbox.find((r) => r.rp_refund_id === id);
+    return {
+      id,
+      status: 'processed',
+      payment_id: matched?.payment_id ?? 'pay_test',
+      currency: 'INR',
+      amount: matched ? Math.round(Number(matched.amount) * 100) : 0,
+    };
+  });
   const mockRazorpayFetchMultipleRefund = vi.fn(async () => ({ items: [] as any[] }));
   const mockRazorpayCtor = vi.fn(function MockRazorpay(this: any) {
     state.razorpayCtorCalls += 1;
@@ -341,7 +350,16 @@ function resetState() {
 describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockRazorpayRefundFetch.mockImplementation(async (id: string) => ({ id, status: 'processed' }));
+    mockRazorpayRefundFetch.mockImplementation(async (id: string) => {
+      const matched = state.refund_outbox.find((r) => r.rp_refund_id === id);
+      return {
+        id,
+        status: 'processed',
+        payment_id: matched?.payment_id ?? 'pay_test',
+        currency: 'INR',
+        amount: matched ? Math.round(Number(matched.amount) * 100) : 0,
+      };
+    });
     mockRazorpayFetchMultipleRefund.mockImplementation(async () => ({ items: [] }));
     resetState();
     vi.useFakeTimers();
@@ -1942,7 +1960,13 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
           updated_at: '2026-12-24T03:00:00.000Z',
         },
       ];
-      mockRazorpayRefundFetch.mockResolvedValueOnce({ id: 'rfnd_ok_1', status: 'processed' });
+      mockRazorpayRefundFetch.mockResolvedValueOnce({
+        id: 'rfnd_ok_1',
+        status: 'processed',
+        payment_id: 'pay_lf_01',
+        currency: 'INR',
+        amount: 209000,
+      });
       state.onBeforeUpdate = async (table, row, patch) => {
         if (table === 'refund_outbox' && patch.status === 'COMPLETED') {
           row.claim_token = '00000000-0000-4000-8000-999999999999';
@@ -2082,7 +2106,13 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
           updated_at: '2026-12-24T03:00:00.000Z',
         },
       ];
-      mockRazorpayRefundFetch.mockResolvedValueOnce({ id: 'rfnd_we_1', status: 'processed', amount: 209000 });
+      mockRazorpayRefundFetch.mockResolvedValueOnce({
+        id: 'rfnd_we_1',
+        status: 'processed',
+        payment_id: 'pay_we_01',
+        currency: 'INR',
+        amount: 209000,
+      });
       state.onBeforeUpdate = async (table, row, patch) => {
         if (table === 'refund_outbox' && patch.status === 'COMPLETED') {
           // Simulate waiting on FOR UPDATE lock beyond claim_expires_at
@@ -2130,9 +2160,12 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
           updated_at: '2026-12-24T03:00:00.000Z',
         },
       ];
-      mockRazorpayFetchMultipleRefund
-        .mockRejectedValueOnce(new Error('lookup timeout'))
-        .mockResolvedValueOnce({ items: [] });
+      mockRazorpayFetchMultipleRefund.mockImplementation(async (paymentId: string) => {
+        if (paymentId === 'pay_at_01') {
+          throw new Error('lookup timeout');
+        }
+        return { items: [] };
+      });
 
       const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
       expect(res.status).toBe(500);
@@ -2177,6 +2210,113 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
       mockRazorpayRefundFetch
         .mockResolvedValueOnce({ id: 'rfnd_wp_1', status: 'processed', payment_id: 'pay_other_999', currency: 'INR', amount: 209000 } as any)
         .mockResolvedValueOnce({ id: 'rfnd_wc_1', status: 'processed', payment_id: 'pay_wc_1', currency: 'USD', amount: 209000 } as any);
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(500);
+      expect(mockSupabaseRpc).not.toHaveBeenCalled();
+      expect(state.refund_outbox[0].status).toBe('FAILED');
+      expect(state.refund_outbox[1].status).toBe('FAILED');
+    });
+
+    it('refund-retry: preserves AMBIGUOUS_INITIATION latch across lookup timeout -> empty list (zero blind duplicate refund)', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-ambig-2hop',
+          booking_id: 'bk-a2-01',
+          payment_id: 'pay_a2_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: null,
+          last_error: 'AMBIGUOUS_INITIATION: gateway socket timeout',
+          retry_count: 1,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      // Hop 1: lookup timeout MUST preserve AMBIGUOUS_INITIATION prefix on last_error
+      mockRazorpayFetchMultipleRefund.mockRejectedValueOnce(new Error('lookup timeout'));
+      const res1 = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res1.status).toBe(500);
+      expect(mockRazorpayRefund).not.toHaveBeenCalled();
+      expect(state.refund_outbox[0].status).toBe('PENDING');
+      expect(state.refund_outbox[0].last_error).toMatch(/^AMBIGUOUS_INITIATION:/);
+
+      // Advance due time and run Hop 2: empty list MUST quarantine to FAILED, never call payments.refund
+      state.refund_outbox[0].next_retry_at = null;
+      mockRazorpayFetchMultipleRefund.mockResolvedValueOnce({ items: [] });
+      const res2 = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res2.status).toBe(500);
+      expect(mockRazorpayRefund).not.toHaveBeenCalled();
+      expect(state.refund_outbox[0].status).toBe('FAILED');
+      expect(state.refund_outbox[0].last_error).toContain('CRITICAL_MANUAL_REVIEW');
+    });
+
+    it('refund-retry: terminal finalizer rejection (PAYMENT_CAP_EXCEEDED) halts to FAILED instead of skipping with HTTP 200', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-cap-reject',
+          booking_id: 'bk-cr-01',
+          payment_id: 'pay_cr_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: 'rfnd_cr_1',
+          retry_count: 0,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockSupabaseRpc.mockResolvedValueOnce({
+        data: [{ applied: false, reason: 'PAYMENT_CAP_EXCEEDED' }],
+        error: null,
+      });
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(500);
+      expect(state.refund_outbox[0].status).toBe('FAILED');
+      expect(state.refund_outbox[0].last_error).toContain('PAYMENT_CAP_EXCEEDED');
+    });
+
+    it('refund-retry: strict decimal-string parseExactPaise rejects 10.000000001 and missing provider identity fields fail closed', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-subpaise',
+          booking_id: 'bk-sp-01',
+          payment_id: 'pay_sp_01',
+          amount: '10.000000001',
+          status: 'PENDING',
+          rp_refund_id: 'rfnd_sp_1',
+          retry_count: 0,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+        {
+          id: 'r-missing-fields',
+          booking_id: 'bk-mf-01',
+          payment_id: 'pay_mf_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: 'rfnd_mf_1',
+          retry_count: 0,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockRazorpayRefundFetch.mockResolvedValueOnce({
+        id: 'rfnd_mf_1',
+        status: 'processed',
+      } as any);
 
       const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
       expect(res.status).toBe(500);

@@ -10,8 +10,15 @@ def tap(n):
     return '1..'+str(n)+'\n'+'\n'.join('ok '+str(i)+' - case' for i in range(1,n+1))
 
 def rpc_json():
-    return '\n'.join(json.dumps({'name':s,'args':['p_booking_id','p_refund_amount','p_reason','p_rp_refund_id']
-                                 if s=='process_refund_split' else []}) for s in sorted(r.NEEDED))
+    def row(s):
+        if s == 'process_refund_split':
+            return {'name': s, 'args': ['p_booking_id','p_refund_amount','p_reason','p_rp_refund_id'],
+                    'anon': False, 'authenticated': False, 'service_role': False}
+        if s == 'finalize_refund_claim_and_split':
+            return {'name': s, 'args': ['p_outbox_id','p_claim_token','p_booking_id','p_refund_amount','p_reason','p_rp_refund_id'],
+                    'anon': False, 'authenticated': False, 'service_role': True}
+        return {'name': s, 'args': [], 'anon': False, 'authenticated': False, 'service_role': True}
+    return '\n'.join(json.dumps(row(s)) for s in sorted(r.NEEDED))
 
 def metadata():
     return '\n'.join(x+'|1|digest' for x in ['columns','tables','triggers','indexes','routines','constraints'])

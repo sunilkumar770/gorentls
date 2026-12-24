@@ -25,7 +25,15 @@ vi.mock('@/lib/razorpay', () => ({
 vi.mock('razorpay', () => ({
   default: class MockRazorpay {
     payments = { refund: mockRazorpayRefund };
-    refunds = { fetch: vi.fn(async (id: string) => ({ id, status: 'processed' })) };
+    refunds = {
+      fetch: vi.fn(async (id: string) => ({
+        id,
+        status: 'processed',
+        payment_id: 'pay_456',
+        currency: 'INR',
+        amount: 150000,
+      })),
+    };
   },
 }));
 

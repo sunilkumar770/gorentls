@@ -92,6 +92,15 @@ def check_rpc(output):
     match = [x for x in rows if x['name']=='process_refund_split' and
              set(x['args'] or []) == {'p_booking_id','p_refund_amount','p_reason','p_rp_refund_id'}]
     require(len(match)==1,'refund RPC named parameters missing or ambiguous')
+    fin_match = [x for x in rows if x['name']=='finalize_refund_claim_and_split' and
+                 set(x['args'] or []) == {'p_outbox_id','p_claim_token','p_booking_id','p_refund_amount','p_reason','p_rp_refund_id'}]
+    require(len(fin_match)==1,'finalize_refund_claim_and_split RPC named parameters missing or ambiguous')
+    if 'anon' in fin_match[0] and 'authenticated' in fin_match[0] and 'service_role' in fin_match[0]:
+        require(fin_match[0]['anon'] is False and fin_match[0]['authenticated'] is False and fin_match[0]['service_role'] is True,
+                'finalize_refund_claim_and_split grants invalid')
+    if 'service_role' in match[0]:
+        require(match[0]['service_role'] is False and match[0].get('anon', False) is False and match[0].get('authenticated', False) is False,
+                'process_refund_split direct execute must be revoked from public/anon/authenticated/service_role')
     return rows
 
 def guards(info):

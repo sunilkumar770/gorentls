@@ -174,20 +174,51 @@ async function handleRefundRetry(req: Request) {
     };
 
     const parseExactPaise = (amountInr: unknown, outboxId: string): number => {
-      const raw = Number(amountInr);
-      const paise = Math.round(raw * 100);
-      if (
-        !Number.isFinite(raw) ||
-        raw <= 0 ||
-        Math.abs(raw * 100 - paise) > 1e-6 ||
-        !Number.isSafeInteger(paise) ||
-        paise <= 0
-      ) {
+      const normalized =
+        typeof amountInr === 'string'
+          ? amountInr.trim()
+          : typeof amountInr === 'number' && Number.isFinite(amountInr)
+            ? String(amountInr)
+            : '';
+      if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) {
         throw new Error(
           `CRITICAL_MANUAL_REVIEW: Non-integer paise refund amount ${String(amountInr)} for outbox ${outboxId}`
         );
       }
+      const [wholeStr, fracStr = ''] = normalized.split('.');
+      const whole = Number(wholeStr);
+      const frac = Number(fracStr.padEnd(2, '0'));
+      const paise = whole * 100 + frac;
+      if (!Number.isSafeInteger(paise) || paise <= 0) {
+        throw new Error(
+          `CRITICAL_MANUAL_REVIEW: Invalid refund amount ${String(amountInr)} for outbox ${outboxId}`
+        );
+      }
       return paise;
+    };
+
+    const verifyRefundEntityIdentity = (refund: any, rpRefundId: string, res: any) => {
+      const expectedPaise = parseExactPaise(refund.amount, refund.id);
+      if (typeof res?.id !== 'string' || res.id.trim() !== rpRefundId) {
+        throw new Error(
+          `CRITICAL_MANUAL_REVIEW: Razorpay refund id mismatch (${String(res?.id)} != ${rpRefundId})`
+        );
+      }
+      if (typeof res?.payment_id !== 'string' || res.payment_id.trim() !== refund.payment_id) {
+        throw new Error(
+          `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} payment_id mismatch (${String(res?.payment_id)} != ${refund.payment_id})`
+        );
+      }
+      if (typeof res?.currency !== 'string' || res.currency.trim().toUpperCase() !== 'INR') {
+        throw new Error(
+          `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} currency mismatch (${String(res?.currency)})`
+        );
+      }
+      if (typeof res?.amount !== 'number' || !Number.isSafeInteger(res.amount) || res.amount !== expectedPaise) {
+        throw new Error(
+          `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} exact integer-paise mismatch (${String(res?.amount)} != ${expectedPaise})`
+        );
+      }
     };
 
     const verifyRazorpayRefundSettled = async (
@@ -195,7 +226,7 @@ async function handleRefundRetry(req: Request) {
       rpRefundId: string,
       initialRefundRes?: any
     ) => {
-      const expectedPaise = parseExactPaise(refund.amount, refund.id);
+      parseExactPaise(refund.amount, refund.id);
       if (rpRefundId.startsWith('ref_mock_')) {
         return;
       }
@@ -204,10 +235,19 @@ async function handleRefundRetry(req: Request) {
         return;
       }
       let res = initialRefundRes;
-      if (!res || res.status !== 'processed') {
-        if (typeof rzp.refunds?.fetch === 'function') {
-          res = await rzp.refunds.fetch(rpRefundId);
+      const hasAllIdentity =
+        res &&
+        typeof res.id === 'string' &&
+        typeof res.payment_id === 'string' &&
+        typeof res.currency === 'string' &&
+        typeof res.amount === 'number';
+      if (!res || res.status !== 'processed' || !hasAllIdentity) {
+        if (typeof rzp.refunds?.fetch !== 'function') {
+          throw new Error(
+            `CRITICAL_MANUAL_REVIEW: Razorpay refunds.fetch unavailable to verify ${rpRefundId} for outbox ${refund.id}`
+          );
         }
+        res = await rzp.refunds.fetch(rpRefundId);
       }
       const status = typeof res?.status === 'string' ? res.status.toLowerCase() : 'unknown';
       if (status === 'failed') {
@@ -220,23 +260,7 @@ async function handleRefundRetry(req: Request) {
           `Razorpay refund ${rpRefundId} status is ${status}; awaiting settlement`
         );
       }
-      if (res?.payment_id && res.payment_id !== refund.payment_id) {
-        throw new Error(
-          `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} payment_id mismatch (${res.payment_id} != ${refund.payment_id})`
-        );
-      }
-      if (res?.currency && String(res.currency).toUpperCase() !== 'INR') {
-        throw new Error(
-          `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} currency mismatch (${res.currency})`
-        );
-      }
-      if (res?.amount !== undefined && res?.amount !== null) {
-        if (typeof res.amount !== 'number' || !Number.isSafeInteger(res.amount) || res.amount !== expectedPaise) {
-          throw new Error(
-            `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} exact integer-paise mismatch (${String(res.amount)} != ${expectedPaise})`
-          );
-        }
-      }
+      verifyRefundEntityIdentity(refund, rpRefundId, res);
     };
 
     const completeRefundWithRpc = async (refund: any, rpRefundId: string, claimToken: string) => {
@@ -247,7 +271,7 @@ async function handleRefundRetry(req: Request) {
           p_outbox_id: refund.id,
           p_claim_token: claimToken,
           p_booking_id: refund.booking_id,
-          p_refund_amount: Number(refund.amount),
+          p_refund_amount: refund.amount,
           p_reason: refund.reason || 'Cancelled booking',
           p_rp_refund_id: rpRefundId,
         }
@@ -260,11 +284,17 @@ async function handleRefundRetry(req: Request) {
 
       const outcomeRow = Array.isArray(finalizedRows) ? finalizedRows[0] : finalizedRows;
       if (!outcomeRow || outcomeRow.applied !== true) {
-        console.warn(
-          `[refund-job] Transactional finalization skipped for refund ${refund.id}: ${outcomeRow?.reason || 'CLAIM_OWNERSHIP_LOST'}.`
+        const reason = typeof outcomeRow?.reason === 'string' ? outcomeRow.reason : 'EMPTY_FINALIZER_RESPONSE';
+        if (reason === 'CLAIM_OWNERSHIP_LOST' || reason === 'CLAIM_LEASE_EXPIRED') {
+          console.warn(
+            `[refund-job] Transactional finalization skipped for refund ${refund.id}: ${reason}.`
+          );
+          counts.skipped += 1;
+          return;
+        }
+        throw new Error(
+          `CRITICAL_MANUAL_REVIEW: finalize_refund_claim_and_split rejected outbox ${refund.id}: ${reason}`
         );
-        counts.skipped += 1;
-        return;
       }
 
       counts.succeeded += 1;
@@ -274,7 +304,15 @@ async function handleRefundRetry(req: Request) {
       console.error(`[CRITICAL_ALERT] Refund processing failed for outbox ${refund.id}:`, apiErr?.message || apiErr);
 
       const retryCount = refund.retry_count ?? 0;
-      const errMessage = String(apiErr?.message || 'Unknown refund error');
+      const rawErrMessage = String(apiErr?.message || 'Unknown refund error');
+      const priorAmbiguous =
+        typeof refund.last_error === 'string' && refund.last_error.startsWith('AMBIGUOUS_INITIATION:');
+      const errMessage =
+        priorAmbiguous &&
+        !rawErrMessage.startsWith('AMBIGUOUS_INITIATION:') &&
+        !rawErrMessage.startsWith('CRITICAL_MANUAL_REVIEW')
+          ? `AMBIGUOUS_INITIATION: ${rawErrMessage}`
+          : rawErrMessage;
       const mustHaltRetries =
         retryCount >= 5 || errMessage.startsWith('CRITICAL_MANUAL_REVIEW');
 
@@ -473,17 +511,58 @@ async function handleRefundRetry(req: Request) {
             // Reconcile existing refunds on retry before initiating a new provider refund (prevents duplicate on lost response)
             const expectedReceipt = `refund_${refund.id}`.slice(0, 40);
             const wasAmbiguous = typeof refund.last_error === 'string' && refund.last_error.startsWith('AMBIGUOUS_INITIATION:');
-            if (((refund.retry_count ?? 0) > 0 || wasAmbiguous) && typeof rzp.payments?.fetchMultipleRefund === 'function') {
-              const existingList = await rzp.payments.fetchMultipleRefund(refund.payment_id);
-              const items: any[] = Array.isArray(existingList?.items) ? existingList.items : [];
-              const matched = items.find(
-                (item) =>
-                  item?.receipt === expectedReceipt ||
-                  item?.notes?.outbox_id === refund.id
-              );
-              if (matched?.id) {
+            if ((refund.retry_count ?? 0) > 0 || wasAmbiguous) {
+              if (typeof rzp.payments?.fetchMultipleRefund !== 'function') {
+                throw new Error(
+                  `CRITICAL_MANUAL_REVIEW: fetchMultipleRefund unavailable to reconcile retry for outbox ${refund.id}`
+                );
+              }
+              const pageSize = 100;
+              const maxPages = 10;
+              const collected: any[] = [];
+              let exhausted = false;
+              for (let page = 0; page < maxPages; page++) {
+                const existingList = await rzp.payments.fetchMultipleRefund(refund.payment_id, {
+                  count: pageSize,
+                  skip: page * pageSize,
+                });
+                if (!existingList || !Array.isArray(existingList.items)) {
+                  throw new Error(
+                    `AMBIGUOUS_INITIATION: Malformed fetchMultipleRefund response for payment ${refund.payment_id}`
+                  );
+                }
+                collected.push(...existingList.items);
+                if (existingList.items.length < pageSize) {
+                  exhausted = true;
+                  break;
+                }
+              }
+              if (!exhausted) {
+                throw new Error(
+                  `CRITICAL_MANUAL_REVIEW: fetchMultipleRefund pagination limit reached for payment ${refund.payment_id}`
+                );
+              }
+              const byNote = collected.filter((item) => item?.notes?.outbox_id === refund.id);
+              const matches =
+                byNote.length > 0
+                  ? byNote
+                  : collected.filter((item) => item?.receipt === expectedReceipt);
+              if (matches.length > 1) {
+                throw new Error(
+                  `CRITICAL_MANUAL_REVIEW: Multiple matching Razorpay refunds (${matches.length}) found for outbox ${refund.id}`
+                );
+              }
+              if (matches.length === 1) {
+                const matched = matches[0];
+                const matchedId = typeof matched?.id === 'string' ? matched.id.trim() : '';
+                if (!matchedId) {
+                  throw new Error(
+                    `CRITICAL_MANUAL_REVIEW: Matched Razorpay refund missing id for outbox ${refund.id}`
+                  );
+                }
+                verifyRefundEntityIdentity(refund, matchedId, matched);
                 initialRefundRes = matched;
-                rpRefundId = String(matched.id).trim();
+                rpRefundId = matchedId;
                 console.info(
                   `[refund-job] Reconciled prior Razorpay refund ${rpRefundId} for outbox ${refund.id} without duplicate initiation.`
                 );
@@ -492,10 +571,6 @@ async function handleRefundRetry(req: Request) {
                   `CRITICAL_MANUAL_REVIEW: Ambiguous prior refund initiation for outbox ${refund.id} not found in fetchMultipleRefund; manual reconciliation required`
                 );
               }
-            } else if (wasAmbiguous) {
-              throw new Error(
-                `CRITICAL_MANUAL_REVIEW: Ambiguous prior refund initiation for outbox ${refund.id} cannot be reconciled without fetchMultipleRefund`
-              );
             }
 
             if (!rpRefundId) {
@@ -531,13 +606,14 @@ async function handleRefundRetry(req: Request) {
             }
           }
 
-          // Persist rp_refund_id immediately (guarded by status=PROCESSING and claim_token) so subsequent retries never double-refund
+          // Persist rp_refund_id immediately (guarded by status=PROCESSING, claim_token, and rp_refund_id IS NULL) so subsequent retries never double-refund or overwrite
           const { data: persistedRows, error: persistRefundErr } = await supabase
             .from('refund_outbox')
             .update({ rp_refund_id: rpRefundId, updated_at: new Date().toISOString() })
             .eq('id', refund.id)
             .eq('status', 'PROCESSING')
             .eq('claim_token', claimToken)
+            .is('rp_refund_id', null)
             .select('id');
 
           if (persistRefundErr) {
@@ -551,8 +627,8 @@ async function handleRefundRetry(req: Request) {
           }
 
           if (!persistedRows || persistedRows.length === 0) {
-            console.warn(
-              `[refund-job] Post-claim rp_refund_id persistence skipped for refund ${refund.id}; claim ownership lost or row is no longer PROCESSING.`
+            console.error(
+              `[CRITICAL_ALERT] Orphaned/unpersisted provider refund: outbox_id=${refund.id}, booking_id=${refund.booking_id}, payment_id=${refund.payment_id}, amount=${refund.amount}, rp_refund_id=${rpRefundId}; claim ownership lost or rp_refund_id already set.`
             );
             counts.skipped += 1;
             continue;

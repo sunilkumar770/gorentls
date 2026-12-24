@@ -11,6 +11,7 @@ SELECT json_build_object(
   'anon', has_function_privilege('anon',p.oid,'EXECUTE'),
   'authenticated', has_function_privilege('authenticated',p.oid,'EXECUTE'),
   'service_role', has_function_privilege('service_role',p.oid,'EXECUTE'),
+  'config', p.proconfig,
   'body_sha256', encode(sha256(convert_to(replace(pg_get_functiondef(p.oid),
                    E'\r\n',E'\n'),'UTF8')),'hex')
 )

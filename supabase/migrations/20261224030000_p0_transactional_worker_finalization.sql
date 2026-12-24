@@ -1,6 +1,22 @@
 -- Sprint 1C follow-up: Atomic transactional finalization for refund_outbox claims
--- Enforces P0-01 (non-null active claim & post-lock lease), P0-02 (ROW_COUNT = 1 or rollback),
--- and P0-03 (authoritative obligation binding: booking, payment, exact integer-paise amount, rp_refund_id).
+-- Fixes P0-01 (non-null active claim & post-lock clock_timestamp lease),
+-- P0-02 (GET DIAGNOSTICS ROW_COUNT = 1 or uncaught exception rollback),
+-- P0-03 (authoritative obligation binding, parent payment row lock, partial unique index,
+--        NaN/Infinity/sub-paise guards, unconstrained NUMERIC sums, and revoking direct
+--        process_refund_split execution from service_role).
+
+-- Prevent duplicate provider refund ID binding across concurrent outbox rows
+CREATE UNIQUE INDEX IF NOT EXISTS idx_refund_outbox_rp_refund_id_unique
+  ON public.refund_outbox (NULLIF(BTRIM(rp_refund_id), ''))
+  WHERE NULLIF(BTRIM(rp_refund_id), '') IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_refund_outbox_processing_lease
+  ON public.refund_outbox (status, claim_expires_at)
+  WHERE status = 'PROCESSING';
+
+CREATE INDEX IF NOT EXISTS idx_payouts_processing_lease
+  ON public.payouts (status, claim_expires_at)
+  WHERE status = 'PROCESSING';
 
 CREATE OR REPLACE FUNCTION public.finalize_refund_claim_and_split(
   p_outbox_id UUID,
@@ -13,17 +29,18 @@ CREATE OR REPLACE FUNCTION public.finalize_refund_claim_and_split(
 RETURNS TABLE(applied BOOLEAN, reason TEXT)
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = pg_catalog, public, pg_temp
 AS $$
 DECLARE
   v_row public.refund_outbox%ROWTYPE;
   v_updated INTEGER := 0;
   v_req_paise BIGINT;
   v_stored_paise BIGINT;
-  v_payment_captured NUMERIC(14,2) := 0;
-  v_payment_committed NUMERIC(14,2) := 0;
+  v_payment_captured NUMERIC := 0;
+  v_payment_committed NUMERIC := 0;
   v_norm_rp_id TEXT;
   v_stored_rp_id TEXT;
+  v_norm_payment_id TEXT;
 BEGIN
   IF p_outbox_id IS NULL OR p_claim_token IS NULL OR p_booking_id IS NULL THEN
     RETURN QUERY SELECT false, 'MISSING_REQUIRED_IDENTIFIER'::TEXT;
@@ -36,7 +53,12 @@ BEGIN
     RETURN;
   END IF;
 
-  IF p_refund_amount IS NULL OR p_refund_amount <= 0 OR ROUND(p_refund_amount * 100) <> (p_refund_amount * 100) THEN
+  IF p_refund_amount IS NULL
+     OR p_refund_amount = 'NaN'::numeric
+     OR p_refund_amount IN ('Infinity'::numeric, '-Infinity'::numeric)
+     OR NOT (p_refund_amount > 0)
+     OR p_refund_amount * 100 > 9223372036854775807::numeric
+     OR ROUND(p_refund_amount * 100) <> (p_refund_amount * 100) THEN
     RETURN QUERY SELECT false, 'INVALID_REFUND_AMOUNT_PRECISION'::TEXT;
     RETURN;
   END IF;
@@ -71,7 +93,12 @@ BEGIN
     RETURN;
   END IF;
 
-  IF v_row.amount IS NULL OR v_row.amount <= 0 OR ROUND(v_row.amount * 100) <> (v_row.amount * 100) THEN
+  IF v_row.amount IS NULL
+     OR v_row.amount = 'NaN'::numeric
+     OR v_row.amount IN ('Infinity'::numeric, '-Infinity'::numeric)
+     OR NOT (v_row.amount > 0)
+     OR v_row.amount * 100 > 9223372036854775807::numeric
+     OR ROUND(v_row.amount * 100) <> (v_row.amount * 100) THEN
     RETURN QUERY SELECT false, 'INVALID_STORED_OBLIGATION_AMOUNT'::TEXT;
     RETURN;
   END IF;
@@ -97,28 +124,40 @@ BEGIN
     RETURN;
   END IF;
 
-  IF NULLIF(BTRIM(v_row.payment_id), '') IS NULL THEN
+  v_norm_payment_id := NULLIF(BTRIM(v_row.payment_id), '');
+  IF v_norm_payment_id IS NULL THEN
     RETURN QUERY SELECT false, 'MISSING_PARENT_PAYMENT_ID'::TEXT;
     RETURN;
   END IF;
 
+  -- Lock parent captured payment row(s) in deterministic order before summing per-payment caps
+  PERFORM 1
+  FROM public.payments
+  WHERE booking_id = v_row.booking_id
+    AND NULLIF(BTRIM(razorpay_payment_id), '') = v_norm_payment_id
+    AND UPPER(status) = 'CAPTURED'
+  ORDER BY id
+  FOR UPDATE;
+
   SELECT COALESCE(SUM(amount), 0) INTO v_payment_captured
   FROM public.payments
   WHERE booking_id = v_row.booking_id
-    AND razorpay_payment_id = v_row.payment_id
+    AND NULLIF(BTRIM(razorpay_payment_id), '') = v_norm_payment_id
     AND UPPER(status) = 'CAPTURED';
 
-  IF v_payment_captured <= 0 THEN
+  IF v_payment_captured <= 0 OR ROUND(v_payment_captured * 100) <> (v_payment_captured * 100) THEN
     RETURN QUERY SELECT false, 'CAPTURED_PAYMENT_NOT_FOUND'::TEXT;
     RETURN;
   END IF;
 
   SELECT COALESCE(SUM(ro.amount), 0) INTO v_payment_committed
   FROM public.refund_outbox ro
-  WHERE ro.booking_id = v_row.booking_id
-    AND ro.payment_id = v_row.payment_id
+  WHERE NULLIF(BTRIM(ro.payment_id), '') = v_norm_payment_id
     AND ro.id <> v_row.id
-    AND ro.status IN ('PENDING', 'PROCESSING', 'COMPLETED');
+    AND (
+      ro.status IN ('PENDING', 'PROCESSING', 'COMPLETED')
+      OR (ro.status = 'FAILED' AND NULLIF(BTRIM(ro.rp_refund_id), '') IS NOT NULL)
+    );
 
   IF v_stored_paise > (ROUND(v_payment_captured * 100)::BIGINT - ROUND(v_payment_committed * 100)::BIGINT) THEN
     RETURN QUERY SELECT false, 'PAYMENT_CAP_EXCEEDED'::TEXT;
@@ -133,7 +172,7 @@ BEGIN
     v_stored_rp_id
   );
 
-  -- P0-02: Require exactly 1 updated row; otherwise raise exception to roll back the entire transaction
+  -- P0-02: Require exactly 1 updated row matching unchanged obligation identity; otherwise raise to roll back all writes
   UPDATE public.refund_outbox
   SET status = 'COMPLETED',
       claim_token = NULL,
@@ -143,7 +182,9 @@ BEGIN
     AND status = 'PROCESSING'
     AND claim_token = p_claim_token
     AND claim_expires_at IS NOT NULL
-    AND claim_expires_at > clock_timestamp();
+    AND claim_expires_at > clock_timestamp()
+    AND NULLIF(BTRIM(rp_refund_id), '') = v_stored_rp_id
+    AND ROUND(amount * 100)::BIGINT = v_stored_paise;
 
   GET DIAGNOSTICS v_updated = ROW_COUNT;
   IF v_updated <> 1 THEN
@@ -154,6 +195,9 @@ BEGIN
   RETURN QUERY SELECT true, 'COMPLETED'::TEXT;
 END;
 $$;
+
+-- Close direct service_role bypass of queued refund claim verification
+REVOKE ALL ON FUNCTION public.process_refund_split(UUID, NUMERIC, TEXT, TEXT) FROM PUBLIC, anon, authenticated, service_role;
 
 REVOKE ALL ON FUNCTION public.finalize_refund_claim_and_split(UUID, UUID, UUID, NUMERIC, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.finalize_refund_claim_and_split(UUID, UUID, UUID, NUMERIC, TEXT, TEXT) TO service_role;
