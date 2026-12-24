@@ -245,6 +245,34 @@ def new_database(image_id):
                 END;
                 $$;
             """)
+        if sql(b"SELECT to_regprocedure('auth.jwt()') IS NOT NULL;") == 'f':
+            # Minimal Supabase GoTrue helper functions inside the same isolated --network none container
+            docker('exec','-i',cid,'psql','-X','-qAtw','-h','/var/run/postgresql',
+                   '-U','supabase_admin','-d','postgres','-v','ON_ERROR_STOP=1',
+                   '-v','VERBOSITY=verbose','-f','-',data=b"""
+                CREATE OR REPLACE FUNCTION auth.jwt()
+                RETURNS JSONB LANGUAGE sql STABLE AS $$
+                  SELECT COALESCE(
+                    NULLIF(current_setting('request.jwt.claim', true), ''),
+                    NULLIF(current_setting('request.jwt.claims', true), ''),
+                    '{}'
+                  )::jsonb;
+                $$;
+                CREATE OR REPLACE FUNCTION auth.role()
+                RETURNS TEXT LANGUAGE sql STABLE AS $$
+                  SELECT COALESCE(
+                    NULLIF(current_setting('request.jwt.claim.role', true), ''),
+                    (auth.jwt() ->> 'role')
+                  );
+                $$;
+                CREATE OR REPLACE FUNCTION auth.email()
+                RETURNS TEXT LANGUAGE sql STABLE AS $$
+                  SELECT COALESCE(
+                    NULLIF(current_setting('request.jwt.claim.email', true), ''),
+                    (auth.jwt() ->> 'email')
+                  );
+                $$;
+            """)
         probe = sql(b"""SELECT current_setting('server_version_num')::int/10000,
           (SELECT setting FROM pg_settings WHERE name='cron.launch_active_jobs'),
           to_regclass('auth.users') IS NOT NULL, to_regclass('storage.objects') IS NOT NULL,
