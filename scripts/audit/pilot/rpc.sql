@@ -5,6 +5,13 @@ SELECT json_build_object(
   'name', p.proname,
   'identity', pg_get_function_identity_arguments(p.oid),
   'args', p.proargnames,
+  'arg_modes', p.proargmodes,
+  'arg_types', ARRAY(
+    SELECT format_type(a.type_oid, NULL)
+    FROM unnest(COALESCE(p.proallargtypes, p.proargtypes::oid[]))
+      WITH ORDINALITY AS a(type_oid, pos)
+    ORDER BY a.pos
+  ),
   'returns', pg_get_function_result(p.oid),
   'owner', pg_get_userbyid(p.proowner),
   'definer', p.prosecdef,

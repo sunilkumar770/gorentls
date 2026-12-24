@@ -520,7 +520,7 @@ def run_ops10_two_worker_claim(cid: str) -> dict:
         rc_prep_wait == 0
         and wait_result.get("holder_rc") == 0
         and wait_result.get("finalizer_rc") == 0
-        and wait_result.get("finalizer_out") == "f|CLAIM_LEASE_EXPIRED"
+        and wait_result.get("finalizer_out") == "false|CLAIM_LEASE_EXPIRED"
     )
     passed = (
         rc_exp == 0 and out_exp == row_id
@@ -594,35 +594,79 @@ def run_refund_finalizer_invariants(cid: str) -> dict:
     # R2: NULL caller token AND non-null caller token vs NULL stored token
     ok_r2a, out_r2a = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, NULL, '{b_id}'::uuid, 2090.00, 'R2a', 'rfnd_inv_a');")
     ok_r2b, out_r2b = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 2090.00, 'R2b', 'rfnd_inv_a');")
-    checks["r2_null_tokens"] = (ok_r2a and out_r2a == "f|MISSING_REQUIRED_IDENTIFIER" and ok_r2b and out_r2b == "f|CLAIM_OWNERSHIP_LOST")
+    checks["r2_null_tokens"] = (ok_r2a and out_r2a == "false|MISSING_REQUIRED_IDENTIFIER" and ok_r2b and out_r2b == "false|CLAIM_OWNERSHIP_LOST")
     # R3: matching token with NULL expiry
     ok_u3, _ = q(f"UPDATE public.refund_outbox SET claim_token = '{tok}'::uuid, claim_expires_at = NULL WHERE id = '{o_id}';")
     ok_r3, out_r3 = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 2090.00, 'R3', 'rfnd_inv_a');")
-    checks["r3_null_expiry"] = (ok_u3 and ok_r3 and out_r3 == "f|CLAIM_LEASE_EXPIRED")
+    checks["r3_null_expiry"] = (ok_u3 and ok_r3 and out_r3 == "false|CLAIM_LEASE_EXPIRED")
     # R6: amount mismatch (2089.99 and 2090.01) + NaN
     ok_u6, _ = q(f"UPDATE public.refund_outbox SET claim_expires_at = now() + interval '5 minutes' WHERE id = '{o_id}';")
     ok_r6a, out_r6a = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 2089.99, 'R6a', 'rfnd_inv_a');")
     ok_r6b, out_r6b = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 2090.01, 'R6b', 'rfnd_inv_a');")
     ok_r6c, out_r6c = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 'NaN'::numeric, 'R6c', 'rfnd_inv_a');")
-    checks["r6_amount_mismatch"] = (ok_u6 and ok_r6a and out_r6a == "f|AMOUNT_MISMATCH" and ok_r6b and out_r6b == "f|AMOUNT_MISMATCH" and ok_r6c and out_r6c == "f|INVALID_REFUND_AMOUNT_PRECISION")
+    checks["r6_amount_mismatch"] = (ok_u6 and ok_r6a and out_r6a == "false|AMOUNT_MISMATCH" and ok_r6b and out_r6b == "false|AMOUNT_MISMATCH" and ok_r6c and out_r6c == "false|INVALID_REFUND_AMOUNT_PRECISION")
     # R7: provider refund ID mismatch
     ok_r7, out_r7 = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 2090.00, 'R7', 'rfnd_inv_b');")
-    checks["r7_ref_mismatch"] = (ok_r7 and out_r7 == "f|PROVIDER_REFUND_ID_MISMATCH")
+    checks["r7_ref_mismatch"] = (ok_r7 and out_r7 == "false|PROVIDER_REFUND_ID_MISMATCH")
     # R8: missing captured payment
     ok_u8, _ = q(f"UPDATE public.refund_outbox SET payment_id = 'pay_missing_999' WHERE id = '{o_id}';")
     ok_r8, out_r8 = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 2090.00, 'R8', 'rfnd_inv_a');")
     ok_u8r, _ = q(f"UPDATE public.refund_outbox SET payment_id = 'pay_inv_001' WHERE id = '{o_id}';")
-    checks["r8_missing_captured"] = (ok_u8 and ok_r8 and out_r8 == "f|CAPTURED_PAYMENT_NOT_FOUND" and ok_u8r)
+    checks["r8_missing_captured"] = (ok_u8 and ok_r8 and out_r8 == "false|CAPTURED_PAYMENT_NOT_FOUND" and ok_u8r)
     # R1: happy-path completion
     ok_r1, out_r1 = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 2090.00, 'R1', 'rfnd_inv_a');")
     ok_r1s, out_r1s = q(f"SELECT status || '|' || COALESCE(claim_token::text, 'NULL') || '|' || COALESCE(claim_expires_at::text, 'NULL') || '|' || rp_refund_id FROM public.refund_outbox WHERE id = '{o_id}';")
-    checks["r1_happy_path"] = (ok_r1 and out_r1 == "t|COMPLETED" and ok_r1s and out_r1s == "COMPLETED|NULL|NULL|rfnd_inv_a")
-    # R12: 15500 captured, 3000 + 4100 settled, 8400 succeeds, +0.01 rejected
+    checks["r1_happy_path"] = (ok_r1 and out_r1 == "true|COMPLETED" and ok_r1s and out_r1s == "COMPLETED|NULL|NULL|rfnd_inv_a")
+    # R9 (disposable DB only): suppress completion UPDATE after split -> must raise P0001 and roll back ledger/booking
+    r9_id = "00000000-0000-4000-a000-000000000519"
+    ok_r9_setup, _ = q(f"""
+        BEGIN;
+        DELETE FROM public.ledger_transactions WHERE booking_id = '{b_id}';
+        DELETE FROM public.refund_outbox WHERE booking_id = '{b_id}';
+        UPDATE public.bookings SET escrow_status = 'FULL_HELD'::public.escrow_status, payment_status = 'NEEDS_REFUND' WHERE id = '{b_id}';
+        INSERT INTO public.refund_outbox(id, booking_id, payment_id, amount, status, rp_refund_id, claim_token, claim_expires_at)
+        VALUES ('{r9_id}', '{b_id}', 'pay_inv_001', 2090.00, 'PROCESSING', 'rfnd_r9_1', '{tok}'::uuid, now() + interval '5 minutes');
+        CREATE OR REPLACE FUNCTION public._suppress_r9_update() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.id = '{r9_id}'::uuid AND NEW.status = 'COMPLETED' THEN
+            RETURN NULL;
+          END IF;
+          RETURN NEW;
+        END;
+        $$;
+        DROP TRIGGER IF EXISTS trg_suppress_r9_update ON public.refund_outbox;
+        CREATE TRIGGER trg_suppress_r9_update BEFORE UPDATE ON public.refund_outbox
+          FOR EACH ROW EXECUTE FUNCTION public._suppress_r9_update();
+        COMMIT;
+    """)
+    ok_r9_call, out_r9_call = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{r9_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 2090.00, 'R9 suppress', 'rfnd_r9_1');")
+    ok_r9_ledger, out_r9_ledger = q(f"SELECT count(*)::int FROM public.ledger_transactions WHERE booking_id = '{b_id}' AND reference_id = 'rfnd_r9_1';")
+    ok_r9_status, out_r9_status = q(f"SELECT status FROM public.refund_outbox WHERE id = '{r9_id}';")
+    ok_r9_drop, _ = q("BEGIN; DROP TRIGGER IF EXISTS trg_suppress_r9_update ON public.refund_outbox; DROP FUNCTION IF EXISTS public._suppress_r9_update(); COMMIT;")
+    ok_r9_after, out_r9_after = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{r9_id}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 2090.00, 'R9 clean', 'rfnd_r9_1');")
+    checks["r9_rollback_on_zero_rows"] = (
+        ok_r9_setup
+        and (not ok_r9_call)
+        and "P0001" in out_r9_call
+        and ok_r9_ledger and out_r9_ledger == "0"
+        and ok_r9_status and out_r9_status == "PROCESSING"
+        and ok_r9_drop
+        and ok_r9_after and out_r9_after == "true|COMPLETED"
+    )
+    # R12: 15500 captured, 3000 + 4100 settled with consistent ledger, 8400.01 rejected, two competing 8400.00 race -> exactly 1 wins
+    o_r12_4 = "00000000-0000-4000-a000-000000000514"
+    o_r12_5 = "00000000-0000-4000-a000-000000000515"
+    tok2 = "00000000-0000-4000-8000-000000000516"
     ok_r12_setup, _ = q(f"""
         BEGIN;
         DELETE FROM public.ledger_transactions WHERE booking_id = '{b_id}';
         DELETE FROM public.refund_outbox WHERE booking_id = '{b_id}';
         UPDATE public.bookings SET escrow_status = 'FULL_HELD'::public.escrow_status, payment_status = 'NEEDS_REFUND' WHERE id = '{b_id}';
+        INSERT INTO public.ledger_transactions(booking_id, account, direction, amount, description, reference_id, created_at) VALUES
+          ('{b_id}', 'RENTER_ESCROW'::public.ledger_account, 'DEBIT', 3000.00, 'Refund rental portion to renter: R12a', 'rfnd_r12_1', now()),
+          ('{b_id}', 'BANK_SETTLEMENT'::public.ledger_account, 'CREDIT', 3000.00, 'Refund rental portion to renter: R12a', 'rfnd_r12_1', now()),
+          ('{b_id}', 'RENTER_ESCROW'::public.ledger_account, 'DEBIT', 4100.00, 'Refund rental portion to renter: R12b', 'rfnd_r12_2', now()),
+          ('{b_id}', 'BANK_SETTLEMENT'::public.ledger_account, 'CREDIT', 4100.00, 'Refund rental portion to renter: R12b', 'rfnd_r12_2', now());
         INSERT INTO public.refund_outbox(id, booking_id, payment_id, amount, status, rp_refund_id) VALUES
           ('{o_r12_1}', '{b_id}', 'pay_inv_001', 3000.00, 'COMPLETED', 'rfnd_r12_1'),
           ('{o_r12_2}', '{b_id}', 'pay_inv_001', 4100.00, 'COMPLETED', 'rfnd_r12_2');
@@ -631,7 +675,46 @@ def run_refund_finalizer_invariants(cid: str) -> dict:
         COMMIT;
     """)
     ok_r12_over, out_r12_over = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_r12_3}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 8400.01, 'R12 over', 'rfnd_r12_3');")
-    checks["r12_payment_cap"] = (ok_r12_setup and ok_r12_over and out_r12_over == "f|PAYMENT_CAP_EXCEEDED")
+    # Remove the rejected 8400.01 row and race two competing exact 8400.00 requests
+    ok_r12_race_setup, _ = q(f"""
+        BEGIN;
+        DELETE FROM public.refund_outbox WHERE id = '{o_r12_3}';
+        INSERT INTO public.refund_outbox(id, booking_id, payment_id, amount, status, rp_refund_id, claim_token, claim_expires_at) VALUES
+          ('{o_r12_4}', '{b_id}', 'pay_inv_001', 8400.00, 'PROCESSING', 'rfnd_r12_4', '{tok}'::uuid, now() + interval '5 minutes'),
+          ('{o_r12_5}', '{b_id}', 'pay_inv_001', 8400.00, 'PROCESSING', 'rfnd_r12_5', '{tok2}'::uuid, now() + interval '5 minutes');
+        COMMIT;
+    """)
+    r12_barrier = threading.Barrier(2)
+    r12_outs: list[str] = []
+    r12_lock = threading.Lock()
+    def r12_worker(oid: str, ctok: str, rid: str):
+        r12_barrier.wait()
+        rc_w, out_w, err_w = psql(cid, f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{oid}'::uuid, '{ctok}'::uuid, '{b_id}'::uuid, 8400.00, 'R12 race', '{rid}');")
+        with r12_lock:
+            r12_outs.append(out_w if rc_w == 0 else err_w[:120])
+    r12_t1 = threading.Thread(target=r12_worker, args=(o_r12_4, tok, "rfnd_r12_4"))
+    r12_t2 = threading.Thread(target=r12_worker, args=(o_r12_5, tok2, "rfnd_r12_5"))
+    r12_t1.start(); r12_t2.start()
+    r12_t1.join(timeout=20); r12_t2.join(timeout=20)
+    both_competing_blocked = (
+        not r12_t1.is_alive() and not r12_t2.is_alive()
+        and sorted(r12_outs) == ["false|PAYMENT_CAP_EXCEEDED", "false|PAYMENT_CAP_EXCEEDED"]
+    )
+    # Cancel o_r12_5 to verify exact 8400.00 succeeds once, then verify 0.01 extra is rejected after completion
+    ok_r12_single_setup, _ = q(f"DELETE FROM public.refund_outbox WHERE id = '{o_r12_5}';")
+    ok_r12_exact, out_r12_exact = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_r12_4}'::uuid, '{tok}'::uuid, '{b_id}'::uuid, 8400.00, 'R12 exact', 'rfnd_r12_4');")
+    o_r12_extra = "00000000-0000-4000-a000-000000000517"
+    ok_r12_extra_ins, _ = q(f"INSERT INTO public.refund_outbox(id, booking_id, payment_id, amount, status, rp_refund_id, claim_token, claim_expires_at) VALUES ('{o_r12_extra}', '{b_id}', 'pay_inv_001', 0.01, 'PROCESSING', 'rfnd_r12_extra', '{tok2}'::uuid, now() + interval '5 minutes');")
+    ok_r12_extra, out_r12_extra = q(f"SELECT applied::text || '|' || reason FROM public.finalize_refund_claim_and_split('{o_r12_extra}'::uuid, '{tok2}'::uuid, '{b_id}'::uuid, 0.01, 'R12 extra', 'rfnd_r12_extra');")
+    checks["r12_payment_cap"] = (
+        ok_r12_setup
+        and ok_r12_over and out_r12_over == "false|PAYMENT_CAP_EXCEEDED"
+        and ok_r12_race_setup
+        and both_competing_blocked
+        and ok_r12_single_setup
+        and ok_r12_exact and out_r12_exact == "true|COMPLETED"
+        and ok_r12_extra_ins and ok_r12_extra and out_r12_extra == "false|PAYMENT_CAP_EXCEEDED"
+    )
     # R13: role privileges on BOTH finalize_refund_claim_and_split and process_refund_split
     ok_r13a, out_r13a = q("""
         SELECT
@@ -645,7 +728,7 @@ def run_refund_finalizer_invariants(cid: str) -> dict:
           has_function_privilege('authenticated', 'public.process_refund_split(uuid,numeric,text,text)', 'EXECUTE')::text || '|' ||
           has_function_privilege('service_role', 'public.process_refund_split(uuid,numeric,text,text)', 'EXECUTE')::text;
     """)
-    checks["r13_grants"] = (ok_r13a and out_r13a == "f|f|t" and ok_r13b and out_r13b == "f|f|f")
+    checks["r13_grants"] = (ok_r13a and out_r13a == "false|false|true" and ok_r13b and out_r13b == "false|false|false")
     return {
         "test": "REFUND-INVARIANTS",
         "status": "PASSED" if all(checks.values()) else "FAILED",

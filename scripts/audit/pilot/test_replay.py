@@ -13,9 +13,14 @@ def rpc_json():
     def row(s):
         if s == 'process_refund_split':
             return {'name': s, 'args': ['p_booking_id','p_refund_amount','p_reason','p_rp_refund_id'],
+                    'arg_modes': None, 'definer': True,
+                    'arg_types': ['uuid','numeric','text','text'],
                     'anon': False, 'authenticated': False, 'service_role': False}
         if s == 'finalize_refund_claim_and_split':
-            return {'name': s, 'args': ['p_outbox_id','p_claim_token','p_booking_id','p_refund_amount','p_reason','p_rp_refund_id'],
+            return {'name': s, 'args': ['p_outbox_id','p_claim_token','p_booking_id','p_refund_amount','p_reason','p_rp_refund_id',
+                                       'applied','reason'],
+                    'arg_modes': ['i','i','i','i','i','i','t','t'], 'definer': True,
+                    'arg_types': ['uuid','uuid','uuid','numeric','text','text','boolean','text'],
                     'anon': False, 'authenticated': False, 'service_role': True}
         return {'name': s, 'args': [], 'anon': False, 'authenticated': False, 'service_role': True}
     return '\n'.join(json.dumps(row(s)) for s in sorted(r.NEEDED))
@@ -39,6 +44,37 @@ class Tests(unittest.TestCase):
         r.check_rpc(ok)
         for v in [ok.replace('p_rp_refund_id','legacy'),ok+'\n'+ok,ok.replace('acquire_booking_lock','x')]:
             self.assertRaises(r.Stop,r.check_rpc,v)
+    def test_table_rpc_metadata(self):
+        good = rpc_json()
+        r.check_rpc(good)
+        for field, bad in [('arg_modes', ['i']*8), ('arg_types', ['text']*8),
+                           ('service_role', None), ('definer', False), ('authenticated', True)]:
+            rows = [json.loads(line) for line in good.splitlines()]
+            target = next(x for x in rows if x['name'] == 'finalize_refund_claim_and_split')
+            target[field] = bad
+            with self.subTest(field=field):
+                self.assertRaises(r.Stop, r.check_rpc, '\n'.join(map(json.dumps, rows)))
+
+    def test_missing_or_swapped_output(self):
+        for outputs in [[], ['reason', 'applied']]:
+            rows = [json.loads(line) for line in rpc_json().splitlines()]
+            target = next(x for x in rows if x['name'] == 'finalize_refund_claim_and_split')
+            target['args'] = target['args'][:6] + outputs
+            self.assertRaises(r.Stop, r.check_rpc, '\n'.join(map(json.dumps, rows)))
+
+    def test_refund_psql_cast_outputs(self):
+        import concurrency_tests as c
+        results = iter(['', 'false|MISSING_REQUIRED_IDENTIFIER', 'false|CLAIM_OWNERSHIP_LOST',
+                        '', 'false|CLAIM_LEASE_EXPIRED', '', 'false|AMOUNT_MISMATCH',
+                        'false|AMOUNT_MISMATCH', 'false|INVALID_REFUND_AMOUNT_PRECISION',
+                        'false|PROVIDER_REFUND_ID_MISMATCH', '', 'false|CAPTURED_PAYMENT_NOT_FOUND',
+                        '', 'true|COMPLETED', 'COMPLETED|NULL|NULL|rfnd_inv_a', '',
+                        'false|PAYMENT_CAP_EXCEEDED', 'false|false|true', 'false|false|false'])
+        with patch.object(c, 'psql', side_effect=lambda *_: (0, next(results), '')):
+            result = c.run_refund_finalizer_invariants('offline')
+        self.assertEqual(result['status'], 'PASSED', result['checks'])
+        self.assertIsNone(next(results, None))
+
     def test_isolation(self):
         cfg={'NetworkMode':'none'}
         info={'HostConfig':cfg,'Mounts':[]}

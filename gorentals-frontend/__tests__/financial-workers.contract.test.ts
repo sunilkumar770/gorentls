@@ -2324,5 +2324,113 @@ describe('Financial Workers Reliability Contract (P0-02, P0-03, P0-04)', () => {
       expect(state.refund_outbox[0].status).toBe('FAILED');
       expect(state.refund_outbox[1].status).toBe('FAILED');
     });
+
+    it('refund-retry: P0-05 uses authoritative claimed row when competing attempt writes rp_refund_id between select and claim', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-stale-snap',
+          booking_id: 'bk-ss-01',
+          payment_id: 'pay_ss_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: null,
+          retry_count: 0,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      state.onAfterSelect = (table, result) => {
+        if (table === 'refund_outbox' && result.some((r) => r.id === 'r-stale-snap')) {
+          // Simulate competing worker persisting rp_refund_id and returning row to due PENDING before our claim
+          state.refund_outbox[0].rp_refund_id = 'rfnd_peer_saved_1';
+        }
+      };
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(200);
+      expect(mockRazorpayRefund).not.toHaveBeenCalled();
+      expect(mockRazorpayRefundFetch).toHaveBeenCalledWith('rfnd_peer_saved_1');
+      expect(mockSupabaseRpc).toHaveBeenCalledWith(
+        'finalize_refund_claim_and_split',
+        expect.objectContaining({ p_rp_refund_id: 'rfnd_peer_saved_1' })
+      );
+      expect(state.refund_outbox[0].status).toBe('COMPLETED');
+    });
+
+    it('refund-retry: P0-06 rejects synthetic ref_mock_ reference under non-demo real settlement config', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-mock-ref',
+          booking_id: 'bk-mr-01',
+          payment_id: 'pay_mr_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: 'ref_mock_12345678901234',
+          retry_count: 0,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(500);
+      expect(mockRazorpayRefund).not.toHaveBeenCalled();
+      expect(mockRazorpayRefundFetch).not.toHaveBeenCalled();
+      expect(mockSupabaseRpc).not.toHaveBeenCalled();
+      expect(state.refund_outbox[0].status).toBe('FAILED');
+      expect(state.refund_outbox[0].last_error).toContain('CRITICAL_MANUAL_REVIEW');
+    });
+
+    it('refund-retry: rejects conflicting cross-page note vs receipt matches in fetchMultipleRefund', async () => {
+      state.refund_outbox = [
+        {
+          id: 'r-xpage-conflict',
+          booking_id: 'bk-xc-01',
+          payment_id: 'pay_xc_01',
+          amount: 2090,
+          status: 'PENDING',
+          rp_refund_id: null,
+          retry_count: 1,
+          claim_token: null,
+          claim_expires_at: null,
+          next_retry_at: null,
+          created_at: '2026-12-24T03:00:00.000Z',
+          updated_at: '2026-12-24T03:00:00.000Z',
+        },
+      ];
+      mockRazorpayFetchMultipleRefund.mockImplementationOnce(async () => ({
+        items: [
+          {
+            id: 'rfnd_note_1',
+            status: 'processed',
+            payment_id: 'pay_xc_01',
+            currency: 'INR',
+            amount: 209000,
+            notes: { outbox_id: 'r-xpage-conflict' },
+          },
+          {
+            id: 'rfnd_rcpt_2',
+            status: 'processed',
+            payment_id: 'pay_xc_01',
+            currency: 'INR',
+            amount: 209000,
+            receipt: 'refund_r-xpage-conflict',
+          },
+        ],
+      }));
+
+      const res = await refundRetryPOST(makeReq('/api/jobs/refund-retry'));
+      expect(res.status).toBe(500);
+      expect(mockRazorpayRefund).not.toHaveBeenCalled();
+      expect(mockSupabaseRpc).not.toHaveBeenCalled();
+      expect(state.refund_outbox[0].status).toBe('FAILED');
+      expect(state.refund_outbox[0].last_error).toContain('Conflicting matching Razorpay refunds');
+    });
   });
 });

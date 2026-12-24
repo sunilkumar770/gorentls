@@ -89,18 +89,28 @@ def safe_context():
 def check_rpc(output):
     rows = [json.loads(x) for x in output.splitlines() if x]
     require(NEEDED <= {x['name'] for x in rows},'missing required RPC')
-    match = [x for x in rows if x['name']=='process_refund_split' and
-             set(x['args'] or []) == {'p_booking_id','p_refund_amount','p_reason','p_rp_refund_id'}]
-    require(len(match)==1,'refund RPC named parameters missing or ambiguous')
-    fin_match = [x for x in rows if x['name']=='finalize_refund_claim_and_split' and
-                 set(x['args'] or []) == {'p_outbox_id','p_claim_token','p_booking_id','p_refund_amount','p_reason','p_rp_refund_id'}]
-    require(len(fin_match)==1,'finalize_refund_claim_and_split RPC named parameters missing or ambiguous')
-    if 'anon' in fin_match[0] and 'authenticated' in fin_match[0] and 'service_role' in fin_match[0]:
-        require(fin_match[0]['anon'] is False and fin_match[0]['authenticated'] is False and fin_match[0]['service_role'] is True,
-                'finalize_refund_claim_and_split grants invalid')
-    if 'service_role' in match[0]:
-        require(match[0]['service_role'] is False and match[0].get('anon', False) is False and match[0].get('authenticated', False) is False,
-                'process_refund_split direct execute must be revoked from public/anon/authenticated/service_role')
+    # RETURNS TABLE puts output names in proargnames too. Check modes and
+    # ordered types, including the results, rather than discarding extra names.
+    def verify(name, names, types, modes, service):
+        matches = [x for x in rows if x['name'] == name]
+        require(len(matches) == 1, name + ' missing or overloaded')
+        row = matches[0]
+        actual_modes = row.get('arg_modes')
+        if actual_modes is None:
+            actual_modes = ['i'] * len(row.get('args') or [])
+        require(row.get('args') == names and actual_modes == modes and
+                row.get('arg_types') == types, name + ' signature mismatch')
+        require(row.get('anon') is False and row.get('authenticated') is False and
+                row.get('service_role') is service, name + ' grants invalid')
+        require(row.get('definer') is True, name + ' must be SECURITY DEFINER')
+
+    split_names = ['p_booking_id', 'p_refund_amount', 'p_reason', 'p_rp_refund_id']
+    split_types = ['uuid', 'numeric', 'text', 'text']
+    verify('process_refund_split', split_names, split_types, ['i'] * 4, False)
+    verify('finalize_refund_claim_and_split',
+           ['p_outbox_id', 'p_claim_token'] + split_names + ['applied', 'reason'],
+           ['uuid', 'uuid'] + split_types + ['boolean', 'text'],
+           ['i'] * 6 + ['t', 't'], True)
     return rows
 
 def guards(info):
