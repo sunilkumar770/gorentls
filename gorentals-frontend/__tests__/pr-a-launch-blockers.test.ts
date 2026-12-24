@@ -62,14 +62,33 @@ describe('PR A Launch Blockers', () => {
       rp_refund_id: null,
     };
 
-    mockFrom.mockImplementation(() => ({
-      select: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnValue({
-          lte: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue({ data: [outboxRow], error: null }),
+    const makeSelectChain = (rows: any[]) => ({
+      eq: vi.fn().mockImplementation((_col: string, val: string) => {
+        if (val === 'PROCESSING') {
+          return {
+            lte: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                order: vi.fn().mockReturnValue({
+                  limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+                }),
+              }),
+            }),
+          };
+        }
+        return {
+          or: vi.fn().mockReturnValue({
+            order: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue({ data: rows, error: null }),
+              }),
+            }),
           }),
-        }),
+        };
       }),
+    });
+
+    mockFrom.mockImplementation(() => ({
+      select: vi.fn().mockImplementation(() => makeSelectChain([outboxRow])),
       update: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
@@ -103,15 +122,34 @@ describe('PR A Launch Blockers', () => {
 
     mockRpc.mockResolvedValueOnce({ error: null });
 
+    const makeSelectChain = (rows: any[]) => ({
+      eq: vi.fn().mockImplementation((_col: string, val: string) => {
+        if (val === 'PROCESSING') {
+          return {
+            lte: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                order: vi.fn().mockReturnValue({
+                  limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+                }),
+              }),
+            }),
+          };
+        }
+        return {
+          or: vi.fn().mockReturnValue({
+            order: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue({ data: rows, error: null }),
+              }),
+            }),
+          }),
+        };
+      }),
+    });
+
     let updateCalls = 0;
     mockFrom.mockImplementation(() => ({
-      select: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnValue({
-          lte: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue({ data: [outboxRow], error: null }),
-          }),
-        }),
-      }),
+      select: vi.fn().mockImplementation(() => makeSelectChain([outboxRow])),
       update: vi.fn().mockImplementation(() => {
         updateCalls += 1;
         if (updateCalls === 1) {
