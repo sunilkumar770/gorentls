@@ -65,6 +65,7 @@ class Tests(unittest.TestCase):
         (m/r.CUT).write_bytes(b'cut')
         (m/r.NEXT).write_bytes(b'next')
         for i in range(13):(m/f'{20261211000000+i}_a.sql').write_bytes(b'after')
+        (m/r.EXPIRY_MIGRATION).write_bytes(b'expiry')
         for k,n in r.SUITES.items():(t/k).write_bytes(tap(n).encode())
         return m,t
     def test_bad_inventory(self):
@@ -76,12 +77,32 @@ class Tests(unittest.TestCase):
             (m/'20261210000000_dup.sql').unlink()
             (m/r.CUT).unlink()
             self.assertRaises(r.Stop,r.inventory,p)
+    def test_missing_expiry_migration(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)
+            m,_=self.setup_files(p)
+            (m/r.EXPIRY_MIGRATION).unlink()
+            self.assertRaises(r.Stop,r.inventory,p)
     def test_missing_suite(self):
         with TemporaryDirectory() as d:
             p=Path(d)
             _,t=self.setup_files(p)
             (t/next(iter(r.SUITES))).unlink()
             self.assertRaises(r.Stop,r.inventory,p)
+    def test_missing_expiry_suite(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)
+            _,t=self.setup_files(p)
+            (t/'p0_expiry_hold_safety.test.sql').unlink()
+            self.assertRaises(r.Stop,r.inventory,p)
+    def test_unlisted_suite_rejected(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)
+            _,t=self.setup_files(p)
+            (t/'unlisted.test.sql').write_bytes(tap(1).encode())
+            self.assertRaises(r.Stop,r.inventory,p)
+    def test_shortened_expiry_plan_rejected(self):
+        self.assertRaises(r.Stop,r.tap_count,tap(13),14)
     def test_two_paths_simulated(self):
         with TemporaryDirectory() as d:
             p=Path(d)
@@ -98,8 +119,8 @@ class Tests(unittest.TestCase):
                     return '1'
                 record={}
                 r.replay(sql,*args,upgrade,record)
-                self.assertEqual(record['applied'],134)
-                self.assertEqual(sum(record['tests'].values()),88)
+                self.assertEqual(record['applied'],135)
+                self.assertEqual(sum(record['tests'].values()),102)
                 self.assertEqual(calls[120]==(r.HERE/'legacy.sql').read_bytes(),upgrade)
                 self.assertEqual(calls.count((r.HERE/'preserve.sql').read_bytes()),2 if upgrade else 0)
     def test_fixture_failure(self):

@@ -14,8 +14,10 @@ HERE = Path(__file__).resolve().parent
 IMAGE = 'supabase/postgres:17.6.1.136'
 CUT = '20261208193000_sprint4b_rls_security_and_payout_unification.sql'
 NEXT = '20261210000000_multi_unit_fleet_calendar.sql'
+EXPIRY_MIGRATION = '20261224000000_p0_expiry_hold_safety.sql'
 SUITES = {'phase1_owner_compliance.test.sql': 78,
-          'phase2_security_isolation_and_negative_gates.test.sql': 10}
+          'phase2_security_isolation_and_negative_gates.test.sql': 10,
+          'p0_expiry_hold_safety.test.sql': 14}
 NEEDED = {'acquire_booking_lock','confirm_payment_and_booking','create_booking_transaction',
           'transition_booking_status','transition_expired_bookings','process_refund_split',
           'process_payout_split'}
@@ -37,9 +39,12 @@ def inventory(root):
     require(CUT in names,'missing upgrade boundary')
     boundary = names.index(CUT)+1
     require(names[boundary:boundary+1] == [NEXT], 'recheck the legacy boundary')
-    require(boundary==120 and len(files)>=134, 'baseline migration count changed')
+    require(boundary==120 and len(files)>=135, 'baseline migration count changed')
+    require(EXPIRY_MIGRATION in names,'missing required expiry hold safety migration')
     tests = sorted((root/'supabase/tests/database').glob('*.test.sql'))
-    require(set(SUITES) <= {p.name for p in tests},'missing baseline pgTAP suite')
+    discovered = {p.name for p in tests}
+    require(set(SUITES) <= discovered,'missing required pgTAP suite')
+    require(discovered <= set(SUITES),'unlisted pgTAP suite detected; register explicit minimum plan in SUITES')
     require(all(p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root)
                 for p in files+tests),'unexpected SQL path')
     return files,boundary,tests
@@ -159,7 +164,8 @@ def replay(sql,files,boundary,tests,upgrade,record):
     record['tests']={}
     for path in tests:
         record['step']=path.name
-        record['tests'][path.name]=tap_count(sql(path.read_bytes()),SUITES.get(path.name,1))
+        record['tests'][path.name]=tap_count(sql(path.read_bytes()),SUITES[path.name])
+    require(sum(record['tests'].values())>=sum(SUITES.values()),'total pgTAP assertion count below required floor')
     record['step']='complete'
     return meta,rows
 
