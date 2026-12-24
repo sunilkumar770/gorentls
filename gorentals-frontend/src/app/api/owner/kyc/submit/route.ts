@@ -219,12 +219,27 @@ export async function POST(req: NextRequest) {
       .eq('user_id', user.id);
 
     // 8. Dispatch notification & email to owner
-    await dispatchKycEventNotification({
+    const notificationResult = await dispatchKycEventNotification({
       userId: user.id,
       event: 'SUBMITTED',
       storeName: store.storeName.trim(),
       ownerEmail: user.email || store.storeEmail.trim(),
     });
+
+    const retryableChannels: Array<'inApp' | 'email'> = [];
+    if (!notificationResult.channels.inApp.ok && notificationResult.channels.inApp.retryable) {
+      retryableChannels.push('inApp');
+    }
+    if (!notificationResult.channels.email.ok && notificationResult.channels.email.retryable) {
+      retryableChannels.push('email');
+    }
+
+    if (!notificationResult.success) {
+      console.warn('[submitKYC] Notification dispatch incomplete:', {
+        kycApplicationId: kycApplication?.id,
+        retryableChannels,
+      });
+    }
 
     revalidatePath('/dashboard');
     revalidatePath('/dashboard/kyc');
@@ -235,6 +250,12 @@ export async function POST(req: NextRequest) {
       message: 'KYC application submitted successfully.',
       kycApplicationId: kycApplication?.id,
       status: 'SUBMITTED',
+      notification: {
+        success: notificationResult.success,
+        notificationId: notificationResult.notificationId,
+        channels: notificationResult.channels,
+        retryableChannels,
+      },
     });
   } catch (err: unknown) {
     console.error('[POST /api/owner/kyc/submit] Unexpected error:', err);
