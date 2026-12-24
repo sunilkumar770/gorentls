@@ -41,6 +41,8 @@ DECLARE
   v_norm_rp_id TEXT;
   v_stored_rp_id TEXT;
   v_norm_payment_id TEXT;
+  v_lock_booking_id UUID;
+  v_lock_payment_id TEXT;
 BEGIN
   IF p_outbox_id IS NULL OR p_claim_token IS NULL OR p_booking_id IS NULL THEN
     RETURN QUERY SELECT false, 'MISSING_REQUIRED_IDENTIFIER'::TEXT;
@@ -64,6 +66,31 @@ BEGIN
   END IF;
   v_req_paise := ROUND(p_refund_amount * 100)::BIGINT;
 
+  -- Unlocked lookup to enforce universal lock order: bookings -> payments -> refund_outbox
+  SELECT booking_id, NULLIF(BTRIM(payment_id), '')
+    INTO v_lock_booking_id, v_lock_payment_id
+  FROM public.refund_outbox
+  WHERE id = p_outbox_id;
+
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, 'OUTBOX_NOT_FOUND'::TEXT;
+    RETURN;
+  END IF;
+
+  IF v_lock_booking_id IS NOT NULL THEN
+    PERFORM 1 FROM public.bookings WHERE id = v_lock_booking_id FOR UPDATE;
+  END IF;
+
+  IF v_lock_booking_id IS NOT NULL AND v_lock_payment_id IS NOT NULL THEN
+    PERFORM 1
+    FROM public.payments
+    WHERE booking_id = v_lock_booking_id
+      AND NULLIF(BTRIM(razorpay_payment_id), '') = v_lock_payment_id
+      AND UPPER(status) = 'CAPTURED'
+    ORDER BY id
+    FOR UPDATE;
+  END IF;
+
   SELECT * INTO v_row
   FROM public.refund_outbox
   WHERE id = p_outbox_id
@@ -71,6 +98,12 @@ BEGIN
 
   IF NOT FOUND THEN
     RETURN QUERY SELECT false, 'OUTBOX_NOT_FOUND'::TEXT;
+    RETURN;
+  END IF;
+
+  IF v_row.booking_id IS DISTINCT FROM v_lock_booking_id
+     OR NULLIF(BTRIM(v_row.payment_id), '') IS DISTINCT FROM v_lock_payment_id THEN
+    RETURN QUERY SELECT false, 'OBLIGATION_CHANGED_CONCURRENTLY'::TEXT;
     RETURN;
   END IF;
 
@@ -130,15 +163,7 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Lock parent captured payment row(s) in deterministic order before summing per-payment caps
-  PERFORM 1
-  FROM public.payments
-  WHERE booking_id = v_row.booking_id
-    AND NULLIF(BTRIM(razorpay_payment_id), '') = v_norm_payment_id
-    AND UPPER(status) = 'CAPTURED'
-  ORDER BY id
-  FOR UPDATE;
-
+  -- Parent captured payment(s) already locked in canonical order (bookings -> payments -> refund_outbox)
   SELECT COALESCE(SUM(amount), 0) INTO v_payment_captured
   FROM public.payments
   WHERE booking_id = v_row.booking_id
@@ -150,14 +175,12 @@ BEGIN
     RETURN;
   END IF;
 
+  -- Fail closed: FAILED rows (even without rp_refund_id) continue consuming capacity until audited resolution
   SELECT COALESCE(SUM(ro.amount), 0) INTO v_payment_committed
   FROM public.refund_outbox ro
   WHERE NULLIF(BTRIM(ro.payment_id), '') = v_norm_payment_id
     AND ro.id <> v_row.id
-    AND (
-      ro.status IN ('PENDING', 'PROCESSING', 'COMPLETED')
-      OR (ro.status = 'FAILED' AND NULLIF(BTRIM(ro.rp_refund_id), '') IS NOT NULL)
-    );
+    AND ro.status IN ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED');
 
   IF v_stored_paise > (ROUND(v_payment_captured * 100)::BIGINT - ROUND(v_payment_committed * 100)::BIGINT) THEN
     RETURN QUERY SELECT false, 'PAYMENT_CAP_EXCEEDED'::TEXT;

@@ -88,13 +88,11 @@ BEGIN
   END IF;
   v_captured_paise := ROUND(v_captured * 100)::BIGINT;
 
+  -- Fail closed: FAILED rows (even without rp_refund_id) continue consuming capacity until audited resolution
   SELECT COALESCE(SUM(ro.amount), 0) INTO v_committed
   FROM public.refund_outbox ro
   WHERE NULLIF(BTRIM(ro.payment_id), '') = v_norm_payment_id
-    AND (
-      ro.status IN ('PENDING', 'PROCESSING', 'COMPLETED')
-      OR (ro.status = 'FAILED' AND NULLIF(BTRIM(ro.rp_refund_id), '') IS NOT NULL)
-    );
+    AND ro.status IN ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED');
 
   IF ROUND(v_committed * 100) <> (v_committed * 100) THEN
     RETURN QUERY SELECT false, 'INVALID_COMMITTED_OBLIGATION_PRECISION'::TEXT, NULL::UUID;
@@ -226,13 +224,11 @@ BEGIN
         AND NULLIF(BTRIM(razorpay_payment_id), '') = v_payment_id
         AND UPPER(status) = 'CAPTURED';
 
+      -- Fail closed: FAILED rows (even without rp_refund_id) continue consuming capacity until audited resolution
       SELECT COALESCE(SUM(ro.amount), 0) INTO v_committed
       FROM public.refund_outbox ro
       WHERE NULLIF(BTRIM(ro.payment_id), '') = v_payment_id
-        AND (
-          ro.status IN ('PENDING', 'PROCESSING', 'COMPLETED')
-          OR (ro.status = 'FAILED' AND NULLIF(BTRIM(ro.rp_refund_id), '') IS NOT NULL)
-        );
+        AND ro.status IN ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED');
 
       IF ROUND(v_captured * 100) <> (v_captured * 100) OR ROUND(v_committed * 100) <> (v_committed * 100) THEN
         RAISE EXCEPTION 'INVALID_REFUND_PRECISION for booking %', p_booking_id USING ERRCODE = 'P0001';
