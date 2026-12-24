@@ -183,6 +183,59 @@ def new_database(image_id):
         else:
             raise Stop(f"image startup failed: state={diag['state']} exit_code={diag['exit_code']} oom_killed={diag['oom_killed']} pid1={diag['pid1']} socket_ready={diag['socket_ready']} sql_probe={diag['sql_probe']}")
         guards(json.loads(docker('inspect',cid))[0])
+        if sql(b"SELECT to_regclass('storage.objects') IS NOT NULL;") == 'f':
+            # Minimal Supabase Storage bootstrap inside the same isolated --network none container
+            sql(b"""
+                CREATE SCHEMA IF NOT EXISTS storage;
+                CREATE TABLE IF NOT EXISTS storage.buckets (
+                  id TEXT PRIMARY KEY,
+                  name TEXT NOT NULL,
+                  owner UUID,
+                  public BOOLEAN DEFAULT FALSE,
+                  avif_autodetection BOOLEAN DEFAULT FALSE,
+                  file_size_limit BIGINT,
+                  allowed_mime_types TEXT[],
+                  created_at TIMESTAMPTZ DEFAULT NOW(),
+                  updated_at TIMESTAMPTZ DEFAULT NOW()
+                );
+                CREATE TABLE IF NOT EXISTS storage.objects (
+                  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                  bucket_id TEXT REFERENCES storage.buckets(id),
+                  name TEXT,
+                  owner UUID,
+                  owner_id TEXT,
+                  metadata JSONB,
+                  created_at TIMESTAMPTZ DEFAULT NOW(),
+                  updated_at TIMESTAMPTZ DEFAULT NOW(),
+                  last_accessed_at TIMESTAMPTZ DEFAULT NOW()
+                );
+                ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+                CREATE OR REPLACE FUNCTION storage.foldername(name TEXT)
+                RETURNS TEXT[] LANGUAGE plpgsql AS $$
+                DECLARE _parts TEXT[];
+                BEGIN
+                  SELECT string_to_array(name, '/') INTO _parts;
+                  RETURN _parts[1:array_length(_parts, 1)-1];
+                END;
+                $$;
+                CREATE OR REPLACE FUNCTION storage.filename(name TEXT)
+                RETURNS TEXT LANGUAGE plpgsql AS $$
+                DECLARE _parts TEXT[];
+                BEGIN
+                  SELECT string_to_array(name, '/') INTO _parts;
+                  RETURN _parts[array_length(_parts, 1)];
+                END;
+                $$;
+                CREATE OR REPLACE FUNCTION storage.extension(name TEXT)
+                RETURNS TEXT LANGUAGE plpgsql AS $$
+                DECLARE _parts TEXT[]; _filename TEXT;
+                BEGIN
+                  SELECT string_to_array(name, '/') INTO _parts;
+                  SELECT _parts[array_length(_parts, 1)] INTO _filename;
+                  RETURN reverse(split_part(reverse(_filename), '.', 1));
+                END;
+                $$;
+            """)
         probe = sql(b"""SELECT current_setting('server_version_num')::int/10000,
           (SELECT setting FROM pg_settings WHERE name='cron.launch_active_jobs'),
           to_regclass('auth.users') IS NOT NULL, to_regclass('storage.objects') IS NOT NULL,
