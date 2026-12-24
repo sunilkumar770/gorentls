@@ -140,6 +140,51 @@ class Tests(unittest.TestCase):
                 [],1,b'',b'psql:<stdin>:45: ERROR:  23505: fake-sensitive-data')):
             with self.assertRaises(r.Stop) as caught:r.docker('exec')
             self.assertEqual(str(caught.exception),'docker exec failed SQLSTATE 23505 line 45')
+    def test_prior_notice_cannot_supply_error_line(self):
+        err = (b'psql:<stdin>:110: NOTICE:  00000: ignored\r\n'
+               b'psql:<stdin>:206: ERROR:  42809: hidden\r\n'
+               b'CONTEXT:  fake-sensitive-data\r\n')
+        with patch.object(r.subprocess, 'run', return_value=r.subprocess.CompletedProcess([], 1, b'', err)):
+            with self.assertRaises(r.Stop) as caught:
+                r.docker('exec')
+        self.assertEqual(str(caught.exception), 'docker exec failed SQLSTATE 42809 line 206')
+
+    def test_unlocated_and_unrecognized_errors_do_not_borrow_a_line(self):
+        for detail, suffix in [(b'FATAL:  08006: hidden', ' SQLSTATE 08006'),
+                               (b'CONTEXT: ERROR:  12345: hidden', '')]:
+            err = b'psql:<stdin>:110: NOTICE: ignored\n' + detail
+            with patch.object(r.subprocess, 'run', return_value=r.subprocess.CompletedProcess([], 1, b'', err)):
+                with self.assertRaises(r.Stop) as caught:
+                    r.docker('exec')
+            self.assertEqual(str(caught.exception), 'docker exec failed' + suffix)
+
+    def test_cut_failure_records_only_pre_cut_kinds_and_stops(self):
+        for upgrade in (False, True):
+            with TemporaryDirectory() as d:
+                p = Path(d)
+                self.setup_files(p)
+                record, calls = {}, []
+                def sql(b):
+                    calls.append(b)
+                    if b == r.CUT_PROBE:
+                        return 'r|r|v|v|v'
+                    if b == b'cut':
+                        raise r.Stop('SQLSTATE 42809 line 206')
+                with self.assertRaisesRegex(r.Stop, 'SQLSTATE 42809 line 206'):
+                    r.replay(sql, *r.inventory(p), upgrade, record)
+                self.assertEqual(calls, [b'before'] * 119 + [r.CUT_PROBE, b'cut'])
+                self.assertEqual(record['applied'], 119)
+                self.assertEqual(record['step'], r.CUT)
+                self.assertEqual(record['pre_cut_relkind']['trust_scores'], 'r')
+                self.assertEqual(record['pre_cut_relkind']['listing_review_stats'], 'v')
+
+    def test_probe_does_not_disclose_unexpected_text(self):
+        self.assertEqual(r.cut_relations(lambda _: 'r|unexpected|v|v|v'), 'unavailable')
+        self.assertEqual(r.cut_relations(lambda _: 'r|r|v|v|-')['v_compliance_audit_store_register'], '-')
+        def failed(_):
+            raise r.Stop('hidden')
+        self.assertEqual(r.cut_relations(failed), 'unavailable')
+
     def setup_files(self,p):
         m=p/'supabase/migrations'
         t=p/'supabase/tests/database'
@@ -246,7 +291,8 @@ class Tests(unittest.TestCase):
                 r.replay(sql,*args,upgrade,record)
                 self.assertEqual(record['applied'],139)
                 self.assertEqual(sum(record['tests'].values()),133)
-                self.assertEqual(calls[120]==(r.HERE/'legacy.sql').read_bytes(),upgrade)
+                self.assertEqual(calls[119:121], [r.CUT_PROBE, b'cut'])
+                self.assertEqual(calls[121]==(r.HERE/'legacy.sql').read_bytes(),upgrade)
                 self.assertEqual(calls.count((r.HERE/'preserve.sql').read_bytes()),2 if upgrade else 0)
     def test_fixture_failure(self):
         with TemporaryDirectory() as d:

@@ -738,14 +738,15 @@ def run_refund_finalizer_invariants(cid: str) -> dict:
 
 
 def run_refund_reservation_race(cid: str) -> dict:
-    """Verify Phase 1E pre-dispatch refund capacity reservation (Cases A, B, C, D) in real PG17."""
+    """Verify Phase 1E pre-dispatch refund capacity reservation (Cases A, B, C, D, E) in real PG17."""
     b_a = "00000000-0000-4000-a000-000000000604"
     b_c = "00000000-0000-4000-a000-000000000614"
+    b_e = "00000000-0000-4000-a000-000000000644"
     l_id = "00000000-0000-4000-a000-000000000603"
     setup = f"""
     BEGIN;
-    DELETE FROM public.ledger_transactions WHERE booking_id IN ('{b_a}', '{b_c}');
-    DELETE FROM public.refund_outbox WHERE booking_id IN ('{b_a}', '{b_c}');
+    DELETE FROM public.ledger_transactions WHERE booking_id IN ('{b_a}', '{b_c}', '{b_e}');
+    DELETE FROM public.refund_outbox WHERE booking_id IN ('{b_a}', '{b_c}', '{b_e}');
     INSERT INTO public.users(id, email, user_type) VALUES
       ('00000000-0000-4000-a000-000000000601', 'res-owner@example.invalid', 'OWNER'),
       ('00000000-0000-4000-a000-000000000602', 'res-renter@example.invalid', 'RENTER')
@@ -764,15 +765,20 @@ def run_refund_reservation_race(cid: str) -> dict:
        10000, 5000, 500, 15500, 7100, 0, 'pay_case_a'),
       ('{b_c}', '{l_id}', '00000000-0000-4000-a000-000000000602', current_date + 62, current_date + 63, 1,
        'CANCELLED', 'CANCELLED', 'FULL_HELD'::public.escrow_status, 'NEEDS_REFUND',
-       10000, 5000, 500, 15500, 15500, 0, 'pay_case_c')
+       10000, 5000, 500, 15500, 15500, 0, 'pay_case_c'),
+      ('{b_e}', '{l_id}', '00000000-0000-4000-a000-000000000602', current_date + 64, current_date + 65, 1,
+       'CONFIRMED', 'CONFIRMED', 'FULL_HELD'::public.escrow_status, 'PAID',
+       10000, 0, 490, 10490, 2090, 0, 'pay_case_e_adv')
     ON CONFLICT (id) DO UPDATE
       SET status = EXCLUDED.status, booking_status = EXCLUDED.booking_status,
           escrow_status = EXCLUDED.escrow_status, payment_status = EXCLUDED.payment_status,
           advance_amount = EXCLUDED.advance_amount, remaining_amount = EXCLUDED.remaining_amount;
-    INSERT INTO public.payments(id, booking_id, payment_type, razorpay_payment_id, amount, status, kind) VALUES
-      ('00000000-0000-4000-a000-000000000621', '{b_a}', 'ONLINE', 'pay_case_a', 15500, 'CAPTURED', 'ADVANCE'),
-      ('00000000-0000-4000-a000-000000000622', '{b_c}', 'ONLINE', 'pay_case_c', 15500, 'CAPTURED', 'ADVANCE')
-    ON CONFLICT (id) DO UPDATE SET status = 'CAPTURED', amount = 15500;
+    INSERT INTO public.payments(id, booking_id, payment_type, razorpay_payment_id, amount, status, kind, created_at) VALUES
+      ('00000000-0000-4000-a000-000000000621', '{b_a}', 'ONLINE', 'pay_case_a', 15500, 'CAPTURED', 'ADVANCE', now() - interval '2 minutes'),
+      ('00000000-0000-4000-a000-000000000622', '{b_c}', 'ONLINE', 'pay_case_c', 15500, 'CAPTURED', 'ADVANCE', now() - interval '2 minutes'),
+      ('00000000-0000-4000-a000-000000000645', '{b_e}', 'ONLINE', 'pay_case_e_adv', 2090.00, 'CAPTURED', 'ADVANCE', now() - interval '2 minutes'),
+      ('00000000-0000-4000-a000-000000000646', '{b_e}', 'ONLINE', 'pay_case_e_bal', 8400.00, 'CAPTURED', 'FINAL', now() - interval '1 minute')
+    ON CONFLICT (id) DO UPDATE SET status = 'CAPTURED', amount = EXCLUDED.amount, created_at = EXCLUDED.created_at;
     INSERT INTO public.refund_outbox(id, booking_id, payment_id, amount, status, rp_refund_id) VALUES
       ('00000000-0000-4000-a000-000000000631', '{b_c}', 'pay_case_c', 3000.00, 'COMPLETED', 'rfnd_cc_1'),
       ('00000000-0000-4000-a000-000000000632', '{b_c}', 'pay_case_c', 4100.00, 'COMPLETED', 'rfnd_cc_2');
@@ -841,6 +847,21 @@ def run_refund_reservation_race(cid: str) -> dict:
         and not tc1.is_alive() and not tc2.is_alive()
         and sorted(c_outs) == ["false|INSUFFICIENT_REFUND_CAPACITY", "true|RESERVED"]
         and ok_d2 and out_d2 == "false|INSUFFICIENT_REFUND_CAPACITY"
+    )
+    # Case E (regression fixture): multiple captured payments 209000 + 840000 paise = 1049000 paise.
+    # Known open bug in 20261224040000: admin_cancel_booking_and_reserve_refund uses LIMIT 1
+    # (latest created_at), reserving only 840000 paise and silently dropping pay_case_e_adv (209000 paise).
+    ok_e_call, out_e_call = q(
+        f"SELECT applied::text || '|' || reason || '|' || reserved_paise::text "
+        f"FROM public.admin_cancel_booking_and_reserve_refund('{b_e}'::uuid, 'Case E multi-payment', true, 'key_case_e');"
+    )
+    ok_e_rows, out_e_rows = q(
+        f"SELECT COALESCE(string_agg(payment_id || ':' || ROUND(amount * 100)::bigint::text, ',' ORDER BY payment_id), '') "
+        f"FROM public.refund_outbox WHERE booking_id = '{b_e}';"
+    )
+    checks["case_e_multi_payment_209000_plus_840000"] = (
+        ok_e_call and out_e_call == "true|CANCELLED|1049000"
+        and ok_e_rows and out_e_rows == "pay_case_e_adv:209000,pay_case_e_bal:840000"
     )
     return {
         "test": "REFUND-RESERVATION",

@@ -75,12 +75,16 @@ def docker(*args, data=None, timeout=80, env=None):
     except (OSError,subprocess.TimeoutExpired):
         raise Stop('Docker unavailable or command timed out') from None
     if cp.returncode:
-        # Report SQLSTATE and statement location only. SQL and job bodies may contain secrets.
-        code = re.search(rb'(?:ERROR|FATAL):\s+([A-Z0-9]{5}):',cp.stderr)
-        line = re.search(rb'psql:<stdin>:(\d+)',cp.stderr)
-        raise Stop('docker '+args[0]+' failed'+
-                   (' SQLSTATE '+code[1].decode() if code else '')+
-                   (' line '+line[1].decode() if line else ''))
+        # Take both fields from one diagnostic. Never echo SQL, notices or context.
+        error = re.search(
+            rb'^(?:psql:<stdin>:(\d{1,9}):[ \t]*)?(?:ERROR|FATAL):[ \t]+([A-Z0-9]{5}):',
+            cp.stderr, re.MULTILINE)
+        message = 'docker '+args[0]+' failed'
+        if error:
+            message += ' SQLSTATE '+error[2].decode()
+            if error[1]:
+                message += ' line '+error[1].decode()
+        raise Stop(message)
     return cp.stdout.decode('utf-8').strip()
 
 def safe_context():
@@ -288,10 +292,38 @@ def new_database(image_id):
     finally:
         docker('rm','-f','-v',cid)
 
+CUT_RELATIONS = ('booking_enquiries', 'trust_scores', 'listing_review_stats',
+                 'store_public_ratings', 'v_compliance_audit_store_register')
+# The relation names are fixed here. No caller input or row data enters this probe.
+CUT_PROBE = ('SELECT ' + ', '.join(
+    "COALESCE((SELECT c.relkind::text FROM pg_catalog.pg_class AS c "
+    "WHERE c.oid = pg_catalog.to_regclass('public." + name + "')), '-')"
+    for name in CUT_RELATIONS) + ';').encode('ascii')
+
+def cut_relations(sql):
+    try:
+        raw = sql(CUT_PROBE)
+    except Stop:
+        return 'unavailable'
+    fields = raw.split('|') if isinstance(raw, str) else []
+    if len(fields) != len(CUT_RELATIONS) or not all(
+            re.fullmatch(r'[riStvmcfpI-]', field) for field in fields):
+        return 'unavailable'
+    return dict(zip(CUT_RELATIONS, fields))
+
 def replay(sql,files,boundary,tests,upgrade,record):
     for i,path in enumerate(files,1):
         record['step']=path.name
-        sql(path.read_bytes())
+        if path.name == CUT:
+            # Capture state before any statement in CUT. Only publish it on failure.
+            kinds = cut_relations(sql)
+            try:
+                sql(path.read_bytes())
+            except Stop:
+                record['pre_cut_relkind'] = kinds
+                raise
+        else:
+            sql(path.read_bytes())
         record['applied']=i
         if upgrade and i==boundary:
             record['step']='legacy fixture'
