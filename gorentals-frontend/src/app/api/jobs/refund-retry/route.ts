@@ -105,13 +105,13 @@ async function handleRefundRetry(req: Request) {
     const nowIso = new Date(nowMs).toISOString();
     const staleCutoffIso = new Date(nowMs - STALE_PROCESSING_MS).toISOString();
 
-    // 3. Find stale PROCESSING leases (older than STALE_PROCESSING_MS), bounded and oldest-first
+    // 3. Find stale PROCESSING leases (NULL updated_at or older than STALE_PROCESSING_MS), bounded and oldest-first
     const { data: staleData, error: staleError } = await supabase
       .from('refund_outbox')
       .select('*')
       .eq('status', 'PROCESSING')
-      .lte('updated_at', staleCutoffIso)
-      .order('updated_at', { ascending: true })
+      .or(`updated_at.is.null,updated_at.lte.${staleCutoffIso}`)
+      .order('updated_at', { ascending: true, nullsFirst: true })
       .order('id', { ascending: true })
       .limit(BATCH_SIZE);
 
@@ -186,14 +186,16 @@ async function handleRefundRetry(req: Request) {
         throw rpcError; // force backoff retry while preserving rp_refund_id
       }
 
-      // D. Mark outbox entry as COMPLETED — never swallow persistence errors or revert to PENDING
-      const { error: completedErr } = await supabase
+      // D. Mark outbox entry as COMPLETED — guard with status=PROCESSING, never swallow errors or overwrite external state
+      const { data: completedRows, error: completedErr } = await supabase
         .from('refund_outbox')
         .update({
           status: 'COMPLETED',
           updated_at: new Date().toISOString(),
         })
-        .eq('id', refund.id);
+        .eq('id', refund.id)
+        .eq('status', 'PROCESSING')
+        .select('id');
 
       if (completedErr) {
         console.error(
@@ -201,6 +203,14 @@ async function handleRefundRetry(req: Request) {
           completedErr
         );
         counts.failed += 1;
+        return;
+      }
+
+      if (!completedRows || completedRows.length === 0) {
+        console.warn(
+          `[refund-job] Post-claim COMPLETED update skipped for refund ${refund.id}; row is no longer PROCESSING.`
+        );
+        counts.skipped += 1;
         return;
       }
 
@@ -225,7 +235,7 @@ async function handleRefundRetry(req: Request) {
         ? null
         : new Date(Date.now() + Math.pow(2, retryCount + 1) * 60 * 1000).toISOString();
 
-      const { error: updateErr } = await supabase
+      const { data: updatedRows, error: updateErr } = await supabase
         .from('refund_outbox')
         .update({
           status: mustHaltRetries ? 'FAILED' : 'PENDING',
@@ -234,13 +244,25 @@ async function handleRefundRetry(req: Request) {
           last_error: errMessage,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', refund.id);
+        .eq('id', refund.id)
+        .eq('status', 'PROCESSING')
+        .select('id');
 
       if (updateErr) {
         console.error(
           `[CRITICAL_ALERT] Failed to persist retry/FAILED state for refund outbox ${refund.id}:`,
           updateErr
         );
+        counts.failed += 1;
+        return;
+      }
+
+      if (!updatedRows || updatedRows.length === 0) {
+        console.warn(
+          `[refund-job] Post-claim retry/FAILED update skipped for refund ${refund.id}; row is no longer PROCESSING.`
+        );
+        counts.skipped += 1;
+        return;
       }
 
       counts.failed += 1;
@@ -255,13 +277,16 @@ async function handleRefundRetry(req: Request) {
 
       if (refund.rp_refund_id) {
         // Provider refund ID already persisted — CAS refresh lease and resume idempotent RPC without calling Razorpay again
-        const { data: claimed, error: claimErr } = await supabase
+        const claimBase = supabase
           .from('refund_outbox')
           .update({ updated_at: new Date().toISOString() })
           .eq('id', refund.id)
-          .eq('status', 'PROCESSING')
-          .eq('updated_at', refund.updated_at)
-          .select('id');
+          .eq('status', 'PROCESSING');
+        const claimQuery =
+          refund.updated_at === null || refund.updated_at === undefined
+            ? claimBase.is('updated_at', null)
+            : claimBase.eq('updated_at', refund.updated_at);
+        const { data: claimed, error: claimErr } = await claimQuery.select('id');
 
         if (claimErr) {
           console.error(`[CRITICAL_ALERT] Failed to claim stale refund ${refund.id}:`, claimErr);
@@ -285,7 +310,7 @@ async function handleRefundRetry(req: Request) {
       } else {
         // Without a persisted rp_refund_id, a prior worker may have already triggered Razorpay.
         // Quarantine to FAILED / CRITICAL_MANUAL_REVIEW so we never risk a double-refund.
-        const { data: quarantined, error: quarantineErr } = await supabase
+        const quarantineBase = supabase
           .from('refund_outbox')
           .update({
             status: 'FAILED',
@@ -295,9 +320,12 @@ async function handleRefundRetry(req: Request) {
             updated_at: new Date().toISOString(),
           })
           .eq('id', refund.id)
-          .eq('status', 'PROCESSING')
-          .eq('updated_at', refund.updated_at)
-          .select('id');
+          .eq('status', 'PROCESSING');
+        const quarantineQuery =
+          refund.updated_at === null || refund.updated_at === undefined
+            ? quarantineBase.is('updated_at', null)
+            : quarantineBase.eq('updated_at', refund.updated_at);
+        const { data: quarantined, error: quarantineErr } = await quarantineQuery.select('id');
 
         if (quarantineErr) {
           console.error(`[CRITICAL_ALERT] Failed to quarantine stale refund ${refund.id}:`, quarantineErr);
@@ -325,12 +353,14 @@ async function handleRefundRetry(req: Request) {
       }
 
       try {
-        // A. Mark outbox entry as PROCESSING to lock it and guarantee single run (CAS)
+        // A. Mark outbox entry as PROCESSING with final due-state recheck (CAS)
+        const claimIso = new Date().toISOString();
         const { data: lockedRows, error: lockError } = await supabase
           .from('refund_outbox')
-          .update({ status: 'PROCESSING', updated_at: new Date().toISOString() })
+          .update({ status: 'PROCESSING', updated_at: claimIso })
           .eq('id', refund.id)
           .eq('status', 'PENDING')
+          .or(`next_retry_at.is.null,next_retry_at.lte.${claimIso}`)
           .select('id');
 
         if (lockError) {
@@ -371,7 +401,7 @@ async function handleRefundRetry(req: Request) {
               },
             });
 
-            rpRefundId = refundRes?.id || '';
+            rpRefundId = typeof refundRes?.id === 'string' ? refundRes.id.trim() : '';
             if (!rpRefundId) {
               throw new Error(
                 `CRITICAL_MANUAL_REVIEW: Razorpay refund response missing id for outbox ${refund.id}`
@@ -380,11 +410,13 @@ async function handleRefundRetry(req: Request) {
             console.info(`[refund-job] Real Razorpay Refund initiated: ${rpRefundId}`);
           }
 
-          // Persist rp_refund_id immediately so subsequent retries never double-refund
-          const { error: persistRefundErr } = await supabase
+          // Persist rp_refund_id immediately (guarded by status=PROCESSING) so subsequent retries never double-refund
+          const { data: persistedRows, error: persistRefundErr } = await supabase
             .from('refund_outbox')
             .update({ rp_refund_id: rpRefundId, updated_at: new Date().toISOString() })
-            .eq('id', refund.id);
+            .eq('id', refund.id)
+            .eq('status', 'PROCESSING')
+            .select('id');
 
           if (persistRefundErr) {
             console.error(
@@ -394,6 +426,14 @@ async function handleRefundRetry(req: Request) {
             throw new Error(
               `CRITICAL_MANUAL_REVIEW: Razorpay refund ${rpRefundId} initiated but rp_refund_id failed to persist`
             );
+          }
+
+          if (!persistedRows || persistedRows.length === 0) {
+            console.warn(
+              `[refund-job] Post-claim rp_refund_id persistence skipped for refund ${refund.id}; row is no longer PROCESSING.`
+            );
+            counts.skipped += 1;
+            continue;
           }
         } else {
           console.info(
